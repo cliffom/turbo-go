@@ -7,59 +7,103 @@ import (
 	"path/filepath"
 
 	"github.com/cliffom/turbo-go/internal/debug"
+	"github.com/cliffom/turbo-go/internal/project"
 	"github.com/cliffom/turbo-go/internal/runner"
 )
 
 type job struct {
-	cancel   context.CancelFunc
-	commands chan debug.Command
-	finished chan struct{}
-	action   string
+	cancel                             context.CancelFunc
+	commands                           chan debug.Command
+	finished                           chan struct{}
+	action                             string
+	preparing, stopping, exitAfterStop bool
 }
 
 type update struct {
 	runner.Event
-	done bool
-	err  error
+	prepared *preparation
+	done     bool
+	err      error
 }
 
-// Only the event loop touches editor state. Each job gets its own fresh binary.
-func (a *app) start(action string) {
-	req := runner.Request{File: a.current().path, BuildOnly: action == "build"}
-	if !req.BuildOnly {
-		req.Breakpoints = a.current().Breakpoints()
+type preparation struct {
+	target   project.Target
+	choices  []project.Target
+	saved    []string
+	conflict string
+}
+
+func prepare(ctx context.Context, target project.Target, path string, sources []project.Source) (preparation, error) {
+	if target.Dir == "" {
+		targets, err := project.Discover(ctx, path, runner.Go)
+		if err != nil || len(targets) != 1 {
+			return preparation{choices: targets}, err
+		}
+		target = targets[0]
 	}
-	// Stop and shutdown both cancel this job. The UI stays alive to drain
-	// output until it receives the final update.
+	p := preparation{target: target}
+	var err error
+	p.saved, p.conflict, err = target.Prepare(ctx, sources, runner.Go)
+	return p, err
+}
+
+// Freeze source text while the worker resolves imports and saves. Even Stop
+// must deliver the list of completed writes before editing can resume.
+func (a *app) start(action string) {
+	a.stopDiscovery()
+	target, path := a.target, a.current().path
+	var sources []project.Source
+	for _, d := range a.windows {
+		if project.BuildSource(d.path) {
+			sources = append(sources, project.Source{Path: d.path, Text: d.Text(), Saved: d.saved})
+		}
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	j := &job{
-		cancel:   cancel,
-		commands: make(chan debug.Command, 1),
-		finished: make(chan struct{}),
-		action:   action,
+		cancel:    cancel,
+		commands:  make(chan debug.Command, 1),
+		finished:  make(chan struct{}),
+		action:    action,
+		preparing: true,
 	}
-	req.Commands = j.commands
 	a.job = j
 	a.view = ""
-	a.status = "Building " + filepath.Base(filepath.Dir(req.File)) + "..."
+	a.status = "Checking target…"
 	if action != "build" {
 		a.output = ""
 		a.scroll = 0
 	}
+	req := runner.Request{File: path, BuildOnly: action == "build", Commands: j.commands}
+	if !req.BuildOnly {
+		req.Breakpoints = a.current().Breakpoints()
+	}
 	go func() {
 		defer close(j.finished)
 		defer cancel()
+		p, err := prepare(ctx, target, path, sources)
+		if ctx.Err() != nil {
+			err = ctx.Err()
+		}
+		done := err != nil || len(p.choices) > 0
+		select {
+		case a.updates <- update{prepared: &p, done: done, err: err}:
+		case <-a.quit:
+			return
+		}
+		if done {
+			return
+		}
+		req.Dir, req.Env = p.target.Dir, p.target.Env()
 		emit := func(e runner.Event) {
 			select {
 			case a.updates <- update{Event: e}:
 			case <-ctx.Done():
 			}
 		}
-		err := req.Run(ctx, emit)
+		err = req.Run(ctx, emit)
 		if ctx.Err() != nil {
 			err = ctx.Err()
 		}
-		// Completion must be delivered even when Stop canceled this job.
 		select {
 		case a.updates <- update{done: true, err: err}:
 		case <-a.quit:
@@ -68,6 +112,22 @@ func (a *app) start(action string) {
 }
 
 func (a *app) update(u update) {
+	if a.job.stopping {
+		u.err = context.Canceled
+	}
+	if p := u.prepared; p != nil {
+		a.job.preparing = false
+		for _, path := range p.saved {
+			d := a.lookup(path)
+			d.saved = d.Text()
+		}
+		if p.target.Dir != "" && !errors.Is(u.err, context.Canceled) {
+			a.setTarget(p.target)
+		}
+		if !u.done {
+			a.status = "Building…"
+		}
+	}
 	if u.Started {
 		a.status = "Running"
 	}
@@ -97,21 +157,45 @@ func (a *app) update(u update) {
 		}
 		a.active().Jump(p.Line, 1)
 	}
-	if !u.done {
-		return
+	if u.done {
+		a.finishJob(u)
 	}
-	action := a.job.action
+}
+
+func (a *app) finishJob(u update) {
+	j := a.job
+	if j.finished != nil {
+		<-j.finished
+	}
 	a.job = nil
 	a.paused = nil
 	a.source = nil
 	switch {
+	case j.exitAfterStop:
+		a.beginBatch("exit")
 	case errors.Is(u.err, context.Canceled):
 		a.status = "Stopped"
 		a.view = ""
+	case u.prepared != nil && u.prepared.conflict != "":
+		d := a.lookup(u.prepared.conflict)
+		a.raise(d)
+		a.status = "Save failed • " + d.name()
+		a.messages(fmt.Sprintf("Cannot save %s\n%v", a.windowName(d), u.err))
 	case u.err != nil:
 		a.status = "Failed"
 		a.messages(u.err.Error())
-	case action == "build":
+		if a.target.Dir != "" {
+			a.messageDir = a.target.Dir
+		}
+		if u.prepared != nil {
+			a.items = append(a.items, commandByID("target").shortcut()+" Select Target")
+		}
+	case u.prepared != nil:
+		a.targetHint = "Choose target"
+		a.status = ""
+		a.dialogState = dialogState{prompt: "target", pending: j.action, picker: &picker{}}
+		a.showTargets(u.prepared.choices)
+	case j.action == "build":
 		a.status = "Build successful"
 	default:
 		a.status = "Program finished"

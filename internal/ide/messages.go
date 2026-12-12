@@ -11,6 +11,7 @@ var diagnostic = regexp.MustCompile(`^(.+?\.go):(\d+)(?::(\d+))?:\s*(.*)$`)
 
 func (a *app) messages(msg string) {
 	a.view = "Messages"
+	a.messageDir = filepath.Dir(a.current().path)
 	a.items = strings.Split(strings.TrimSpace(msg), "\n")
 	a.selected, a.messageOffset = 0, 0
 	// A typo can make a previously used import or variable appear unused.
@@ -39,7 +40,7 @@ func (a *app) gotoMessage() {
 	}
 	path := m[1]
 	if !filepath.IsAbs(path) {
-		path = filepath.Join(filepath.Dir(a.current().path), path)
+		path = filepath.Join(a.messageDir, path)
 	}
 	if path != a.current().path {
 		if err := a.open(path); err != nil {

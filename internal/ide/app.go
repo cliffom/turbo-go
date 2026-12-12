@@ -22,16 +22,21 @@ type app struct {
 	screen      tcell.Screen
 	palette     palette
 	workspace
-	batch        *batch
-	source       *document
-	status, view string
-	menu, item   int
+	target          project.Target
+	targetHint      string
+	discovery       <-chan discovery
+	cancelDiscovery context.CancelFunc
+	batch           *batch
+	source          *document
+	status, view    string
+	menu, item      int
 	dialogState
 	recent                          project.History
 	scans                           sync.WaitGroup
 	results                         <-chan listing
 	cancelScan                      context.CancelFunc
 	items                           []string
+	messageDir                      string
 	selected, scroll, messageOffset int
 	output                          string
 	paused                          *debug.Stop
@@ -73,6 +78,7 @@ func Run(ctx context.Context, s tcell.Screen, path string) error {
 		}
 	}
 	if err := s.Init(); err != nil {
+		a.shutdown()
 		return err
 	}
 	if historyErr != nil {
@@ -87,13 +93,13 @@ func Run(ctx context.Context, s tcell.Screen, path string) error {
 		}()
 	}
 	defer s.Fini()
+	defer a.shutdown()
 	if s.Colors() <= 16 {
 		a.palette = limitedPalette()
 	}
 	s.EnablePaste()
 	events := make(chan tcell.Event, 32)
 	go s.ChannelEvents(events, a.quit)
-	defer a.shutdown()
 	for !a.exiting {
 		if !a.pasting {
 			a.draw()
@@ -103,6 +109,8 @@ func Run(ctx context.Context, s tcell.Screen, path string) error {
 			return nil
 		case u := <-a.updates:
 			a.update(u)
+		case result := <-a.discovery:
+			a.discovered(result)
 		case result := <-a.results:
 			a.applyListing(result)
 		case ev, ok := <-events:
@@ -117,7 +125,7 @@ func Run(ctx context.Context, s tcell.Screen, path string) error {
 			case *tcell.EventPaste:
 				a.pasting = e.Start()
 				if e.End() {
-					if a.prompt != "" && a.prompt != "discard" && a.prompt != "recent" {
+					if a.prompt != "" && a.prompt != "discard" && a.prompt != "recent" && a.prompt != "target" {
 						a.typeInput(a.paste.String())
 						a.inputChanged()
 					} else if a.editable() {
@@ -152,6 +160,7 @@ func (a *app) title(b *document) string {
 func (a *app) shutdown() {
 	close(a.quit)
 	a.stopScan()
+	a.stopDiscovery()
 	a.scans.Wait()
 	if a.job != nil {
 		a.job.cancel()

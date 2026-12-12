@@ -37,11 +37,11 @@ const (
 
 // Session links a compiled executable and source breakpoints to Delve.
 type Session struct {
-	Binary, File string
-	Lines        []int
-	Commands     <-chan Command
-	Paused       func(Stop)
-	Output       func(string)
+	Binary, File, Dir string
+	Lines             []int
+	Commands          <-chan Command
+	Paused            func(Stop)
+	Output            func(string)
 }
 
 // Run supervises Delve until termination or cancellation. It invokes callbacks serially.
@@ -62,7 +62,10 @@ func (s Session) Run(ctx context.Context) (err error) {
 	closeListener := func() { _ = listener.Close() }
 	defer closeListener()
 	cmd := exec.Command("dlv", "dap", "--client-addr=unix:"+path)
-	cmd.Dir = filepath.Dir(s.File)
+	if s.Dir == "" {
+		s.Dir = filepath.Dir(s.File)
+	}
+	cmd.Dir = s.Dir
 	cmd.WaitDelay = 2 * time.Second
 	var log bytes.Buffer
 	cmd.Stdout = &log
@@ -164,7 +167,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 				}
 				return errors.New(m.Message)
 			case *dap.InitializeResponse:
-				err = send("launch", args{"mode": "exec", "program": s.Binary, "cwd": filepath.Dir(s.File), "outputMode": "remote"})
+				err = send("launch", args{"mode": "exec", "program": s.Binary, "cwd": s.Dir, "outputMode": "remote"})
 			case *dap.InitializedEvent:
 				var points []dap.SourceBreakpoint
 				for _, line := range s.Lines {

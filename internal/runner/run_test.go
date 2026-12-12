@@ -19,7 +19,7 @@ func TestCancellation(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	started := false
-	req := runner.Request{File: file}
+	req := runner.Request{Dir: filepath.Dir(file)}
 	err = req.Run(ctx, func(e runner.Event) {
 		if e.Started {
 			started = true

@@ -33,6 +33,7 @@ Unpack the release and run `./turbo-go/tgo` from Terminal. Keep the directory to
 | Close window | Alt+F3 | Ctrl+W |
 | Close all | Shift+F3 | File → Close All |
 | Build | F9 | Ctrl+B |
+| Select Target | Shift+F9 | Alt+C, T |
 | Run or continue | Ctrl+F9 | Ctrl+R |
 | Toggle breakpoint | Ctrl+F8 | Alt+D, B |
 | Step into / over | F7 / F8 | Alt+D, I / O |
@@ -64,7 +65,15 @@ Press **Ctrl+F5** to adjust the active window. Arrow keys move it and **Shift+ar
 
 **Shift+F2** saves all modified documents. **Shift+F3** and Exit ask about each modified file. Press **S** to save, **D** to discard, or **Esc** to cancel. No windows close until the whole review succeeds. Cancelling preserves pending discards. Files already saved stay saved. A save conflict stops the operation and shows the affected file.
 
-Build and Run save the active file and check open Go source files in its directory for external changes before saving their edits. Automatic sibling saves skip test files and names beginning with a dot or underscore. Use Save All for other drafts, including changes in other packages. Press Ctrl+C to stop a running job before switching windows.
+## Choosing what to build
+
+Open a file or directory with `tgo .` or F3. Turbo Go asks Go for commands in the enclosing module or the modules listed in `go.work`. Outside a module it checks just the current package. A single command is selected automatically. With several commands, the first Build or Run asks you to choose one. The lower edge of the active window shows the target.
+
+Press **Shift+F9** or choose **Compile → Select Target** to rescan from the current file. Use the arrows, Home, End or Page Up/Down. Enter selects the command and resumes a pending Build or Run. Esc cancels. Opening, switching or closing source windows keeps your selection. New Program selects the new module. Closing all files returns to the scratch program. Selections last for this session.
+
+For example, launch `tgo .` in this repository. Choose `./cmd/tgo`, open `internal/ide/jobs.go` with Ctrl+T and edit it. **F9** builds Turbo Go while you stay in that file. **Ctrl+F9** runs the same command from its package directory, under Delve if the active document has breakpoints.
+
+Before a build, Turbo Go checks open Go sources in the command and its dependency packages for external changes, then saves edits in those packages. Unsaved imports count. Automatic saves skip tests, names starting with a dot or underscore and unrelated packages. Use F2 or Save All for other files, including module and workspace files. A conflict stops the build. If a command disappears, select another one explicitly. **Ctrl+C** stops discovery, a build or a running job.
 
 ## Development
 

@@ -152,8 +152,9 @@ func TestSaveAllConflict(t *testing.T) {
 	press(a, tcell.KeyEsc)
 	a.raise(other)
 	a.execute("run")
-	if a.job != nil || a.current() != d || !d.dirty() {
-		t.Fatal("ran with a save conflict")
+	wait(t, a)
+	if a.job != nil || a.current() != d || !d.dirty() || !strings.Contains(screenText(a), "Cannot save conflict.go") || a.output != "" {
+		t.Fatal("ran with a save conflict", screenText(a), a.items)
 	}
 }
 
@@ -195,7 +196,11 @@ func TestPackageSaveScope(t *testing.T) {
 	}
 	sibling := openPath(t, a, fixture(t, dir, "helper.go"))
 	main := openPath(t, a, fixture(t, dir, "main.go"))
-	if !a.savePackage() || a.current() != main {
+	main.Move(1, 0)
+	main.Insert("func main(){}")
+	press(a, tcell.KeyF9)
+	wait(t, a)
+	if a.status != "Build successful" || main.dirty() || a.current() != main {
 		t.Fatal("could not prepare build")
 	}
 	for _, d := range a.windows[:4] {
@@ -206,7 +211,9 @@ func TestPackageSaveScope(t *testing.T) {
 	if err := os.WriteFile(sibling.path, []byte("// external"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if a.savePackage() || a.current() != sibling || !strings.Contains(screenText(a), "changed on disk") {
+	press(a, tcell.KeyF9)
+	wait(t, a)
+	if a.view != "Messages" || a.current() != sibling || !strings.Contains(screenText(a), "changed on disk") {
 		t.Fatal("build would use source different from the open sibling")
 	}
 }

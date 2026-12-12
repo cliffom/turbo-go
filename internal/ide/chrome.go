@@ -106,6 +106,11 @@ func (a *app) hints() []hint {
 		return []hint{{"↔↕", action}, {"Tab", other}, {"Enter", "OK"}, {"Esc", "Cancel"}, {"Shift+arrows", "Resize"}}
 	case a.prompt == "discard":
 		return []hint{{"S", "Save"}, {"D", "Discard"}, {"Esc", "Cancel"}}
+	case a.prompt == "target":
+		if a.results != nil {
+			return []hint{{"Esc", "Cancel scan"}}
+		}
+		return []hint{{"Enter", "Select"}, {"↑↓", "Move"}, {"PgUp/Dn", "Page"}, {"Esc", "Cancel"}}
 	case a.picker != nil:
 		h := []hint{{"Enter", "Open"}, {"↑↓", "Select"}, {"Esc", "Back"}}
 		switch a.prompt {
@@ -149,7 +154,7 @@ func (a *app) hints() []hint {
 		if len(a.windows) > 1 {
 			h = append(h, commandHint("nextWindow"))
 		}
-		return append(h, commandHint("exit"), commandHint("find"), commandHint("break"))
+		return append(h, commandHint("exit"), commandHint("target"), commandHint("find"), commandHint("break"))
 	}
 }
 
@@ -192,5 +197,6 @@ func (a *app) helpRows(w int) []string {
 		"Open Recent lists files and projects. Del removes a row.",
 		"Size / Move uses arrows. Tab switches move and resize.",
 		"Shift+arrows resize. Enter accepts. Esc cancels.",
+		"Select Target chooses a command for every source window.",
 		"Set a breakpoint on line 7 of the starter, then Run.", "Build and Run save your changes first.")
 }
