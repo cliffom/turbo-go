@@ -42,8 +42,8 @@ func (b Breakpoints) failure(reason string) error {
 }
 
 func (b Breakpoints) verify(points []dap.Breakpoint) error {
-	if len(points) != len(b.Lines) {
-		return b.failure(fmt.Sprintf("incomplete response from Delve (%d of %d)", len(points), len(b.Lines)))
+	if len(points) > len(b.Lines) {
+		return fmt.Errorf("%s: unexpected breakpoint count from Delve (%d for %d)", b.Path, len(points), len(b.Lines))
 	}
 	var problems []error
 	for i, point := range points {
@@ -54,6 +54,11 @@ func (b Breakpoints) verify(points []dap.Breakpoint) error {
 			}
 			problems = append(problems, fmt.Errorf("%s:%d: unverified breakpoint: %s", b.Path, b.Lines[i], reason))
 		}
+	}
+	if len(points) < len(b.Lines) {
+		reason := fmt.Sprintf("incomplete response from Delve (%d of %d)", len(points), len(b.Lines))
+		b.Lines = b.Lines[len(points):]
+		problems = append(problems, b.failure(reason))
 	}
 	return errors.Join(problems...)
 }

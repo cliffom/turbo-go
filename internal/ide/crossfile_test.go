@@ -365,20 +365,73 @@ func TestStepSupersedesPendingSource(t *testing.T) {
 }
 
 func TestRunSelectedTargetFromScratch(t *testing.T) {
-	a := setup(t, 80, 25)
-	scratch := a.current()
-	scratch.Insert("// unsaved\n")
-	scratch.ToggleBreakpoint()
-	file, err := project.New(filepath.Join(t.TempDir(), "hello"))
-	if err != nil {
+	for _, discovered := range []bool{false, true} {
+		a := setup(t, 80, 25)
+		scratch := a.current()
+		scratch.Insert("// unsaved\n")
+		scratch.ToggleBreakpoint()
+		file, err := project.New(filepath.Join(t.TempDir(), "hello"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		openPath(t, a, file)
+		if discovered {
+			waitDiscovery(t, a)
+		}
+		target := a.target
+		press(a, tcell.KeyF6, tcell.KeyCtrlR)
+		wait(t, a)
+		if a.current() != scratch || !scratch.dirty() || !scratch.Marked(2) || a.target.Dir == "" || (discovered && a.target != target) || !strings.Contains(a.output, "Hello, Turbo Go! 42") {
+			t.Fatal(discovered, screenText(a), a.items)
+		}
+	}
+}
+
+func TestDebugLinkedSource(t *testing.T) {
+	if _, err := exec.LookPath("dlv"); err != nil {
+		t.Skip("requires dlv")
+	}
+	root := t.TempDir()
+	writeFixture(t, root, "go.mod", "module example.org/demo\ngo 1.22\n")
+	main := writeFixture(t, root, "app/main.go", "package main\nfunc main(){println(value())}\n")
+	file := writeFixture(t, root, "testdata/actual.go", "package main\nfunc value() int {\n n := 4\n return n\n}\n")
+	link := filepath.Join(root, "app", "linked.go")
+	if err := os.Symlink(file, link); err != nil {
 		t.Fatal(err)
 	}
-	openPath(t, a, file)
+	a := setup(t, 80, 25)
+	caller := openPath(t, a, main)
 	waitDiscovery(t, a)
-	target := a.target
-	press(a, tcell.KeyF6, tcell.KeyCtrlR)
+	linked := openPath(t, a, link)
+	linked.Move(2, 7)
+	linked.Insert("2")
+	linked.Move(3, 0)
+	press(a, tcell.KeyF32, tcell.KeyF6, tcell.KeyF33)
 	wait(t, a)
-	if a.current() != scratch || !scratch.dirty() || !scratch.Marked(2) || a.target != target || !strings.Contains(a.output, "Hello, Turbo Go! 42") {
+	waitSource(t, a)
+	if a.source != linked || linked.dirty() || !strings.Contains(screenText(a), "n = 42") || a.current() != caller {
 		t.Fatal(screenText(a), a.items)
+	}
+	press(a, tcell.KeyCtrlC)
+	wait(t, a)
+	if _, err := os.Readlink(link); err != nil {
+		t.Fatal("save replaced source link", err)
+	}
+}
+
+func TestStopDrainsQueuedOutput(t *testing.T) {
+	a := setup(t, 80, 25)
+	a.job = &job{action: "run", cancel: func() {}}
+	defer func() { a.job = nil }()
+	press(a, tcell.KeyCtrlC)
+	a.update(update{Event: runner.Event{Output: "last line\n"}})
+	a.update(update{Event: runner.Event{Paused: &debug.Stop{Path: "late.go", Line: 1}}})
+	if a.view != "" || a.paused != nil || a.navigation != nil || a.status != "Stopping..." {
+		t.Fatal(screenText(a))
+	}
+	a.update(update{done: true})
+	press(a, tcell.KeyF53)
+	if !strings.Contains(screenText(a), "last line") {
+		t.Fatal(screenText(a))
 	}
 }

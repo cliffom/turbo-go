@@ -148,24 +148,23 @@ func (a *app) update(u update) {
 			a.status = "Building…"
 		}
 	}
+	// Stop must not reopen a view or navigate to a queued pause. Retain
+	// output already sent by the worker so User Screen can still show it.
+	firstOutput := a.output == "" && u.Output != ""
+	if u.Output != "" {
+		a.output += u.Output
+		if len(a.output) > 64*1024 {
+			a.output = a.output[len(a.output)-64*1024:]
+		}
+	}
 	if a.job.stopping && !u.done {
 		return
 	}
 	if u.Started {
 		a.status = "Running"
 	}
-	if u.Output != "" {
-		first := a.output == ""
-		a.output += u.Output
-		if len(a.output) > 64*1024 {
-			a.output = a.output[len(a.output)-64*1024:]
-		}
-		if first && a.paused == nil && a.view == "" {
-			a.view = "User Screen"
-		}
-		if a.paused == nil {
-			a.status = "Running"
-		}
+	if firstOutput && a.paused == nil && a.view == "" {
+		a.view = "User Screen"
 	}
 	if p := u.Paused; p != nil {
 		a.paused = p

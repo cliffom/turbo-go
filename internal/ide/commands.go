@@ -217,7 +217,7 @@ func (a *app) execute(id string) {
 	switch id {
 	case "build", "run":
 		if a.paused == nil {
-			if a.current().path == "" && a.target.Dir == "" {
+			if a.current().path == "" && a.target.Dir == "" && a.targetOrigin == "" {
 				a.pending = id
 				a.prompt = "project"
 			} else {

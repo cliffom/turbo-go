@@ -108,3 +108,11 @@ func TestBreakpointProtocol(t *testing.T) {
 		})
 	}
 }
+
+func TestIncompleteResponseKeepsVerifiedLinesOutOfMessages(t *testing.T) {
+	b := Breakpoints{Path: "helper.go", Lines: []int{7, 11, 15}}
+	err := b.verify([]dap.Breakpoint{{Verified: true}, {Message: "no code"}})
+	if err == nil || strings.Contains(err.Error(), "helper.go:7:") || !strings.Contains(err.Error(), "helper.go:11: unverified breakpoint: no code") || !strings.Contains(err.Error(), "helper.go:15: breakpoint rejected: incomplete") {
+		t.Fatal(err)
+	}
+}

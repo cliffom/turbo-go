@@ -193,3 +193,27 @@ func TestSymlinkedReplacement(t *testing.T) {
 		t.Fatal("missed conflict through symlink", result.Conflict, err)
 	}
 }
+
+func TestLinkedFileExcludedByEdit(t *testing.T) {
+	root := t.TempDir()
+	source(t, root, "go.mod", "module example.org/demo\ngo 1.22\n")
+	main := source(t, root, "cmd/main.go", "package main\nfunc main(){}\n")
+	const saved = "package main\nconst N=42\n"
+	file := source(t, root, "testdata/actual.go", saved)
+	if err := os.Symlink(file, filepath.Join(root, "cmd", "linked.go")); err != nil {
+		t.Fatal(err)
+	}
+	targets, err := project.Discover(t.Context(), main, runner.Go)
+	if err != nil || len(targets) != 1 {
+		t.Fatal(targets, err)
+	}
+	draft := project.Source{Path: file, Saved: saved, Text: "//go:build ignore\n\n" + saved}
+	result, err := targets[0].Prepare(t.Context(), []project.Source{draft}, runner.Go)
+	if err != nil || len(result.Saved) != 1 || result.Compiled[file] != "" {
+		t.Fatal(result, err)
+	}
+	data, err := os.ReadFile(file)
+	if err != nil || string(data) != draft.Text {
+		t.Fatal(string(data), err)
+	}
+}
