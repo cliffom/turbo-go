@@ -197,6 +197,8 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 	if active && a.draft == nil {
 		b.top, b.left = first, left
 	}
+	v := viewport{doc: b, rect: rect, first: first, left: left, start: start}
+	a.mouse.windows = append(a.mouse.windows, v)
 	var spans map[int]span
 	if a.highlight {
 		if src := b.Text(); src != b.colorSource {
@@ -247,6 +249,7 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 		a.sourceLine(line, start, y, cols, left, offset, spans, bar, mark != "")
 		offset += len(line) + 1
 	}
+	a.scrollbar(v, border)
 	loc := fmt.Sprintf(" %d:%d ", b.Row()+1, cx+1)
 	a.put(rect.Max.X-len(loc)-3, bottom-1, len(loc), loc, a.palette[sourceText])
 	if !active {
@@ -375,6 +378,7 @@ func (a *app) overlay(w, h int) {
 func (a *app) draw() {
 	s := a.screen
 	w, h := s.Size()
+	a.beginFrame(w, h)
 	s.SetStyle(a.palette[sourceText])
 	s.Clear()
 	s.HideCursor()

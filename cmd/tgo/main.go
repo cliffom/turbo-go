@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"os"
 	"os/signal"
@@ -24,21 +25,22 @@ func main() {
 }
 
 func run(args []string) error {
-	const usage = "usage: tgo [--clean] [directory | file.go]\n  --clean  Start without the saved layout or target"
-	clean := len(args) > 0 && args[0] == "--clean"
-	if clean {
-		args = args[1:]
+	flags := flag.NewFlagSet("tgo", flag.ContinueOnError)
+	clean := flags.Bool("clean", false, "Start without the saved layout or target")
+	noMouse := flags.Bool("no-mouse", false, "Leave the mouse to the terminal for text selection")
+	flags.Usage = func() {
+		fmt.Fprintln(os.Stderr, "usage: tgo [--clean] [--no-mouse] [directory | file.go]")
+		flags.PrintDefaults()
 	}
-	if len(args) > 1 {
-		return errors.New(usage)
-	}
-	var path string
-	if len(args) == 1 {
-		path = args[0]
-		if path == "--help" || path == "-h" {
-			fmt.Println(usage)
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
 			return nil
 		}
+		return err
+	}
+	if flags.NArg() > 1 {
+		flags.Usage()
+		return errors.New("expected at most one launch path")
 	}
 	if err := configureTools(); err != nil {
 		return fmt.Errorf("configure toolchain: %w", err)
@@ -49,7 +51,7 @@ func run(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
-	return ide.Run(ctx, s, path, clean)
+	return ide.Run(ctx, s, flags.Arg(0), *clean, *noMouse)
 }
 
 // Use the distribution's SDK and sibling Delve only in this process tree.

@@ -20,6 +20,7 @@ type app struct {
 	priorScroll int
 	screen      tcell.Screen
 	palette     palette
+	mouse       pointer
 	workspace
 	persistence
 	startup              <-chan startup
@@ -76,7 +77,7 @@ func (a *app) active() *document {
 }
 
 // Run initializes the terminal, processes events and restores the screen on exit.
-func Run(ctx context.Context, s tcell.Screen, path string, clean bool) error {
+func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool) error {
 	a := create(s)
 	if err := s.Init(); err != nil {
 		return err
@@ -87,6 +88,7 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean bool) error {
 		a.palette = limitedPalette()
 	}
 	s.EnablePaste()
+	a.enableMouse(noMouse)
 	events := make(chan tcell.Event, 32)
 	a.scans.Go(func() { s.ChannelEvents(events, a.quit) })
 	a.beginStartup(ctx, path, clean)
@@ -117,6 +119,7 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean bool) error {
 			case *tcell.EventError:
 				return e
 			case *tcell.EventResize:
+				a.cancelDrag()
 				s.Sync()
 			default:
 				a.inputEvent(ev)

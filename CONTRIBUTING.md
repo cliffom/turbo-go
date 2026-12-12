@@ -43,6 +43,7 @@ The [CI workflow](.github/workflows/check.yml) runs both check and integration o
 ## Window and rendering rules
 
 - Keep window identity independent of a path or a list position. Use the workspace for opening, focusing and closing files. Cycling follows opening order. Closing reveals the previous focus. A modal layer consumes input before the source.
+- Register mouse targets where their cells are painted. Route a gesture to the top layer and keep its owner through release. Dispatch commands through the keyboard bindings. Check clipped hints, overlapping windows, drag cancellation, paste and `--no-mouse` with a simulation screen. For terminal changes, also send mouse reports through a real PTY and distinguish those results from simulations.
 - Follow the batch review path for actions that could discard edits. Cover conflicts and cancellation with more than one modified document.
 - Run directory scans and search ranking off the UI goroutine. Cancel superseded work and ignore its results. Test pasted paths, rapid typing, cancellation and reopening unsaved files.
 - Keep the selected `project.Target` independent of window focus. Use `runner.Go` for cancellable SDK queries. Discovery uses `go list -find`. Build preparation uses `go list -deps` with a temporary overlay of open edits so a changed import affects the save set. Only the event loop marks documents saved, including partial saves on cancellation.

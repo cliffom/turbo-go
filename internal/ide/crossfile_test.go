@@ -300,10 +300,23 @@ func main() {
 	if a.source == nil || a.source.name() != "strings.go" || !strings.Contains(screenText(a), "▶") || len(a.windows) != 1 || len(a.recent) != recent {
 		t.Fatal(screenText(a), a.items)
 	}
+	frame := a.source
+	row, top, text := frame.Row(), frame.top, frame.Text()
+	click(a, 20, 3)
+	mouse(a, 20, 3, tcell.WheelDown)
+	typeText(a, "x")
+	if frame.Row() != row || frame.top != top || frame.Text() != text || a.current() != main {
+		t.Fatal("input leaked through paused source", screenText(a))
+	}
 	if state := a.snapshot(); len(state.Windows) != 1 || state.Windows[0].Path != main.path {
 		t.Fatal(state)
 	}
-	press(a, tcell.KeyF33)
+	footer := strings.Split(screenText(a), "\n")[24]
+	x := strings.Index(footer, "Continue")
+	if x < 0 {
+		t.Fatal(footer)
+	}
+	click(a, x, 24)
 	wait(t, a)
 	press(a, tcell.KeyEsc)
 	if !a.editable() || a.active() != main || !strings.Contains(a.output, "HELLO") || a.target != target {

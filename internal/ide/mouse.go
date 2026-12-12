@@ -1,0 +1,302 @@
+package ide
+
+import (
+	"image"
+	"slices"
+
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/uniseg"
+)
+
+// Keep only the last frame's painted cells. Windows are in paint order,
+// including the effective viewport of unfocused documents.
+type pointer struct {
+	disabled, held bool
+	size           image.Point
+	controls       []control
+	windows        []viewport
+	drag           *drag
+}
+
+type control struct {
+	rect   image.Rectangle
+	invoke func()
+}
+
+type viewport struct {
+	doc                *document
+	rect               image.Rectangle
+	first, left, start int
+}
+
+type drag struct {
+	viewport
+	origin         image.Point
+	resize, scroll bool
+}
+
+func (a *app) enableMouse(disabled bool) {
+	a.mouse.disabled = disabled || !a.screen.HasMouse()
+	if !a.mouse.disabled {
+		a.screen.EnableMouse(tcell.MouseDragEvents)
+		a.screen.EnableFocus()
+	}
+}
+
+func (a *app) beginFrame(w, h int) {
+	m := &a.mouse
+	size := image.Pt(w, h)
+	if m.size != size || !a.sourceFocused() || a.job != nil {
+		a.cancelDrag()
+	}
+	m.size = size
+	clear(m.controls)
+	clear(m.windows)
+	m.controls = m.controls[:0]
+	m.windows = m.windows[:0]
+}
+
+func (a *app) control(x, y, width int, invoke func()) {
+	r := image.Rect(x, y, x+width, y+1)
+	a.mouse.controls = append(a.mouse.controls, control{r, invoke})
+}
+
+// A press owns the entire gesture, even if it closes a modal layer.
+// Cancellation drops the preview but consumes motion until button-up.
+func (a *app) cancelDrag() {
+	if a.mouse.drag != nil {
+		a.draft = nil
+		a.mouse.drag = nil
+	}
+}
+
+func (a *app) mouseEvent(e *tcell.EventMouse) {
+	m := &a.mouse
+	if m.disabled {
+		return
+	}
+	p := image.Pt(e.Position())
+	buttons := e.Buttons()
+	if m.size != image.Pt(a.screen.Size()) || a.loading || a.pasting {
+		a.cancelDrag()
+		if buttons == 0 || buttons == tcell.Button1 {
+			m.held = buttons != 0
+		}
+		return
+	}
+	switch buttons {
+	case tcell.ButtonNone:
+		m.held = false
+		if m.drag != nil {
+			a.dragTo(p)
+			if a.draft != nil && a.draft.rect != m.drag.rect {
+				a.adjustKey(tcell.NewEventKey(tcell.KeyEnter, 0, 0))
+			}
+			a.cancelDrag()
+		}
+	case tcell.Button1:
+		if m.held {
+			if m.drag != nil {
+				a.dragTo(p)
+			}
+			return
+		}
+		m.held = true
+		a.mousePress(p)
+	case tcell.WheelUp, tcell.WheelDown:
+		if !m.held && a.editable() {
+			a.wheel(p, buttons)
+		}
+	default:
+		a.cancelDrag()
+	}
+}
+
+func (a *app) mousePress(p image.Point) {
+	m := &a.mouse
+	if !p.In(image.Rectangle{Max: m.size}) || m.size.X < 40 || m.size.Y < 14 {
+		return
+	}
+	if a.navigation != nil && a.paused == nil {
+		a.stopNavigation()
+		a.status = ""
+	}
+	if (a.prompt != "" || a.draft != nil || (a.view != "" && a.menu < 0)) && p.Y != m.size.Y-1 {
+		return
+	}
+	for _, c := range m.controls {
+		if p.In(c.rect) {
+			c.invoke()
+			return
+		}
+	}
+	if a.menu >= 0 {
+		a.menu = -1
+		return
+	}
+	if !a.editable() {
+		return
+	}
+	if v, ok := a.windowAt(p); ok {
+		a.pressWindow(v, p)
+	}
+}
+
+func (a *app) windowAt(p image.Point) (viewport, bool) {
+	for _, v := range slices.Backward(a.mouse.windows) {
+		if p.In(v.rect) {
+			a.raise(v.doc)
+			a.status = ""
+			return v, true
+		}
+	}
+	return viewport{}, false
+}
+
+func (a *app) pressWindow(v viewport, p image.Point) {
+	r := v.rect
+	resize := p == r.Max.Sub(image.Pt(1, 1))
+	if resize || p.Y == r.Min.Y {
+		if !a.tiled || canTile(a.desktop(), len(a.windows)) {
+			a.mouse.drag = &drag{viewport: v, origin: p, resize: resize}
+		}
+		return
+	}
+	if !p.In(r.Inset(1)) {
+		return
+	}
+	if p.X == r.Max.X-2 && v.doc.Len() > v.rows() {
+		thumb := v.thumb()
+		switch {
+		case p.Y < thumb.Min.Y:
+			v.scrollTo(v.first - v.rows())
+		case p.Y >= thumb.Max.Y:
+			v.scrollTo(v.first + v.rows())
+		default:
+			a.mouse.drag = &drag{viewport: v, origin: p, scroll: true}
+		}
+		return
+	}
+	row := min(v.first+p.Y-r.Min.Y-1, v.doc.Len()-1)
+	col := 0
+	if p.X >= v.start {
+		col = sourceColumn(v.doc.Line(row), p.X-v.start+v.left)
+	}
+	v.doc.Move(row, col)
+}
+
+// Both halves of a wide glyph and all cells of a tab belong to its
+// leading rune. Keep combining sequences together.
+func sourceColumn(line string, cell int) int {
+	col, x := 0, 0
+	g := uniseg.NewGraphemes(line)
+	for g.Next() {
+		if g.Str() == "\t" {
+			x += 4 - x%4
+		} else {
+			x += max(1, g.Width())
+		}
+		if x > cell {
+			break
+		}
+		col += len(g.Runes())
+	}
+	return col
+}
+
+func (a *app) dragTo(p image.Point) {
+	d := a.mouse.drag
+	delta := p.Sub(d.origin)
+	if d.scroll {
+		if delta.Y == 0 {
+			d.scrollTo(d.first)
+			return
+		}
+		thumb := d.thumb()
+		travel := d.rows() - thumb.Dy()
+		offset := thumb.Min.Y - d.rect.Min.Y - 1 + delta.Y
+		d.scrollTo((offset*(d.doc.Len()-d.rows()) + travel/2) / travel)
+		return
+	}
+	r, area := d.rect, a.desktop()
+	if d.resize {
+		r.Max.X = max(r.Min.X+minWidth, min(area.Max.X, r.Max.X+delta.X))
+		r.Max.Y = max(r.Min.Y+minHeight, min(area.Max.Y, r.Max.Y+delta.Y))
+	} else {
+		r = fit(r.Add(delta), area)
+	}
+	if r != d.rect || a.draft != nil {
+		a.draft = &adjustment{rect: r, resize: d.resize}
+	}
+}
+
+// Reuse the active layer's keyboard path, including disabled commands,
+// pending picker actions and the unsaved-changes review.
+func (a *app) hintControl(x, y, size int, h hint) {
+	bind := func(x, n int, c command) {
+		a.control(x, y, n, func() { a.key(tcell.NewEventKey(c.key, c.mnemonic, c.mod)) })
+	}
+	if h.binding.key != 0 {
+		bind(x, size, h.binding)
+		return
+	}
+	// Split directional hints at the printed second key.
+	var first, second tcell.Key
+	split := 1
+	switch h.key {
+	case "↑↓":
+		first, second = tcell.KeyUp, tcell.KeyDown
+	case "←→":
+		first, second = tcell.KeyLeft, tcell.KeyRight
+	case "PgUp/Dn":
+		first, second, split = tcell.KeyPgUp, tcell.KeyPgDn, 4
+	default:
+		return
+	}
+	bind(x, split, command{key: first})
+	bind(x+split, size-split, command{key: second})
+}
+
+func (v viewport) rows() int { return v.rect.Dy() - 2 }
+
+// Reserve the existing padding column inside the frame. A long document
+// always leaves at least one cell of travel, even with only one hidden row.
+func (v viewport) thumb() image.Rectangle {
+	rows := v.rows()
+	last := v.doc.Len() - rows
+	height := max(1, rows*rows/v.doc.Len())
+	y := v.rect.Min.Y + 1 + (min(v.first, last)*(rows-height)+last/2)/last
+	return image.Rect(v.rect.Max.X-2, y, v.rect.Max.X-1, y+height)
+}
+
+func (a *app) scrollbar(v viewport, border tcell.Style) {
+	if v.doc.Len() <= v.rows() || a.job != nil {
+		return
+	}
+	thumb := v.thumb()
+	for y := v.rect.Min.Y + 1; y < v.rect.Max.Y-1; y++ {
+		glyph := "░"
+		if y >= thumb.Min.Y && y < thumb.Max.Y {
+			glyph = "█"
+		}
+		a.screen.Put(thumb.Min.X, y, glyph, border)
+	}
+}
+
+// Keep the cursor where it is until it would leave the viewport. This
+// preserves scroll on redraw and makes the next edit land on visible text.
+func (v viewport) scrollTo(first int) {
+	d := v.doc
+	d.top = max(0, min(first, d.Len()-v.rows()))
+	d.Move(max(d.top, min(d.Row(), d.top+v.rows()-1)), d.Col())
+}
+
+func (a *app) wheel(p image.Point, button tcell.ButtonMask) {
+	if v, ok := a.windowAt(p); ok && v.doc.Len() > v.rows() {
+		delta := 3
+		if button == tcell.WheelUp {
+			delta = -delta
+		}
+		v.scrollTo(v.first + delta)
+	}
+}

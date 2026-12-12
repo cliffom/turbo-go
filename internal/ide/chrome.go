@@ -31,6 +31,9 @@ func (a *app) menuBar(w int) {
 		if w < 65 {
 			label = label[:1]
 		}
+		a.control(x, 0, len(label)+2, func() {
+			a.menu, a.item = i, 0
+		})
 		a.mnemonic(x, 0, " "+label+" ", m.mnemonic(), base, accent)
 		x += len(label) + 2
 	}
@@ -74,6 +77,7 @@ func (a *app) menuBar(w int) {
 			}
 			accent = base
 		}
+		a.menuRow(start+1, 2+i, width-2, i)
 		a.fill(start+1, 2+i, width-2, base)
 		if active {
 			a.put(start+1, 2+i, 1, "›", base)
@@ -84,71 +88,87 @@ func (a *app) menuBar(w int) {
 	}
 }
 
-type hint struct{ key, label string }
+func (a *app) menuRow(x, y, width, item int) {
+	a.control(x, y, width, func() {
+		a.item = item
+		a.key(tcell.NewEventKey(tcell.KeyEnter, 0, 0))
+	})
+}
+
+type hint struct {
+	key, label string
+	binding    command
+}
+
+func keyHint(key tcell.Key, name, label string) hint {
+	return hint{name, label, command{key: key}}
+}
 
 func commandHint(id string) hint {
 	c := commandByID(id)
-	return hint{c.shortcut(), c.label}
+	return hint{c.shortcut(), c.label, c}
 }
 
 func (a *app) hints() []hint {
-	back := hint{"Esc", "Back"}
-	menuKey := hint{"F10", "Menu"}
+	back := keyHint(tcell.KeyEsc, "Esc", "Back")
+	menuKey := keyHint(tcell.KeyF10, "F10", "Menu")
 	switch {
 	case a.draft != nil:
 		if a.tiled && !canTile(a.desktop(), len(a.windows)) {
-			return []hint{{"Esc", "Cancel"}, {"", "Enlarge terminal to adjust"}}
+			return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "", label: "Enlarge terminal to adjust"}}
 		}
 		action, other := "Move", "Size"
 		if a.draft.resize {
 			action, other = other, action
 		}
-		return []hint{{"↔↕", action}, {"Tab", other}, {"Enter", "OK"}, {"Esc", "Cancel"}, {"Shift+arrows", "Resize"}}
+		return []hint{{key: "↔↕", label: action}, keyHint(tcell.KeyTab, "Tab", other), keyHint(tcell.KeyEnter, "Enter", "OK"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "Shift+arrows", label: "Resize"}}
 	case a.prompt == "discard":
-		return []hint{{"S", "Save"}, {"D", "Discard"}, {"Esc", "Cancel"}}
+		return []hint{{"S", "Save", command{key: tcell.KeyRune, mnemonic: 's'}}, {"D", "Discard", command{key: tcell.KeyRune, mnemonic: 'd'}}, keyHint(tcell.KeyEsc, "Esc", "Cancel")}
 	case a.prompt == "target":
 		if a.results != nil {
-			return []hint{{"Esc", "Cancel scan"}}
+			return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel scan")}
 		}
-		return []hint{{"Enter", "Select"}, {"↑↓", "Move"}, {"PgUp/Dn", "Page"}, {"Esc", "Cancel"}}
+		return []hint{keyHint(tcell.KeyEnter, "Enter", "Select"), {key: "↑↓", label: "Move"}, {key: "PgUp/Dn", label: "Page"}, keyHint(tcell.KeyEsc, "Esc", "Cancel")}
 	case a.picker != nil:
-		h := []hint{{"Enter", "Open"}, {"↑↓", "Select"}, {"Esc", "Back"}}
+		h := []hint{keyHint(tcell.KeyEnter, "Enter", "Open"), {key: "↑↓", label: "Select"}, keyHint(tcell.KeyEsc, "Esc", "Back")}
 		switch a.prompt {
 		case "open":
-			return append(h, hint{"Bksp", "Parent"}, hint{"Tab", "Browse path"}, hint{"Ctrl+U", "Clear"})
+			return append(h, keyHint(tcell.KeyBackspace, "Bksp", "Parent"), keyHint(tcell.KeyTab, "Tab", "Browse path"), keyHint(tcell.KeyCtrlU, "Ctrl+U", "Clear"))
 		case "recent":
-			return append(h, hint{"Del", "Remove"})
+			return append(h, keyHint(tcell.KeyDelete, "Del", "Remove"))
 		default:
-			return append(h, hint{"Ctrl+U", "Clear"}, hint{"PgUp/Dn", "Page"})
+			return append(h, keyHint(tcell.KeyCtrlU, "Ctrl+U", "Clear"), hint{key: "PgUp/Dn", label: "Page"})
 		}
 	case a.prompt != "":
-		return []hint{{"Enter", "Accept"}, {"Esc", "Cancel"}, {"←→", "Move"}, {"Ctrl+U", "Clear"}}
+		return []hint{keyHint(tcell.KeyEnter, "Enter", "Accept"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "←→", label: "Move"}, keyHint(tcell.KeyCtrlU, "Ctrl+U", "Clear")}
 	case a.menu >= 0:
 		if a.item >= len(menus[a.menu].commands) {
 			if a.job != nil {
-				return []hint{{"Esc", "Cancel"}, {"", "Stop the current job first"}}
+				return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "", label: "Stop the current job first"}}
 			}
-			return []hint{{"Enter", "Switch"}, {"↑↓", "Select"}, {"1–9", "Window"}, {"Esc", "Cancel"}}
+			return []hint{keyHint(tcell.KeyEnter, "Enter", "Switch"), {key: "↑↓", label: "Select"}, {key: "1–9", label: "Window"}, keyHint(tcell.KeyEsc, "Esc", "Cancel")}
 		}
 		reason := a.disabled(menus[a.menu].commands[a.item].id)
 		if reason != "" {
-			return []hint{{"Esc", "Cancel"}, {"↑↓", "Select"}, {"", reason}}
+			return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "↑↓", label: "Select"}, {key: "", label: reason}}
 		}
-		return []hint{{"←→", "Menu"}, {"↑↓", "Select"}, {"Enter", "Choose"}, {"Esc", "Cancel"}, {"Alt+letter", "Open menu"}}
+		return []hint{{key: "←→", label: "Menu"}, {key: "↑↓", label: "Select"}, keyHint(tcell.KeyEnter, "Enter", "Choose"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "Alt+letter", label: "Open menu"}}
 	case a.view == "User Screen":
-		h := []hint{{"Esc", "Editor"}, {"↑↓", "Scroll"}}
+		h := []hint{keyHint(tcell.KeyEsc, "Esc", "Editor"), {key: "↑↓", label: "Scroll"}}
 		if a.job != nil {
 			h = append(h, commandHint("stop"))
 		}
-		return append(h, hint{"", a.status})
+		return append(h, hint{key: "", label: a.status})
 	case a.view == "Messages":
-		return []hint{back, {"Enter", "Go to error"}, {"↑↓", "Select"}, {"←→", "Scroll text"}}
+		return []hint{back, keyHint(tcell.KeyEnter, "Enter", "Go to error"), {key: "↑↓", label: "Select"}, {key: "←→", label: "Scroll text"}}
 	case a.view == "Help":
-		return []hint{back, {"↑↓", "Scroll"}, menuKey, {"Ctrl+P", "Menu"}}
+		return []hint{back, {key: "↑↓", label: "Scroll"}, menuKey, keyHint(tcell.KeyCtrlP, "Ctrl+P", "Menu")}
 	case a.paused != nil:
-		return []hint{commandHint("stepIn"), commandHint("next"), {commandByID("run").shortcut(), "Continue"}, commandHint("stop"), menuKey}
+		run := commandHint("run")
+		run.label = "Continue"
+		return []hint{commandHint("stepIn"), commandHint("next"), run, commandHint("stop"), menuKey}
 	case a.job != nil:
-		return []hint{commandHint("stop"), menuKey, commandHint("screen"), {"", "Source read only"}}
+		return []hint{commandHint("stop"), menuKey, commandHint("screen"), {key: "", label: "Source read only"}}
 	default:
 		h := []hint{commandHint("help"), menuKey, commandHint("run"), commandHint("save"), commandHint("open"), commandHint("build")}
 		if len(a.windows) > 1 {
@@ -167,6 +187,7 @@ func (a *app) footer(w, y int) {
 		if x+size > w && n != 0 {
 			continue
 		}
+		a.hintControl(x, y, size, item)
 		a.put(x, y, n, item.key, a.palette[mnemonicText].Bold(true))
 		a.put(x+n+1, y, w-x-n-1, item.label, a.palette[menuText])
 		x += size + 2
@@ -195,6 +216,9 @@ func (a *app) helpRows(w int) []string {
 	return append(rows, "", "Open accepts paths. Tab browses a folder. Backspace goes up.",
 		"Quick Open matches letters in order across the module.",
 		"Open Recent lists files and projects. Del removes a row.",
+		"Drag a title to move or the lower right corner to size.",
+		"Wheel or drag the scroll thumb. Esc cancels a move.",
+		"Start tgo --no-mouse for terminal text selection.",
 		"Size / Move uses arrows. Tab switches move and resize.",
 		"Shift+arrows resize. Enter accepts. Esc cancels.",
 		"Select Target chooses a command for every source window.",

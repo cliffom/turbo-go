@@ -77,6 +77,19 @@ func (a *app) stopStartup() {
 // Buffer input for an explicit launch until the destination is known.
 // Scratch launches accept edits immediately, even before history arrives.
 func (a *app) inputEvent(ev tcell.Event) {
+	switch e := ev.(type) {
+	case *tcell.EventMouse:
+		a.mouseEvent(e)
+		return
+	case *tcell.EventFocus:
+		if !e.Focused {
+			a.cancelDrag()
+			a.mouse.held = false
+		}
+		return
+	case *tcell.EventPaste:
+		a.cancelDrag()
+	}
 	if a.loading {
 		if key, ok := ev.(*tcell.EventKey); ok && !a.queuedPaste && (key.Key() == tcell.KeyCtrlC || (len(a.queued) == 0 && shortcut(key) == "exit")) {
 			a.stopStartup()
