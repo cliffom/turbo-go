@@ -14,6 +14,9 @@ func (a *app) drawPicker(w, h int) {
 	p := a.picker
 	rows := pickerRows(h)
 	width := min(w-6, 74)
+	if a.prompt == "target" {
+		rows = min(rows, max(1, len(p.rows)))
+	}
 	x, y := (w-width)/2, (h-rows-6)/2
 	base := a.palette[dialogText]
 	a.box(x, y, width, rows+6, " "+commandByID(a.prompt).label+" ", base, raisedFrame)
@@ -21,12 +24,18 @@ func (a *app) drawPicker(w, h int) {
 	if a.prompt == "quick" {
 		label, heading = "Find", "Project files"
 	}
-	if a.prompt == "recent" {
+	switch a.prompt {
+	case "target":
+		a.screen.HideCursor()
+		a.put(x+2, y+1, width-4, shortName(p.root, width-4), base)
+		a.put(x+2, y+2, width-4, "Use this target in all windows", base)
+		heading = "Go commands"
+	case "recent":
 		a.screen.HideCursor()
 		a.put(x+2, y+1, width-4, "Recent files and projects", base.Bold(true))
 		a.put(x+2, y+2, width-4, "Del removes a history entry", base)
 		heading = "Last opened"
-	} else {
+	default:
 		a.put(x+2, y+1, width-4, shortName(p.root, width-4), base)
 		a.put(x+2, y+2, 4, label, base.Bold(true))
 		a.inputField(x+7, y+2, width-9)
@@ -59,6 +68,12 @@ func (a *app) drawPicker(w, h int) {
 			name += string(filepath.Separator)
 		}
 		start := x + 3
+		if a.prompt == "target" {
+			start += 2
+			if p.targets[first+i] == a.target {
+				a.put(x+3, row, 1, "✓", st)
+			}
+		}
 		if a.prompt == "recent" {
 			kind := "File"
 			if item.Dir {
@@ -82,6 +97,14 @@ func (a *app) drawPicker(w, h int) {
 	}
 	note := "Type or paste a path, or select a row"
 	switch a.prompt {
+	case "target":
+		note = "Enter selects • Esc cancels"
+		if a.results != nil {
+			note = "Esc cancels discovery"
+		}
+		if a.pending != "" {
+			note = "Enter selects and starts " + commandByID(a.pending).label
+		}
 	case "quick":
 		note = "Type letters in order to match a path"
 		if p.total > len(p.rows) {

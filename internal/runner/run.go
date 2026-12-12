@@ -12,9 +12,10 @@ import (
 	"github.com/cliffom/turbo-go/internal/debug"
 )
 
-// Request snapshots the active file and its breakpoints before a job starts.
+// Request builds Dir. File only identifies the source of the breakpoints.
 type Request struct {
-	File        string
+	Dir, File   string
+	Env         []string
 	BuildOnly   bool
 	Breakpoints []int
 	Commands    <-chan debug.Command
@@ -35,7 +36,10 @@ func (f stream) Write(p []byte) (int, error) { f(string(p)); return len(p), nil 
 // The caller supplies the worker goroutine and owns cancellation.
 func (r Request) Run(ctx context.Context, emit func(Event)) error {
 	file, points := r.File, r.Breakpoints
-	dir := filepath.Dir(file)
+	dir := r.Dir
+	if dir == "" {
+		return errors.New("missing Go target directory")
+	}
 	tmp, err := os.MkdirTemp("", "tgo-build-")
 	if err != nil {
 		return err
@@ -43,23 +47,23 @@ func (r Request) Run(ctx context.Context, emit func(Event)) error {
 	defer func() { _ = os.RemoveAll(tmp) }()
 	exe := filepath.Join(tmp, "program")
 	debugging := len(points) > 0
-	if err := Build(ctx, dir, exe, debugging); err != nil {
+	if err := Build(ctx, dir, exe, debugging, r.Env...); err != nil {
 		return err
-	}
-	if r.BuildOnly {
-		return nil
 	}
 	info, err := os.Stat(exe)
 	if err != nil {
 		return err
 	}
 	if info.Mode()&0111 == 0 {
-		return errors.New("run needs a main package")
+		return errors.New("target must be a main package")
+	}
+	if r.BuildOnly || ctx.Err() != nil {
+		return ctx.Err()
 	}
 	emit(Event{Started: true})
 	output := func(s string) { emit(Event{Output: s}) }
 	if debugging {
-		session := debug.Session{Binary: exe, File: file, Lines: points, Commands: r.Commands,
+		session := debug.Session{Binary: exe, Dir: dir, File: file, Lines: points, Commands: r.Commands,
 			Paused: func(p debug.Stop) { emit(Event{Paused: &p}) }, Output: output}
 		return session.Run(ctx)
 	}

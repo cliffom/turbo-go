@@ -9,6 +9,7 @@ import (
 type document struct {
 	*editor.Buffer
 	path, saved string
+	openedFrom  string // May be a directory containing a nested module.
 	top, left   int
 	colorSource string
 	colors      map[int]span

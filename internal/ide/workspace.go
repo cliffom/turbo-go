@@ -1,6 +1,7 @@
 package ide
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -48,10 +49,19 @@ func (w *workspace) closeCurrent() {
 }
 
 func (a *app) open(path string) error {
-	if err := a.workspace.open(path); err != nil {
+	err := a.workspace.open(path)
+	if errors.Is(err, project.ErrNoSource) && a.prompt != "recent" {
+		// Open a workspace root even when all its Go files are nested.
+		if manifest := project.Manifest(path); manifest != "" {
+			err = a.workspace.open(manifest)
+		}
+	}
+	if err != nil {
 		return err
 	}
 	a.recent.Remember(a.current().path)
+	a.current().openedFrom = path
+	a.autoTarget(path)
 	return nil
 }
 
@@ -159,9 +169,13 @@ func (a *app) advanceBatch() {
 		a.status = "All changes saved"
 	case "close":
 		a.closeCurrent()
+		if len(a.windows) == 1 && a.current().path == "" {
+			a.setTarget(project.Target{})
+		}
 		a.status = ""
 	case "closeAll":
 		a.reset()
+		a.setTarget(project.Target{})
 		a.status = ""
 	case "exit":
 		a.exiting = true
@@ -183,21 +197,5 @@ func (a *app) save(d *document) bool {
 		return false
 	}
 	a.status = "Saved " + d.name()
-	return true
-}
-
-// Build the active package with all its open sibling edits, leaving unrelated
-// packages and unnamed buffers alone. Abort immediately on a save conflict.
-func (a *app) savePackage() bool {
-	target := a.current()
-	if !a.save(target) {
-		return false
-	}
-	// Validate even clean siblings so diagnostics refer to the text on screen.
-	for _, d := range a.windows {
-		if d != target && project.BuildSibling(target.path, d.path) && !a.save(d) {
-			return false
-		}
-	}
 	return true
 }

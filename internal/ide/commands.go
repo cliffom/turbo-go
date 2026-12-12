@@ -45,7 +45,10 @@ var menus = []menu{
 		{"run", "Run", 'r', tcell.KeyF9, tcell.ModCtrl, tcell.KeyCtrlR},
 		{"stop", "Stop", 's', tcell.KeyCtrlC, 0, 0},
 	}},
-	{"Compile", []command{{"build", "Build", 'b', tcell.KeyF9, 0, tcell.KeyCtrlB}}},
+	{"Compile", []command{
+		{"build", "Build", 'b', tcell.KeyF9, 0, tcell.KeyCtrlB},
+		{"target", "Select Target", 't', tcell.KeyF9, tcell.ModShift, 0},
+	}},
 	{"Debug", []command{
 		{"break", "Toggle Breakpoint", 'b', tcell.KeyF8, tcell.ModCtrl, 0},
 		{"stepIn", "Step Into", 'i', tcell.KeyF7, 0, 0},
@@ -110,6 +113,8 @@ func shortcut(k *tcell.EventKey) string {
 		key, mod = tcell.KeyF7, tcell.ModShift
 	case tcell.KeyF20:
 		key, mod = tcell.KeyF8, tcell.ModShift
+	case tcell.KeyF21:
+		key, mod = tcell.KeyF9, tcell.ModShift
 	case tcell.KeyF29:
 		key, mod = tcell.KeyF5, tcell.ModCtrl
 	case tcell.KeyF51:
@@ -143,7 +148,7 @@ func (a *app) disabled(id string) string {
 	case "help", "colors", "screen", "exit":
 		return ""
 	case "stop":
-		if a.job == nil {
+		if a.job == nil && a.discovery == nil {
 			return "No program is running"
 		}
 		return ""
@@ -159,6 +164,9 @@ func (a *app) disabled(id string) string {
 	}
 	if a.job != nil {
 		return "Stop the current job first"
+	}
+	if id == "target" && a.current().path == "" {
+		return "Open a project file first"
 	}
 	if (id == "nextWindow" || id == "prevWindow") && len(a.windows) < 2 {
 		return "Open a second file to switch windows"
@@ -203,6 +211,20 @@ func (a *app) execute(id string) {
 	// Keep the underlying view visible until a dialog succeeds. Escape
 	// should return to the exact help page, output or diagnostic selection.
 	switch id {
+	case "build", "run":
+		if a.paused == nil {
+			if a.current().path == "" {
+				a.pending = id
+				a.prompt = "project"
+			} else {
+				a.start(id)
+			}
+			return
+		}
+		a.view = ""
+	case "target":
+		a.selectTarget()
+		return
 	case "open", "quick", "recent":
 		a.startPicker(id)
 		return
@@ -210,6 +232,11 @@ func (a *app) execute(id string) {
 		a.prompt = id
 		return
 	case "exit", "saveAll", "closeAll", "close":
+		if id == "exit" && a.job != nil && a.job.preparing {
+			a.job.exitAfterStop = true
+			a.job.cancel()
+			return
+		}
 		a.beginBatch(id)
 		return
 	case "save":
@@ -232,6 +259,12 @@ func (a *app) execute(id string) {
 		a.view = ""
 	}
 	if id == "stop" {
+		if a.job == nil {
+			a.stopDiscovery()
+			a.targetHint = "Scan stopped"
+			return
+		}
+		a.job.stopping = true
 		a.job.cancel()
 		a.status = "Stopping..."
 		return
@@ -277,16 +310,6 @@ func (a *app) execute(id string) {
 				a.status += " • breakpoints cleared"
 			}
 		}
-	case "build", "run":
-		if a.current().path == "" {
-			a.pending = id
-			a.prompt = "project"
-			return
-		}
-		if !a.savePackage() {
-			return
-		}
-		a.start(id)
 	case "break":
 		a.current().ToggleBreakpoint()
 		if a.current().Marked(a.current().Row() + 1) {

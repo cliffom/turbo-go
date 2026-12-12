@@ -240,6 +240,14 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 	if status == "" && b.path == "" {
 		status = commandByID("new").shortcut() + " New Program   Ctrl+P Menu"
 	}
+	if target := a.targetStatus(); target != "" && a.draft == nil {
+		space := w - len(loc) - 9
+		if status == "" {
+			status = shortName(target, space)
+		} else if uniseg.StringWidth(status+" • "+target) <= space {
+			status += " • " + target
+		}
+	}
 	if status != "" {
 		a.put(x+3, bottom-1, w-len(loc)-7, " "+status+" ", a.palette[statusText])
 	}

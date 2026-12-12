@@ -14,6 +14,7 @@ import (
 )
 
 type picker struct {
+	targets               []project.Target
 	root                  string
 	files                 []project.Item // immutable once the quick-open scan completes
 	rows                  []project.Item
@@ -22,9 +23,11 @@ type picker struct {
 	useRow                bool
 	navigating            bool
 	queuedIndex           int
+	queuedMoves           []tcell.Key
 }
 
 type listing struct {
+	targets        []project.Target
 	dir            string
 	typed          string
 	rows           []project.Item
@@ -102,6 +105,22 @@ func (a *app) applyListing(result listing) {
 	a.stopScan()
 	p := a.picker
 	p.navigating = false
+	if a.prompt == "target" {
+		if result.err != nil {
+			a.dialogState = dialogState{}
+			a.messages("Cannot find targets\n" + result.err.Error())
+			return
+		}
+		a.showTargets(result.targets)
+		for _, key := range p.queuedMoves {
+			a.moveTarget(key)
+		}
+		p.queuedMoves = nil
+		if p.accept {
+			a.chooseTarget()
+		}
+		return
+	}
 	if result.err != nil {
 		p.accept = false
 		if len(a.input) == 0 {
@@ -148,10 +167,48 @@ func (a *app) inputChanged() {
 	}
 }
 
+func (a *app) moveTarget(key tcell.Key) {
+	p := a.picker
+	_, h := a.screen.Size()
+	switch key {
+	case tcell.KeyHome:
+		p.index = 0
+	case tcell.KeyEnd:
+		p.index = len(p.rows) - 1
+	case tcell.KeyUp:
+		p.index--
+	case tcell.KeyDown:
+		p.index++
+	case tcell.KeyPgUp:
+		p.index -= pickerRows(h)
+	case tcell.KeyPgDn:
+		p.index += pickerRows(h)
+	}
+	p.index = max(0, min(p.index, len(p.rows)-1))
+}
+
 func (a *app) pickerKey(k *tcell.EventKey) bool {
 	p := a.picker
 	_, h := a.screen.Size()
 	page := pickerRows(h)
+	if a.prompt == "target" {
+		switch k.Key() {
+		case tcell.KeyEnter:
+			if a.results != nil {
+				p.accept = true
+			} else {
+				a.chooseTarget()
+			}
+		case tcell.KeyUp, tcell.KeyDown, tcell.KeyHome, tcell.KeyEnd, tcell.KeyPgUp, tcell.KeyPgDn:
+			p.accept = false
+			if a.results != nil {
+				p.queuedMoves = append(p.queuedMoves, k.Key())
+			} else {
+				a.moveTarget(k.Key())
+			}
+		}
+		return true
+	}
 	delta := 0
 	switch k.Key() {
 	case tcell.KeyEnter:

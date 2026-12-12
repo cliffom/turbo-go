@@ -53,6 +53,21 @@ func Entry(dir string) (string, error) {
 	return "", fmt.Errorf("%w in %s", ErrNoSource, dir)
 }
 
+// Manifest finds a workspace or module file for a directory without a Go entry.
+func Manifest(dir string) string {
+	root, err := Resolve(dir)
+	if err != nil {
+		return ""
+	}
+	for _, name := range []string{"go.work", "go.mod"} {
+		path := filepath.Join(root, name)
+		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+			return path
+		}
+	}
+	return ""
+}
+
 // Save uses a sibling temporary file and rejects unexpected on-disk changes.
 func Save(path, src, saved string) error {
 	st, err := os.Lstat(path)
@@ -137,14 +152,6 @@ func SamePath(a, b string) bool {
 	}
 	two, err := os.Stat(b)
 	return err == nil && os.SameFile(one, two)
-}
-
-// BuildSibling excludes drafts that go build ignores by name.
-func BuildSibling(target, path string) bool {
-	name := filepath.Base(path)
-	return strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") &&
-		!strings.HasPrefix(name, ".") && !strings.HasPrefix(name, "_") &&
-		SamePath(filepath.Dir(target), filepath.Dir(path))
 }
 
 // ReadSource loads a regular UTF-8 file with normalized line endings.

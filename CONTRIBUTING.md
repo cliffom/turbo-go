@@ -26,8 +26,8 @@ The [CI workflow](.github/workflows/check.yml) runs both check and integration o
 | `cmd/tgo` | Arguments, private tool discovery, signals, screen creation, exit code | Pass a screen to the IDE. Keep behavior out of main. |
 | `internal/ide` | Event loop, commands, focus, menus, dialogs, screen layout and job updates | Only the UI goroutine mutates documents or draws. |
 | `internal/editor` | Text, positions, editing, history, breakpoints and formatting | Standard library only. No filesystem, network, processes or terminal types. |
-| `internal/project` | Path resolution, module creation, source loading, directory scans, fuzzy matching, recent paths and safe saves | No child processes or UI state. |
-| `internal/runner` | Build artifacts, package execution, output, cancellation and debug launch | Take a request snapshot. Emit events without touching the UI. |
+| `internal/project` | Paths, modules, workspace and target discovery, source loading, directory scans, fuzzy matching, recent paths and safe saves | Define Go metadata queries and interpret their results. No child processes or UI state. |
+| `internal/runner` | SDK processes, build artifacts, package execution, output, cancellation and debug launch | Take a request snapshot. Emit events without touching the UI. |
 | `internal/debug` | Delve lifetime, socket, DAP messages and paused state | Keep wire types private. Emit typed stops and accept debugger commands. |
 
 [The linter configuration](.golangci.yml) checks package imports in production code. Cross-package integration tests may exercise the real collaborators. Keep implementation details private and add a package only when it has a distinct responsibility.
@@ -45,6 +45,8 @@ The [CI workflow](.github/workflows/check.yml) runs both check and integration o
 - Keep window identity independent of a path or a list position. Use the workspace for opening, focusing and closing files. Cycling follows opening order. Closing reveals the previous focus. A modal layer consumes input before the source.
 - Follow the batch review path for actions that could discard edits. Cover conflicts and cancellation with more than one modified document.
 - Run directory scans and search ranking off the UI goroutine. Cancel superseded work and ignore its results. Test pasted paths, rapid typing, cancellation and reopening unsaved files.
+- Keep the selected `project.Target` independent of window focus. Use `runner.Go` for cancellable SDK queries. Discovery uses `go list -find`. Build preparation uses `go list -deps` with a temporary overlay of open edits so a changed import affects the save set. Only the event loop marks documents saved, including partial saves on cancellation.
+- Exercise command selection with multiple main packages, shared sources and a workspace. Build and launch in the command directory. Resolve relative compiler positions there and keep the breakpoint source separate. A missing target or failed save must never fall back to a different command.
 - Define colors in `internal/ide/palette.go` and look up named roles at draw time. Cache syntax roles instead of resolved styles. Exercise the classic and limited-color palettes and verify that changing styles preserves cursor position, markers and geometry.
 
 ## Terminal review

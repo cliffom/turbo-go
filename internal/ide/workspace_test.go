@@ -115,6 +115,9 @@ func TestBuildSavesSiblingsAndReusesDiagnosticWindow(t *testing.T) {
 	sibling.Move(1, 0)
 	sibling.Insert("var x = missingName")
 	main := openPath(t, a, dir)
+	// The first window belongs to another project. Select this module.
+	press(a, tcell.KeyF21, tcell.KeyEnter)
+	waitPicker(t, a)
 	press(a, tcell.KeyF9)
 	wait(t, a)
 	if a.current() != main || sibling.dirty() || !other.dirty() || !strings.Contains(screenText(a), "undefined: missingName") {
@@ -134,6 +137,10 @@ func TestSaveAllConflict(t *testing.T) {
 	a := setup(t, 80, 25)
 	dir := t.TempDir()
 	d := openPath(t, a, fixture(t, dir, "conflict.go"))
+	waitDiscovery(t, a)
+	if a.target.Dir == "" {
+		t.Fatal("expected a standalone target")
+	}
 	typeText(a, "// IDE")
 	other := openPath(t, a, fixture(t, dir, "second.go"))
 	typeText(a, "// unsaved")
@@ -152,8 +159,9 @@ func TestSaveAllConflict(t *testing.T) {
 	press(a, tcell.KeyEsc)
 	a.raise(other)
 	a.execute("run")
-	if a.job != nil || a.current() != d || !d.dirty() {
-		t.Fatal("ran with a save conflict")
+	wait(t, a)
+	if a.job != nil || a.current() != d || !d.dirty() || !strings.Contains(screenText(a), "Cannot save conflict.go") || a.output != "" {
+		t.Fatal("ran with a save conflict", screenText(a), a.items)
 	}
 }
 
@@ -195,7 +203,11 @@ func TestPackageSaveScope(t *testing.T) {
 	}
 	sibling := openPath(t, a, fixture(t, dir, "helper.go"))
 	main := openPath(t, a, fixture(t, dir, "main.go"))
-	if !a.savePackage() || a.current() != main {
+	main.Move(1, 0)
+	main.Insert("func main(){}")
+	press(a, tcell.KeyF9)
+	wait(t, a)
+	if a.status != "Build successful" || main.dirty() || a.current() != main {
 		t.Fatal("could not prepare build")
 	}
 	for _, d := range a.windows[:4] {
@@ -206,7 +218,9 @@ func TestPackageSaveScope(t *testing.T) {
 	if err := os.WriteFile(sibling.path, []byte("// external"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if a.savePackage() || a.current() != sibling || !strings.Contains(screenText(a), "changed on disk") {
+	press(a, tcell.KeyF9)
+	wait(t, a)
+	if a.view != "Messages" || a.current() != sibling || !strings.Contains(screenText(a), "changed on disk") {
 		t.Fatal("build would use source different from the open sibling")
 	}
 }

@@ -43,7 +43,7 @@ func (d *dialogState) typeInput(text string) {
 }
 
 func (a *app) dialogKey(k *tcell.EventKey) {
-	if k.Key() == tcell.KeyEsc {
+	if k.Key() == tcell.KeyEsc || (a.prompt == "target" && k.Key() == tcell.KeyCtrlC) {
 		a.stopScan()
 		a.cancelBatch()
 		return
@@ -169,11 +169,15 @@ func (a *app) submitPath(path string) error {
 	if err != nil {
 		return err
 	}
+	if a.prompt == "project" || a.prompt == "new" {
+		a.setTarget(project.NewProgramTarget(path))
+	}
 	if a.prompt == "save" || a.prompt == "project" {
 		// Keep the scratch buffer's cursor, undo history and breakpoints.
 		d.path = path
 		d.saved = d.Text()
 		a.recent.Remember(d.path)
+		a.autoTarget(d.path)
 		a.status = "Saved " + filepath.Base(path)
 		return nil
 	}
