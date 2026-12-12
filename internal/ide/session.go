@@ -84,7 +84,6 @@ func (a *app) inputEvent(ev tcell.Event) {
 	case *tcell.EventFocus:
 		if !e.Focused {
 			a.cancelDrag()
-			a.mouse.held = false
 		}
 		return
 	case *tcell.EventPaste:

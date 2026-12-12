@@ -117,10 +117,6 @@ func (a *app) mousePress(p image.Point) {
 	if !p.In(image.Rectangle{Max: m.size}) || m.size.X < 40 || m.size.Y < 14 {
 		return
 	}
-	if a.navigation != nil && a.paused == nil {
-		a.stopNavigation()
-		a.status = ""
-	}
 	if (a.prompt != "" || a.draft != nil || (a.view != "" && a.menu < 0)) && p.Y != m.size.Y-1 {
 		return
 	}
@@ -145,6 +141,9 @@ func (a *app) mousePress(p image.Point) {
 func (a *app) windowAt(p image.Point) (viewport, bool) {
 	for _, v := range slices.Backward(a.mouse.windows) {
 		if p.In(v.rect) {
+			// An inactive window can be drawn at clamped offsets after a
+			// resize. Adopt them before moving its cursor.
+			v.doc.top, v.doc.left = v.first, v.left
 			a.raise(v.doc)
 			a.status = ""
 			return v, true

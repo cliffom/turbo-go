@@ -32,7 +32,7 @@ func (a *app) menuBar(w int) {
 			label = label[:1]
 		}
 		a.control(x, 0, len(label)+2, func() {
-			a.menu, a.item = i, 0
+			a.key(tcell.NewEventKey(tcell.KeyRune, m.mnemonic(), tcell.ModAlt))
 		})
 		a.mnemonic(x, 0, " "+label+" ", m.mnemonic(), base, accent)
 		x += len(label) + 2

@@ -347,3 +347,64 @@ func TestMouseRestore(t *testing.T) {
 		t.Fatal(screenText(b))
 	}
 }
+
+func TestMouseInterruptedMotion(t *testing.T) {
+	a := setup(t, 80, 25)
+	mouse(a, 79, 23, tcell.Button1)
+	mouse(a, 60, 15, tcell.Button1)
+	a.inputEvent(tcell.NewEventFocus(false))
+	a.inputEvent(tcell.NewEventFocus(true))
+	mouse(a, 2, 24, tcell.Button1)
+	mouse(a, 2, 24, 0)
+	if !a.editable() || !a.maximized || len(a.custom) != 0 {
+		t.Fatal(screenText(a))
+	}
+	click(a, 2, 24)
+	if a.view != "Help" {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestMouseEnlargeAtEnd(t *testing.T) {
+	a := setup(t, 40, 14)
+	d := a.current()
+	d.Insert(strings.Repeat("abc\n", 9))
+	mouse(a, 38, 11, tcell.Button1)
+	mouse(a, 38, 11, 0)
+	if d.top == 0 {
+		t.Fatal(screenText(a))
+	}
+	a.screen.(tcell.SimulationScreen).SetSize(80, 25)
+	a.draw()
+	if d.top != 0 || strings.Contains(screenText(a), "░") {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestMouseFocusAfterShrink(t *testing.T) {
+	a := layoutApp(t, 132, 43, 2)
+	d := a.windows[0]
+	d.Insert(strings.Repeat(strings.Repeat("z", 90)+"\n", 60))
+	d.Move(45, 80)
+	press(a, tcell.KeyF19)
+	a.screen.(tcell.SimulationScreen).SetSize(80, 25)
+	click(a, 8, 3)
+	a.draw()
+	x, y, on := a.screen.(tcell.SimulationScreen).GetCursor()
+	if a.current() != d || !on || x != 8 || y != 3 || d.Row() != 26 || d.Col() != 51 {
+		t.Fatal(x, y, d.Row(), d.Col(), screenText(a))
+	}
+}
+
+func TestMousePendingDiagnostic(t *testing.T) {
+	a := setup(t, 80, 25)
+	path := writeFixture(t, t.TempDir(), "other.go", "package main")
+	a.messages(path + ":1:2: example")
+	press(a, tcell.KeyEnter)
+	click(a, 2, 2)
+	click(a, 79, 24)
+	waitSource(t, a)
+	if a.current().name() != "other.go" || a.current().Col() != 1 {
+		t.Fatal(screenText(a))
+	}
+}

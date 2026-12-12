@@ -191,7 +191,7 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 	digits := max(2, len(strconv.Itoa(b.Len())))
 	start := x + digits + 5
 	rows, cols := rect.Dy()-2, rect.Max.X-start-2
-	first := max(0, min(b.Row(), max(b.top, b.Row()-rows+1)))
+	first := max(0, min(b.Row(), b.Len()-rows, max(b.top, b.Row()-rows+1)))
 	cx := widthOf(string([]rune(b.Line(b.Row()))[:b.Col()]))
 	left := max(0, min(cx, max(b.left, cx-cols+1)))
 	if active && a.draft == nil {
