@@ -111,7 +111,11 @@ func Discover(ctx context.Context, path string, run GoCommand, sources ...Source
 	if err != nil {
 		return nil, err
 	}
-	pkgs, _, err := base.listPackages(ctx, run, sources, "-find", patterns...)
+	files, err := base.buildSources(ctx, sources)
+	if err != nil {
+		return nil, err
+	}
+	pkgs, _, err := base.listPackages(ctx, run, files, "-find", patterns...)
 	if err != nil {
 		return nil, err
 	}

@@ -50,7 +50,7 @@ func prepare(ctx context.Context, target project.Target, path string, sources []
 func (a *app) buildSources() []project.Source {
 	var sources []project.Source
 	for _, d := range a.windows {
-		if project.BuildSource(d.path) {
+		if project.SourceCandidate(d.path) {
 			sources = append(sources, project.Source{Path: d.path, Text: d.Text(), Saved: d.saved})
 		}
 	}

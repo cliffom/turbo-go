@@ -156,3 +156,37 @@ func TestOverlaySkipsModuleCache(t *testing.T) {
 		t.Fatal("cache changed", err)
 	}
 }
+
+func TestSymlinkedReplacement(t *testing.T) {
+	root := t.TempDir()
+	source(t, root, "app/go.mod", "module example.org/app\ngo 1.22\nrequire example.org/lib v1.0.0\nreplace example.org/lib => ./link\n")
+	main := source(t, root, "app/main.go", "package main\nimport \"example.org/lib\"\nfunc main(){println(lib.N)}\n")
+	source(t, root, "lib/go.mod", "module example.org/lib\ngo 1.22\n")
+	const original = "package lib\nconst N=1\n"
+	const extra = "package extra\nconst N=4\n"
+	file := source(t, root, "lib/lib.go", original)
+	dep := source(t, root, "lib/extra/n.go", extra)
+	if err := os.Symlink("../lib", filepath.Join(root, "app/link")); err != nil {
+		t.Fatal(err)
+	}
+	targets, err := project.Discover(t.Context(), main, runner.Go)
+	if err != nil || len(targets) != 1 {
+		t.Fatal(targets, err)
+	}
+	sources := []project.Source{
+		{Path: file, Saved: original, Text: "package lib\nimport \"example.org/lib/extra\"\nconst N=extra.N\n"},
+		{Path: dep, Saved: extra, Text: "package extra\nconst N=42\n"},
+	}
+	saved, _, err := targets[0].Prepare(t.Context(), sources, runner.Go)
+	if err != nil || len(saved) != 2 {
+		t.Fatal(saved, err)
+	}
+	for _, src := range sources {
+		if data, err := os.ReadFile(src.Path); err != nil || string(data) != src.Text {
+			t.Fatal(src.Path, string(data), err)
+		}
+	}
+	if _, conflict, err := targets[0].Prepare(t.Context(), sources, runner.Go); err == nil || conflict != file {
+		t.Fatal("missed conflict through symlink", conflict, err)
+	}
+}

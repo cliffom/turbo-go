@@ -396,7 +396,7 @@ func TestBuildThroughCaseAlias(t *testing.T) {
 	writeFixture(t, root, "go.mod", "module example.org/demo\ngo 1.22\n")
 	main := writeFixture(t, root, "cmd/main.go", "package main\nimport \"example.org/demo/shared\"\nfunc main(){println(shared.N)}\n")
 	writeFixture(t, root, "shared/lib.go", "package shared\nconst N=1\n")
-	alias := filepath.Join(root, "SHARED", "LIB.go")
+	alias := filepath.Join(root, "SHARED", "LIB.GO")
 	if _, err := os.Stat(alias); os.IsNotExist(err) {
 		t.Skip("case-sensitive filesystem")
 	}
@@ -417,6 +417,10 @@ func TestBuildThroughCaseAlias(t *testing.T) {
 	wait(t, a)
 	if a.output != "42\n" || n.dirty() || lib.dirty() {
 		t.Fatal(screenText(a), a.items)
+	}
+	entries, err := os.ReadDir(filepath.Join(root, "shared"))
+	if err != nil || len(entries) != 1 || entries[0].Name() != "lib.go" {
+		t.Fatal("save changed the source filename", entries, err)
 	}
 	press(a, tcell.KeyEsc)
 	lib.Insert("// draft")

@@ -16,32 +16,57 @@ type Source struct {
 	Path, Text, Saved string
 }
 
-// BuildSource excludes drafts that go build ignores by name.
-func BuildSource(path string) bool {
+// SourceCandidate is a cheap prefilter for the UI. Only the worker knows
+// the on-disk spelling of a name opened on a case-insensitive volume.
+func SourceCandidate(path string) bool {
 	name := filepath.Base(path)
-	return strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") &&
+	return strings.EqualFold(filepath.Ext(name), ".go") &&
 		!strings.HasPrefix(name, ".") && !strings.HasPrefix(name, "_")
+}
+
+type buildSource struct {
+	Source
+	diskPath string
+}
+
+func (t Target) buildSources(ctx context.Context, sources []Source) ([]buildSource, error) {
+	var files []buildSource
+	for _, src := range sources {
+		path, err := overlayPath(ctx, t.Root, src.Path)
+		if err != nil {
+			return nil, err
+		}
+		if strings.HasSuffix(path, ".go") && !strings.HasSuffix(path, "_test.go") {
+			files = append(files, buildSource{Source: src, diskPath: path})
+		}
+	}
+	return files, nil
 }
 
 // Prepare checks the selected package and saves open sources in its dependency
 // graph. Report each successful write even if a later save fails or is canceled.
 func (t Target) Prepare(ctx context.Context, sources []Source, run GoCommand) (saved []string, conflict string, err error) {
-	pkgs, cache, listErr := t.listPackages(ctx, run, sources, "-deps", ".")
+	files, err := t.buildSources(ctx, sources)
+	if err != nil {
+		return nil, "", err
+	}
+	pkgs, cache, listErr := t.listPackages(ctx, run, files, "-deps", ".")
 	if listErr == nil {
 		listErr = t.validate(pkgs)
 	}
 	// Even a broken overlay can hide a conflict in the target directory.
 	// Check every affected document before writing the first one.
-	var edits []Source
-	for _, src := range sources {
+	var edits []buildSource
+	targetDir := physicalDir(t.Dir)
+	for _, src := range files {
+		if err := ctx.Err(); err != nil {
+			return nil, "", err
+		}
 		dir := physicalDir(filepath.Dir(src.Path))
-		if !SamePath(dir, t.Dir) && !slices.ContainsFunc(pkgs, func(p goPackage) bool {
+		if !SamePath(dir, targetDir) && !slices.ContainsFunc(pkgs, func(p goPackage) bool {
 			return SamePath(dir, p.Dir)
 		}) {
 			continue
-		}
-		if err := ctx.Err(); err != nil {
-			return nil, "", err
 		}
 		if src.Text != src.Saved {
 			if under(cache, src.Path) {
@@ -49,7 +74,7 @@ func (t Target) Prepare(ctx context.Context, sources []Source, run GoCommand) (s
 			}
 			edits = append(edits, src)
 		}
-		if err := Save(src.Path, src.Saved, src.Saved); err != nil {
+		if err := Save(src.diskPath, src.Saved, src.Saved); err != nil {
 			return nil, src.Path, err
 		}
 	}
@@ -60,7 +85,7 @@ func (t Target) Prepare(ctx context.Context, sources []Source, run GoCommand) (s
 		if err := ctx.Err(); err != nil {
 			return saved, "", err
 		}
-		if err := Save(src.Path, src.Text, src.Saved); err != nil {
+		if err := Save(src.diskPath, src.Text, src.Saved); err != nil {
 			return saved, src.Path, err
 		}
 		saved = append(saved, src.Path)
@@ -88,39 +113,53 @@ func (t Target) validate(pkgs []goPackage) error {
 
 // Both discovery and dependency resolution must see the same unsaved code.
 // Go rejects the entire overlay if it contains any module-cache replacement.
-func (t Target) listPackages(ctx context.Context, run GoCommand, sources []Source, mode string, patterns ...string) ([]goPackage, string, error) {
+func (t Target) listPackages(ctx context.Context, run GoCommand, sources []buildSource, mode string, patterns ...string) ([]goPackage, string, error) {
 	dir := t.Dir
 	if dir == "" {
 		dir = t.Root
 	}
 	args := []string{"list", mode, "-e", "-json=Dir,Name,Module,GoFiles,CgoFiles,DepOnly,Error"}
-	var cache string
-	if slices.ContainsFunc(sources, func(src Source) bool { return src.Text != src.Saved }) {
+	var cache, manifest string
+	var replacements overlay
+	if slices.ContainsFunc(sources, func(src buildSource) bool { return src.Text != src.Saved }) {
 		out, err := run(ctx, dir, t.Env(), "env", "GOMODCACHE")
 		if err != nil {
 			return nil, "", err
 		}
-		cache = strings.TrimSpace(string(out))
-		cache = physicalDir(cache)
+		cache = physicalDir(strings.TrimSpace(string(out)))
 		temp, err := os.MkdirTemp("", "tgo-overlay-")
 		if err != nil {
 			return nil, "", err
 		}
 		defer func() { _ = os.RemoveAll(temp) }()
-		overlay, err := writeOverlay(ctx, temp, t.Root, cache, sources)
+		replacements, err = writeOverlay(ctx, temp, cache, sources)
 		if err != nil {
 			return nil, "", fmt.Errorf("preparing unsaved sources: %w", err)
 		}
-		if overlay != "" {
-			args = append(args, "-overlay", overlay)
+		if len(replacements) > 0 {
+			manifest = filepath.Join(temp, "overlay.json")
+			args = append(args, "-overlay", manifest)
 		}
 	}
-	data, err := run(ctx, dir, t.Env(), append(args, patterns...)...)
-	if err != nil {
-		return nil, cache, fmt.Errorf("listing packages in %s: %w", dir, err)
+	args = append(args, patterns...)
+	for {
+		if manifest != "" {
+			if err := replacements.write(manifest); err != nil {
+				return nil, cache, err
+			}
+		}
+		data, err := run(ctx, dir, t.Env(), args...)
+		if err != nil {
+			return nil, cache, fmt.Errorf("listing packages in %s: %w", dir, err)
+		}
+		pkgs, err := decodeList[goPackage](ctx, data)
+		if err != nil || len(sources) == 0 {
+			return pkgs, cache, err
+		}
+		if !replacements.resolveDirs(ctx, pkgs) {
+			return pkgs, cache, ctx.Err()
+		}
 	}
-	pkgs, err := decodeList[goPackage](ctx, data)
-	return pkgs, cache, err
 }
 
 // Go and the editor may reach the same directory through different symlinks.
@@ -180,33 +219,53 @@ func overlayPath(ctx context.Context, root, path string) (string, error) {
 	return root, nil
 }
 
+type overlay map[string]string
+
 // Let Go see new imports before deciding which edits belong to the build.
-func writeOverlay(ctx context.Context, temp, root, cache string, sources []Source) (string, error) {
-	replace := make(map[string]string)
+func writeOverlay(ctx context.Context, temp, cache string, sources []buildSource) (overlay, error) {
+	replace := make(overlay)
 	for i, src := range sources {
 		if src.Text == src.Saved || under(cache, src.Path) {
 			continue
 		}
 		if err := ctx.Err(); err != nil {
-			return "", err
+			return nil, err
 		}
 		file := filepath.Join(temp, strconv.Itoa(i)+".go")
 		if err := os.WriteFile(file, []byte(src.Text), 0600); err != nil {
-			return "", err
+			return nil, err
 		}
-		path, err := overlayPath(ctx, root, src.Path)
-		if err != nil {
-			return "", err
-		}
-		replace[path] = file
+		replace[src.diskPath] = file
 	}
-	if len(replace) == 0 {
-		return "", nil
-	}
-	data, err := json.Marshal(map[string]any{"Replace": replace})
+	return replace, nil
+}
+
+func (o overlay) write(path string) error {
+	data, err := json.Marshal(map[string]overlay{"Replace": o})
 	if err != nil {
-		return "", err
+		return err
 	}
-	file := filepath.Join(temp, "overlay.json")
-	return file, os.WriteFile(file, data, 0600)
+	return os.WriteFile(path, data, 0600)
+}
+
+// Go may report a local replacement or workspace member through a symlink.
+// Match saves by physical directory, but also overlay the names Go used.
+// Repeat the query only when a new alias could reveal additional imports.
+func (o overlay) resolveDirs(ctx context.Context, pkgs []goPackage) bool {
+	before := len(o)
+	for i, pkg := range pkgs {
+		if ctx.Err() != nil {
+			return false
+		}
+		dir := physicalDir(pkg.Dir)
+		if pkg.DepOnly {
+			pkgs[i].Dir = dir
+		}
+		for path, file := range o {
+			if SamePath(dir, filepath.Dir(path)) {
+				o[filepath.Join(pkg.Dir, filepath.Base(path))] = file
+			}
+		}
+	}
+	return len(o) > before
 }
