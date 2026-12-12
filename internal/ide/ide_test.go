@@ -1,0 +1,245 @@
+package ide
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/cliffom/turbo-go/internal/project"
+)
+
+func setup(t *testing.T, w, h int) *app {
+	t.Helper()
+	s := tcell.NewSimulationScreen("UTF-8")
+	if err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	s.SetSize(w, h)
+	a, err := create(s, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		a.shutdown()
+		s.Fini()
+	})
+	return a
+}
+
+func press(a *app, keys ...tcell.Key) {
+	for _, k := range keys {
+		a.key(tcell.NewEventKey(k, 0, 0))
+	}
+}
+
+func typeText(a *app, s string) {
+	for _, r := range s {
+		a.key(tcell.NewEventKey(tcell.KeyRune, r, 0))
+	}
+}
+
+func screenText(a *app) string {
+	a.draw()
+	cells, w, _ := a.screen.(tcell.SimulationScreen).GetContents()
+	var buf strings.Builder
+	for i, c := range cells {
+		buf.Write(c.Bytes)
+		if (i+1)%w == 0 {
+			buf.WriteByte('\n')
+		}
+	}
+	return buf.String()
+}
+
+func wait(t *testing.T, a *app) {
+	t.Helper()
+	timeout := time.After(90 * time.Second)
+	for a.job != nil && a.paused == nil {
+		select {
+		case u := <-a.updates:
+			a.update(u)
+		case <-timeout:
+			t.Fatal("job timeout", screenText(a))
+		}
+	}
+}
+
+func TestKeyboard(t *testing.T) {
+	for _, size := range [][2]int{{80, 25}, {132, 43}} {
+		t.Run(fmt.Sprint(size), func(t *testing.T) {
+			a := setup(t, size[0], size[1])
+			if s := screenText(a); !strings.Contains(s, "package main") || !strings.Contains(s, "F10 Menu") {
+				t.Fatal(s)
+			}
+			press(a, tcell.KeyF10, tcell.KeyRight, tcell.KeyLeft)
+			if s := screenText(a); !strings.Contains(s, "New Program") {
+				t.Fatal(s)
+			}
+			press(a, tcell.KeyEnter)
+			dir := filepath.Join(t.TempDir(), "hello world")
+			typeText(a, dir)
+			press(a, tcell.KeyEnter)
+			if want, err := filepath.EvalSymlinks(filepath.Join(dir, "main.go")); err != nil || a.buf.path != want {
+				t.Fatal(screenText(a))
+			}
+			typeText(a, "//世界")
+			press(a, tcell.KeyEnter, tcell.KeyCtrlZ, tcell.KeyCtrlY, tcell.KeyF2)
+			data, err := os.ReadFile(a.buf.path)
+			if err != nil || !strings.HasPrefix(string(data), "//世界\npackage main") {
+				t.Fatal(err, string(data))
+			}
+			typeText(a, "z")
+			press(a, tcell.KeyF3, tcell.KeyEsc)
+			if !a.buf.dirty() || a.prompt != "" {
+				t.Fatal("lost edits or focus")
+			}
+			press(a, tcell.KeyCtrlZ, tcell.KeyF3)
+			typeText(a, dir)
+			press(a, tcell.KeyEnter)
+			if a.buf.Row() != 0 || a.buf.dirty() {
+				t.Fatal("open failed")
+			}
+			a.buf.Insert(strings.Repeat("line\n", 100) + strings.Repeat("界", 100))
+			a.draw()
+			x, y, ok := a.screen.(tcell.SimulationScreen).GetCursor()
+			if !ok || x >= size[0]-1 || y >= size[1]-2 || a.buf.top == 0 || a.buf.left == 0 {
+				t.Fatal(x, y, ok)
+			}
+		})
+	}
+}
+
+func TestBuildRunAndError(t *testing.T) {
+	a := setup(t, 80, 25)
+	dir := filepath.Join(t.TempDir(), "demo")
+	_, err := project.New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "sibling.go"), []byte("package main\nconst start = 40\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	a.buf, err = openFile(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.buf.Move(5, 11)
+	a.buf.Erase(false)
+	a.buf.Erase(false)
+	a.buf.Insert("start")
+	a.key(tcell.NewEventKey(tcell.KeyF9, 0, tcell.ModCtrl))
+	wait(t, a)
+	if s := screenText(a); !strings.Contains(s, "Hello, Turbo Go! 42") {
+		t.Fatal(s, a.items)
+	}
+	press(a, tcell.KeyEsc)
+	a.buf.Move(5, 11)
+	typeText(a, "x")
+	press(a, tcell.KeyF9)
+	wait(t, a)
+	if s := screenText(a); !strings.Contains(s, "undefined: xstart") {
+		t.Fatal(s)
+	}
+	press(a, tcell.KeyEnter)
+	if a.buf.Row() != 5 || a.buf.Col() != 11 {
+		t.Fatal(a.buf.Row(), a.buf.Col())
+	}
+	a.execute("run")
+	wait(t, a)
+	if a.view != "Messages" || a.output != "" {
+		t.Fatal("stale binary ran")
+	}
+	press(a, tcell.KeyEnter, tcell.KeyDelete, tcell.KeyF9)
+	wait(t, a)
+	if a.status != "Build successful" {
+		t.Fatal(a.status, a.items)
+	}
+}
+
+func TestEditorDelve(t *testing.T) {
+	if _, err := exec.LookPath("dlv"); err != nil {
+		t.Skip("requires dlv")
+	}
+	a := setup(t, 80, 25)
+	dir := filepath.Join(t.TempDir(), "demo")
+	press(a, tcell.KeyCtrlN)
+	typeText(a, dir)
+	press(a, tcell.KeyEnter)
+	for range 6 {
+		press(a, tcell.KeyDown)
+	}
+	a.key(tcell.NewEventKey(tcell.KeyF8, 0, tcell.ModCtrl))
+	for attempt := 0; attempt < 2; attempt++ {
+		a.key(tcell.NewEventKey(tcell.KeyF9, 0, tcell.ModCtrl))
+		wait(t, a)
+		if s := screenText(a); !strings.Contains(s, "answer = 40") || !strings.Contains(s, "▶") || !strings.Contains(s, "Locals") {
+			t.Fatal(s, a.items)
+		}
+		if attempt == 0 {
+			press(a, tcell.KeyCtrlC)
+			for a.job != nil {
+				select {
+				case u := <-a.updates:
+					a.update(u)
+				case <-time.After(10 * time.Second):
+					t.Fatal("stop timeout")
+				}
+			}
+			continue
+		}
+		press(a, tcell.KeyF8)
+		wait(t, a)
+		if s := screenText(a); !strings.Contains(s, "answer = 42") || a.buf.Row() != 7 {
+			t.Fatal(s)
+		}
+		a.execute("run")
+		wait(t, a)
+		if !strings.Contains(a.output, "Hello, Turbo Go! 42") {
+			t.Fatal(screenText(a))
+		}
+	}
+}
+
+func TestFirstDiagnostic(t *testing.T) {
+	a := setup(t, 80, 25)
+	a.buf.path = "/tmp/main.go"
+	a.messages("# example.com/hello\n./main.go:3:8: \"fmt\" imported and not used\n./main.go:8:2: undefined: fmtt")
+	press(a, tcell.KeyEnter)
+	if a.buf.Row() != 7 || a.buf.Col() != 1 {
+		t.Fatal(a.buf.Row(), a.buf.Col())
+	}
+}
+
+func TestScratchRun(t *testing.T) {
+	a := setup(t, 80, 25)
+	typeText(a, "//scratch")
+	press(a, tcell.KeyEnter)
+	a.execute("run")
+	if a.prompt != "project" {
+		t.Fatal(a.prompt)
+	}
+	typeText(a, filepath.Join(t.TempDir(), "scratch"))
+	press(a, tcell.KeyEnter)
+	wait(t, a)
+	if !strings.HasPrefix(a.buf.Text(), "//scratch\n") || !strings.Contains(a.output, "Hello, Turbo Go! 42") {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestDebuggerFailure(t *testing.T) {
+	a := setup(t, 80, 25)
+	a.buf.Insert("// retained\n")
+	a.execute("break")
+	a.job = &job{action: "run"}
+	a.update(update{done: true, err: fmt.Errorf("lost debugger")})
+	press(a, tcell.KeyEsc)
+	if !a.editable() || !a.buf.dirty() || !a.buf.Marked(2) || a.buf.Line(0) != "// retained" {
+		t.Fatal(screenText(a))
+	}
+}

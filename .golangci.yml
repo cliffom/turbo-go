@@ -1,0 +1,64 @@
+version: "2"
+run:
+  timeout: 5m
+  modules-download-mode: readonly
+linters:
+  default: standard
+  enable:
+    - depguard
+    - errorlint
+    - misspell
+    - nolintlint
+    - revive
+    - unconvert
+  settings:
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    revive:
+      rules:
+        - name: exported
+        - name: package-comments
+        - name: var-naming
+        - name: context-as-argument
+        - name: early-return
+    depguard:
+      rules:
+        editor:
+          files: ["**/internal/editor/*.go", "!$test"]
+          allow: ["$gostd"]
+          deny:
+            - pkg: os
+              desc: "Keep file and process operations out of editor"
+            - pkg: net
+              desc: "Keep the editor independent of network services"
+        project:
+          files: ["**/internal/project/*.go", "!$test"]
+          allow: ["$gostd"]
+          deny:
+            - pkg: os/exec
+              desc: "Use runner for builds and execution"
+        debugger:
+          files: ["**/internal/debug/*.go", "!$test"]
+          allow: ["$gostd", "github.com/google/go-dap"]
+        runner:
+          files: ["**/internal/runner/*.go", "!$test"]
+          allow: ["$gostd", "github.com/cliffom/turbo-go/internal/debug"]
+        ui:
+          files: ["**/internal/ide/*.go", "!$test"]
+          deny:
+            - pkg: os/exec
+              desc: "Send requests to runner"
+            - pkg: github.com/google/go-dap
+              desc: "Keep wire types inside debug"
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+formatters:
+  enable: [gofmt, goimports]
+  settings:
+    gofmt:
+      simplify: true
+    goimports:
+      local-prefixes:
+        - github.com/cliffom/turbo-go

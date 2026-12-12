@@ -1,0 +1,33 @@
+# Local builds, downloaded tools, Go caches and release archives
+/.cache/
+/bin/
+/dist/
+/tgo
+/tgo.exe
+/__debug_bin*
+
+# Go test binaries, coverage reports and profiles
+*.test
+*.test.exe
+/coverage/
+/coverage.out
+/coverage.html
+*.coverprofile
+*.prof
+*.pprof
+
+# Local workspaces and environment overrides
+/go.work
+/go.work.sum
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Editor and macOS metadata
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+*~

@@ -1,0 +1,99 @@
+package editor
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"unicode/utf8"
+)
+
+func TestEditAndHistory(t *testing.T) {
+	b := New("alpha\n世界\n")
+	b.Jump(2, 4)
+	if b.Row() != 1 || b.Col() != 1 {
+		t.Fatal("expected one rune before byte four")
+	}
+	b.ToggleBreakpoint()
+	b.Move(0, 0)
+	b.Insert("// first\n// second\n")
+	if !slices.Equal(b.Breakpoints(), []int{4}) {
+		t.Fatal(b.Breakpoints())
+	}
+	b.Undo()
+	if b.Text() != "alpha\n世界\n" || !b.Marked(2) {
+		t.Fatal(b.Text(), b.Breakpoints())
+	}
+	b.Redo()
+	if !b.Marked(4) {
+		t.Fatal(b.Breakpoints())
+	}
+	b.Undo()
+	b.Insert("x")
+	if b.CanRedo() {
+		t.Fatal("new edit retained a stale redo branch")
+	}
+}
+
+func TestFindAndFormat(t *testing.T) {
+	b := New("package main\nfunc main(){println(1)}")
+	if err := b.Find("println"); err != nil {
+		t.Fatal(err)
+	}
+	if b.Row() != 1 || b.Col() != 12 {
+		t.Fatal(b.Row(), b.Col())
+	}
+	if err := b.Find("package"); err != nil || b.Row() != 0 {
+		t.Fatal("search did not wrap", err)
+	}
+	before := b.Text()
+	if err := b.Format(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.Text(), "func main() {") {
+		t.Fatal(b.Text())
+	}
+	b.Undo()
+	if b.Text() != before {
+		t.Fatal("formatter lost original text")
+	}
+}
+
+func FuzzBuffer(f *testing.F) {
+	f.Add("abc\n世界", []byte{2, 1, 0, 3, 0, 4, 6, 7, 5})
+	f.Fuzz(func(t *testing.T, src string, ops []byte) {
+		if !utf8.ValidString(src) || len(src) > 4096 || len(ops) > 256 {
+			t.Skip()
+		}
+		b := New(src)
+		for _, op := range ops {
+			switch op % 9 {
+			case 0:
+				b.Insert("λ\n字")
+			case 1:
+				b.Erase(true)
+			case 2:
+				b.Erase(false)
+			case 3:
+				b.Horizontal(-1)
+			case 4:
+				b.Horizontal(1)
+			case 5:
+				b.ToggleBreakpoint()
+			case 6:
+				b.Undo()
+			case 7:
+				b.Redo()
+			case 8:
+				b.Move(int(op), int(op))
+			}
+			if b.Row() < 0 || b.Row() >= b.Len() || b.Col() < 0 || b.Col() > b.Length() {
+				t.Fatal("cursor left document")
+			}
+			for _, line := range b.Breakpoints() {
+				if line < 1 || line > b.Len() {
+					t.Fatal("breakpoint left document")
+				}
+			}
+		}
+	})
+}

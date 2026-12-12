@@ -1,0 +1,9 @@
+package main
+
+import "fmt"
+
+func main() {
+	answer := 40
+	answer += 2
+	fmt.Println("Hello, Turbo Go!", answer)
+}

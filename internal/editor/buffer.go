@@ -1,0 +1,237 @@
+// Package editor provides terminal-independent editing of a UTF-8 document.
+// Cursor positions use zero-based rune indexes. Breakpoints use one-based lines.
+package editor
+
+import (
+	"fmt"
+	"go/format"
+	"maps"
+	"slices"
+	"strings"
+	"unicode/utf8"
+)
+
+type snapshot struct {
+	lines    []string
+	row, col int
+	points   map[int]bool
+}
+
+// Buffer owns source text, the insertion point, history and breakpoint positions.
+// Use New to create a buffer with at least one editable line.
+type Buffer struct {
+	snapshot
+	undo, redo []snapshot
+	source     string
+	cached     bool
+}
+
+// New loads normalized source without creating an undo entry.
+func New(src string) *Buffer {
+	return &Buffer{
+		snapshot: snapshot{lines: strings.Split(src, "\n"), points: map[int]bool{}},
+		source:   src,
+		cached:   true,
+	}
+}
+
+// Row returns the cursor's line index.
+func (b *Buffer) Row() int { return b.row }
+
+// Col returns the cursor's rune offset in its line.
+func (b *Buffer) Col() int { return b.col }
+
+// Line returns an immutable line without its newline.
+func (b *Buffer) Line(i int) string { return b.lines[i] }
+
+// Len reports the number of lines, including a trailing empty line.
+func (b *Buffer) Len() int { return len(b.lines) }
+
+// Breakpoints returns a sorted copy for the debugger.
+func (b *Buffer) Breakpoints() []int { return slices.Sorted(maps.Keys(b.points)) }
+
+// Marked reports whether line has a breakpoint.
+func (b *Buffer) Marked(line int) bool { return b.points[line] }
+
+// ToggleBreakpoint switches the breakpoint at the cursor.
+func (b *Buffer) ToggleBreakpoint() {
+	line := b.row + 1
+	if b.points[line] {
+		delete(b.points, line)
+	} else {
+		b.points[line] = true
+	}
+}
+
+// CanUndo reports whether an edit can be undone.
+func (b *Buffer) CanUndo() bool { return len(b.undo) > 0 }
+
+// CanRedo reports whether an undone edit can be restored.
+func (b *Buffer) CanRedo() bool { return len(b.redo) > 0 }
+
+// Undo reverses one edit.
+func (b *Buffer) Undo() { b.history(true) }
+
+// Redo reapplies one edit.
+func (b *Buffer) Redo() { b.history(false) }
+
+// Newline inserts a line break with Go-style indentation.
+func (b *Buffer) Newline() {
+	prefix := string([]rune(b.lines[b.row])[:b.col])
+	indent := prefix[:len(prefix)-len(strings.TrimLeft(prefix, " \t"))]
+	if strings.HasSuffix(prefix, "{") {
+		indent += "\t"
+	}
+	b.Insert("\n" + indent)
+}
+
+// Text returns the complete source.
+func (b *Buffer) Text() string {
+	// Moving the cursor and redrawing menus should never rejoin the source.
+	if !b.cached {
+		b.source = strings.Join(b.lines, "\n")
+		b.cached = true
+	}
+	return b.source
+}
+
+// Length counts runes in the current line.
+func (b *Buffer) Length() int { return utf8.RuneCountInString(b.lines[b.row]) }
+
+// Move clamps a cursor position to the document.
+func (b *Buffer) Move(r, c int) {
+	b.row = max(0, min(r, len(b.lines)-1))
+	b.col = max(0, min(c, b.Length()))
+}
+
+// Horizontal moves one rune left or right, crossing line boundaries.
+func (b *Buffer) Horizontal(delta int) {
+	c := b.col + delta
+	switch {
+	case c < 0 && b.row > 0:
+		b.Move(b.row-1, len(b.lines[b.row-1]))
+	case c > b.Length() && b.row+1 < len(b.lines):
+		b.Move(b.row+1, 0)
+	default:
+		b.Move(b.row, c)
+	}
+}
+
+// Jump uses one-based line and byte coordinates from the Go compiler.
+func (b *Buffer) Jump(line, byteCol int) {
+	b.Move(line-1, 0)
+	s := b.lines[b.row]
+	b.col = utf8.RuneCountInString(s[:min(len(s), max(0, byteCol-1))])
+}
+
+func (b *Buffer) record() {
+	b.cached = false
+	b.undo = append(b.undo, b.snapshot)
+	if len(b.undo) > 200 {
+		b.undo = b.undo[1:]
+	}
+	b.redo = nil
+	// Text lines are immutable. Only the slice and breakpoint map need a copy.
+	b.lines = slices.Clone(b.lines)
+	b.points = maps.Clone(b.points)
+}
+
+func (b *Buffer) history(back bool) {
+	from, to := &b.undo, &b.redo
+	if !back {
+		from, to = to, from
+	}
+	if n := len(*from); n > 0 {
+		*to = append(*to, b.snapshot)
+		b.cached = false
+		b.snapshot = (*from)[n-1]
+		*from = (*from)[:n-1]
+	}
+}
+
+func (b *Buffer) shift(after, delta int) {
+	points := map[int]bool{}
+	for line := range b.points {
+		if line > after {
+			line += delta
+		}
+		points[line] = true
+	}
+	b.points = points
+}
+
+// Insert adds text as one undoable edit.
+func (b *Buffer) Insert(text string) {
+	if text == "" {
+		return
+	}
+	b.record()
+	parts := strings.Split(text, "\n")
+	line := []rune(b.lines[b.row])
+	parts[0] = string(line[:b.col]) + parts[0]
+	n := len(parts) - 1
+	col := utf8.RuneCountInString(parts[n])
+	parts[n] += string(line[b.col:])
+	if n > 0 {
+		after := b.row + 1
+		if b.col == 0 {
+			after--
+		}
+		b.shift(after, n)
+	}
+	b.lines = slices.Replace(b.lines, b.row, b.row+1, parts...)
+	b.Move(b.row+n, col)
+}
+
+// Erase deletes one rune before or at the cursor.
+func (b *Buffer) Erase(back bool) {
+	if back && b.col == 0 && b.row == 0 || !back && b.row == len(b.lines)-1 && b.col == b.Length() {
+		return
+	}
+	b.record()
+	if back {
+		b.Horizontal(-1)
+	}
+	line := []rune(b.lines[b.row])
+	if b.col == len(line) {
+		b.lines[b.row] += b.lines[b.row+1]
+		b.lines = append(b.lines[:b.row+1], b.lines[b.row+2:]...)
+		b.shift(b.row+1, -1)
+	} else {
+		b.lines[b.row] = string(append(line[:b.col], line[b.col+1:]...))
+	}
+}
+
+// Find searches forward once, wrapping at the end of the document.
+func (b *Buffer) Find(q string) error {
+	for i := 0; i <= len(b.lines); i++ {
+		row := (b.row + i) % len(b.lines)
+		start := 0
+		if i == 0 {
+			start = min(b.col+1, b.Length())
+		}
+		s := string([]rune(b.lines[row])[start:])
+		if off := strings.Index(s, q); off >= 0 {
+			b.Move(row, start+utf8.RuneCountInString(s[:off]))
+			return nil
+		}
+	}
+	return fmt.Errorf("cannot find %q", q)
+}
+
+// Format applies gofmt as a single undoable edit.
+func (b *Buffer) Format() error {
+	data, err := format.Source([]byte(b.Text()))
+	if err != nil {
+		return err
+	}
+	if string(data) == b.Text() {
+		return nil
+	}
+	b.record()
+	b.lines = strings.Split(string(data), "\n")
+	b.Move(b.row, b.col)
+	// gofmt can insert or remove lines.
+	b.points = map[int]bool{}
+	return nil
+}

@@ -1,0 +1,42 @@
+#!/bin/bash
+# Build a relocatable macOS arm64 archive. No writes to the global Go installation.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[[ "$(uname -sm)" == "Darwin arm64" ]] || { echo "Requires macOS arm64"; exit 1; }
+sdk=go1.27.5.darwin-arm64.tar.gz
+sha=fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0
+mkdir -p .cache dist
+if [[ ! -f .cache/go.tar.gz ]]; then
+  curl -fLsS "https://go.dev/dl/$sdk" -o .cache/go.tar.gz.part
+  mv .cache/go.tar.gz.part .cache/go.tar.gz
+fi
+echo "$sha  .cache/go.tar.gz" | shasum -a 256 -c -
+stage=$(mktemp -d "$PWD/dist/.build.XXXXXXXX")
+trap 'rm -rf "$stage"' EXIT
+app="$stage/turbo-go"
+mkdir -p "$app/licenses"
+tar -xzf .cache/go.tar.gz -C "$app"
+export GOROOT="$app/go" GOTOOLCHAIN=local
+export PATH="$GOROOT/bin:$PATH"
+go build -trimpath -o "$app/tgo" ./cmd/tgo
+GOBIN="$app" go install -trimpath github.com/go-delve/delve/cmd/dlv@v1.27.2
+go version -m "$app/dlv" | grep -F 'h1:dhcjFjiVoQI53uwsG7EqYiMhdvFuywsBZx4KDOK+sYE=' >/dev/null
+go mod verify
+# Include notices for the modules actually linked into either executable.
+cache=$(go env GOMODCACHE)
+for exe in tgo dlv; do
+  go version -m "$app/$exe" >> "$app/versions.txt"
+done
+awk '($1=="dep" || $1=="mod") && $3 ~ /^v/ {print $2 "@" $3}' "$app/versions.txt" | sort -u |
+while read -r module; do
+  target="$app/licenses/$module"
+  mkdir -p "$target"
+  for file in "$cache/$module"/{LICENSE*,COPYING*,NOTICE*,PATENTS*}; do
+    if [[ -f "$file" ]]; then cp "$file" "$target/"; fi
+  done
+  [[ -n "$(ls -A "$target")" ]] || { echo "Missing license for $module"; exit 1; }
+done
+cp README.md CONTRIBUTING.md KICKOFF.md "$app/"
+COPYFILE_DISABLE=1 tar -czf "$stage/turbo-go-darwin-arm64.tar.gz" -C "$stage" turbo-go
+mv "$stage/turbo-go-darwin-arm64.tar.gz" dist/
+(cd dist && shasum -a 256 turbo-go-darwin-arm64.tar.gz > SHA256SUMS)

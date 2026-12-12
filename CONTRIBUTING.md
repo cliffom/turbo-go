@@ -1,0 +1,51 @@
+# Contributing to Turbo Go
+
+Keep the first five minutes in [KICKOFF.md](KICKOFF.md) working. A user must be able to go from a new program to a real breakpoint with the keyboard alone.
+
+## Before opening a pull request
+
+Run these commands from the repository root with the Go version in `go.mod`.
+
+```sh
+make fmt
+make check
+make integration
+```
+
+- `make fmt` applies gofmt with simplification and goimports. Review the diff before committing.
+- `make check` checks module tidiness and hashes, runs vet and the configured linters, runs tests under the race detector and builds `bin/tgo`. It leaves source files untouched. The Makefile reuses the pinned golangci-lint version from GOPATH/bin when available or builds a local copy under `.cache/tools`.
+- `make integration` puts the pinned Delve binary on PATH for the test command and forces an uncached race run. It needs permission to create a private socket and debug child processes. Plain `go test ./...` skips live debugger cases when Delve is unavailable.
+- `make release` also packages the Apple Silicon archive and exercises it with tmux. Run it for distribution and terminal changes. The first run needs network access for development tools and the SDK. End users do not need the linters or tmux.
+
+The [CI workflow](.github/workflows/check.yml) runs both check and integration on pushes and pull requests. The repository owner can make its **check** job a required status check in branch rules. No installation hooks change a developer's Git settings.
+
+## Package responsibilities
+
+| Package | Owns | Boundary |
+| --- | --- | --- |
+| `cmd/tgo` | Arguments, private tool discovery, signals, screen creation, exit code | Pass a screen to the IDE. Keep behavior out of main. |
+| `internal/ide` | Event loop, commands, focus, menus, dialogs, screen layout and job updates | Only the UI goroutine mutates documents or draws. |
+| `internal/editor` | Text, positions, editing, history, breakpoints and formatting | Standard library only. No filesystem, network, processes or terminal types. |
+| `internal/project` | Path resolution, module creation, source loading, conflict detection and saving | No child processes or UI state. |
+| `internal/runner` | Build artifacts, package execution, output, cancellation and debug launch | Take a request snapshot. Emit events without touching the UI. |
+| `internal/debug` | Delve lifetime, socket, DAP messages and paused state | Keep wire types private. Emit typed stops and accept debugger commands. |
+
+[The linter configuration](.golangci.yml) checks package imports in production code. Cross-package integration tests may exercise the real collaborators. Keep implementation details private and add a package only when it has a distinct responsibility.
+
+## Go conventions
+
+- Follow [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments) and [Go module layout](https://go.dev/doc/modules/layout). Use short package names, standard initialisms and comments explaining exported behavior. Prefer concrete types and small functions. Introduce interfaces where a consumer needs more than one implementation.
+- Group imports into standard library, third-party and project packages. Use tabs in Go and Makefiles. Let the formatters decide alignment.
+- Check errors at the owning boundary. Wrap a cause with `%w` when the caller needs to inspect it. Return failures to the UI without discarding edits. Explicitly ignore only best-effort cleanup errors that cannot change the outcome.
+- Pass context first to blocking operations. Give each worker a cancellation path and join it on shutdown. Never start a previous binary after a failed build.
+- Avoid lint exceptions. A necessary `//nolint:rule` must name the rule and explain the local reason. Update tool pins and corresponding release checks together.
+
+## Terminal review
+
+1. Register each action in `internal/ide/commands.go`. Choose a unique key and a distinct mnemonic within the menu. Check both the keyboard path and the menu path. Help and footer hints should use the same binding. Explain unavailable actions in context.
+2. Preserve focus. Escape unwinds one layer. Keep invalid input editable. Intercept paste before shortcuts. Never use color as the only signal for focus, a breakpoint or the current line.
+3. Keep document columns in runes, Go diagnostic locations in one-based bytes and terminal coordinates in cells. Test tabs, wide glyphs, scrolling and resize. Keep the source usable at 80×25 and verify a larger terminal and the compact layout.
+4. Test interactions with a tcell simulation screen. Assert visible text, state and cursor placement. Test process behavior separately with temporary modules. For debugger changes, verify real locals, stepping, stop and a second run.
+5. Include the commands run, platform, observed behavior and any unverified cases in the pull request. For visual changes include a terminal capture at 80×25.
+
+For longer randomized editor checks, run `go test -fuzz=FuzzBuffer -fuzztime=30s ./internal/editor`.

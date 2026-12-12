@@ -1,0 +1,188 @@
+package ide
+
+import (
+	"unicode"
+
+	"github.com/gdamore/tcell/v2"
+)
+
+func (a *app) menuKey(k *tcell.EventKey) {
+	m := menus[a.menu]
+	if id := shortcut(k); id != "" {
+		a.execute(id)
+		return
+	}
+	switch k.Key() {
+	case tcell.KeyEsc, tcell.KeyF10, tcell.KeyCtrlP:
+		a.menu = -1
+	case tcell.KeyRight, tcell.KeyLeft:
+		dir := 1
+		if k.Key() == tcell.KeyLeft {
+			dir = -1
+		}
+		a.menu = (a.menu + dir + len(menus)) % len(menus)
+		a.item = 0
+	case tcell.KeyHome:
+		a.item = 0
+	case tcell.KeyEnd:
+		a.item = len(m.commands) - 1
+	case tcell.KeyDown:
+		a.item = (a.item + 1) % len(m.commands)
+	case tcell.KeyUp:
+		a.item = (a.item + len(m.commands) - 1) % len(m.commands)
+	case tcell.KeyEnter:
+		a.execute(m.commands[a.item].id)
+	case tcell.KeyRune:
+		r := unicode.ToLower(k.Rune())
+		for _, c := range m.commands {
+			if c.mnemonic == r {
+				a.execute(c.id)
+				return
+			}
+		}
+		for i, m := range menus {
+			if r == m.mnemonic() {
+				a.menu = i
+				a.item = 0
+				return
+			}
+		}
+	}
+}
+
+func (a *app) key(k *tcell.EventKey) {
+	key := k.Key()
+	if a.pasting {
+		switch key {
+		case tcell.KeyRune:
+			a.paste.WriteRune(k.Rune())
+		case tcell.KeyEnter, tcell.KeyCtrlJ:
+			a.paste.WriteRune('\n')
+		case tcell.KeyTab:
+			a.paste.WriteRune('\t')
+		}
+		return
+	}
+	if a.prompt != "" {
+		a.dialogKey(k)
+		return
+	}
+	if key == tcell.KeyRune && k.Modifiers()&tcell.ModAlt != 0 {
+		for i, m := range menus {
+			if unicode.ToLower(k.Rune()) == m.mnemonic() {
+				a.menu = i
+				a.item = 0
+				return
+			}
+		}
+	}
+	if a.menu >= 0 {
+		a.menuKey(k)
+		return
+	}
+	if key == tcell.KeyF10 || key == tcell.KeyCtrlP {
+		a.menu = 0
+		a.item = 0
+		return
+	}
+	if id := shortcut(k); id != "" {
+		a.execute(id)
+		return
+	}
+	if a.view != "" {
+		a.viewKey(key)
+		return
+	}
+	a.editorKey(k)
+}
+
+func (a *app) closeView() {
+	if a.view == "Help" {
+		a.view, a.scroll = a.priorView, a.priorScroll
+		return
+	}
+	a.view = ""
+}
+
+func (a *app) viewKey(key tcell.Key) {
+	switch key {
+	case tcell.KeyEsc:
+		a.closeView()
+	case tcell.KeyEnter:
+		if a.view == "Messages" {
+			a.gotoMessage()
+		} else {
+			a.closeView()
+		}
+	case tcell.KeyLeft, tcell.KeyRight:
+		if a.view == "Messages" {
+			if key == tcell.KeyLeft {
+				a.messageOffset = max(0, a.messageOffset-8)
+			} else {
+				a.messageOffset = min(max(0, len([]rune(a.items[a.selected]))-8), a.messageOffset+8)
+			}
+		}
+	case tcell.KeyDown, tcell.KeyUp, tcell.KeyPgDn, tcell.KeyPgUp:
+		a.messageOffset = 0
+		delta := 1
+		if key == tcell.KeyPgDn || key == tcell.KeyPgUp {
+			delta = 8
+		}
+		if key == tcell.KeyUp || key == tcell.KeyPgUp {
+			delta = -delta
+		}
+		if a.view == "Messages" {
+			a.selected = max(0, min(a.selected+delta, len(a.items)-1))
+		} else {
+			if a.view == "User Screen" {
+				delta = -delta
+			}
+			a.scroll = max(0, a.scroll+delta)
+		}
+	}
+}
+
+func (a *app) editorKey(k *tcell.EventKey) {
+	key := k.Key()
+	b := a.active()
+	_, h := a.screen.Size()
+	if a.job == nil {
+		a.status = ""
+	}
+	switch key {
+	case tcell.KeyUp:
+		b.Move(b.Row()-1, b.Col())
+	case tcell.KeyDown:
+		b.Move(b.Row()+1, b.Col())
+	case tcell.KeyPgUp:
+		b.Move(b.Row()-max(1, h-5), b.Col())
+	case tcell.KeyPgDn:
+		b.Move(b.Row()+max(1, h-5), b.Col())
+	case tcell.KeyRight:
+		b.Horizontal(1)
+	case tcell.KeyLeft:
+		b.Horizontal(-1)
+	case tcell.KeyHome:
+		b.Move(b.Row(), 0)
+	case tcell.KeyEnd:
+		b.Move(b.Row(), b.Length())
+	default:
+		if !a.editable() {
+			return
+		}
+		switch key {
+		case tcell.KeyBackspace, tcell.KeyBackspace2:
+			b.Erase(true)
+		case tcell.KeyDelete:
+			b.Erase(false)
+		case tcell.KeyEnter:
+			b.Newline()
+		case tcell.KeyTab:
+			b.Insert("\t")
+		case tcell.KeyRune:
+			if k.Modifiers()&(tcell.ModCtrl|tcell.ModAlt) == 0 {
+				b.Insert(string(k.Rune()))
+			}
+		}
+	}
+}
