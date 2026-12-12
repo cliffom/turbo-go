@@ -120,10 +120,10 @@ func (d *document) name() string {
 // A batch can pause for confirmation or a scratch filename. Discard choices
 // take effect only after every document passes review. Saves are per file.
 type batch struct {
-	action        string
-	review        *document
-	originalStack []*document
-	remaining     []*document
+	action, destination string
+	review              *document
+	originalStack       []*document
+	remaining           []*document
 }
 
 // A job keeps its source focused even while Exit reviews other documents.
@@ -134,12 +134,12 @@ func (a *app) dialogDocument() *document {
 	return a.current()
 }
 
-func (a *app) beginBatch(action string) {
+func (a *app) beginBatch(action, destination string) {
 	docs := a.windows
 	if action == "close" {
 		docs = []*document{a.current()}
 	}
-	a.batch = &batch{action: action, originalStack: slices.Clone(a.stack), remaining: docs}
+	a.batch = &batch{action: action, destination: destination, originalStack: slices.Clone(a.stack), remaining: docs}
 	a.advanceBatch()
 }
 
@@ -187,6 +187,8 @@ func (a *app) advanceBatch() {
 		a.reset()
 		a.setTarget(project.Target{})
 		a.status = ""
+	case "openWorkspace", "closeWorkspace":
+		a.switchWorkspace(b.destination)
 	case "exit":
 		a.exiting = true
 	}
@@ -198,14 +200,36 @@ func (a *app) save(d *document) bool {
 		return false
 	}
 	if err := d.save(); err != nil {
-		a.batch = nil
-		if a.job == nil {
-			a.raise(d)
-		}
-		a.status = "Save failed • " + d.name()
-		a.messages(fmt.Sprintf("Cannot save %s\n%v", a.windowName(d), err))
+		a.saveFailed(d, err)
 		return false
 	}
 	a.status = "Saved " + d.name()
 	return true
+}
+
+func (a *app) saveFailed(d *document, err error) {
+	a.batch = nil
+	if a.job == nil {
+		a.raise(d)
+	}
+	a.status = "Save failed • " + d.name()
+	a.messages(fmt.Sprintf("Cannot save %s\n%v", a.windowName(d), err))
+	a.failedPath = d.path
+}
+
+func (a *app) reload() {
+	d := a.current()
+	a.dialogState = dialogState{}
+	text, err := project.ReadSource(d.path)
+	if err != nil {
+		a.messages(fmt.Sprintf("Cannot reload %s\n%v", a.windowName(d), err))
+		a.failedPath = d.path
+		return
+	}
+	a.view, a.status = "", "Reloaded "+d.name()
+	if d.Text() != text && len(d.Breakpoints()) > 0 {
+		a.status = "Reloaded • breakpoints cleared"
+	}
+	d.ReplaceText(text)
+	d.saved = text
 }

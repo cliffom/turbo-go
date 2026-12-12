@@ -1,0 +1,275 @@
+package ide
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gdamore/tcell/v2"
+)
+
+func submitName(a *app, key tcell.Key, name string) {
+	press(a, key)
+	typeText(a, name)
+	press(a, tcell.KeyEnter)
+}
+
+func checkFile(t *testing.T, path, want string) {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil || string(data) != want {
+		t.Fatalf("%s: got %q, %v, want %q", path, data, err, want)
+	}
+}
+
+func TestNewFileAndSaveAs(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	writeFixture(t, root, "go.mod", "module example.org/sibling\n")
+	writeFixture(t, root, "main.go", "package main\nfunc main(){ println(value) }\n")
+	a := launch(t, root, false, 80, 25)
+	waitDiscovery(t, a)
+	main, target := a.current(), a.target
+	press(a, tcell.KeyF25, tcell.KeyEsc)
+	if a.current() != main || len(a.windows) != 1 || target.Dir == "" {
+		t.Fatal(screenText(a))
+	}
+	submitName(a, tcell.KeyF25, "helper.go")
+	d := a.current()
+	if d == main || d.Text() != "" || d.dirty() || len(a.windows) != 2 || d.path != filepath.Join(filepath.Dir(main.path), "helper.go") {
+		t.Fatal(screenText(a))
+	}
+	typeText(a, "package main")
+	press(a, tcell.KeyEnter)
+	typeText(a, "const value = 42")
+	src := d.Text()
+	press(a, tcell.KeyCtrlR)
+	wait(t, a)
+	if a.output != "42\n" || a.current() != d || d.dirty() {
+		t.Fatal(screenText(a), a.items)
+	}
+	original := d.path
+	press(a, tcell.KeyEsc, tcell.KeyF32)
+	typeText(a, "0")
+	col := d.Col()
+	for _, name := range []string{"go.mod", "main.go", "missing/name.go"} {
+		submitName(a, tcell.KeyF26, name)
+		if a.prompt != "save" || a.problem == "" || !d.dirty() || d.path != original {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyEsc)
+	}
+	if err := os.Remove(main.path); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []tcell.Key{tcell.KeyF25, tcell.KeyF26, tcell.KeyF17} {
+		submitName(a, key, "main.go")
+		if !strings.Contains(a.problem, "already open") {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyEsc)
+	}
+	submitName(a, tcell.KeyF26, "backup.txt")
+	if d != a.current() || d.name() != "backup.txt" || d.dirty() || !d.Marked(2) || d.Col() != col || a.target != target || a.windows[0] != main {
+		t.Fatal(screenText(a))
+	}
+	checkFile(t, original, src)
+	checkFile(t, filepath.Join(root, "backup.txt"), src+"0")
+	press(a, tcell.KeyCtrlZ)
+	if !d.dirty() || d.Text() != src || !d.Marked(2) {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestRecoverConflict(t *testing.T) {
+	for _, key := range []tcell.Key{tcell.KeyF2, tcell.KeyF14, tcell.KeyCtrlR} {
+		t.Run(keyName(key), func(t *testing.T) {
+			isolateState(t)
+			root := t.TempDir()
+			writeFixture(t, root, "go.mod", "module example.org/conflict\n")
+			path := writeFixture(t, root, "main.go", "package main\nfunc main(){}\n")
+			a := launch(t, root, false, 80, 25)
+			waitDiscovery(t, a)
+			d, target := a.current(), a.target
+			other := openPath(t, a, fixture(t, root, "other.go"))
+			press(a, tcell.KeyF6, tcell.KeyDown, tcell.KeyF32, tcell.KeyEnd)
+			typeText(a, " // draft")
+			draft := d.Text()
+			const external = "package main"
+			writeFixture(t, root, "main.go", external)
+			if key != tcell.KeyF2 {
+				press(a, tcell.KeyF6)
+			}
+			press(a, key)
+			wait(t, a)
+			if a.current() != d || a.failedPath != d.path || !strings.Contains(screenText(a), "Save a Copy") || !strings.Contains(screenText(a), "changed on disk") {
+				t.Fatal(screenText(a), a.items)
+			}
+			press(a, tcell.KeyF28, tcell.KeyEsc)
+			if a.view != "Messages" || d.Text() != draft || !d.dirty() {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyF28)
+			typeText(a, "cother.go")
+			press(a, tcell.KeyEnter)
+			if a.prompt != "copy" || a.problem == "" {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyCtrlU)
+			typeText(a, "copy.txt")
+			press(a, tcell.KeyEnter)
+			checkFile(t, filepath.Join(root, "copy.txt"), draft)
+			checkFile(t, path, external)
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+			press(a, tcell.KeyF28)
+			typeText(a, "r")
+			if !strings.Contains(screenText(a), "Cannot reload") || d.Text() != draft || !d.dirty() || !d.Marked(2) {
+				t.Fatal(screenText(a))
+			}
+			writeFixture(t, root, "main.go", external)
+			press(a, tcell.KeyF28)
+			typeText(a, "r")
+			if d.Text() != external || d.dirty() || d.Row() != 0 || len(d.Breakpoints()) != 0 || a.current() != d || a.windows[1] != other || other.dirty() || a.target != target || a.job != nil || a.batch != nil || a.output != "" {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyCtrlZ)
+			if d.Text() != draft || !d.dirty() || !d.Marked(2) {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyCtrlY)
+			writeFixture(t, root, "main.go", draft)
+			press(a, tcell.KeyF28)
+			if d.Text() != draft || d.dirty() || a.prompt != "" {
+				t.Fatal(screenText(a))
+			}
+		})
+	}
+}
+
+func finishSwitch(t *testing.T, a *app) {
+	t.Helper()
+	if !a.switching {
+		t.Fatal(screenText(a))
+	}
+	select {
+	case r := <-a.startup:
+		if err := a.applyStartup(r); err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("workspace switch timed out")
+	}
+}
+
+func TestSwitchWorkspaces(t *testing.T) {
+	isolateState(t)
+	root, other := commandsFixture(t), t.TempDir()
+	writeFixture(t, other, "go.mod", "module example.org/other\n")
+	writeFixture(t, other, "main.go", "package main\nfunc main(){ println(123) }\n")
+	a := launch(t, root, false, 80, 25)
+	press(a, tcell.KeyF21, tcell.KeyEnd, tcell.KeyEnter)
+	waitPicker(t, a)
+	d := openPath(t, a, filepath.Join(root, "shared/value.go"))
+	press(a, tcell.KeyF19, tcell.KeyDown)
+	a.output = "previous"
+	a.messages("old error")
+	submitName(a, tcell.KeyF27, other)
+	a.inputEvent(tcell.NewEventPaste(true))
+	finishSwitch(t, a)
+	a.inputEvent(tcell.NewEventKey(tcell.KeyCtrlQ, 0, 0))
+	a.inputEvent(tcell.NewEventKey(tcell.KeyRune, 'z', 0))
+	a.inputEvent(tcell.NewEventPaste(false))
+	waitDiscovery(t, a)
+	if a.exiting || a.current().dirty() || len(a.windows) != 1 || a.current().name() != "main.go" || a.tiled || len(a.items) != 0 || a.output != "" {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyCtrlR, tcell.KeyF27, tcell.KeyF16)
+	wait(t, a)
+	if a.output != "123\n" || a.switching || a.prompt != "" {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc, tcell.KeyEnd)
+	col := a.current().Col()
+	submitName(a, tcell.KeyF27, root)
+	finishSwitch(t, a)
+	waitDiscovery(t, a)
+	if len(a.windows) != 2 || a.current().path != d.path || a.current().Row() != 1 || !a.tiled || a.target.Label() != "./cmd/two" {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyCtrlR)
+	wait(t, a)
+	if a.output != "two 42\n" {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyF16)
+	finishSwitch(t, a)
+	if a.current().path != "" || a.target.Dir != "" || a.discovery != nil || a.output != "" || a.view != "" || len(a.windows) != 1 {
+		t.Fatal(screenText(a))
+	}
+	exitSession(t, a)
+	b := launch(t, other, false, 40, 14)
+	if b.current().Col() != col || b.tiled || len(b.windows) != 1 {
+		t.Fatal(screenText(b))
+	}
+	press(b, tcell.KeyF10, tcell.KeyEnd)
+	click(b, 5, 9)
+	if b.prompt != "openWorkspace" {
+		t.Fatal(screenText(b))
+	}
+	typeText(b, root)
+	press(b, tcell.KeyEnter)
+	finishSwitch(t, b)
+	waitDiscovery(t, b)
+	if !b.tiled || b.current().path != d.path || b.target.Label() != "./cmd/two" {
+		t.Fatal(screenText(b))
+	}
+}
+
+func TestSwitchKeepsDraftsOnFailure(t *testing.T) {
+	isolateState(t)
+	root, other := commandsFixture(t), commandsFixture(t)
+	a := launch(t, root, false, 80, 25)
+	first := a.current()
+	first.Insert("draft")
+	last := openPath(t, a, filepath.Join(root, "shared/value.go"))
+	last.Insert("second")
+	checkDrafts := func() {
+		t.Helper()
+		if a.current() != last || !first.dirty() || !last.dirty() || a.switching || a.batch != nil || a.prompt != "" {
+			t.Fatal(screenText(a))
+		}
+	}
+	press(a, tcell.KeyF16)
+	typeText(a, "d")
+	press(a, tcell.KeyEsc)
+	checkDrafts()
+	for _, path := range []string{filepath.Join(root, "missing"), root} {
+		submitName(a, tcell.KeyF27, path)
+		typeText(a, "dd")
+		finishSwitch(t, a)
+		checkDrafts()
+		if a.view != "Messages" {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyEsc)
+	}
+	writeFixture(t, root, "shared/value.go", "external")
+	submitName(a, tcell.KeyF27, other)
+	typeText(a, "ds")
+	checkDrafts()
+	if a.failedPath != last.path {
+		t.Fatal(screenText(a))
+	}
+	exitSession(t, launch(t, root, false, 80, 25))
+	submitName(a, tcell.KeyF27, other)
+	typeText(a, "dd")
+	finishSwitch(t, a)
+	checkDrafts()
+	if !strings.Contains(screenText(a), "another instance") {
+		t.Fatal(screenText(a))
+	}
+}

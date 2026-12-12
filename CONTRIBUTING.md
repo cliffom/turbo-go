@@ -53,7 +53,7 @@ The [CI workflow](.github/workflows/check.yml) runs both check and integration o
 
 ## Workspace persistence
 
-Keep the versioned metadata in `internal/project` separate from loaded source. Resolve the launch scope using the same rules as target discovery. The UI owns the document stack and snapshots it only after exit review succeeds. Save requested bounds, keeping automatic geometry responsive. Revalidate a saved target on both startup and the early Build or Run path.
+Keep the versioned metadata in `internal/project` separate from loaded source. Resolve the launch scope using the same rules as target discovery. The UI owns the document stack and snapshots it only after unsaved-file review succeeds on switch or exit. Stage the incoming workspace before saving the outgoing layout. Keep the original windows until both steps succeed. Save requested bounds, keeping automatic geometry responsive. Revalidate a saved target on both startup and the early Build or Run path.
 
 Use disposable projects with isolated `HOME` and `XDG_CONFIG_HOME` for restoration tests. Exercise fresh app instances, cancellation, two writers, malformed state and a smaller terminal. For a packaged check, launch `tgo .` from a disposable checkout, select a command, tile multiple packages and exit with Alt+X. Compare the reopened screen and check `tgo --clean .` separately. Keep the offline scratch smoke test independent.
 

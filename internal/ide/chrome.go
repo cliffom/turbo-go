@@ -2,6 +2,7 @@ package ide
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/gdamore/tcell/v2"
@@ -51,10 +52,15 @@ func (a *app) menuBar(w int) {
 	if w < 65 {
 		title = " " + m.name + " "
 	}
-	height := len(m.commands) + 2
+	_, h := a.screen.Size()
+	count := min(len(m.commands), h-4)
+	first := max(0, min(a.item-count+1, len(m.commands)-count))
+	height := count + 2
+	if count < len(m.commands) {
+		title = fmt.Sprintf(" %s %d–%d / %d ", m.name, first+1, first+count, len(m.commands))
+	}
 	rows := 0
 	if m.name == "Window" {
-		_, h := a.screen.Size()
 		rows = min(len(a.windows), h-height-3)
 		height += 1 + rows
 	}
@@ -62,9 +68,9 @@ func (a *app) menuBar(w int) {
 	if rows > 0 {
 		a.windowList(start, len(m.commands)+2, width, rows)
 	}
-	for i, c := range m.commands {
+	for i, c := range m.commands[first : first+count] {
 		base, accent := a.palette[menuText], a.palette[mnemonicText]
-		active := i == a.item
+		active := first+i == a.item
 		disabled := a.disabled(c.id) != ""
 		if active {
 			base = a.palette[selection]
@@ -77,7 +83,7 @@ func (a *app) menuBar(w int) {
 			}
 			accent = base
 		}
-		a.menuRow(start+1, 2+i, width-2, i)
+		a.menuRow(start+1, 2+i, width-2, first+i)
 		a.fill(start+1, 2+i, width-2, base)
 		if active {
 			a.put(start+1, 2+i, 1, "›", base)
@@ -113,6 +119,8 @@ func (a *app) hints() []hint {
 	back := keyHint(tcell.KeyEsc, "Esc", "Back")
 	menuKey := keyHint(tcell.KeyF10, "F10", "Menu")
 	switch {
+	case a.switching:
+		return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel workspace change")}
 	case a.draft != nil:
 		if a.tiled && !canTile(a.desktop(), len(a.windows)) {
 			return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "", label: "Enlarge terminal to adjust"}}
@@ -122,6 +130,8 @@ func (a *app) hints() []hint {
 			action, other = other, action
 		}
 		return []hint{{key: "↔↕", label: action}, keyHint(tcell.KeyTab, "Tab", other), keyHint(tcell.KeyEnter, "Enter", "OK"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "Shift+arrows", label: "Resize"}}
+	case a.prompt == "reload":
+		return []hint{{"R", "Reload", command{key: tcell.KeyRune, mnemonic: 'r'}}, {"C", "Save a Copy", command{key: tcell.KeyRune, mnemonic: 'c'}}, keyHint(tcell.KeyEsc, "Esc", "Cancel")}
 	case a.prompt == "discard":
 		return []hint{{"S", "Save", command{key: tcell.KeyRune, mnemonic: 's'}}, {"D", "Discard", command{key: tcell.KeyRune, mnemonic: 'd'}}, keyHint(tcell.KeyEsc, "Esc", "Cancel")}
 	case a.prompt == "target":
@@ -160,6 +170,9 @@ func (a *app) hints() []hint {
 		}
 		return append(h, hint{key: "", label: a.status})
 	case a.view == "Messages":
+		if a.failedPath != "" && a.failedPath == a.current().path && a.job == nil {
+			return []hint{back, commandHint("reload"), commandHint("copy"), commandHint("saveAs")}
+		}
 		return []hint{back, keyHint(tcell.KeyEnter, "Enter", "Go to error"), {key: "↑↓", label: "Select"}, {key: "←→", label: "Scroll text"}}
 	case a.view == "Help":
 		return []hint{back, {key: "↑↓", label: "Scroll"}, menuKey, keyHint(tcell.KeyCtrlP, "Ctrl+P", "Menu")}
@@ -196,7 +209,15 @@ func (a *app) footer(w, y int) {
 
 func (a *app) helpRows(w int) []string {
 	rows := []string{"F10 or Ctrl+P opens the menus. Alt + letter opens one directly.", "Use the underlined letter to choose an action."}
-	for _, m := range menus {
+	// Keep Run and Stop on the first Help page even on short terminals.
+	groups := slices.Clone(menus)
+	run := slices.IndexFunc(groups, func(m menu) bool { return m.name == "Run" })
+	if run > 0 {
+		group := groups[run]
+		copy(groups[1:run+1], groups[:run])
+		groups[0] = group
+	}
+	for _, m := range groups {
 		for i, c := range m.commands {
 			key := c.shortcut()
 			if c.alternate != 0 {

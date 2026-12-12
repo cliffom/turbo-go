@@ -40,6 +40,11 @@ type SessionFile struct {
 	revision [sha256.Size]byte
 }
 
+// SameWorkspace identifies the same backing store even if its revision changed.
+func (file SessionFile) SameWorkspace(other SessionFile) bool {
+	return file.path != "" && file.path == other.path
+}
+
 const (
 	sessionVersion = 1
 	maxMetadata    = 4 << 20

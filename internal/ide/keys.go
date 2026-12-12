@@ -62,6 +62,12 @@ func (a *app) menuKey(k *tcell.EventKey) {
 // contents never reach mnemonic or shortcut dispatch.
 func (a *app) key(k *tcell.EventKey) {
 	key := k.Key()
+	if a.switching {
+		if key == tcell.KeyCtrlC || key == tcell.KeyEsc {
+			a.cancelStartup()
+		}
+		return
+	}
 	if a.mouse.drag != nil {
 		a.cancelDrag()
 		if key == tcell.KeyEsc {

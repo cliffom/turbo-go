@@ -20,10 +20,14 @@ Unpack the release and run `./turbo-go/tgo` from Terminal. Keep the directory to
 | Action | Turbo key | Alternative |
 | --- | --- | --- |
 | New program | Ctrl+N | File → New Program |
+| New file | Ctrl+F1 | Alt+F, F |
 | Open | F3 | Ctrl+O |
 | Quick Open | Ctrl+T | Alt+F, Q |
 | Open Recent | Ctrl+E | Alt+F, R |
 | Save | F2 | Ctrl+S |
+| Save As | Ctrl+F2 | Alt+F, V |
+| Save a Copy | Shift+F5 | Alt+F, Y |
+| Reload from Disk | Ctrl+F4 | Alt+F, L |
 | Save all | Shift+F2 | File → Save All |
 | Next / previous window | F6 / Shift+F6 | Window → Next / Previous Window |
 | Tile | Shift+F7 | Alt+W, T |
@@ -32,6 +36,8 @@ Unpack the release and run `./turbo-go/tgo` from Terminal. Keep the directory to
 | Size / move | Ctrl+F5 | Alt+W, S |
 | Close window | Alt+F3 | Ctrl+W |
 | Close all | Shift+F3 | File → Close All |
+| Open workspace | Ctrl+F3 | Alt+F, W |
+| Close workspace | Shift+F4 | Alt+F, P |
 | Build | F9 | Ctrl+B |
 | Messages | Ctrl+L | Alt+C, M |
 | Select Target | Shift+F9 | Alt+C, T |
@@ -62,16 +68,18 @@ You can also type or paste a path. Relative paths start in the displayed folder.
 
 **Ctrl+T** searches the nearest enclosing Go module, falling back to the current folder. Type letters in order, such as `idmgo` for `internal/ide/messages.go`. Quick Open shows up to 100 matches with relative paths. It skips hidden entries, symlinks, `vendor` and `node_modules`. Use F3 to reach those directly. Esc cancels a search even while scanning.
 
-**Ctrl+E** reopens recent files and Go modules. If a module has no conventional entry file, the browser opens at its root. Delete removes the selected history entry without touching the file. Turbo Go saves up to 24 paths locally on exit in `~/Library/Application Support/turbo-go/recent.json` on macOS.
+**Ctrl+E** reopens recent files and Go modules. If a module has no conventional entry file, the browser opens at its root. Delete removes the selected history entry without touching the file. Turbo Go saves up to 24 paths locally on workspace change or exit in `~/Library/Application Support/turbo-go/recent.json` on macOS.
 
-## Reopening a workspace
+## Opening and switching workspaces
 
-- `tgo` starts an editable scratch program. This launch only updates Open Recent. Use **Ctrl+N** for New Program.
+- `tgo` starts an editable scratch program. Scratch sessions only update Open Recent. Use **Ctrl+N** for New Program.
 - `tgo .` or `tgo path/to/project` restores named windows in opening order with their focus, cursors, scroll positions, tile or cascade layout, manual sizes and zoom. **Ctrl+C** while opening cancels to scratch. The first visit opens a Go entry file or the workspace or module manifest.
 - `tgo path/to/file.go` restores that workspace and focuses the requested file, opening it if necessary.
 - **`tgo --clean .`** skips the saved layout and command. Exit normally to save the new arrangement. See also `tgo --help`.
 
-The launch path determines which layout **Alt+X** saves. Opening more files with F3 or creating a program keeps that association until you exit. Go workspace members share a layout. Otherwise Turbo Go uses the enclosing module or the file’s directory. Symlinks and alternate spellings of the same directory on case-insensitive disks share state. Open Recent shows workspace paths first, then fills unused slots from global history.
+**Ctrl+F3** opens another workspace by directory or file path. Relative paths start in the directory where you launched Turbo Go. **Shift+F4** saves the current layout and returns to scratch. Stop running jobs first. Both commands review unsaved files before leaving. Press Esc to cancel during review or while loading. A failed load or save keeps the current windows open. Completed file saves still stand.
+
+Opening more files with F3, creating a program or using Close All keeps the current workspace association. **Alt+X** saves that workspace’s layout on exit. Go workspace members share a layout. Otherwise Turbo Go uses the enclosing module or the file’s directory. Symlinks and alternate spellings of the same directory on case-insensitive disks share state. Open Recent shows workspace paths first, then fills unused slots from global history.
 
 Turbo Go reads files from disk, skips missing or unreadable windows and adjusts positions to shorter files and smaller screens. It checks the saved target against current Go discovery. If the command or module changed, use **Shift+F9** to select a target before running again. Reopening never saves source, builds or runs a program.
 
@@ -91,13 +99,19 @@ Press **Ctrl+F5** to adjust the active window. Arrow keys move it and **Shift+ar
 
 **Shift+F2** saves all modified documents. **Shift+F3** and Exit ask about each modified file. Press **S** to save, **D** to discard, or **Esc** to cancel. No windows close until the whole review succeeds. Cancelling preserves pending discards. Files already saved stay saved. A save conflict stops the operation and shows the affected file.
 
+### Creating files and recovering edits
+
+**Ctrl+F1** creates an empty file in a new window. **Ctrl+F2** saves the current text under a new name and continues editing there with the same cursor, undo history and breakpoints. The original stays on disk. **Shift+F5** writes a copy and keeps the original window and any unsaved changes. All three commands require an unused name in an existing folder. Relative paths start in the active file’s folder, or the launch directory for an unnamed buffer. The selected command stays the same.
+
+If another editor changed the file, use **Ctrl+F4** to reload it from disk. With unsaved edits, choose **R** to replace them, **C** to save a copy, or **Esc** to cancel. After saving a copy, reload separately when ready. Replacing text clears line breakpoints. **Ctrl+Z** restores the previous text and breakpoints. Retry the interrupted save, build or run yourself.
+
 ## Choosing what to build
 
 Open a file or directory with `tgo .` or F3. Turbo Go starts its search where you opened the project, even if you switch windows while it scans. It asks Go for commands in the enclosing module or the modules listed in `go.work`. If the workspace omits your module, Turbo Go uses that module on its own. Outside a module it checks just the current package.
 
 A single command is selected automatically. With several commands, the first Build or Run asks you to choose one. The lower edge of the active window shows the target. Press **Shift+F9** or choose **Compile → Select Target** to rescan from the file or directory you opened in the active window. The scan includes unsaved package declarations.
 
-Use the arrows, Home, End or Page Up/Down. Enter selects the command and resumes a pending Build or Run. Esc cancels. Opening, switching or closing source windows keeps your selection. New Program selects the new module. Closing all files returns to the scratch program. When launched with a path, Turbo Go remembers the selected command on exit.
+Use the arrows, Home, End or Page Up/Down. Enter selects the command and resumes a pending Build or Run. Esc cancels. Opening, switching or closing source windows keeps your selection. New Program selects the new module. Closing all files returns to the scratch program. Turbo Go remembers the selected command when you leave a workspace.
 
 For example, launch `tgo .` in this repository. Choose `./cmd/tgo`, open `internal/ide/jobs.go` with Ctrl+T and edit it. **F9** builds Turbo Go while you stay in that file. **Ctrl+F9** runs the same command from its package directory, under Delve if any open file compiled into the command has breakpoints.
 

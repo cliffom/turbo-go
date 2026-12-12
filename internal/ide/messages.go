@@ -12,6 +12,7 @@ import (
 var diagnostic = regexp.MustCompile(`^(?i)(.+?\.go):(\d+)(?::(-?\d+))?:\s*(.*)$`)
 
 func (a *app) messages(msg string) {
+	a.failedPath = ""
 	a.view = "Messages"
 	a.messageDir = filepath.Dir(a.current().path)
 	a.items = strings.Split(strings.TrimSpace(msg), "\n")

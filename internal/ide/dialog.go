@@ -22,11 +22,15 @@ type dialogState struct {
 }
 
 var prompts = map[string]struct{ title, hint string }{
-	"new":     {"New Program", "Enter a new directory, e.g. ~/turbo-hello"},
-	"project": {"Save Program", "Enter a new directory for main.go and go.mod"},
-	"save":    {"Save As", "Enter a new file path, e.g. ~/main.go"},
-	"find":    {"Find", "Search forward, wrapping at the end"},
-	"discard": {"Unsaved changes", "Save changes before closing?"},
+	"newFile":       {"New File", "Enter a new path for an empty file"},
+	"copy":          {"Save a Copy", "Enter a new path. Keep editing the original."},
+	"openWorkspace": {"Open Workspace", "Enter a project directory or file path"},
+	"reload":        {"Reload from Disk", "Replace unsaved edits?"},
+	"new":           {"New Program", "Enter a new directory, e.g. ~/turbo-hello"},
+	"project":       {"Save Program", "Enter a new directory for main.go and go.mod"},
+	"save":          {"Save As", "Enter a new file path, e.g. ~/main.go"},
+	"find":          {"Find", "Search forward, wrapping at the end"},
+	"discard":       {"Unsaved changes", "Save changes before closing?"},
 }
 
 func (d *dialogState) typeInput(text string) {
@@ -51,6 +55,17 @@ func (a *app) dialogKey(k *tcell.EventKey) {
 	if a.prompt == "discard" {
 		if k.Key() == tcell.KeyRune {
 			a.confirm(unicode.ToLower(k.Rune()))
+		}
+		return
+	}
+	if a.prompt == "reload" {
+		if k.Key() == tcell.KeyRune {
+			switch unicode.ToLower(k.Rune()) {
+			case 'r':
+				a.reload()
+			case 'c':
+				a.prompt = "copy"
+			}
 		}
 		return
 	}
@@ -112,6 +127,16 @@ func (a *app) submit() {
 		a.problem = "Enter a value or press Esc to cancel"
 		return
 	}
+	if a.prompt == "openWorkspace" {
+		path, err := project.Resolve(input)
+		if err != nil {
+			a.problem = pathError(err)
+			return
+		}
+		a.dialogState = dialogState{}
+		a.beginBatch("openWorkspace", path)
+		return
+	}
 	var err error
 	if a.prompt == "find" {
 		err = a.current().Find(input)
@@ -135,6 +160,11 @@ func (a *app) submit() {
 }
 
 func (a *app) submitPath(path string) error {
+	d := a.dialogDocument()
+	file := a.prompt == "save" || a.prompt == "newFile" || a.prompt == "copy"
+	if file && d.path != "" && !filepath.IsAbs(path) && !strings.HasPrefix(path, "~/") {
+		path = filepath.Join(filepath.Dir(d.path), path)
+	}
 	path, err := project.Resolve(path)
 	if err != nil {
 		return err
@@ -146,7 +176,7 @@ func (a *app) submitPath(path string) error {
 		return err
 	}
 	path = filepath.Join(parent, filepath.Base(path))
-	if a.prompt == "save" {
+	if file {
 		if a.lookup(path) != nil {
 			return fmt.Errorf("%s is already open", filepath.Base(path))
 		}
@@ -157,12 +187,19 @@ func (a *app) submitPath(path string) error {
 			}
 		}
 	}
-	d := a.dialogDocument()
 	switch a.prompt {
 	case "new":
 		path, err = project.New(path)
 	case "project":
 		path, err = project.Create(path, d.Text())
+	case "newFile":
+		err = project.SaveNew(path, "")
+	case "copy":
+		if err := project.SaveNew(path, d.Text()); err != nil {
+			return err
+		}
+		a.status = "Saved copy • " + filepath.Base(path)
+		return nil
 	case "save":
 		err = project.SaveNew(path, d.Text())
 	}
@@ -173,8 +210,8 @@ func (a *app) submitPath(path string) error {
 		a.setTarget(project.NewProgramTarget(path))
 	}
 	if a.prompt == "save" || a.prompt == "project" {
-		// Keep the scratch buffer's cursor, undo history and breakpoints.
-		d.path = path
+		// Keep the window's cursor, undo history and breakpoints.
+		d.path, d.openedFrom = path, ""
 		d.saved = d.Text()
 		a.recent.Remember(d.path)
 		a.autoTarget(d.path)
@@ -196,6 +233,9 @@ func (a *app) dialog(w, h int) {
 	width := min(w-6, 62)
 	x, y := (w-width)/2, h/2-3
 	spec := prompts[a.prompt]
+	if a.prompt == "reload" {
+		spec.title = "Reload • " + shortName(a.windowName(a.current()), width-16)
+	}
 	if a.prompt == "discard" {
 		d := a.dialogDocument()
 		title := a.windowName(d)
@@ -207,6 +247,12 @@ func (a *app) dialog(w, h int) {
 	}
 	a.box(x, y, width, 7, " "+spec.title+" ", a.palette[dialogText], raisedFrame)
 	a.put(x+3, y+1, width-6, spec.hint, a.palette[dialogText])
+	if a.prompt == "reload" {
+		a.screen.HideCursor()
+		a.put(x+2, y+3, width-4, "[R] Reload   [C] Save a Copy", a.palette[dialogText].Bold(true))
+		a.put(x+2, y+4, width-4, "[Esc] Cancel", a.palette[dialogText])
+		return
+	}
 	if a.prompt == "discard" {
 		a.screen.HideCursor()
 		buttons := "[S] Save   [D] Discard   [Esc] Cancel"
@@ -217,6 +263,11 @@ func (a *app) dialog(w, h int) {
 		return
 	}
 	a.inputField(x+2, y+3, width-4)
+	if a.prompt == "newFile" || a.prompt == "save" || a.prompt == "copy" {
+		if path := a.dialogDocument().path; path != "" {
+			a.put(x+3, y+2, width-6, shortName(filepath.Dir(path), width-6), a.palette[dialogText])
+		}
+	}
 	if a.problem != "" {
 		a.put(x+3, y+5, width-6, fmt.Sprintf("! %s", a.problem), a.palette[diagnosticText].Bold(true))
 	}

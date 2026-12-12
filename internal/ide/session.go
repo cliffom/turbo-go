@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"image"
 	"slices"
 	"time"
@@ -32,18 +33,23 @@ type startup struct {
 
 func loadStartup(ctx context.Context, path string, clean bool) startup {
 	r := startup{path: path}
-	global, err := project.LoadHistory()
-	r.historyOK = err == nil
-	if err != nil {
-		r.status = "Recent history unavailable"
-	}
 	if path != "" {
+		var err error
 		r.file, r.state, err = project.LoadSession(ctx, path, runner.Go, clean)
 		if err != nil {
 			r.status = "Workspace state unavailable • try --clean"
 		}
 		r.windows, r.err = r.state.RestoreSources(ctx, path)
 		r.local = r.state.Recent
+	}
+	return r
+}
+
+func (r *startup) loadHistory() {
+	global, err := project.LoadHistory()
+	r.historyOK = err == nil
+	if err != nil && r.status == "" {
+		r.status = "Recent history unavailable"
 	}
 	r.previous = global.WithChanges(nil, r.local)
 	r.recent = slices.Clone(r.previous)
@@ -53,7 +59,6 @@ func loadStartup(ctx context.Context, path string, clean bool) startup {
 			r.local.Remember(w.Path)
 		}
 	}
-	return r
 }
 
 func (a *app) beginStartup(ctx context.Context, path string, clean bool) {
@@ -64,19 +69,34 @@ func (a *app) beginStartup(ctx context.Context, path string, clean bool) {
 	if a.loading {
 		a.status = "Opening workspace… • Ctrl+C Cancel"
 	}
-	a.scans.Go(func() { ch <- loadStartup(ctx, path, clean) })
+	a.scans.Go(func() {
+		r := loadStartup(ctx, path, clean)
+		r.loadHistory()
+		ch <- r
+	})
 }
 
 func (a *app) stopStartup() {
 	if a.cancelStartup != nil {
 		a.cancelStartup()
 	}
-	a.startup, a.cancelStartup, a.loading = nil, nil, false
+	a.startup, a.cancelStartup, a.loading, a.switching = nil, nil, false, false
 }
 
 // Buffer input for an explicit launch until the destination is known.
 // Scratch launches accept edits immediately, even before history arrives.
 func (a *app) inputEvent(ev tcell.Event) {
+	// Ignore the entire paste if it began during a switch, including
+	// any keys still in flight when the new workspace becomes active.
+	if a.skippingPaste || a.switching {
+		if paste, ok := ev.(*tcell.EventPaste); ok {
+			a.skippingPaste = paste.Start()
+			return
+		}
+		if a.skippingPaste {
+			return
+		}
+	}
 	switch e := ev.(type) {
 	case *tcell.EventMouse:
 		a.mouseEvent(e)
@@ -109,7 +129,7 @@ func (a *app) inputEvent(ev tcell.Event) {
 	case *tcell.EventPaste:
 		a.pasting = e.Start()
 		if e.End() {
-			if a.prompt != "" && a.prompt != "discard" && a.prompt != "recent" && a.prompt != "target" {
+			if a.prompt != "" && a.prompt != "discard" && a.prompt != "reload" && a.prompt != "recent" && a.prompt != "target" {
 				a.typeInput(a.paste.String())
 				a.inputChanged()
 			} else if a.editable() {
@@ -123,6 +143,7 @@ func (a *app) inputEvent(ev tcell.Event) {
 }
 
 func (a *app) replay() {
+	a.queuedPaste = false
 	for _, ev := range a.queued {
 		if a.exiting {
 			break
@@ -133,7 +154,23 @@ func (a *app) replay() {
 }
 
 func (a *app) applyStartup(r startup) error {
+	switching := a.switching
 	a.stopStartup()
+	if switching {
+		if r.err != nil {
+			a.status = "Workspace unchanged"
+			if !errors.Is(r.err, context.Canceled) {
+				a.messages("Cannot change workspace\n" + r.err.Error())
+			}
+			return nil
+		}
+		a.setTarget(project.Target{})
+		a.reset()
+		a.recent, a.items = nil, nil
+		a.messageDir, a.failedPath, a.output, a.priorView = "", "", "", ""
+		a.selected, a.scroll, a.messageOffset, a.priorScroll = 0, 0, 0, 0
+		a.status = ""
+	}
 	if r.err != nil {
 		if len(a.queued) == 0 {
 			return r.err
@@ -209,20 +246,68 @@ func (a *app) snapshot() project.Session {
 	return s
 }
 
+// switchWorkspace runs only after all unsaved files have been reviewed.
+// Stage the destination before committing the old layout. The UI keeps
+// ownership of the old windows until the worker reports success.
+func (a *app) switchWorkspace(path string) {
+	a.stopStartup()
+	ctx, cancel := context.WithCancel(context.Background())
+	ch := make(chan startup, 1)
+	a.startup, a.cancelStartup = ch, cancel
+	a.switching = true
+	a.status = "Changing workspace…"
+	state, p, recent := a.snapshot(), a.persistence, slices.Clone(a.recent)
+	a.scans.Go(func() {
+		r := loadStartup(ctx, path, false)
+		switch {
+		case ctx.Err() != nil:
+			r.err = ctx.Err()
+		case r.err != nil:
+			r.err = fmt.Errorf("opening %s: %w", path, r.err)
+		case path != "" && len(r.windows) == 0:
+			r.err = errors.New("no saved files available")
+		case path != "" && r.file == (project.SessionFile{}):
+			r.err = errors.New(r.status)
+		case p.file.SameWorkspace(r.file):
+			r.err = errors.New("workspace already open • use F3 to open a file")
+		default:
+			if err := p.saveBeforeSwitch(ctx, state, recent); err != nil {
+				r.err = fmt.Errorf("saving current workspace: %w", err)
+			} else {
+				r.loadHistory()
+			}
+		}
+		ch <- r
+	})
+}
+
+func (p persistence) saveBeforeSwitch(ctx context.Context, state project.Session, recent project.History) error {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	// Write the mergeable history first. The versioned workspace write must
+	// be last, so a failed switch can safely retry with the same revision.
+	if err := p.saveHistory(ctx, recent); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return p.file.Save(ctx, state)
+}
+
+func (p persistence) saveHistory(ctx context.Context, recent project.History) error {
+	if p.historyOK && !slices.Equal(p.previous, recent) {
+		return recent.SaveContext(ctx, p.previous)
+	}
+	return nil
+}
+
 func (a *app) persist(ctx context.Context) error {
 	if !a.exiting {
 		return nil
 	}
-	state, p, recent := a.snapshot(), a.persistence, slices.Clone(a.recent)
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	done := make(chan error, 1)
-	go func() {
-		err := p.file.Save(ctx, state)
-		if p.historyOK && !slices.Equal(p.previous, recent) {
-			err = errors.Join(err, recent.SaveContext(ctx, p.previous))
-		}
-		done <- err
-	}()
-	return <-done
+	err := a.file.Save(ctx, a.snapshot())
+	return errors.Join(err, a.saveHistory(ctx, a.recent))
 }

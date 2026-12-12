@@ -45,7 +45,8 @@ type app struct {
 	results                         <-chan listing
 	cancelScan                      context.CancelFunc
 	items                           []string
-	messageDir                      string
+	messageDir, failedPath          string
+	switching, skippingPaste        bool
 	selected, scroll, messageOffset int
 	output                          string
 	paused                          *debug.Stop
@@ -129,7 +130,9 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool) 
 	return a.persist(ctx)
 }
 
-func (a *app) sourceFocused() bool { return a.prompt == "" && a.view == "" && a.menu < 0 }
+func (a *app) sourceFocused() bool {
+	return !a.switching && a.prompt == "" && a.view == "" && a.menu < 0
+}
 
 func (a *app) editable() bool { return a.sourceFocused() && a.job == nil && a.draft == nil }
 

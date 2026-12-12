@@ -86,7 +86,7 @@ func Save(path, src, saved string) error {
 		return err
 	}
 	if strings.ReplaceAll(string(old), "\r\n", "\n") != saved {
-		return fmt.Errorf("file changed on disk, close and reopen before saving: %s", path)
+		return fmt.Errorf("file changed on disk: %s", path)
 	}
 	if src == saved {
 		return nil
