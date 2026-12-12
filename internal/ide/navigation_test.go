@@ -48,7 +48,7 @@ func TestMenuFocus(t *testing.T) {
 			t.Fatal(m.name)
 		}
 		press(a, tcell.KeyUp)
-		if a.item != len(m.commands)-1 {
+		if a.item != a.menuSize()-1 {
 			t.Fatal("menu did not wrap")
 		}
 		s := screenText(a)
@@ -73,7 +73,7 @@ func TestMenuFocus(t *testing.T) {
 		t.Fatal("disabled item executed")
 	}
 	typeText(a, "b")
-	if !a.buf.Marked(1) || a.menu != -1 {
+	if !a.current().Marked(1) || a.menu != -1 {
 		t.Fatal("breakpoint mnemonic failed")
 	}
 }
@@ -91,17 +91,17 @@ func TestPromptRecovery(t *testing.T) {
 	press(a, tcell.KeyLeft, tcell.KeyLeft)
 	typeText(a, "e")
 	press(a, tcell.KeyEnter)
-	if filepath.Base(filepath.Dir(a.buf.path)) != "demo" {
+	if filepath.Base(filepath.Dir(a.current().path)) != "demo" {
 		t.Fatal(screenText(a))
 	}
 	typeText(a, "// edited")
 	press(a, tcell.KeyCtrlQ, tcell.KeyEsc)
-	if a.exiting || !a.buf.dirty() {
+	if a.exiting || !a.current().dirty() {
 		t.Fatal("cancel lost edits")
 	}
 	press(a, tcell.KeyCtrlQ)
 	typeText(a, "s")
-	if !a.exiting || a.buf.dirty() {
+	if !a.exiting || a.current().dirty() {
 		t.Fatal("save before exit failed")
 	}
 }

@@ -26,7 +26,7 @@ The [CI workflow](.github/workflows/check.yml) runs both check and integration o
 | `cmd/tgo` | Arguments, private tool discovery, signals, screen creation, exit code | Pass a screen to the IDE. Keep behavior out of main. |
 | `internal/ide` | Event loop, commands, focus, menus, dialogs, screen layout and job updates | Only the UI goroutine mutates documents or draws. |
 | `internal/editor` | Text, positions, editing, history, breakpoints and formatting | Standard library only. No filesystem, network, processes or terminal types. |
-| `internal/project` | Path resolution, module creation, source loading, conflict detection and saving | No child processes or UI state. |
+| `internal/project` | Path resolution, module creation, source loading, directory scans, fuzzy matching, recent paths and safe saves | No child processes or UI state. |
 | `internal/runner` | Build artifacts, package execution, output, cancellation and debug launch | Take a request snapshot. Emit events without touching the UI. |
 | `internal/debug` | Delve lifetime, socket, DAP messages and paused state | Keep wire types private. Emit typed stops and accept debugger commands. |
 
@@ -39,6 +39,13 @@ The [CI workflow](.github/workflows/check.yml) runs both check and integration o
 - Check errors at the owning boundary. Wrap a cause with `%w` when the caller needs to inspect it. Return failures to the UI without discarding edits. Explicitly ignore only best-effort cleanup errors that cannot change the outcome.
 - Pass context first to blocking operations. Give each worker a cancellation path and join it on shutdown. Never start a previous binary after a failed build.
 - Avoid lint exceptions. A necessary `//nolint:rule` must name the rule and explain the local reason. Update tool pins and corresponding release checks together.
+
+## Window and rendering rules
+
+- Keep window identity independent of a path or a list position. Use the workspace for opening, focusing and closing files. Cycling follows opening order. Closing reveals the previous focus. A modal layer consumes input before the source.
+- Follow the batch review path for actions that could discard edits. Cover conflicts and cancellation with more than one modified document.
+- Run directory scans and search ranking off the UI goroutine. Cancel superseded work and ignore its results. Test pasted paths, rapid typing, cancellation and reopening unsaved files.
+- Define colors in `internal/ide/palette.go` and look up named roles at draw time. Cache syntax roles instead of resolved styles. Exercise the classic and limited-color palettes and verify that changing styles preserves cursor position, markers and geometry.
 
 ## Terminal review
 

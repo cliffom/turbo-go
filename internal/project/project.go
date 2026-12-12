@@ -36,6 +36,9 @@ func Create(dir, src string) (string, error) {
 	return file, nil
 }
 
+// ErrNoSource indicates that a directory has no conventional entry file.
+var ErrNoSource = errors.New("no Go source found")
+
 // Entry prefers main.go, including the usual cmd/name layout.
 func Entry(dir string) (string, error) {
 	for _, pattern := range []string{"main.go", "cmd/*/main.go", "*.go"} {
@@ -47,21 +50,24 @@ func Entry(dir string) (string, error) {
 			return paths[0], nil
 		}
 	}
-	return "", fmt.Errorf("no Go source found in %s", dir)
+	return "", fmt.Errorf("%w in %s", ErrNoSource, dir)
 }
 
 // Save uses a sibling temporary file and rejects unexpected on-disk changes.
 func Save(path, src, saved string) error {
-	st, err := os.Stat(path)
+	st, err := os.Lstat(path)
 	if err != nil {
 		return err
+	}
+	if !st.Mode().IsRegular() {
+		return fmt.Errorf("%s is no longer a regular file", path)
 	}
 	old, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
 	if strings.ReplaceAll(string(old), "\r\n", "\n") != saved {
-		return fmt.Errorf("%s changed on disk, reopen before saving", path)
+		return fmt.Errorf("file changed on disk, close and reopen before saving: %s", path)
 	}
 	if src == saved {
 		return nil
@@ -101,37 +107,63 @@ func Resolve(path string) (string, error) {
 	return filepath.Abs(path)
 }
 
-// Open resolves a file or directory and loads normalized UTF-8 source.
-func Open(path string) (file, text string, err error) {
-	path, err = Resolve(path)
+// SourcePath resolves a file or directory to a canonical source path.
+func SourcePath(path string) (string, error) {
+	path, err := Resolve(path)
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
 	if st, e := os.Stat(path); e == nil && st.IsDir() {
 		path, err = Entry(path)
 		if err != nil {
-			return "", "", err
+			return "", err
 		}
 	}
-	path, err = filepath.EvalSymlinks(path)
-	if err != nil {
-		return "", "", err
+	return filepath.EvalSymlinks(path)
+}
+
+// SamePath also recognizes casing variants on case-insensitive volumes.
+// Never merge distinct files on case-sensitive volumes.
+func SamePath(a, b string) bool {
+	if a == b {
+		return true
 	}
+	if !strings.EqualFold(a, b) {
+		return false
+	}
+	one, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	two, err := os.Stat(b)
+	return err == nil && os.SameFile(one, two)
+}
+
+// BuildSibling excludes drafts that go build ignores by name.
+func BuildSibling(target, path string) bool {
+	name := filepath.Base(path)
+	return strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") &&
+		!strings.HasPrefix(name, ".") && !strings.HasPrefix(name, "_") &&
+		SamePath(filepath.Dir(target), filepath.Dir(path))
+}
+
+// ReadSource loads a regular UTF-8 file with normalized line endings.
+func ReadSource(path string) (string, error) {
 	info, err := os.Stat(path)
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
 	if !info.Mode().IsRegular() {
-		return "", "", errors.New("expected a regular file")
+		return "", errors.New("expected a regular file")
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
 	if !utf8.Valid(data) || strings.ContainsRune(string(data), 0) {
-		return "", "", errors.New("expected a UTF-8 text file")
+		return "", errors.New("expected a UTF-8 text file")
 	}
-	return path, strings.ReplaceAll(string(data), "\r\n", "\n"), nil
+	return strings.ReplaceAll(string(data), "\r\n", "\n"), nil
 }
 
 // SaveNew creates a file without replacing an existing entry.

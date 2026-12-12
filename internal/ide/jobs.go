@@ -25,9 +25,9 @@ type update struct {
 
 // Only the event loop touches editor state. Each job gets its own fresh binary.
 func (a *app) start(action string) {
-	req := runner.Request{File: a.buf.path, BuildOnly: action == "build"}
+	req := runner.Request{File: a.current().path, BuildOnly: action == "build"}
 	if !req.BuildOnly {
-		req.Breakpoints = a.buf.Breakpoints()
+		req.Breakpoints = a.current().Breakpoints()
 	}
 	// Stop and shutdown both cancel this job. The UI stays alive to drain
 	// output until it receives the final update.
@@ -87,7 +87,7 @@ func (a *app) update(u update) {
 		a.view = ""
 		a.status = fmt.Sprintf("%s  %s:%d", p.Reason, filepath.Base(p.Path), p.Line)
 		a.source = nil
-		if p.Path != a.buf.path {
+		if p.Path != a.current().path {
 			var err error
 			a.source, err = openFile(p.Path)
 			if err != nil {

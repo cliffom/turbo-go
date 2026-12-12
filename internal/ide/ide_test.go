@@ -21,10 +21,7 @@ func setup(t *testing.T, w, h int) *app {
 		t.Fatal(err)
 	}
 	s.SetSize(w, h)
-	a, err := create(s, "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	a := create(s)
 	t.Cleanup(func() {
 		a.shutdown()
 		s.Fini()
@@ -85,30 +82,30 @@ func TestKeyboard(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "hello world")
 			typeText(a, dir)
 			press(a, tcell.KeyEnter)
-			if want, err := filepath.EvalSymlinks(filepath.Join(dir, "main.go")); err != nil || a.buf.path != want {
+			if want, err := filepath.EvalSymlinks(filepath.Join(dir, "main.go")); err != nil || a.current().path != want {
 				t.Fatal(screenText(a))
 			}
 			typeText(a, "//世界")
 			press(a, tcell.KeyEnter, tcell.KeyCtrlZ, tcell.KeyCtrlY, tcell.KeyF2)
-			data, err := os.ReadFile(a.buf.path)
+			data, err := os.ReadFile(a.current().path)
 			if err != nil || !strings.HasPrefix(string(data), "//世界\npackage main") {
 				t.Fatal(err, string(data))
 			}
 			typeText(a, "z")
 			press(a, tcell.KeyF3, tcell.KeyEsc)
-			if !a.buf.dirty() || a.prompt != "" {
+			if !a.current().dirty() || a.prompt != "" {
 				t.Fatal("lost edits or focus")
 			}
 			press(a, tcell.KeyCtrlZ, tcell.KeyF3)
 			typeText(a, dir)
 			press(a, tcell.KeyEnter)
-			if a.buf.Row() != 0 || a.buf.dirty() {
+			if a.current().Row() != 1 || a.current().dirty() {
 				t.Fatal("open failed")
 			}
-			a.buf.Insert(strings.Repeat("line\n", 100) + strings.Repeat("界", 100))
+			a.current().Insert(strings.Repeat("line\n", 100) + strings.Repeat("界", 100))
 			a.draw()
 			x, y, ok := a.screen.(tcell.SimulationScreen).GetCursor()
-			if !ok || x >= size[0]-1 || y >= size[1]-2 || a.buf.top == 0 || a.buf.left == 0 {
+			if !ok || x >= size[0]-1 || y >= size[1]-2 || a.current().top == 0 || a.current().left == 0 {
 				t.Fatal(x, y, ok)
 			}
 		})
@@ -125,21 +122,21 @@ func TestBuildRunAndError(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "sibling.go"), []byte("package main\nconst start = 40\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	a.buf, err = openFile(dir)
+	err = a.open(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.buf.Move(5, 11)
-	a.buf.Erase(false)
-	a.buf.Erase(false)
-	a.buf.Insert("start")
+	a.current().Move(5, 11)
+	a.current().Erase(false)
+	a.current().Erase(false)
+	a.current().Insert("start")
 	a.key(tcell.NewEventKey(tcell.KeyF9, 0, tcell.ModCtrl))
 	wait(t, a)
 	if s := screenText(a); !strings.Contains(s, "Hello, Turbo Go! 42") {
 		t.Fatal(s, a.items)
 	}
 	press(a, tcell.KeyEsc)
-	a.buf.Move(5, 11)
+	a.current().Move(5, 11)
 	typeText(a, "x")
 	press(a, tcell.KeyF9)
 	wait(t, a)
@@ -147,8 +144,8 @@ func TestBuildRunAndError(t *testing.T) {
 		t.Fatal(s)
 	}
 	press(a, tcell.KeyEnter)
-	if a.buf.Row() != 5 || a.buf.Col() != 11 {
-		t.Fatal(a.buf.Row(), a.buf.Col())
+	if a.current().Row() != 5 || a.current().Col() != 11 {
+		t.Fatal(a.current().Row(), a.current().Col())
 	}
 	a.execute("run")
 	wait(t, a)
@@ -195,7 +192,7 @@ func TestEditorDelve(t *testing.T) {
 		}
 		press(a, tcell.KeyF8)
 		wait(t, a)
-		if s := screenText(a); !strings.Contains(s, "answer = 42") || a.buf.Row() != 7 {
+		if s := screenText(a); !strings.Contains(s, "answer = 42") || a.current().Row() != 7 {
 			t.Fatal(s)
 		}
 		a.execute("run")
@@ -208,11 +205,11 @@ func TestEditorDelve(t *testing.T) {
 
 func TestFirstDiagnostic(t *testing.T) {
 	a := setup(t, 80, 25)
-	a.buf.path = "/tmp/main.go"
+	a.current().path = "/tmp/main.go"
 	a.messages("# example.com/hello\n./main.go:3:8: \"fmt\" imported and not used\n./main.go:8:2: undefined: fmtt")
 	press(a, tcell.KeyEnter)
-	if a.buf.Row() != 7 || a.buf.Col() != 1 {
-		t.Fatal(a.buf.Row(), a.buf.Col())
+	if a.current().Row() != 7 || a.current().Col() != 1 {
+		t.Fatal(a.current().Row(), a.current().Col())
 	}
 }
 
@@ -227,19 +224,19 @@ func TestScratchRun(t *testing.T) {
 	typeText(a, filepath.Join(t.TempDir(), "scratch"))
 	press(a, tcell.KeyEnter)
 	wait(t, a)
-	if !strings.HasPrefix(a.buf.Text(), "//scratch\n") || !strings.Contains(a.output, "Hello, Turbo Go! 42") {
+	if !strings.HasPrefix(a.current().Text(), "//scratch\n") || !strings.Contains(a.output, "Hello, Turbo Go! 42") {
 		t.Fatal(screenText(a))
 	}
 }
 
 func TestDebuggerFailure(t *testing.T) {
 	a := setup(t, 80, 25)
-	a.buf.Insert("// retained\n")
+	a.current().Insert("// retained\n")
 	a.execute("break")
 	a.job = &job{action: "run"}
 	a.update(update{done: true, err: fmt.Errorf("lost debugger")})
 	press(a, tcell.KeyEsc)
-	if !a.editable() || !a.buf.dirty() || !a.buf.Marked(2) || a.buf.Line(0) != "// retained" {
+	if !a.editable() || !a.current().dirty() || !a.current().Marked(2) || a.current().Line(0) != "// retained" {
 		t.Fatal(screenText(a))
 	}
 }

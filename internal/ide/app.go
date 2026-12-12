@@ -1,11 +1,13 @@
-// Package ide implements the single-window terminal workspace.
+// Package ide implements the terminal workspace.
 package ide
 
 import (
 	"context"
 	"fmt"
-	"path/filepath"
+	"os"
+	"slices"
 	"strings"
+	"sync"
 
 	"github.com/gdamore/tcell/v2"
 
@@ -15,13 +17,20 @@ import (
 
 // The event loop is the sole owner of app and the tcell screen.
 type app struct {
-	priorView    string
-	priorScroll  int
-	screen       tcell.Screen
-	buf, source  *document
+	priorView   string
+	priorScroll int
+	screen      tcell.Screen
+	palette     palette
+	workspace
+	batch        *batch
+	source       *document
 	status, view string
 	menu, item   int
 	dialogState
+	recent                          project.History
+	scans                           sync.WaitGroup
+	results                         <-chan listing
+	cancelScan                      context.CancelFunc
 	items                           []string
 	selected, scroll, messageOffset int
 	output                          string
@@ -33,42 +42,54 @@ type app struct {
 	paste                           strings.Builder
 }
 
-func create(screen tcell.Screen, path string) (*app, error) {
-	b := newDocument("", project.Starter())
-	if path != "" {
-		var err error
-		b, err = openFile(path)
-		if err != nil {
-			return nil, err
-		}
-	}
-	return &app{
+func create(screen tcell.Screen) *app {
+	a := &app{
 		screen:    screen,
-		buf:       b,
+		palette:   classicPalette(),
 		menu:      -1,
 		highlight: true,
 		updates:   make(chan update, 32),
 		quit:      make(chan struct{}),
-	}, nil
+	}
+	a.reset()
+	return a
 }
 
 func (a *app) active() *document {
 	if a.source != nil {
 		return a.source
 	}
-	return a.buf
+	return a.current()
 }
 
 // Run initializes the terminal, processes events and restores the screen on exit.
 func Run(ctx context.Context, s tcell.Screen, path string) error {
-	a, err := create(s, path)
-	if err != nil {
+	a := create(s)
+	history, historyErr := project.LoadHistory()
+	a.recent = slices.Clone(history)
+	if path != "" {
+		if err := a.open(path); err != nil {
+			return err
+		}
+	}
+	if err := s.Init(); err != nil {
 		return err
 	}
-	if err = s.Init(); err != nil {
-		return err
+	if historyErr != nil {
+		a.status = "Recent history unavailable this session"
+	} else {
+		defer func() {
+			if !slices.Equal(history, a.recent) {
+				if err := a.recent.Save(history); err != nil {
+					fmt.Fprintln(os.Stderr, "tgo: saving recent history:", err)
+				}
+			}
+		}()
 	}
 	defer s.Fini()
+	if s.Colors() <= 16 {
+		a.palette = limitedPalette()
+	}
 	s.EnablePaste()
 	events := make(chan tcell.Event, 32)
 	go s.ChannelEvents(events, a.quit)
@@ -82,6 +103,8 @@ func Run(ctx context.Context, s tcell.Screen, path string) error {
 			return nil
 		case u := <-a.updates:
 			a.update(u)
+		case result := <-a.results:
+			a.applyListing(result)
 		case ev, ok := <-events:
 			if !ok {
 				return nil
@@ -94,10 +117,11 @@ func Run(ctx context.Context, s tcell.Screen, path string) error {
 			case *tcell.EventPaste:
 				a.pasting = e.Start()
 				if e.End() {
-					if a.prompt != "" && a.prompt != "discard" {
+					if a.prompt != "" && a.prompt != "discard" && a.prompt != "recent" {
 						a.typeInput(a.paste.String())
+						a.inputChanged()
 					} else if a.editable() {
-						a.buf.Insert(a.paste.String())
+						a.current().Insert(a.paste.String())
 					}
 					a.paste.Reset()
 				}
@@ -109,29 +133,14 @@ func Run(ctx context.Context, s tcell.Screen, path string) error {
 	return nil
 }
 
-func (a *app) editable() bool { return a.prompt == "" && a.view == "" && a.menu < 0 && a.job == nil }
+func (a *app) sourceFocused() bool { return a.prompt == "" && a.view == "" && a.menu < 0 }
 
-func (a *app) save() bool {
-	if a.buf.path == "" {
-		a.prompt = "save"
-		return false
-	}
-	if err := a.buf.save(); err != nil {
-		a.messages(err.Error())
-		return false
-	}
-	a.status = "Saved " + filepath.Base(a.buf.path)
-	return true
-}
+func (a *app) editable() bool { return a.sourceFocused() && a.job == nil && a.draft == nil }
 
-func (a *app) title() string {
-	b := a.active()
-	name := filepath.Base(b.path)
-	if b.path == "" {
-		name = "NONAME.GO"
-	}
-	if b.dirty() {
-		name += " *"
+func (a *app) title(b *document) string {
+	name := a.windowName(b)
+	if len(a.windows) > 1 && a.source == nil {
+		name = fmt.Sprintf("%d/%d  %s", slices.Index(a.windows, b)+1, len(a.windows), name)
 	}
 	if a.source != nil {
 		name += " [read only]"
@@ -142,6 +151,8 @@ func (a *app) title() string {
 // shutdown joins the worker before the terminal is restored.
 func (a *app) shutdown() {
 	close(a.quit)
+	a.stopScan()
+	a.scans.Wait()
 	if a.job != nil {
 		a.job.cancel()
 		<-a.job.finished

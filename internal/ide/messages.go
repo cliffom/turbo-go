@@ -39,23 +39,17 @@ func (a *app) gotoMessage() {
 	}
 	path := m[1]
 	if !filepath.IsAbs(path) {
-		path = filepath.Join(filepath.Dir(a.buf.path), path)
+		path = filepath.Join(filepath.Dir(a.current().path), path)
 	}
-	if path != a.buf.path {
-		if a.buf.dirty() {
-			a.status = "Save edits before switching files"
-			return
-		}
-		b, err := openFile(path)
-		if err != nil {
+	if path != a.current().path {
+		if err := a.open(path); err != nil {
 			a.status = err.Error()
 			return
 		}
-		a.buf = b
 	}
 	line, _ := strconv.Atoi(m[2])
 	col, _ := strconv.Atoi(m[3])
-	a.buf.Jump(line, col)
+	a.current().Jump(line, col)
 	a.view = ""
 	a.status = m[4]
 }

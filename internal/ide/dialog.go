@@ -1,10 +1,9 @@
 package ide
 
 import (
-	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -15,6 +14,7 @@ import (
 )
 
 type dialogState struct {
+	picker          *picker
 	prompt, pending string
 	input           []rune
 	caret           int
@@ -24,10 +24,9 @@ type dialogState struct {
 var prompts = map[string]struct{ title, hint string }{
 	"new":     {"New Program", "Enter a new directory, e.g. ~/turbo-hello"},
 	"project": {"Save Program", "Enter a new directory for main.go and go.mod"},
-	"open":    {"Open", "Enter a Go file or a module directory"},
 	"save":    {"Save As", "Enter a new file path, e.g. ~/main.go"},
 	"find":    {"Find", "Search forward, wrapping at the end"},
-	"discard": {"Unsaved changes", "Save your changes before leaving?"},
+	"discard": {"Unsaved changes", "Save changes before closing?"},
 }
 
 func (d *dialogState) typeInput(text string) {
@@ -45,7 +44,8 @@ func (d *dialogState) typeInput(text string) {
 
 func (a *app) dialogKey(k *tcell.EventKey) {
 	if k.Key() == tcell.KeyEsc {
-		a.dialogState = dialogState{}
+		a.stopScan()
+		a.cancelBatch()
 		return
 	}
 	if a.prompt == "discard" {
@@ -54,6 +54,10 @@ func (a *app) dialogKey(k *tcell.EventKey) {
 		}
 		return
 	}
+	if a.picker != nil && a.pickerKey(k) {
+		return
+	}
+	before := len(a.input)
 	a.problem = ""
 	switch k.Key() {
 	case tcell.KeyEnter:
@@ -81,30 +85,21 @@ func (a *app) dialogKey(k *tcell.EventKey) {
 	case tcell.KeyRune:
 		a.typeInput(string(k.Rune()))
 	}
+	if len(a.input) != before {
+		a.inputChanged()
+	}
 }
 
 func (a *app) confirm(choice rune) {
-	next := a.pending
 	switch choice {
 	case 's':
 		a.dialogState = dialogState{}
-		if a.buf.path == "" {
-			a.prompt = "save"
-			a.pending = next
-			return
+		if a.save(a.dialogDocument()) {
+			a.advanceBatch()
 		}
-		if a.save() {
-			a.execute(next)
-		}
-	case 'y', 'd':
+	case 'd':
 		a.dialogState = dialogState{}
-		if next == "exit" {
-			a.exiting = true
-		} else {
-			a.prompt = next
-		}
-	case 'n':
-		a.dialogState = dialogState{}
+		a.advanceBatch()
 	}
 }
 
@@ -119,20 +114,21 @@ func (a *app) submit() {
 	}
 	var err error
 	if a.prompt == "find" {
-		err = a.buf.Find(input)
+		err = a.current().Find(input)
 	} else {
 		err = a.submitPath(input)
 	}
 	if err != nil {
-		var pe *os.PathError
-		if errors.As(err, &pe) {
-			err = pe.Err
-		}
-		a.problem = err.Error()
+		a.problem = pathError(err)
 		return
 	}
 	next := a.pending
 	a.dialogState = dialogState{}
+	if a.batch != nil {
+		a.advanceBatch()
+		return
+	}
+	a.view = ""
 	if next != "" {
 		a.execute(next)
 	}
@@ -143,60 +139,96 @@ func (a *app) submitPath(path string) error {
 	if err != nil {
 		return err
 	}
+	// A missing destination can still be owned by an open buffer if a
+	// file or its directory was removed outside the editor.
+	parent, err := filepath.EvalSymlinks(filepath.Dir(path))
+	if err != nil {
+		return err
+	}
+	path = filepath.Join(parent, filepath.Base(path))
+	if a.prompt == "save" {
+		if a.lookup(path) != nil {
+			return fmt.Errorf("%s is already open", filepath.Base(path))
+		}
+	} else {
+		for _, name := range []string{"main.go", "go.mod"} {
+			if a.lookup(filepath.Join(path, name)) != nil {
+				return fmt.Errorf("%s is already open", name)
+			}
+		}
+	}
+	d := a.dialogDocument()
 	switch a.prompt {
 	case "new":
 		path, err = project.New(path)
 	case "project":
-		path, err = project.Create(path, a.buf.Text())
+		path, err = project.Create(path, d.Text())
 	case "save":
-		err = project.SaveNew(path, a.buf.Text())
+		err = project.SaveNew(path, d.Text())
 	}
 	if err != nil {
 		return err
 	}
 	if a.prompt == "save" || a.prompt == "project" {
 		// Keep the scratch buffer's cursor, undo history and breakpoints.
-		a.buf.path = path
-		if resolved, err := filepath.EvalSymlinks(path); err == nil {
-			a.buf.path = resolved
-		}
-		a.buf.saved = a.buf.Text()
+		d.path = path
+		d.saved = d.Text()
+		a.recent.Remember(d.path)
 		a.status = "Saved " + filepath.Base(path)
 		return nil
 	}
-	b, err := openFile(path)
-	if err != nil {
+	if err := a.open(path); err != nil {
 		return err
 	}
-	a.buf = b
 	a.view, a.status = "", ""
 	return nil
 }
 
 func (a *app) dialog(w, h int) {
+	if a.picker != nil {
+		a.drawPicker(w, h)
+		return
+	}
 	width := min(w-6, 62)
 	x, y := (w-width)/2, h/2-3
 	spec := prompts[a.prompt]
-	a.box(x, y, width, 7, " "+spec.title+" ", paper, true)
-	a.put(x+3, y+1, width-6, spec.hint, paper)
+	if a.prompt == "discard" {
+		d := a.dialogDocument()
+		title := a.windowName(d)
+		if uniseg.StringWidth(title) > width-16 {
+			pos := fmt.Sprintf("#%d ", slices.Index(a.windows, d)+1)
+			title = pos + shortName(title, width-16-len(pos))
+		}
+		spec.title = "Unsaved • " + title
+	}
+	a.box(x, y, width, 7, " "+spec.title+" ", a.palette[dialogText], raisedFrame)
+	a.put(x+3, y+1, width-6, spec.hint, a.palette[dialogText])
 	if a.prompt == "discard" {
 		a.screen.HideCursor()
-		a.put(x+2, y+3, width-4, "[S] Save   [D] Discard   [Esc] Cancel", paper.Bold(true))
+		buttons := "[S] Save   [D] Discard   [Esc] Cancel"
+		if len(buttons) > width-4 {
+			buttons = "S Save  D Discard  Esc Cancel"
+		}
+		a.put(x+2, y+3, width-4, buttons, a.palette[dialogText].Bold(true))
 		return
 	}
+	a.inputField(x+2, y+3, width-4)
+	if a.problem != "" {
+		a.put(x+3, y+5, width-6, fmt.Sprintf("! %s", a.problem), a.palette[diagnosticText].Bold(true))
+	}
+}
+
+func (a *app) inputField(x, y, width int) {
 	input := string(a.input)
 	before := string(a.input[:a.caret])
 	col := uniseg.StringWidth(before)
 	// Advance by whole grapheme clusters so the caret stays in the field.
 	g := uniseg.NewGraphemes(before)
-	for col > width-7 && g.Next() {
+	for col > width-3 && g.Next() {
 		col -= g.Width()
 		input = input[len(g.Str()):]
 	}
-	a.fill(x+2, y+3, width-4, code)
-	a.put(x+3, y+3, width-6, input, code)
-	a.screen.ShowCursor(x+3+col, y+3)
-	if a.problem != "" {
-		a.put(x+3, y+5, width-6, fmt.Sprintf("! %s", a.problem), hot.Bold(true))
-	}
+	a.fill(x, y, width, a.palette[inputText])
+	a.put(x+1, y, width-2, input, a.palette[inputText])
+	a.screen.ShowCursor(x+1+col, y)
 }

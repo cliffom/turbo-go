@@ -4,29 +4,13 @@ import (
 	"fmt"
 	"go/scanner"
 	"go/token"
+	"image"
 	"strconv"
 	"strings"
 	"unicode"
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/uniseg"
-)
-
-func style(fg, bg int32) tcell.Style {
-	return tcell.StyleDefault.Foreground(tcell.NewHexColor(fg)).Background(tcell.NewHexColor(bg))
-}
-
-var (
-	code    = style(0xffffff, 0x0000aa)
-	frame   = style(0x55ffff, 0x0000aa)
-	paper   = style(0x000000, 0xd4d4d4)
-	hot     = style(0x8c0000, 0xd4d4d4)
-	focus   = style(0xffffff, 0x00575f)
-	red     = style(0xffffff, 0xaa0000)
-	pc      = style(0x000000, 0x55ffff)
-	console = style(0xdddddd, 0x101010)
-	shadow  = style(0x000000, 0x000000)
-	yellow  = code.Foreground(tcell.NewHexColor(0xffff55))
 )
 
 func (a *app) fill(x, y, n int, st tcell.Style) {
@@ -52,14 +36,29 @@ func (a *app) put(x, y, width int, s string, st tcell.Style) {
 	}
 }
 
-func (a *app) box(x, y, w, h int, title string, st tcell.Style, raised bool) {
+type frame uint8
+
+const (
+	doubleFrame frame = iota
+	singleFrame
+	raisedFrame
+)
+
+func (a *app) box(x, y, w, h int, title string, st tcell.Style, kind frame) {
 	corners := []rune("╔═╗║╚╝")
-	if raised {
+	if kind != doubleFrame {
 		corners = []rune("┌─┐│└┘")
 	}
 	for i := 0; i < h; i++ {
-		if raised {
-			a.fill(x+2, y+i+1, w, shadow)
+		// tcell paints a wide glyph from its first cell. Erase a glyph
+		// straddling the left edge before replacing its second cell.
+		if x > 0 {
+			if _, style, width := a.screen.Get(x-1, y+i); width > 1 {
+				a.screen.Put(x-1, y+i, " ", style)
+			}
+		}
+		if kind == raisedFrame {
+			a.fill(x+2, y+i+1, w, a.palette[dropShadow])
 			a.fill(x, y+i, w, st)
 		}
 		a.screen.Put(x, y+i, string(corners[3]), st)
@@ -72,8 +71,8 @@ func (a *app) box(x, y, w, h int, title string, st tcell.Style, raised bool) {
 }
 
 type span struct {
-	end   int
-	style tcell.Style
+	end  int
+	role role
 }
 
 // Scan the complete source so multiline strings and comments survive scrolling.
@@ -87,21 +86,21 @@ func highlight(src string) map[int]span {
 		if tok == token.EOF {
 			break
 		}
-		var st tcell.Style
+		var kind role
 		switch {
 		case tok.IsKeyword():
-			st = yellow
+			kind = keyword
 		case tok == token.COMMENT:
-			st = code.Foreground(tcell.NewHexColor(0xaaaaaa))
+			kind = comment
 		case tok == token.STRING || tok == token.CHAR:
-			st = frame
+			kind = literal
 		case tok == token.INT || tok == token.FLOAT:
-			st = code.Foreground(tcell.NewHexColor(0x55ff55))
+			kind = numeric
 		default:
 			continue
 		}
 		start := f.Offset(p)
-		color := span{start + len(lit), st}
+		color := span{start + len(lit), kind}
 		out[start] = color
 		// Mark continuation lines so the renderer can start at any scroll offset.
 		for i, r := range lit {
@@ -124,15 +123,69 @@ func widthOf(s string) int {
 	return n
 }
 
-func (a *app) editor(w, bottom int) {
-	b := a.active()
-	a.box(0, 1, w, bottom-1, a.title(), frame, false)
+func (a *app) editors() {
+	area := a.desktop()
+	if a.paused != nil || (a.maximized && a.draft == nil) {
+		a.editor(a.active(), area, a.status)
+		return
+	}
+	rects := a.restored(area)
+	if rects == nil {
+		status := a.status
+		if status == "" {
+			status = "Too small to tile"
+		}
+		a.editor(a.current(), area, status)
+		return
+	}
+	status := a.status
+	if a.draft != nil {
+		r := fit(a.draft.rect, area)
+		rects[a.current()] = r
+		status = fmt.Sprintf("%d×%d  [%d,%d]", r.Dx(), r.Dy(), r.Min.X+1, r.Min.Y)
+	}
+	// Cascade offsets repeat on crowded desktops. Skip fully covered
+	// documents so scrolling never highlights a stack of hidden files.
+	front := make(map[image.Rectangle]*document)
+	for _, d := range a.stack {
+		front[rects[d]] = d
+	}
+	for i, d := range a.stack {
+		r := rects[d]
+		if front[r] != d {
+			continue
+		}
+		// Overlapping windows must cover text even under tabs and blank lines.
+		if i > 0 && (!a.tiled || len(a.custom) > 0 || a.draft != nil) {
+			for y := r.Min.Y + 1; y < r.Max.Y-1; y++ {
+				a.fill(r.Min.X+1, y, r.Dx()-2, a.palette[sourceText])
+			}
+		}
+		a.editor(d, r, status)
+	}
+}
+
+func (a *app) editor(b *document, rect image.Rectangle, status string) {
+	x, top := rect.Min.X, rect.Min.Y
+	w, bottom := rect.Dx(), rect.Max.Y
+	active := b == a.active()
+	kind, border := doubleFrame, a.palette[activeFrame]
+	if !active {
+		kind = singleFrame
+	}
+	if !active || !a.sourceFocused() {
+		border = a.palette[inactiveFrame]
+	}
+	a.box(x, top, w, rect.Dy(), shortName(a.title(b), w-4), border, kind)
 	digits := max(2, len(strconv.Itoa(b.Len())))
-	start := digits + 5
-	rows, cols := bottom-3, w-start-2
-	b.top = max(0, min(b.Row(), max(b.top, b.Row()-rows+1)))
+	start := x + digits + 5
+	rows, cols := rect.Dy()-2, rect.Max.X-start-2
+	first := max(0, min(b.Row(), max(b.top, b.Row()-rows+1)))
 	cx := widthOf(string([]rune(b.Line(b.Row()))[:b.Col()]))
-	b.left = max(0, min(cx, max(b.left, cx-cols+1)))
+	left := max(0, min(cx, max(b.left, cx-cols+1)))
+	if active && a.draft == nil {
+		b.top, b.left = first, left
+	}
 	var spans map[int]span
 	if a.highlight {
 		if src := b.Text(); src != b.colorSource {
@@ -145,50 +198,54 @@ func (a *app) editor(w, bottom int) {
 
 	for i := 0; i < b.Len(); i++ {
 		line := b.Line(i)
-		if i >= b.top+rows {
+		if i >= first+rows {
 			break
 		}
-		if i < b.top {
+		if i < first {
 			offset += len(line) + 1
 			continue
 		}
-		y := 2 + i - b.top
+		y := top + 1 + i - first
 		var mark string
 		var bar tcell.Style
 		if b.Marked(i + 1) {
 			mark = "●"
-			bar = red
+			bar = a.palette[breakpoint]
 		}
 		if a.paused != nil && a.paused.Path == b.path && a.paused.Line == i+1 {
 			mark = "▶"
-			bar = pc
+			bar = a.palette[execution]
 		}
 		if mark != "" {
-			a.fill(1, y, w-2, bar)
-			a.put(1, y, 2, mark, bar)
+			a.fill(x+1, y, w-2, bar)
+			a.put(x+1, y, 2, mark, bar)
 		}
-		number := gutter
+		number := a.palette[lineNumber]
 		if i == b.Row() {
-			number = yellow.Bold(true)
+			number = a.palette[currentLine]
 		}
 		if mark != "" {
 			number = bar
 		}
-		a.put(2, y, digits, fmt.Sprintf("%*d", digits, i+1), number)
+		a.put(x+2, y, digits, fmt.Sprintf("%*d", digits, i+1), number)
 		a.put(start-2, y, 1, "│", number)
-		a.sourceLine(line, start, y, cols, b.left, offset, spans, bar, mark != "")
+		a.sourceLine(line, start, y, cols, left, offset, spans, bar, mark != "")
 		offset += len(line) + 1
 	}
 	loc := fmt.Sprintf(" %d:%d ", b.Row()+1, cx+1)
-	a.put(w-len(loc)-3, bottom-1, len(loc), loc, code)
-	status := a.status
+	a.put(rect.Max.X-len(loc)-3, bottom-1, len(loc), loc, a.palette[sourceText])
+	if !active {
+		return
+	}
 	if status == "" && b.path == "" {
 		status = commandByID("new").shortcut() + " New Program   Ctrl+P Menu"
 	}
 	if status != "" {
-		a.put(3, bottom-1, w-len(loc)-7, " "+status+" ", yellow)
+		a.put(x+3, bottom-1, w-len(loc)-7, " "+status+" ", a.palette[statusText])
 	}
-	a.screen.ShowCursor(start+cx-b.left, 2+b.Row()-b.top)
+	if a.sourceFocused() {
+		a.screen.ShowCursor(start+cx-left, top+1+b.Row()-first)
+	}
 }
 
 func (a *app) sourceLine(line string, start, y, cols, left, offset int, spans map[int]span, bar tcell.Style, marked bool) {
@@ -201,9 +258,9 @@ func (a *app) sourceLine(line string, start, y, cols, left, offset int, spans ma
 		if s, ok := spans[offset+pos]; ok {
 			current = s
 		}
-		st := code
+		st := a.palette[sourceText]
 		if current.end > offset+pos {
-			st = current.style
+			st = a.palette[current.role]
 		}
 		if marked {
 			st = bar
@@ -225,18 +282,17 @@ func (a *app) sourceLine(line string, start, y, cols, left, offset int, spans ma
 		}
 		x += n
 	}
-
 }
 
 func (a *app) panel(w, h int) {
 	y := h - 7
-	a.box(0, y, w, 6, " Locals ", frame, false)
+	a.box(0, y, w, 6, " Locals ", a.palette[activeFrame], doubleFrame)
 	lines := a.paused.Locals
 	if len(lines) == 0 {
 		lines = []string{"(no local variables)"}
 	}
 	for i, line := range lines[:min(4, len(lines))] {
-		a.put(2, y+1+i, w-4, line, code)
+		a.put(2, y+1+i, w-4, line, a.palette[sourceText])
 	}
 }
 
@@ -247,9 +303,9 @@ func (a *app) overlay(w, h int) {
 		a.scroll = min(a.scroll, max(0, len(lines)-h+2))
 		start := max(0, len(lines)-h+2-a.scroll)
 		for y := 1; y < h-1; y++ {
-			a.fill(0, y, w, console)
+			a.fill(0, y, w, a.palette[programOutput])
 			if i := start + y - 1; i < len(lines) {
-				a.put(0, y, w, lines[i], console)
+				a.put(0, y, w, lines[i], a.palette[programOutput])
 			}
 		}
 		return
@@ -261,7 +317,7 @@ func (a *app) overlay(w, h int) {
 	n := min(h-6, len(rows))
 	width := min(w-6, 74)
 	x, y := (w-width)/2, (h-n-2)/2
-	a.box(x, y, width, n+2, " "+a.view+" ", paper, true)
+	a.box(x, y, width, n+2, " "+a.view+" ", a.palette[dialogText], raisedFrame)
 	start := 0
 	if a.view == "Messages" {
 		start = max(0, a.selected-n+1)
@@ -271,12 +327,16 @@ func (a *app) overlay(w, h int) {
 	}
 	if len(rows) > n {
 		info := fmt.Sprintf(" %d–%d / %d ", start+1, start+n, len(rows))
-		a.put(x+width-3-uniseg.StringWidth(info), y+n+1, width-4, info, paper)
+		a.put(x+width-3-uniseg.StringWidth(info), y+n+1, width-4, info, a.palette[dialogText])
 	}
 	for i := 0; i < n; i++ {
-		st := paper
-		if a.view == "Messages" && start+i == a.selected {
-			st = focus
+		st := a.palette[dialogText]
+		if a.view == "Messages" {
+			if start+i == a.selected {
+				st = a.palette[selectedDiagnostic]
+			} else if diagnostic.MatchString(rows[start+i]) {
+				st = a.palette[diagnosticText]
+			}
 		}
 		a.fill(x+1, y+1+i, width-2, st)
 		row := rows[start+i]
@@ -292,20 +352,18 @@ func (a *app) overlay(w, h int) {
 func (a *app) draw() {
 	s := a.screen
 	w, h := s.Size()
-	s.SetStyle(code)
+	s.SetStyle(a.palette[sourceText])
 	s.Clear()
 	s.HideCursor()
 	if w < 40 || h < 14 {
-		a.put(0, 0, w, "Resize to 40 x 14 or larger", code)
+		a.put(0, 0, w, "Resize to 40 x 14 or larger", a.palette[sourceText])
 		s.Show()
 		return
 	}
-	bottom := h - 1
 	if a.paused != nil {
-		bottom -= 6
 		a.panel(w, h)
 	}
-	a.editor(w, bottom)
+	a.editors()
 	if a.view != "" {
 		a.overlay(w, h)
 	}

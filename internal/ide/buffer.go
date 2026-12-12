@@ -19,7 +19,11 @@ func newDocument(path, src string) *document {
 }
 
 func openFile(path string) (*document, error) {
-	path, src, err := project.Open(path)
+	path, err := project.SourcePath(path)
+	if err != nil {
+		return nil, err
+	}
+	src, err := project.ReadSource(path)
 	if err != nil {
 		return nil, err
 	}

@@ -21,7 +21,17 @@ Unpack the release and run `./turbo-go/tgo` from Terminal. Keep the directory to
 | --- | --- | --- |
 | New program | Ctrl+N | File → New Program |
 | Open | F3 | Ctrl+O |
+| Quick Open | Ctrl+T | Alt+F, Q |
+| Open Recent | Ctrl+E | Alt+F, R |
 | Save | F2 | Ctrl+S |
+| Save all | Shift+F2 | File → Save All |
+| Next / previous window | F6 / Shift+F6 | Window → Next / Previous Window |
+| Tile | Shift+F7 | Alt+W, T |
+| Cascade | Shift+F8 | Alt+W, A |
+| Maximize / restore | F5 | Alt+W, M |
+| Size / move | Ctrl+F5 | Alt+W, S |
+| Close window | Alt+F3 | Ctrl+W |
+| Close all | Shift+F3 | File → Close All |
 | Build | F9 | Ctrl+B |
 | Run or continue | Ctrl+F9 | Ctrl+R |
 | Toggle breakpoint | Ctrl+F8 | Alt+D, B |
@@ -31,6 +41,30 @@ Unpack the release and run `./turbo-go/tgo` from Terminal. Keep the directory to
 | Exit | Alt+X | Ctrl+Q |
 
 Use Ctrl+F to find, Ctrl+G to format Go, Ctrl+Z/Y to undo and redo, and F4 to switch syntax colors. Formatting that changes source clears line breakpoints. In file dialogs, use the arrows, Home, End and Delete to edit a path or Ctrl+U to clear it. Build and Run save changes first. Open only projects you trust.
+
+## Finding files
+
+**F3** starts in the active file’s folder or the launch directory for an unnamed program. Use ↑/↓ or Page Up/Down to select a row. Enter opens a file or descends into a folder. Backspace with an empty field goes up one level. Esc returns to your previous view.
+
+You can also type or paste a path. Relative paths start in the displayed folder. Use **Tab** to browse a typed folder, or **Enter** to open its Go entry file. Ctrl+U clears the field.
+
+**Ctrl+T** searches the nearest enclosing Go module, falling back to the current folder. Type letters in order, such as `idmgo` for `internal/ide/messages.go`. Quick Open shows up to 100 matches with relative paths. It skips hidden entries, symlinks, `vendor` and `node_modules`. Use F3 to reach those directly. Esc cancels a search even while scanning.
+
+**Ctrl+E** reopens recent files and Go modules. If a module has no conventional entry file, the browser opens at its root. Delete removes the selected history entry without touching the file. Turbo Go saves up to 24 paths locally on exit in `~/Library/Application Support/turbo-go/recent.json` on macOS.
+
+## Working with several files
+
+Press **F3** to open another file without losing the current one. **F6** and **Shift+F6** cycle in opening order. The title shows the window position and an asterisk for unsaved changes. **Alt+W** lists open windows, with a check mark on the active file. Use arrows and Enter or press a digit from 1 to 9. Duplicate filenames include their parent directories.
+
+Each window keeps its cursor, scroll position, undo and redo history, and breakpoints. Opening a path again brings its existing window forward. Closing a window returns to the most recently focused one. Closing the last window leaves an editable starter.
+
+Use **Shift+F7** to tile files side by side or **Shift+F8** to cascade them. The double frame marks the active window. **F5** maximizes the active window and restores the previous arrangement on the next press. If the terminal becomes too small to tile, Turbo Go temporarily shows the active file. Enlarge the terminal to see the tiles again.
+
+Press **Ctrl+F5** to adjust the active window. Arrow keys move it and **Shift+arrows** resize it. **Tab** switches between moving and resizing with plain arrows. The bottom border shows the size and position. Press **Enter** to accept or **Esc** to cancel. Tile or Cascade resets manual adjustments.
+
+**Shift+F2** saves all modified documents. **Shift+F3** and Exit ask about each modified file. Press **S** to save, **D** to discard, or **Esc** to cancel. No windows close until the whole review succeeds. Cancelling preserves pending discards. Files already saved stay saved. A save conflict stops the operation and shows the affected file.
+
+Build and Run save the active file and check open Go source files in its directory for external changes before saving their edits. Automatic sibling saves skip test files and names beginning with a dot or underscore. Use Save All for other drafts, including changes in other packages. Press Ctrl+C to stop a running job before switching windows.
 
 ## Development
 
@@ -64,4 +98,4 @@ The packaging script downloads and verifies the pinned SDK and builds the binari
 
 ## Current scope
 
-One editable file at a time. Breakpoints are local to that buffer. Source is read-only during jobs. Program output is captured (last 64 KiB), with no interactive stdin. F9 checks compilation using a temporary output file. Use File → New Program for a standalone module. Running the initial scratch buffer prompts for a new module directory and keeps your edits. Language-server features, watches and multi-window editing are future work.
+Debug sessions use breakpoints from the active document. A breakpoint temporarily expands the stopped source above Locals. Source is read-only during jobs. Program output is captured (last 64 KiB), with no interactive stdin. F9 checks compilation using a temporary output file. Use File → New Program for a standalone module. Running the initial scratch buffer prompts for a new module directory and keeps your edits. Language-server features, watches and user-selectable themes are future work.

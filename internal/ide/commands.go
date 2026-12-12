@@ -28,7 +28,11 @@ var menus = []menu{
 	{"File", []command{
 		{"new", "New Program", 'n', tcell.KeyCtrlN, 0, 0},
 		{"open", "Open", 'o', tcell.KeyF3, 0, tcell.KeyCtrlO},
+		{"quick", "Quick Open", 'q', tcell.KeyCtrlT, 0, 0},
+		{"recent", "Open Recent", 'r', tcell.KeyCtrlE, 0, 0},
 		{"save", "Save", 's', tcell.KeyF2, 0, tcell.KeyCtrlS},
+		{"saveAll", "Save All", 'a', tcell.KeyF2, tcell.ModShift, 0},
+		{"closeAll", "Close All", 'c', tcell.KeyF3, tcell.ModShift, 0},
 		{"exit", "Exit", 'x', tcell.KeyRune, tcell.ModAlt, tcell.KeyCtrlQ},
 	}},
 	{"Edit", []command{
@@ -48,7 +52,16 @@ var menus = []menu{
 		{"next", "Step Over", 'o', tcell.KeyF8, 0, 0},
 	}},
 	{"Options", []command{{"colors", "Syntax Colors", 's', tcell.KeyF4, 0, 0}}},
-	{"Window", []command{{"screen", "User Screen", 'u', tcell.KeyF5, tcell.ModAlt, 0}}},
+	{"Window", []command{
+		{"nextWindow", "Next Window", 'n', tcell.KeyF6, 0, 0},
+		{"prevWindow", "Previous Window", 'p', tcell.KeyF6, tcell.ModShift, 0},
+		{"tile", "Tile", 't', tcell.KeyF7, tcell.ModShift, 0},
+		{"cascade", "Cascade", 'a', tcell.KeyF8, tcell.ModShift, 0},
+		{"zoom", "Maximize / Restore", 'm', tcell.KeyF5, 0, 0},
+		{"adjust", "Size / Move", 's', tcell.KeyF5, tcell.ModCtrl, 0},
+		{"close", "Close Window", 'c', tcell.KeyF3, tcell.ModAlt, tcell.KeyCtrlW},
+		{"screen", "User Screen", 'u', tcell.KeyF5, tcell.ModAlt, 0},
+	}},
 	{"Help", []command{{"help", "Help", 'h', tcell.KeyF1, 0, 0}}},
 }
 
@@ -60,6 +73,8 @@ func (c command) shortcut() string {
 	}
 	prefix := ""
 	switch c.mod {
+	case tcell.ModShift:
+		prefix = "Shift+"
 	case tcell.ModCtrl:
 		prefix = "Ctrl+"
 	case tcell.ModAlt:
@@ -85,6 +100,20 @@ func shortcut(k *tcell.EventKey) string {
 	key, mod := k.Key(), k.Modifiers()
 	// Some terminals encode modified function keys as higher function numbers.
 	switch key {
+	case tcell.KeyF14:
+		key, mod = tcell.KeyF2, tcell.ModShift
+	case tcell.KeyF15:
+		key, mod = tcell.KeyF3, tcell.ModShift
+	case tcell.KeyF18:
+		key, mod = tcell.KeyF6, tcell.ModShift
+	case tcell.KeyF19:
+		key, mod = tcell.KeyF7, tcell.ModShift
+	case tcell.KeyF20:
+		key, mod = tcell.KeyF8, tcell.ModShift
+	case tcell.KeyF29:
+		key, mod = tcell.KeyF5, tcell.ModCtrl
+	case tcell.KeyF51:
+		key, mod = tcell.KeyF3, tcell.ModAlt
 	case tcell.KeyF32:
 		key, mod = tcell.KeyF8, tcell.ModCtrl
 	case tcell.KeyF33:
@@ -131,10 +160,13 @@ func (a *app) disabled(id string) string {
 	if a.job != nil {
 		return "Stop the current job first"
 	}
-	if id == "undo" && !a.buf.CanUndo() {
+	if (id == "nextWindow" || id == "prevWindow") && len(a.windows) < 2 {
+		return "Open a second file to switch windows"
+	}
+	if id == "undo" && !a.current().CanUndo() {
 		return "Nothing to undo"
 	}
-	if id == "redo" && !a.buf.CanRedo() {
+	if id == "redo" && !a.current().CanRedo() {
 		return "Nothing to redo"
 	}
 	return ""
@@ -147,7 +179,7 @@ func (a *app) label(c command) string {
 	if c.id == "colors" && a.highlight {
 		return c.label + " ✓"
 	}
-	if c.id == "break" && a.buf.Marked(a.buf.Row()+1) {
+	if c.id == "break" && a.current().Marked(a.current().Row()+1) {
 		return "Clear Breakpoint"
 	}
 	return c.label
@@ -168,7 +200,35 @@ func (a *app) execute(id string) {
 		a.view, a.scroll = "Help", 0
 		return
 	}
-	if id != "screen" {
+	// Keep the underlying view visible until a dialog succeeds. Escape
+	// should return to the exact help page, output or diagnostic selection.
+	switch id {
+	case "open", "quick", "recent":
+		a.startPicker(id)
+		return
+	case "new", "find":
+		a.prompt = id
+		return
+	case "exit", "saveAll", "closeAll", "close":
+		a.beginBatch(id)
+		return
+	case "save":
+		if a.save(a.current()) {
+			a.view = ""
+		}
+		return
+	case "adjust":
+		a.beginAdjustment()
+		return
+	case "screen":
+		if a.view == "User Screen" {
+			a.closeView()
+		} else {
+			a.view = "User Screen"
+			a.scroll = 0
+		}
+		return
+	default:
 		a.view = ""
 	}
 	if id == "stop" {
@@ -191,60 +251,50 @@ func (a *app) execute(id string) {
 		return
 	}
 	switch id {
-	case "exit", "open", "new":
-		if a.buf.dirty() {
-			a.prompt = "discard"
-			a.pending = id
-			return
-		}
-		if id == "exit" {
-			a.exiting = true
-		} else {
-			a.prompt = id
-		}
-	case "save":
-		a.save()
+	case "tile", "cascade":
+		a.layout = layout{tiled: id == "tile"}
+		a.status = ""
+	case "zoom":
+		a.maximized = !a.maximized
+		a.status = ""
+	case "nextWindow":
+		a.cycle(1)
+		a.status = ""
+	case "prevWindow":
+		a.cycle(-1)
+		a.status = ""
 	case "undo":
-		a.buf.Undo()
+		a.current().Undo()
 	case "redo":
-		a.buf.Redo()
-	case "find":
-		a.prompt = "find"
+		a.current().Redo()
 	case "format":
-		before := len(a.buf.Breakpoints())
-		if err := a.buf.Format(); err != nil {
+		before := len(a.current().Breakpoints())
+		if err := a.current().Format(); err != nil {
 			a.messages(err.Error())
 		} else {
 			a.status = "Formatted"
-			if before > 0 && len(a.buf.Breakpoints()) == 0 {
+			if before > 0 && len(a.current().Breakpoints()) == 0 {
 				a.status += " • breakpoints cleared"
 			}
 		}
 	case "build", "run":
-		if a.buf.path == "" {
+		if a.current().path == "" {
 			a.pending = id
 			a.prompt = "project"
 			return
 		}
-		if !a.save() {
+		if !a.savePackage() {
 			return
 		}
 		a.start(id)
 	case "break":
-		a.buf.ToggleBreakpoint()
-		if a.buf.Marked(a.buf.Row() + 1) {
+		a.current().ToggleBreakpoint()
+		if a.current().Marked(a.current().Row() + 1) {
 			a.status = "Breakpoint set • " + commandByID("run").shortcut() + " to debug"
 		} else {
 			a.status = "Breakpoint cleared"
 		}
 	case "colors":
 		a.highlight = !a.highlight
-	case "screen":
-		if a.view == "User Screen" {
-			a.view = ""
-		} else {
-			a.view = "User Screen"
-			a.scroll = 0
-		}
 	}
 }

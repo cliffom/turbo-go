@@ -25,15 +25,23 @@ func (a *app) menuKey(k *tcell.EventKey) {
 	case tcell.KeyHome:
 		a.item = 0
 	case tcell.KeyEnd:
-		a.item = len(m.commands) - 1
+		a.item = a.menuSize() - 1
 	case tcell.KeyDown:
-		a.item = (a.item + 1) % len(m.commands)
+		a.item = (a.item + 1) % a.menuSize()
 	case tcell.KeyUp:
-		a.item = (a.item + len(m.commands) - 1) % len(m.commands)
+		a.item = (a.item + a.menuSize() - 1) % a.menuSize()
 	case tcell.KeyEnter:
-		a.execute(m.commands[a.item].id)
+		if a.item < len(m.commands) {
+			a.execute(m.commands[a.item].id)
+		} else {
+			a.chooseWindow(a.item - len(m.commands))
+		}
 	case tcell.KeyRune:
 		r := unicode.ToLower(k.Rune())
+		if m.name == "Window" && r >= '1' && r <= '9' {
+			a.chooseWindow(int(r - '1'))
+			return
+		}
 		for _, c := range m.commands {
 			if c.mnemonic == r {
 				a.execute(c.id)
@@ -50,6 +58,8 @@ func (a *app) menuKey(k *tcell.EventKey) {
 	}
 }
 
+// Input goes to exactly one owner, from the top modal layer down. Paste
+// contents never reach mnemonic or shortcut dispatch.
 func (a *app) key(k *tcell.EventKey) {
 	key := k.Key()
 	if a.pasting {
@@ -61,6 +71,10 @@ func (a *app) key(k *tcell.EventKey) {
 		case tcell.KeyTab:
 			a.paste.WriteRune('\t')
 		}
+		return
+	}
+	if a.draft != nil {
+		a.adjustKey(k)
 		return
 	}
 	if a.prompt != "" {
@@ -145,7 +159,6 @@ func (a *app) viewKey(key tcell.Key) {
 func (a *app) editorKey(k *tcell.EventKey) {
 	key := k.Key()
 	b := a.active()
-	_, h := a.screen.Size()
 	if a.job == nil {
 		a.status = ""
 	}
@@ -155,9 +168,9 @@ func (a *app) editorKey(k *tcell.EventKey) {
 	case tcell.KeyDown:
 		b.Move(b.Row()+1, b.Col())
 	case tcell.KeyPgUp:
-		b.Move(b.Row()-max(1, h-5), b.Col())
+		b.Move(b.Row()-a.pageSize(), b.Col())
 	case tcell.KeyPgDn:
-		b.Move(b.Row()+max(1, h-5), b.Col())
+		b.Move(b.Row()+a.pageSize(), b.Col())
 	case tcell.KeyRight:
 		b.Horizontal(1)
 	case tcell.KeyLeft:

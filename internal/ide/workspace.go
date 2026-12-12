@@ -1,0 +1,203 @@
+package ide
+
+import (
+	"fmt"
+	"path/filepath"
+	"slices"
+
+	"github.com/cliffom/turbo-go/internal/project"
+)
+
+// A document pointer is the stable identity of its window, even after Save As.
+// Keep opening order for cycling and a separate back-to-front stack for focus.
+type workspace struct {
+	layout
+	windows []*document
+	stack   []*document
+}
+
+func (w *workspace) current() *document { return w.stack[len(w.stack)-1] }
+
+func (w *workspace) add(d *document) {
+	w.windows = append(w.windows, d)
+	w.stack = append(w.stack, d)
+}
+
+func (w *workspace) raise(d *document) {
+	i := slices.Index(w.stack, d)
+	copy(w.stack[i:], w.stack[i+1:])
+	w.stack[len(w.stack)-1] = d
+}
+
+func (w *workspace) reset() {
+	w.layout = layout{maximized: true}
+	w.windows = nil
+	w.stack = nil
+	w.add(newDocument("", project.Starter()))
+}
+
+func (w *workspace) closeCurrent() {
+	d := w.current()
+	delete(w.custom, d)
+	i := slices.Index(w.windows, d)
+	w.windows = slices.Delete(w.windows, i, i+1)
+	w.stack = slices.Delete(w.stack, len(w.stack)-1, len(w.stack))
+	if len(w.stack) == 0 {
+		w.reset()
+	}
+}
+
+func (a *app) open(path string) error {
+	if err := a.workspace.open(path); err != nil {
+		return err
+	}
+	a.recent.Remember(a.current().path)
+	return nil
+}
+
+func (w *workspace) open(path string) error {
+	path, err := project.SourcePath(path)
+	if err != nil {
+		return err
+	}
+	if d := w.lookup(path); d != nil {
+		w.raise(d)
+		return nil
+	}
+	src, err := project.ReadSource(path)
+	if err != nil {
+		return err
+	}
+	// Replace only the untouched welcome buffer. Preserve an undone edit's redo history.
+	if len(w.windows) == 1 {
+		d := w.current()
+		if d.path == "" && !d.dirty() && !d.CanUndo() && !d.CanRedo() && len(d.Breakpoints()) == 0 {
+			delete(w.custom, d)
+			w.windows = nil
+			w.stack = nil
+		}
+	}
+	w.add(newDocument(path, src))
+	return nil
+}
+
+func (w *workspace) lookup(path string) *document {
+	for _, d := range w.windows {
+		if project.SamePath(d.path, path) {
+			return d
+		}
+	}
+	return nil
+}
+
+func (d *document) name() string {
+	if d.path == "" {
+		return "NONAME.GO"
+	}
+	return filepath.Base(d.path)
+}
+
+// A batch can pause for confirmation or a scratch filename. Discard choices
+// take effect only after every document passes review. Saves are per file.
+type batch struct {
+	action        string
+	review        *document
+	originalStack []*document
+	remaining     []*document
+}
+
+// A job keeps its source focused even while Exit reviews other documents.
+func (a *app) dialogDocument() *document {
+	if a.batch != nil {
+		return a.batch.review
+	}
+	return a.current()
+}
+
+func (a *app) beginBatch(action string) {
+	docs := a.windows
+	if action == "close" {
+		docs = []*document{a.current()}
+	}
+	a.batch = &batch{action: action, originalStack: slices.Clone(a.stack), remaining: docs}
+	a.advanceBatch()
+}
+
+func (a *app) cancelBatch() {
+	if a.batch != nil {
+		a.stack = a.batch.originalStack
+		a.batch = nil
+	}
+	a.dialogState = dialogState{}
+}
+
+func (a *app) advanceBatch() {
+	b := a.batch
+	for len(b.remaining) > 0 {
+		d := b.remaining[0]
+		b.remaining = b.remaining[1:]
+		if !d.dirty() {
+			continue
+		}
+		b.review = d
+		if a.job == nil {
+			a.raise(d)
+		}
+		if b.action != "saveAll" {
+			a.prompt = "discard"
+			return
+		}
+		if !a.save(d) {
+			return
+		}
+	}
+	a.batch = nil
+	a.stack = b.originalStack
+	a.view = ""
+	switch b.action {
+	case "saveAll":
+		a.status = "All changes saved"
+	case "close":
+		a.closeCurrent()
+		a.status = ""
+	case "closeAll":
+		a.reset()
+		a.status = ""
+	case "exit":
+		a.exiting = true
+	}
+}
+
+func (a *app) save(d *document) bool {
+	if d.path == "" {
+		a.prompt = "save"
+		return false
+	}
+	if err := d.save(); err != nil {
+		a.batch = nil
+		if a.job == nil {
+			a.raise(d)
+		}
+		a.status = "Save failed • " + d.name()
+		a.messages(fmt.Sprintf("Cannot save %s\n%v", a.windowName(d), err))
+		return false
+	}
+	a.status = "Saved " + d.name()
+	return true
+}
+
+// Build the active package with all its open sibling edits, leaving unrelated
+// packages and unnamed buffers alone. Abort immediately on a save conflict.
+func (a *app) savePackage() bool {
+	target := a.current()
+	if !a.save(target) {
+		return false
+	}
+	// Validate even clean siblings so diagnostics refer to the text on screen.
+	for _, d := range a.windows {
+		if d != target && project.BuildSibling(target.path, d.path) && !a.save(d) {
+			return false
+		}
+	}
+	return true
+}

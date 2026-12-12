@@ -8,11 +8,6 @@ import (
 	"github.com/rivo/uniseg"
 )
 
-var (
-	disabledInk = style(0x555565, 0xd4d4d4)
-	gutter      = style(0x98baff, 0x0000aa)
-)
-
 // mnemonic draws both a color and an underline, including on the selected row.
 func (a *app) mnemonic(x, y int, label string, letter rune, base, accent tcell.Style) {
 	a.put(x, y, len(label), label, base)
@@ -23,14 +18,14 @@ func (a *app) mnemonic(x, y int, label string, letter rune, base, accent tcell.S
 }
 
 func (a *app) menuBar(w int) {
-	a.fill(0, 0, w, paper)
+	a.fill(0, 0, w, a.palette[menuText])
 	x, start := 1, 0
 	for i, m := range menus {
-		base, accent := paper, hot
+		base, accent := a.palette[menuText], a.palette[mnemonicText]
 		if i == a.menu {
 			start = x
-			base = focus
-			accent = focus.Foreground(tcell.NewHexColor(0xffff55))
+			base = a.palette[selection]
+			accent = a.palette[selectedMnemonic]
 		}
 		label := m.name
 		if w < 65 {
@@ -40,7 +35,7 @@ func (a *app) menuBar(w int) {
 		x += len(label) + 2
 	}
 	if w >= x+12 {
-		a.put(w-11, 0, 10, "Turbo Go", paper.Bold(true))
+		a.put(w-11, 0, 10, "Turbo Go", a.palette[menuText].Bold(true))
 	}
 	if a.menu < 0 {
 		return
@@ -53,19 +48,29 @@ func (a *app) menuBar(w int) {
 	if w < 65 {
 		title = " " + m.name + " "
 	}
-	a.box(start, 1, width, len(m.commands)+2, title, paper, true)
+	height := len(m.commands) + 2
+	rows := 0
+	if m.name == "Window" {
+		_, h := a.screen.Size()
+		rows = min(len(a.windows), h-height-3)
+		height += 1 + rows
+	}
+	a.box(start, 1, width, height, title, a.palette[menuText], raisedFrame)
+	if rows > 0 {
+		a.windowList(start, len(m.commands)+2, width, rows)
+	}
 	for i, c := range m.commands {
-		base, accent := paper, hot
+		base, accent := a.palette[menuText], a.palette[mnemonicText]
 		active := i == a.item
 		disabled := a.disabled(c.id) != ""
 		if active {
-			base = focus
-			accent = focus.Foreground(tcell.NewHexColor(0xffff55))
+			base = a.palette[selection]
+			accent = a.palette[selectedMnemonic]
 		}
 		if disabled {
-			base = disabledInk
+			base = a.palette[unavailable]
 			if active {
-				base = style(0xffffff, 0x555565)
+				base = a.palette[selectedUnavailable]
 			}
 			accent = base
 		}
@@ -90,11 +95,36 @@ func (a *app) hints() []hint {
 	back := hint{"Esc", "Back"}
 	menuKey := hint{"F10", "Menu"}
 	switch {
+	case a.draft != nil:
+		if a.tiled && !canTile(a.desktop(), len(a.windows)) {
+			return []hint{{"Esc", "Cancel"}, {"", "Enlarge terminal to adjust"}}
+		}
+		action, other := "Move", "Size"
+		if a.draft.resize {
+			action, other = other, action
+		}
+		return []hint{{"↔↕", action}, {"Tab", other}, {"Enter", "OK"}, {"Esc", "Cancel"}, {"Shift+arrows", "Resize"}}
 	case a.prompt == "discard":
 		return []hint{{"S", "Save"}, {"D", "Discard"}, {"Esc", "Cancel"}}
+	case a.picker != nil:
+		h := []hint{{"Enter", "Open"}, {"↑↓", "Select"}, {"Esc", "Back"}}
+		switch a.prompt {
+		case "open":
+			return append(h, hint{"Bksp", "Parent"}, hint{"Tab", "Browse path"}, hint{"Ctrl+U", "Clear"})
+		case "recent":
+			return append(h, hint{"Del", "Remove"})
+		default:
+			return append(h, hint{"Ctrl+U", "Clear"}, hint{"PgUp/Dn", "Page"})
+		}
 	case a.prompt != "":
 		return []hint{{"Enter", "Accept"}, {"Esc", "Cancel"}, {"←→", "Move"}, {"Ctrl+U", "Clear"}}
 	case a.menu >= 0:
+		if a.item >= len(menus[a.menu].commands) {
+			if a.job != nil {
+				return []hint{{"Esc", "Cancel"}, {"", "Stop the current job first"}}
+			}
+			return []hint{{"Enter", "Switch"}, {"↑↓", "Select"}, {"1–9", "Window"}, {"Esc", "Cancel"}}
+		}
 		reason := a.disabled(menus[a.menu].commands[a.item].id)
 		if reason != "" {
 			return []hint{{"Esc", "Cancel"}, {"↑↓", "Select"}, {"", reason}}
@@ -115,12 +145,16 @@ func (a *app) hints() []hint {
 	case a.job != nil:
 		return []hint{commandHint("stop"), menuKey, commandHint("screen"), {"", "Source read only"}}
 	default:
-		return []hint{commandHint("help"), menuKey, commandHint("run"), commandHint("save"), commandHint("open"), commandHint("build"), commandHint("exit"), commandHint("find"), commandHint("break")}
+		h := []hint{commandHint("help"), menuKey, commandHint("run"), commandHint("save"), commandHint("open"), commandHint("build")}
+		if len(a.windows) > 1 {
+			h = append(h, commandHint("nextWindow"))
+		}
+		return append(h, commandHint("exit"), commandHint("find"), commandHint("break"))
 	}
 }
 
 func (a *app) footer(w, y int) {
-	a.fill(0, y, w, paper)
+	a.fill(0, y, w, a.palette[menuText])
 	x := 1
 	for _, item := range a.hints() {
 		n := uniseg.StringWidth(item.key)
@@ -128,8 +162,8 @@ func (a *app) footer(w, y int) {
 		if x+size > w && n != 0 {
 			continue
 		}
-		a.put(x, y, n, item.key, hot.Bold(true))
-		a.put(x+n+1, y, w-x-n-1, item.label, paper)
+		a.put(x, y, n, item.key, a.palette[mnemonicText].Bold(true))
+		a.put(x+n+1, y, w-x-n-1, item.label, a.palette[menuText])
 		x += size + 2
 	}
 }
@@ -153,5 +187,10 @@ func (a *app) helpRows(w int) []string {
 			}
 		}
 	}
-	return append(rows, "", "Set a breakpoint on line 7 of the starter, then Run.", "Build and Run save your changes first.")
+	return append(rows, "", "Open accepts paths. Tab browses a folder. Backspace goes up.",
+		"Quick Open matches letters in order across the module.",
+		"Open Recent lists files and projects. Del removes a row.",
+		"Size / Move uses arrows. Tab switches move and resize.",
+		"Shift+arrows resize. Enter accepts. Esc cancels.",
+		"Set a breakpoint on line 7 of the starter, then Run.", "Build and Run save your changes first.")
 }
