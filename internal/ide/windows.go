@@ -69,6 +69,7 @@ func (a *app) windowList(start, y, width, rows int) {
 	a.put(start+2, y, width-4, count, a.palette[menuText])
 	for i, d := range a.windows[first : first+rows] {
 		row := y + 1 + i
+		a.menuRow(start+1, row, width-2, len(menus[a.menu].commands)+first+i)
 		st := a.palette[menuText]
 		if d == a.current() {
 			st = st.Bold(true)
