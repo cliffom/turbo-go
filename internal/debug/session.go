@@ -37,15 +37,18 @@ const (
 
 // Session links a compiled executable and source breakpoints to Delve.
 type Session struct {
-	Binary, File, Dir string
-	Lines             []int
-	Commands          <-chan Command
-	Paused            func(Stop)
-	Output            func(string)
+	Binary, Dir string
+	Breakpoints []Breakpoints
+	Commands    <-chan Command
+	Paused      func(Stop)
+	Output      func(string)
 }
 
 // Run supervises Delve until termination or cancellation. It invokes callbacks serially.
 func (s Session) Run(ctx context.Context) (err error) {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	// A private directory keeps the socket inaccessible to other users.
 	dir, err := os.MkdirTemp("", "tgo-")
 	if err != nil {
@@ -62,9 +65,6 @@ func (s Session) Run(ctx context.Context) (err error) {
 	closeListener := func() { _ = listener.Close() }
 	defer closeListener()
 	cmd := exec.Command("dlv", "dap", "--client-addr=unix:"+path)
-	if s.Dir == "" {
-		s.Dir = filepath.Dir(s.File)
-	}
 	cmd.Dir = s.Dir
 	cmd.WaitDelay = 2 * time.Second
 	var log bytes.Buffer
@@ -97,9 +97,11 @@ func (s Session) Run(ctx context.Context) (err error) {
 	}
 	conn, err := listener.Accept()
 	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		return fmt.Errorf("connect to Delve: %w", err)
 	}
-	defer func() { _ = conn.Close() }()
 	return s.serve(ctx, conn)
 }
 
@@ -107,9 +109,12 @@ type args map[string]any
 
 func (s Session) serve(ctx context.Context, conn net.Conn) error {
 	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
+
 	seq := 0
 	send := func(command string, a args) error {
+		if command != "disconnect" && ctx.Err() != nil {
+			return ctx.Err()
+		}
 		seq++
 		b, err := json.Marshal(args{"seq": seq, "type": "request", "command": command, "arguments": a})
 		if err != nil {
@@ -120,11 +125,16 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 		}
 		return dap.WriteBaseMessage(conn, b)
 	}
-	// Best effort after termination or a broken connection. Run still reaps the child.
-	defer func() { _ = send("disconnect", args{"terminateDebuggee": true}) }()
 	messages := make(chan dap.Message)
 	failed := make(chan error, 1)
+	readerDone := make(chan struct{})
+	defer func() {
+		cancel()
+		_ = conn.Close()
+		<-readerDone
+	}()
 	go func() {
+		defer close(readerDone)
 		r := bufio.NewReader(conn)
 		for {
 			msg, err := dap.ReadProtocolMessage(r)
@@ -139,6 +149,21 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 			}
 		}
 	}()
+	// Best effort after termination or a broken connection. Run still reaps the child.
+	defer func() { _ = send("disconnect", args{"terminateDebuggee": true}) }()
+	// Delve replaces all breakpoints in a source per request. Keep only
+	// one outstanding and require its acknowledgement before proceeding.
+	pending := s.Breakpoints
+	var request int
+	var initialized bool
+	configure := func() error {
+		if len(pending) == 0 {
+			return send("configurationDone", args{})
+		}
+		err := send("setBreakpoints", pending[0].arguments())
+		request = seq
+		return err
+	}
 	err := send("initialize", args{"adapterID": "go", "linesStartAt1": true, "columnsStartAt1": true, "pathFormat": "path"})
 	var stop Stop
 	var thread int
@@ -158,32 +183,35 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 		case msg := <-messages:
 			switch m := msg.(type) {
 			case *dap.ErrorResponse:
-				if m.Body.Error != nil {
-					message := m.Body.Error.Format
-					if m.Command == "launch" {
-						message += "\nOn macOS check Xcode Command Line Tools and debugger permissions."
-					}
-					return errors.New(message)
+				message := m.Message
+				if m.Body.Error != nil && m.Body.Error.Format != "" {
+					message = m.Body.Error.Format
 				}
-				return errors.New(m.Message)
+				if m.RequestSeq == request && request != 0 {
+					return pending[0].relativeTo(s.Dir).failure(message)
+				}
+				if m.Command == "launch" {
+					message += "\nOn macOS check Xcode Command Line Tools and debugger permissions."
+				}
+				return fmt.Errorf("debugger %s: %s", m.Command, message)
 			case *dap.InitializeResponse:
 				err = send("launch", args{"mode": "exec", "program": s.Binary, "cwd": s.Dir, "outputMode": "remote"})
 			case *dap.InitializedEvent:
-				var points []dap.SourceBreakpoint
-				for _, line := range s.Lines {
-					points = append(points, dap.SourceBreakpoint{Line: line})
+				if initialized {
+					return errors.New("duplicate initialization from Delve")
 				}
-				err = send("setBreakpoints", args{"source": dap.Source{Path: s.File}, "breakpoints": points})
+				initialized = true
+				err = configure()
 			case *dap.SetBreakpointsResponse:
-				if len(m.Body.Breakpoints) != len(s.Lines) {
-					return errors.New("incomplete breakpoint response from Delve")
+				if request == 0 || request != m.RequestSeq {
+					return fmt.Errorf("unexpected breakpoint response from Delve for request %d", m.RequestSeq)
 				}
-				for i, b := range m.Body.Breakpoints {
-					if !b.Verified {
-						return fmt.Errorf("breakpoint on line %d: %s", s.Lines[i], b.Message)
-					}
+				if err := pending[0].relativeTo(s.Dir).verify(m.Body.Breakpoints); err != nil {
+					return err
 				}
-				err = send("configurationDone", args{})
+				pending = pending[1:]
+				request = 0
+				err = configure()
 			case *dap.StoppedEvent:
 				thread = m.Body.ThreadId
 				stop = Stop{Reason: strings.TrimSpace(m.Body.Reason + " " + m.Body.Text)}
@@ -221,6 +249,9 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 			case *dap.OutputEvent:
 				s.Output(m.Body.Output)
 			case *dap.TerminatedEvent:
+				if request != 0 {
+					return pending[0].relativeTo(s.Dir).failure("Delve terminated before confirming breakpoints")
+				}
 				return nil
 			}
 		}

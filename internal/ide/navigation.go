@@ -1,0 +1,106 @@
+package ide
+
+import (
+	"context"
+	"fmt"
+	"path/filepath"
+	"slices"
+
+	"github.com/cliffom/turbo-go/internal/project"
+)
+
+type location struct {
+	path          string
+	line, byteCol int
+	status        string
+}
+
+type navigation struct {
+	location
+	file   project.Source
+	recent project.History
+	err    error
+}
+
+// Exact open paths need no I/O. Resolve aliases and load unfamiliar sources
+// on a worker with only a snapshot of names, never live editor buffers.
+func (a *app) navigate(loc location) {
+	a.stopNavigation()
+	paths := make([]string, 0, len(a.windows))
+	for _, d := range a.windows {
+		if d.path == "" {
+			continue
+		}
+		if d.path == loc.path {
+			a.showLocation(navigation{location: loc, file: project.Source{Path: d.path}})
+			return
+		}
+		paths = append(paths, d.path)
+	}
+	if loc.path == "" || loc.line < 1 {
+		a.status = "No source position for this frame"
+		return
+	}
+	a.status = "Loading " + filepath.Base(loc.path) + "…"
+	ctx, cancel := context.WithCancel(context.Background())
+	ch := make(chan navigation, 1)
+	a.navigation, a.cancelNavigation = ch, cancel
+	persistent := a.paused == nil
+	recent := slices.Clone(a.recent)
+	a.scans.Go(func() {
+		file, err := project.LocateSource(ctx, loc.path, paths)
+		if err == nil && persistent && ctx.Err() == nil {
+			recent.Remember(file.Path)
+		}
+		ch <- navigation{location: loc, file: file, recent: recent, err: err}
+	})
+}
+
+// Discard the channel as well as canceling the read. A queued result
+// cannot steal focus after Escape, a step, Stop or another launch.
+func (a *app) stopNavigation() {
+	if a.cancelNavigation != nil {
+		a.cancelNavigation()
+		a.navigation, a.cancelNavigation = nil, nil
+	}
+}
+
+func (a *app) showLocation(n navigation) {
+	a.stopNavigation()
+	if n.err != nil {
+		a.status = fmt.Sprintf("Cannot open %s: %s", filepath.Base(n.path), pathError(n.err))
+		return
+	}
+	d := a.exactPath(n.file.Path)
+	existing := d != nil
+	if !existing {
+		d = newDocument(n.file.Path, n.file.Text)
+	}
+	if !d.Jump(n.line, n.byteCol) {
+		a.status = fmt.Sprintf("Invalid position in %s at %d:%d", d.name(), n.line, n.byteCol)
+		return
+	}
+	a.status = n.status
+	if a.paused != nil {
+		// Borrow the document for this stop only. The focus stack stays
+		// intact and an unopened dependency never enters the workspace.
+		a.source = d
+		a.paused.Path = d.path
+	} else {
+		if existing {
+			a.raise(d)
+		} else {
+			a.add(d)
+		}
+		if n.recent != nil {
+			a.recent = n.recent
+		}
+		a.view = ""
+	}
+	// Leave some code below a distant jump, especially when Locals
+	// reduces the visible source to a handful of rows.
+	rows := a.pageSize() + 1
+	if d.Row() < d.top || d.Row() >= d.top+rows-2 {
+		d.top = max(0, d.Row()-rows/2)
+	}
+}

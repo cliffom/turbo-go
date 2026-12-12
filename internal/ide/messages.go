@@ -5,9 +5,11 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/cliffom/turbo-go/internal/project"
 )
 
-var diagnostic = regexp.MustCompile(`^(.+?\.go):(\d+)(?::(\d+))?:\s*(.*)$`)
+var diagnostic = regexp.MustCompile(`^(?i)(.+?\.go):(\d+)(?::(-?\d+))?:\s*(.*)$`)
 
 func (a *app) messages(msg string) {
 	a.view = "Messages"
@@ -33,24 +35,22 @@ func (a *app) messages(msg string) {
 }
 
 func (a *app) gotoMessage() {
-	m := diagnostic.FindStringSubmatch(a.items[a.selected])
-	if m == nil {
-		a.view = ""
+	if a.job != nil || a.selected < 0 || a.selected >= len(a.items) {
 		return
 	}
-	path := m[1]
-	if !filepath.IsAbs(path) {
-		path = filepath.Join(a.messageDir, path)
+	m := diagnostic.FindStringSubmatch(a.items[a.selected])
+	if m == nil {
+		a.status = "Select a source location or press Esc"
+		return
 	}
-	if path != a.current().path {
-		if err := a.open(path); err != nil {
-			a.status = err.Error()
-			return
-		}
+	line, err := strconv.Atoi(m[2])
+	col := 1
+	if err == nil && m[3] != "" {
+		col, err = strconv.Atoi(m[3])
 	}
-	line, _ := strconv.Atoi(m[2])
-	col, _ := strconv.Atoi(m[3])
-	a.current().Jump(line, col)
-	a.view = ""
-	a.status = m[4]
+	if err != nil || line < 1 || col < 1 {
+		a.status = "Invalid source position"
+		return
+	}
+	a.navigate(location{path: project.LocationPath(a.messageDir, m[1]), line: line, byteCol: col, status: m[4]})
 }

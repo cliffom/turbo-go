@@ -71,7 +71,7 @@ func TestDiscoveryFailure(t *testing.T) {
 		t.Fatal(targets, err)
 	}
 	source(t, root, "main.go", "package library\n")
-	if _, _, err := targets[0].Prepare(t.Context(), nil, runner.Go); err == nil {
+	if _, err := targets[0].Prepare(t.Context(), nil, runner.Go); err == nil {
 		t.Fatal("accepted library as command")
 	}
 	if _, err := project.Discover(t.Context(), root, runner.Go); err == nil {
@@ -109,7 +109,7 @@ func TestExcludedModuleUsesOwnCommand(t *testing.T) {
 		if err != nil || len(targets) != 1 || targets[0].Work != "" || filepath.Base(targets[0].Dir) != "child" {
 			t.Fatal(targets, err)
 		}
-		if _, _, err := targets[0].Prepare(t.Context(), nil, runner.Go); err != nil {
+		if _, err := targets[0].Prepare(t.Context(), nil, runner.Go); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -145,12 +145,12 @@ func TestOverlaySkipsModuleCache(t *testing.T) {
 		t.Fatal(targets, err)
 	}
 	target := targets[0]
-	if saved, _, err := target.Prepare(t.Context(), []project.Source{draft}, runner.Go); err != nil || len(saved) != 0 {
-		t.Fatal(saved, err)
+	if result, err := target.Prepare(t.Context(), []project.Source{draft}, runner.Go); err != nil || len(result.Saved) != 0 {
+		t.Fatal(result, err)
 	}
 	source(t, root, "app/main.go", "package main\nimport \"example.org/lib\"\nfunc main(){println(lib.N)}\n")
-	if _, conflict, err := target.Prepare(t.Context(), []project.Source{draft}, runner.Go); err == nil || conflict != cached || !strings.Contains(err.Error(), "module cache") {
-		t.Fatal(conflict, err)
+	if result, err := target.Prepare(t.Context(), []project.Source{draft}, runner.Go); err == nil || result.Conflict != cached || !strings.Contains(err.Error(), "module cache") {
+		t.Fatal(result.Conflict, err)
 	}
 	if data, err := os.ReadFile(cached); err != nil || string(data) != lib {
 		t.Fatal("cache changed", err)
@@ -177,16 +177,43 @@ func TestSymlinkedReplacement(t *testing.T) {
 		{Path: file, Saved: original, Text: "package lib\nimport \"example.org/lib/extra\"\nconst N=extra.N\n"},
 		{Path: dep, Saved: extra, Text: "package extra\nconst N=42\n"},
 	}
-	saved, _, err := targets[0].Prepare(t.Context(), sources, runner.Go)
-	if err != nil || len(saved) != 2 {
-		t.Fatal(saved, err)
+	result, err := targets[0].Prepare(t.Context(), sources, runner.Go)
+	if err != nil || len(result.Saved) != 2 {
+		t.Fatal(result, err)
+	}
+	if result.Compiled[file] != filepath.Join(targets[0].Dir, "link", "lib.go") {
+		t.Fatal("lost Go's source path", result.Compiled)
 	}
 	for _, src := range sources {
 		if data, err := os.ReadFile(src.Path); err != nil || string(data) != src.Text {
 			t.Fatal(src.Path, string(data), err)
 		}
 	}
-	if _, conflict, err := targets[0].Prepare(t.Context(), sources, runner.Go); err == nil || conflict != file {
-		t.Fatal("missed conflict through symlink", conflict, err)
+	if result, err := targets[0].Prepare(t.Context(), sources, runner.Go); err == nil || result.Conflict != file {
+		t.Fatal("missed conflict through symlink", result.Conflict, err)
+	}
+}
+
+func TestLinkedFileExcludedByEdit(t *testing.T) {
+	root := t.TempDir()
+	source(t, root, "go.mod", "module example.org/demo\ngo 1.22\n")
+	main := source(t, root, "cmd/main.go", "package main\nfunc main(){}\n")
+	const saved = "package main\nconst N=42\n"
+	file := source(t, root, "testdata/actual.go", saved)
+	if err := os.Symlink(file, filepath.Join(root, "cmd", "linked.go")); err != nil {
+		t.Fatal(err)
+	}
+	targets, err := project.Discover(t.Context(), main, runner.Go)
+	if err != nil || len(targets) != 1 {
+		t.Fatal(targets, err)
+	}
+	draft := project.Source{Path: file, Saved: saved, Text: "//go:build ignore\n\n" + saved}
+	result, err := targets[0].Prepare(t.Context(), []project.Source{draft}, runner.Go)
+	if err != nil || len(result.Saved) != 1 || result.Compiled[file] != "" {
+		t.Fatal(result, err)
+	}
+	data, err := os.ReadFile(file)
+	if err != nil || string(data) != draft.Text {
+		t.Fatal(string(data), err)
 	}
 }

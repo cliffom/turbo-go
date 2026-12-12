@@ -2,9 +2,11 @@
 package project
 
 import (
+	"context"
 	_ "embed"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -154,8 +156,39 @@ func SamePath(a, b string) bool {
 	return err == nil && os.SameFile(one, two)
 }
 
+// LocationPath anchors a compiler or debugger path at the command directory.
+func LocationPath(dir, path string) string {
+	if path == "" || filepath.IsAbs(path) {
+		return path
+	}
+	return filepath.Join(dir, path)
+}
+
+// LocateSource resolves a specific file, never a directory's entry point.
+// Prefer an open document's spelling over rereading its saved contents.
+func LocateSource(ctx context.Context, path string, open []string) (Source, error) {
+	if err := ctx.Err(); err != nil {
+		return Source{}, err
+	}
+	path, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return Source{}, err
+	}
+	for _, other := range open {
+		if SamePath(path, other) {
+			return Source{Path: other}, nil
+		}
+	}
+	text, err := readSource(ctx, path)
+	return Source{Path: path, Text: text, Saved: text}, err
+}
+
 // ReadSource loads a regular UTF-8 file with normalized line endings.
 func ReadSource(path string) (string, error) {
+	return readSource(context.Background(), path)
+}
+
+func readSource(ctx context.Context, path string) (string, error) {
 	info, err := os.Stat(path)
 	if err != nil {
 		return "", err
@@ -163,14 +196,29 @@ func ReadSource(path string) (string, error) {
 	if !info.Mode().IsRegular() {
 		return "", errors.New("expected a regular file")
 	}
-	data, err := os.ReadFile(path)
+	f, err := os.Open(path)
 	if err != nil {
 		return "", err
 	}
-	if !utf8.Valid(data) || strings.ContainsRune(string(data), 0) {
+	defer func() { _ = f.Close() }()
+	var buf strings.Builder
+	for {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+		_, err := io.CopyN(&buf, f, 64*1024)
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return "", err
+		}
+	}
+	data := buf.String()
+	if !utf8.ValidString(data) || strings.ContainsRune(data, 0) {
 		return "", errors.New("expected a UTF-8 text file")
 	}
-	return strings.ReplaceAll(string(data), "\r\n", "\n"), nil
+	return strings.ReplaceAll(data, "\r\n", "\n"), nil
 }
 
 // SaveNew creates a file without replacing an existing entry.

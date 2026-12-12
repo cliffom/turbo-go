@@ -43,12 +43,32 @@ func (t Target) buildSources(ctx context.Context, sources []Source) ([]buildSour
 	return files, nil
 }
 
+// Preparation records partial saves and maps open paths to the names Go
+// actually compiled. Delve needs Go's spelling even for linked dependencies.
+type Preparation struct {
+	Saved    []string
+	Conflict string
+	Compiled map[string]string
+}
+
+func (p goPackage) compiledPath(path string) string {
+	for _, names := range [][]string{p.GoFiles, p.CgoFiles} {
+		for _, name := range names {
+			if SamePath(filepath.Join(p.physical, name), path) || SamePath(p.links[name], path) {
+				return filepath.Join(p.Dir, name)
+			}
+		}
+	}
+	return ""
+}
+
 // Prepare checks the selected package and saves open sources in its dependency
 // graph. Report each successful write even if a later save fails or is canceled.
-func (t Target) Prepare(ctx context.Context, sources []Source, run GoCommand) (saved []string, conflict string, err error) {
+func (t Target) Prepare(ctx context.Context, sources []Source, run GoCommand) (Preparation, error) {
+	result := Preparation{Compiled: make(map[string]string)}
 	files, err := t.buildSources(ctx, sources)
 	if err != nil {
-		return nil, "", err
+		return result, err
 	}
 	pkgs, cache, listErr := t.listPackages(ctx, run, files, "-deps", ".")
 	if listErr == nil {
@@ -60,37 +80,50 @@ func (t Target) Prepare(ctx context.Context, sources []Source, run GoCommand) (s
 	targetDir := physicalDir(t.Dir)
 	for _, src := range files {
 		if err := ctx.Err(); err != nil {
-			return nil, "", err
+			return result, err
 		}
 		dir := physicalDir(filepath.Dir(src.Path))
-		if !SamePath(dir, targetDir) && !slices.ContainsFunc(pkgs, func(p goPackage) bool {
-			return SamePath(dir, p.Dir)
-		}) {
+		path := filepath.Join(dir, filepath.Base(src.diskPath))
+		relevant := SamePath(dir, targetDir)
+		for _, pkg := range pkgs {
+			if !SamePath(dir, pkg.physical) && !pkg.linksTo(path) {
+				continue
+			}
+			relevant = true
+			if compiled := pkg.compiledPath(path); compiled != "" {
+				result.Compiled[src.Path] = compiled
+				break
+			}
+		}
+		if !relevant {
 			continue
 		}
 		if src.Text != src.Saved {
 			if under(cache, src.Path) {
-				return nil, src.Path, fmt.Errorf("cannot build with edits in the Go module cache: %s", src.Path)
+				result.Conflict = src.Path
+				return result, fmt.Errorf("cannot build with edits in the Go module cache: %s", src.Path)
 			}
 			edits = append(edits, src)
 		}
 		if err := Save(src.diskPath, src.Saved, src.Saved); err != nil {
-			return nil, src.Path, err
+			result.Conflict = src.Path
+			return result, err
 		}
 	}
 	if listErr != nil {
-		return nil, "", listErr
+		return result, listErr
 	}
 	for _, src := range edits {
 		if err := ctx.Err(); err != nil {
-			return saved, "", err
+			return result, err
 		}
 		if err := Save(src.diskPath, src.Text, src.Saved); err != nil {
-			return saved, src.Path, err
+			result.Conflict = src.Path
+			return result, err
 		}
-		saved = append(saved, src.Path)
+		result.Saved = append(result.Saved, src.Path)
 	}
-	return saved, "", ctx.Err()
+	return result, ctx.Err()
 }
 
 func (t Target) validate(pkgs []goPackage) error {
@@ -153,7 +186,7 @@ func (t Target) listPackages(ctx context.Context, run GoCommand, sources []build
 			return nil, cache, fmt.Errorf("listing packages in %s: %w", dir, err)
 		}
 		pkgs, err := decodeList[goPackage](ctx, data)
-		if err != nil || len(sources) == 0 {
+		if err != nil || len(sources) == 0 || (mode == "-find" && len(replacements) == 0) {
 			return pkgs, cache, err
 		}
 		if !replacements.resolveDirs(ctx, pkgs) {
@@ -258,14 +291,54 @@ func (o overlay) resolveDirs(ctx context.Context, pkgs []goPackage) bool {
 			return false
 		}
 		dir := physicalDir(pkg.Dir)
-		if pkg.DepOnly {
-			pkgs[i].Dir = dir
-		}
+		pkgs[i].physical = dir
+		pkgs[i].findLinks(ctx)
 		for path, file := range o {
 			if SamePath(dir, filepath.Dir(path)) {
 				o[filepath.Join(pkg.Dir, filepath.Base(path))] = file
 			}
+			for name, dest := range pkgs[i].links {
+				if SamePath(dest, path) {
+					o[filepath.Join(pkg.Dir, name)] = file
+				}
+			}
 		}
 	}
 	return len(o) > before
+}
+
+// Go compiles individual file links under the link name. Editors open their
+// destinations. Include ignored files here because an overlay can change a
+// build constraint, then filter on GoFiles and CgoFiles for the actual build.
+func (p *goPackage) findLinks(ctx context.Context) {
+	if p.physical == "" {
+		return
+	}
+	// Leave unreadable directories and broken links to go list / go build.
+	_ = readDir(ctx, p.physical, func(entry os.DirEntry) {
+		name := entry.Name()
+		if entry.Type()&os.ModeSymlink == 0 || !SourceCandidate(name) ||
+			!strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			return
+		}
+		dest, err := filepath.EvalSymlinks(filepath.Join(p.physical, name))
+		if err != nil {
+			return
+		}
+		if p.links == nil {
+			p.links = make(map[string]string)
+		}
+		p.links[name] = dest
+	})
+}
+
+// A changed build constraint can remove the file from GoFiles. Save the
+// change like any other source in this package, but omit its breakpoints.
+func (p goPackage) linksTo(path string) bool {
+	for _, dest := range p.links {
+		if SamePath(dest, path) {
+			return true
+		}
+	}
+	return false
 }

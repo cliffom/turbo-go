@@ -15,7 +15,7 @@ type job struct {
 	cancel                             context.CancelFunc
 	commands                           chan debug.Command
 	finished                           chan struct{}
-	action, priorStatus                string
+	action, priorStatus, dir           string
 	preparing, stopping, exitAfterStop bool
 }
 
@@ -27,10 +27,9 @@ type update struct {
 }
 
 type preparation struct {
-	target   project.Target
-	choices  []project.Target
-	saved    []string
-	conflict string
+	target  project.Target
+	choices []project.Target
+	project.Preparation
 }
 
 func prepare(ctx context.Context, target project.Target, path string, sources []project.Source) (preparation, error) {
@@ -43,7 +42,7 @@ func prepare(ctx context.Context, target project.Target, path string, sources []
 	}
 	p := preparation{target: target}
 	var err error
-	p.saved, p.conflict, err = target.Prepare(ctx, sources, runner.Go)
+	p.Preparation, err = target.Prepare(ctx, sources, runner.Go)
 	return p, err
 }
 
@@ -77,9 +76,16 @@ func (a *app) start(action string) {
 	}
 	a.job = j
 	a.status = "Checking target…"
-	req := runner.Request{File: a.current().path, BuildOnly: action == "build", Commands: j.commands}
+	req := runner.Request{BuildOnly: action == "build", Commands: j.commands}
+	// Snapshot on the UI goroutine. The worker matches these copies to the
+	// selected build after resolving unsaved imports and build constraints.
+	points := make(map[string][]int)
 	if !req.BuildOnly {
-		req.Breakpoints = a.current().Breakpoints()
+		for _, d := range a.windows {
+			if lines := d.Breakpoints(); len(lines) > 0 {
+				points[d.path] = lines
+			}
+		}
 	}
 	go func() {
 		defer close(j.finished)
@@ -98,6 +104,11 @@ func (a *app) start(action string) {
 			return
 		}
 		req.Dir, req.Env = p.target.Dir, p.target.Env()
+		for _, src := range sources {
+			if path, lines := p.Compiled[src.Path], points[src.Path]; path != "" && len(lines) > 0 {
+				req.Breakpoints = append(req.Breakpoints, debug.Breakpoints{Path: path, Lines: lines})
+			}
+		}
 		emit := func(e runner.Event) {
 			select {
 			case a.updates <- update{Event: e}:
@@ -121,8 +132,9 @@ func (a *app) update(u update) {
 	}
 	if p := u.prepared; p != nil {
 		a.job.preparing = false
-		for _, path := range p.saved {
-			d := a.lookup(path)
+		a.job.dir = p.target.Dir
+		for _, path := range p.Saved {
+			d := a.exactPath(path)
 			d.saved = d.Text()
 		}
 		if p.target.Dir != "" && !errors.Is(u.err, context.Canceled) {
@@ -136,34 +148,30 @@ func (a *app) update(u update) {
 			a.status = "Building…"
 		}
 	}
-	if u.Started {
-		a.status = "Running"
-	}
+	// Stop must not reopen a view or navigate to a queued pause. Retain
+	// output already sent by the worker so User Screen can still show it.
+	firstOutput := a.output == "" && u.Output != ""
 	if u.Output != "" {
-		first := a.output == ""
 		a.output += u.Output
 		if len(a.output) > 64*1024 {
 			a.output = a.output[len(a.output)-64*1024:]
 		}
-		if first && a.paused == nil && a.view == "" {
-			a.view = "User Screen"
-		}
+	}
+	if a.job.stopping && !u.done {
+		return
+	}
+	if u.Started {
 		a.status = "Running"
+	}
+	if firstOutput && a.paused == nil && a.view == "" {
+		a.view = "User Screen"
 	}
 	if p := u.Paused; p != nil {
 		a.paused = p
-		a.view = ""
-		a.status = fmt.Sprintf("%s  %s:%d", p.Reason, filepath.Base(p.Path), p.Line)
 		a.source = nil
-		if p.Path != a.current().path {
-			var err error
-			a.source, err = openFile(p.Path)
-			if err != nil {
-				a.status = "Source unavailable: " + p.Path
-				return
-			}
-		}
-		a.active().Jump(p.Line, 1)
+		a.view = ""
+		a.navigate(location{path: project.LocationPath(a.job.dir, p.Path), line: p.Line, byteCol: 1,
+			status: fmt.Sprintf("%s  %s:%d", p.Reason, filepath.Base(p.Path), p.Line)})
 	}
 	if u.done {
 		a.finishJob(u)
@@ -175,6 +183,7 @@ func (a *app) finishJob(u update) {
 	if j.finished != nil {
 		<-j.finished
 	}
+	a.stopNavigation()
 	a.job = nil
 	a.paused = nil
 	a.source = nil
@@ -184,16 +193,16 @@ func (a *app) finishJob(u update) {
 	case errors.Is(u.err, context.Canceled):
 		a.status = "Stopped"
 		a.view = ""
-	case u.prepared != nil && u.prepared.conflict != "":
-		d := a.lookup(u.prepared.conflict)
+	case u.prepared != nil && u.prepared.Conflict != "":
+		d := a.exactPath(u.prepared.Conflict)
 		a.raise(d)
 		a.status = "Save failed • " + d.name()
 		a.messages(fmt.Sprintf("Cannot save %s\n%v", a.windowName(d), u.err))
 	case u.err != nil:
 		a.status = "Failed"
 		a.messages(u.err.Error())
-		if a.target.Dir != "" {
-			a.messageDir = a.target.Dir
+		if j.dir != "" {
+			a.messageDir = j.dir
 		}
 		if u.prepared != nil {
 			a.items = append(a.items, commandByID("target").shortcut()+" Select Target")

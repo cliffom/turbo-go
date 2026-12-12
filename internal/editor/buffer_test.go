@@ -97,3 +97,59 @@ func FuzzBuffer(f *testing.F) {
 		}
 	})
 }
+
+func TestBreakpointHistory(t *testing.T) {
+	b := New("one\ntwo\n")
+	b.Insert("// header\n")
+	b.Move(2, 0)
+	b.Insert("x")
+	b.ToggleBreakpoint()
+	frozen := b.Breakpoints()
+	b.Undo()
+	if !b.Marked(3) {
+		t.Fatal("undo discarded a later breakpoint")
+	}
+	b.Undo()
+	if !b.Marked(2) {
+		t.Fatal("undo failed to move breakpoint with original line")
+	}
+	b.Move(1, 0)
+	b.ToggleBreakpoint()
+	b.Redo()
+	b.Redo()
+	if len(b.Breakpoints()) != 0 || !slices.Equal(frozen, []int{3}) {
+		t.Fatal(b.Breakpoints(), frozen)
+	}
+	b.Move(0, 0)
+	b.Insert("new\n")
+	b.Move(0, 0)
+	b.ToggleBreakpoint()
+	b.Undo()
+	if len(b.Breakpoints()) != 0 {
+		t.Fatal("orphan breakpoint")
+	}
+	b.Redo()
+	if !b.Marked(1) {
+		t.Fatal("breakpoint did not return with inserted line")
+	}
+}
+
+func TestBreakpointOnJoinedLines(t *testing.T) {
+	b := New("first\nsecond")
+	b.Move(1, 0)
+	b.ToggleBreakpoint()
+	b.Erase(true)
+	if !b.Marked(1) {
+		t.Fatal("join discarded breakpoint")
+	}
+	b.ToggleBreakpoint()
+	b.Undo()
+	if len(b.Breakpoints()) != 0 {
+		t.Fatal("undo restored a cleared breakpoint", b.Breakpoints())
+	}
+	b.ToggleBreakpoint()
+	b.Redo()
+	if !b.Marked(1) {
+		t.Fatal("redo dropped the breakpoint")
+	}
+}

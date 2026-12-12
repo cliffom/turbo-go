@@ -19,18 +19,6 @@ func newDocument(path, src string) *document {
 	return &document{Buffer: editor.New(src), path: path, saved: src}
 }
 
-func openFile(path string) (*document, error) {
-	path, err := project.SourcePath(path)
-	if err != nil {
-		return nil, err
-	}
-	src, err := project.ReadSource(path)
-	if err != nil {
-		return nil, err
-	}
-	return newDocument(path, src), nil
-}
-
 func (b *document) dirty() bool { return b.Text() != b.saved }
 
 func (b *document) save() error {

@@ -12,12 +12,12 @@ import (
 	"github.com/cliffom/turbo-go/internal/debug"
 )
 
-// Request builds Dir. File only identifies the source of the breakpoints.
+// Request is a snapshot of the command and its per-source breakpoints.
 type Request struct {
-	Dir, File   string
+	Dir         string
 	Env         []string
 	BuildOnly   bool
-	Breakpoints []int
+	Breakpoints []debug.Breakpoints
 	Commands    <-chan debug.Command
 }
 
@@ -35,7 +35,7 @@ func (f stream) Write(p []byte) (int, error) { f(string(p)); return len(p), nil 
 // Run executes one request synchronously. It emits output and stops in order.
 // The caller supplies the worker goroutine and owns cancellation.
 func (r Request) Run(ctx context.Context, emit func(Event)) error {
-	file, points := r.File, r.Breakpoints
+	points := r.Breakpoints
 	dir := r.Dir
 	if dir == "" {
 		return errors.New("missing Go target directory")
@@ -63,7 +63,7 @@ func (r Request) Run(ctx context.Context, emit func(Event)) error {
 	emit(Event{Started: true})
 	output := func(s string) { emit(Event{Output: s}) }
 	if debugging {
-		session := debug.Session{Binary: exe, Dir: dir, File: file, Lines: points, Commands: r.Commands,
+		session := debug.Session{Binary: exe, Dir: dir, Breakpoints: points, Commands: r.Commands,
 			Paused: func(p debug.Stop) { emit(Event{Paused: &p}) }, Output: output}
 		return session.Run(ctx)
 	}
