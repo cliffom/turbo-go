@@ -1,12 +1,11 @@
 package project
 
 import (
+	"context"
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"slices"
-	"syscall"
 )
 
 const recentLimit = 24
@@ -41,8 +40,8 @@ func LoadHistory() (History, error) {
 	if err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
+	data, err := readMetadata(path)
+	if err == nil && data == nil {
 		return nil, nil
 	}
 	if err != nil {
@@ -75,39 +74,25 @@ func (h History) merge(previous, latest History) History {
 
 // Save merges changes since launch and atomically replaces the private list.
 func (h History) Save(previous History) error {
+	return h.SaveContext(context.Background(), previous)
+}
+
+// SaveContext allows shutdown to abandon a busy history lock.
+func (h History) SaveContext(ctx context.Context, previous History) error {
 	path, err := historyPath()
 	if err != nil {
 		return err
 	}
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return err
-	}
-	// Lock a stable file, since rename replaces the history inode.
-	lock, err := os.OpenFile(path+".lock", os.O_CREATE|os.O_RDWR, 0600)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = lock.Close() }()
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
-		return err
-	}
-	latest, err := LoadHistory()
-	if err != nil {
-		return err
-	}
-	h = h.merge(previous, latest)
-	f, err := os.CreateTemp(dir, ".recent-*")
-	if err != nil {
-		return err
-	}
-	defer func() { _ = os.Remove(f.Name()) }()
-	err = json.NewEncoder(f).Encode(h)
-	if closeErr := f.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(f.Name(), path)
+	return updateMetadata(ctx, path, func() (any, error) {
+		latest, err := LoadHistory()
+		if err != nil {
+			return nil, err
+		}
+		return h.merge(previous, latest), nil
+	})
+}
+
+// WithChanges replays promotions and deletions on a separate path list.
+func (h History) WithChanges(previous, current History) History {
+	return current.merge(previous, slices.Clone(h))
 }

@@ -3,6 +3,7 @@ package ide
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"path/filepath"
 
 	"github.com/cliffom/turbo-go/internal/project"
@@ -21,11 +22,12 @@ func (a *app) autoTarget(path string) {
 		return
 	}
 	a.targetOrigin = path
+	saved := a.savedTarget
 	ctx, cancel := context.WithCancel(context.Background())
 	results := make(chan discovery, 1)
 	a.discovery, a.cancelDiscovery = results, cancel
 	a.scans.Go(func() {
-		targets, err := project.Discover(ctx, path, runner.Go)
+		targets, err := discoverSelection(ctx, path, saved, nil)
 		results <- discovery{targets, err}
 	})
 }
@@ -40,6 +42,8 @@ func (a *app) stopDiscovery() {
 func (a *app) discovered(result discovery) {
 	a.stopDiscovery()
 	switch {
+	case a.savedTarget.Dir != "" && (result.err != nil || len(result.targets) != 1):
+		a.targetHint = "Target missing"
 	case result.err != nil:
 		a.targetOrigin = ""
 		a.targetHint = "No target"
@@ -52,6 +56,7 @@ func (a *app) discovered(result discovery) {
 
 func (a *app) setTarget(t project.Target) {
 	a.stopDiscovery()
+	a.savedTarget = project.Target{}
 	a.target, a.targetHint, a.targetOrigin = t, "", ""
 }
 
@@ -102,4 +107,19 @@ func (a *app) chooseTarget() {
 	if action != "" {
 		a.start(action)
 	}
+}
+
+// Only a freshly discovered match can satisfy a saved selection. Even a
+// single replacement needs explicit confirmation in the target picker.
+func discoverSelection(ctx context.Context, path string, saved project.Target, sources []project.Source) ([]project.Target, error) {
+	targets, err := project.Discover(ctx, path, runner.Go, sources...)
+	if err != nil || saved.Dir == "" {
+		return targets, err
+	}
+	for _, t := range targets {
+		if t.Matches(saved) {
+			return []project.Target{t}, nil
+		}
+	}
+	return nil, fmt.Errorf("saved target %s unavailable", saved.Label())
 }

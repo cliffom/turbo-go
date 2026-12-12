@@ -4,7 +4,6 @@ package ide
 import (
 	"context"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -22,17 +21,23 @@ type app struct {
 	screen      tcell.Screen
 	palette     palette
 	workspace
-	target           project.Target
-	targetHint       string
-	targetOrigin     string
-	discovery        <-chan discovery
-	cancelDiscovery  context.CancelFunc
-	batch            *batch
-	source           *document
-	navigation       <-chan navigation
-	cancelNavigation context.CancelFunc
-	status, view     string
-	menu, item       int
+	persistence
+	startup              <-chan startup
+	cancelStartup        context.CancelFunc
+	loading, queuedPaste bool
+	queued               []tcell.Event
+	savedTarget          project.Target
+	target               project.Target
+	targetHint           string
+	targetOrigin         string
+	discovery            <-chan discovery
+	cancelDiscovery      context.CancelFunc
+	batch                *batch
+	source               *document
+	navigation           <-chan navigation
+	cancelNavigation     context.CancelFunc
+	status, view         string
+	menu, item           int
 	dialogState
 	recent                          project.History
 	scans                           sync.WaitGroup
@@ -71,29 +76,10 @@ func (a *app) active() *document {
 }
 
 // Run initializes the terminal, processes events and restores the screen on exit.
-func Run(ctx context.Context, s tcell.Screen, path string) error {
+func Run(ctx context.Context, s tcell.Screen, path string, clean bool) error {
 	a := create(s)
-	history, historyErr := project.LoadHistory()
-	a.recent = slices.Clone(history)
-	if path != "" {
-		if err := a.open(path); err != nil {
-			return err
-		}
-	}
 	if err := s.Init(); err != nil {
-		a.shutdown()
 		return err
-	}
-	if historyErr != nil {
-		a.status = "Recent history unavailable this session"
-	} else {
-		defer func() {
-			if !slices.Equal(history, a.recent) {
-				if err := a.recent.Save(history); err != nil {
-					fmt.Fprintln(os.Stderr, "tgo: saving recent history:", err)
-				}
-			}
-		}()
 	}
 	defer s.Fini()
 	defer a.shutdown()
@@ -102,7 +88,8 @@ func Run(ctx context.Context, s tcell.Screen, path string) error {
 	}
 	s.EnablePaste()
 	events := make(chan tcell.Event, 32)
-	go s.ChannelEvents(events, a.quit)
+	a.scans.Go(func() { s.ChannelEvents(events, a.quit) })
+	a.beginStartup(ctx, path, clean)
 	for !a.exiting {
 		if !a.pasting {
 			a.draw()
@@ -110,6 +97,10 @@ func Run(ctx context.Context, s tcell.Screen, path string) error {
 		select {
 		case <-ctx.Done():
 			return nil
+		case r := <-a.startup:
+			if err := a.applyStartup(r); err != nil {
+				return err
+			}
 		case u := <-a.updates:
 			a.update(u)
 		case result := <-a.navigation:
@@ -127,23 +118,12 @@ func Run(ctx context.Context, s tcell.Screen, path string) error {
 				return e
 			case *tcell.EventResize:
 				s.Sync()
-			case *tcell.EventPaste:
-				a.pasting = e.Start()
-				if e.End() {
-					if a.prompt != "" && a.prompt != "discard" && a.prompt != "recent" && a.prompt != "target" {
-						a.typeInput(a.paste.String())
-						a.inputChanged()
-					} else if a.editable() {
-						a.current().Insert(a.paste.String())
-					}
-					a.paste.Reset()
-				}
-			case *tcell.EventKey:
-				a.key(e)
+			default:
+				a.inputEvent(ev)
 			}
 		}
 	}
-	return nil
+	return a.persist(ctx)
 }
 
 func (a *app) sourceFocused() bool { return a.prompt == "" && a.view == "" && a.menu < 0 }
@@ -164,6 +144,7 @@ func (a *app) title(b *document) string {
 // shutdown joins the worker before the terminal is restored.
 func (a *app) shutdown() {
 	close(a.quit)
+	a.stopStartup()
 	a.stopNavigation()
 	a.stopScan()
 	a.stopDiscovery()

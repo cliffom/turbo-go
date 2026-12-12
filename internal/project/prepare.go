@@ -132,7 +132,7 @@ func (t Target) validate(pkgs []goPackage) error {
 			continue
 		}
 		if p.Name != "main" || !SamePath(p.Dir, t.Dir) ||
-			(t.Mod != "" && (p.Module == nil || !SamePath(p.Module.GoMod, t.Mod))) {
+			(t.Mod != "" && (p.Module == nil || !SamePath(p.Module.GoMod, t.Mod) || (t.ModulePath != "" && p.Module.Path != t.ModulePath))) {
 			reason := "expected a main package in the selected module"
 			if p.Error != nil {
 				reason = p.Error.Err

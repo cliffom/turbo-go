@@ -19,14 +19,14 @@ type GoCommand func(ctx context.Context, dir string, env []string, args ...strin
 // Target identifies a command independently of any source window. Root is
 // the base for display paths, even for workspace members outside that tree.
 type Target struct {
-	Dir, Root, Work, Mod string
+	Dir, Root, Work, Mod, ModulePath string
 }
 
 // NewProgramTarget selects a freshly created standalone module even when
 // its parent has a go.work that does not include the new directory.
 func NewProgramTarget(file string) Target {
 	dir := filepath.Dir(file)
-	return Target{Dir: dir, Root: dir, Mod: filepath.Join(dir, "go.mod")}
+	return Target{Dir: dir, Root: dir, Mod: filepath.Join(dir, "go.mod"), ModulePath: starterModule}
 }
 
 // Label returns the package path relative to the workspace or module.
@@ -57,7 +57,7 @@ func (t Target) Env() []string {
 }
 
 type module struct {
-	Dir, GoMod string
+	Dir, GoMod, Path string
 }
 
 type goPackage struct {
@@ -90,26 +90,7 @@ func decodeList[T any](ctx context.Context, data []byte) ([]T, error) {
 // Discover asks Go which packages are commands for this platform. -find
 // avoids loading dependencies while the developer is opening a project.
 func Discover(ctx context.Context, path string, run GoCommand, sources ...Source) ([]Target, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	path, err := Resolve(path)
-	if err != nil {
-		return nil, err
-	}
-	path, err = filepath.EvalSymlinks(path)
-	if err != nil {
-		return nil, err
-	}
-	info, err := os.Stat(path)
-	if err != nil {
-		return nil, err
-	}
-	dir := path
-	if !info.IsDir() {
-		dir = filepath.Dir(path)
-	}
-	base, patterns, err := resolveScope(ctx, dir, path, run)
+	base, patterns, err := scope(ctx, path, run)
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +114,7 @@ func Discover(ctx context.Context, path string, run GoCommand, sources ...Source
 		t := base
 		t.Dir = p.Dir
 		if p.Module != nil {
-			t.Mod = p.Module.GoMod
+			t.Mod, t.ModulePath = p.Module.GoMod, p.Module.Path
 		}
 		targets = append(targets, t)
 	}
@@ -199,4 +180,33 @@ func resolveScope(ctx context.Context, dir, path string, run GoCommand) (Target,
 		patterns = []string{"."}
 	}
 	return base, patterns, nil
+}
+
+func scope(ctx context.Context, path string, run GoCommand) (Target, []string, error) {
+	if err := ctx.Err(); err != nil {
+		return Target{}, nil, err
+	}
+	path, err := Resolve(path)
+	if err != nil {
+		return Target{}, nil, err
+	}
+	path, err = filepath.EvalSymlinks(path)
+	if err != nil {
+		return Target{}, nil, err
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return Target{}, nil, err
+	}
+	dir := path
+	if !info.IsDir() {
+		dir = filepath.Dir(path)
+	}
+	return resolveScope(ctx, dir, path, run)
+}
+
+// Matches requires the same command, module and workspace after discovery.
+func (t Target) Matches(saved Target) bool {
+	return SamePath(t.Dir, saved.Dir) && SamePath(t.Root, saved.Root) &&
+		SamePath(t.Mod, saved.Mod) && SamePath(t.Work, saved.Work) && t.ModulePath == saved.ModulePath
 }

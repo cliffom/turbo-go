@@ -32,9 +32,9 @@ type preparation struct {
 	project.Preparation
 }
 
-func prepare(ctx context.Context, target project.Target, path string, sources []project.Source) (preparation, error) {
+func prepare(ctx context.Context, target, saved project.Target, path string, sources []project.Source) (preparation, error) {
 	if target.Dir == "" {
-		targets, err := project.Discover(ctx, path, runner.Go, sources...)
+		targets, err := discoverSelection(ctx, path, saved, sources)
 		if err != nil || len(targets) != 1 {
 			return preparation{choices: targets}, err
 		}
@@ -60,7 +60,7 @@ func (a *app) buildSources() []project.Source {
 // must deliver the list of completed writes before editing can resume.
 func (a *app) start(action string) {
 	a.stopDiscovery()
-	target, origin := a.target, a.targetOrigin
+	target, saved, origin := a.target, a.savedTarget, a.targetOrigin
 	if origin == "" {
 		origin = a.current().discoveryPath()
 	}
@@ -90,7 +90,7 @@ func (a *app) start(action string) {
 	go func() {
 		defer close(j.finished)
 		defer cancel()
-		p, err := prepare(ctx, target, origin, sources)
+		p, err := prepare(ctx, target, saved, origin, sources)
 		if ctx.Err() != nil {
 			err = ctx.Err()
 		}

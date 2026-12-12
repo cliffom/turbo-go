@@ -1,0 +1,366 @@
+package ide
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gdamore/tcell/v2"
+)
+
+func isolateState(t *testing.T) string {
+	t.Helper()
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if os.Getenv("GOCACHE") == "" {
+		t.Setenv("GOCACHE", filepath.Join(cache, "go-build"))
+	}
+	dir := t.TempDir()
+	t.Setenv("HOME", dir)
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	t.Setenv("GOWORK", "auto")
+	cfg, err := os.UserConfigDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Join(cfg, "turbo-go", "workspaces")
+}
+
+func launch(t *testing.T, path string, clean bool, w, h int) *app {
+	t.Helper()
+	a := setup(t, w, h)
+	a.beginStartup(t.Context(), path, clean)
+	select {
+	case r := <-a.startup:
+		if err := a.applyStartup(r); err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("startup timed out")
+	}
+	return a
+}
+
+func exitSession(t *testing.T, a *app) {
+	t.Helper()
+	press(a, tcell.KeyCtrlQ)
+	if !a.exiting {
+		t.Fatal(screenText(a))
+	}
+	if err := a.persist(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSessionRoundTrip(t *testing.T) {
+	state := isolateState(t)
+	root := commandsFixture(t)
+	shared := filepath.Join(root, "shared/value.go")
+	f, err := os.OpenFile(shared, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteString(strings.Repeat("//\t界 "+strings.Repeat("z", 120)+"\n", 80)); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	a := launch(t, root, false, 132, 43)
+	press(a, tcell.KeyF21, tcell.KeyEnd, tcell.KeyEnter)
+	waitPicker(t, a)
+	if a.target.Label() != "./cmd/two" {
+		t.Fatal(screenText(a))
+	}
+	first := a.current()
+	first.Move(0, 3)
+	d := openPath(t, a, shared)
+	openPath(t, a, filepath.Join(root, "cmd/one/app.go"))
+	press(a, tcell.KeyF18, tcell.KeyF19, tcell.KeyF29, tcell.KeyLeft, tcell.KeyTab, tcell.KeyLeft, tcell.KeyEnter)
+	d.Move(70, 110)
+	a.draw()
+	rect := a.custom[d]
+	if rect.Empty() || d.top == 0 || d.left == 0 {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyF5)
+	before := screenText(a)
+	exitSession(t, a)
+	files, err := filepath.Glob(filepath.Join(state, "*.json"))
+	if err != nil || len(files) != 1 {
+		t.Fatal(files, err)
+	}
+	b := launch(t, root, false, 132, 43)
+	waitDiscovery(t, b)
+	doc := b.current()
+	if !b.maximized || !b.tiled || b.custom[doc] != rect || b.windows[1] != doc || doc.path != d.path || doc.Row() != 70 || doc.Col() != 110 || doc.top != d.top || doc.left != d.left || b.windows[0].Col() != 3 || screenText(b) != before {
+		t.Fatalf("before\n%s\nafter\n%s", before, screenText(b))
+	}
+	press(b, tcell.KeyF5, tcell.KeyF6, tcell.KeyF18, tcell.KeyF9)
+	wait(t, b)
+	if b.status != "Build successful" || b.current() != doc {
+		t.Fatal(screenText(b))
+	}
+	press(b, tcell.KeyCtrlR)
+	wait(t, b)
+	if b.output != "two 42\n" || b.current() != doc {
+		t.Fatal(screenText(b), b.items)
+	}
+	c := launch(t, root, false, 80, 25)
+	press(c, tcell.KeyF5)
+	for _, size := range [][2]int{{80, 25}, {40, 14}, {132, 43}} {
+		s := c.screen.(tcell.SimulationScreen)
+		s.SetSize(size[0], size[1])
+		c.draw()
+		x, y, on := s.GetCursor()
+		if !on || x < 0 || y < 1 || x >= size[0] || y >= size[1]-1 || c.current().path != d.path {
+			t.Fatal(x, y, on, screenText(c))
+		}
+	}
+	if got := c.restored(c.desktop())[c.current()]; got != rect {
+		t.Fatal(got, rect)
+	}
+	press(c, tcell.KeyCtrlW)
+	if c.current() != c.windows[1] {
+		t.Fatal("lost focus stack")
+	}
+}
+
+func TestSessionIdentity(t *testing.T) {
+	isolateState(t)
+	root := filepath.Join(t.TempDir(), "Go Space")
+	writeFixture(t, root, "go.work", "go 1.22\nuse (\n ./one\n ./two\n)\n")
+	for _, name := range []string{"one", "two"} {
+		writeFixture(t, root, name+"/go.mod", "module example.org/"+name+"\ngo 1.22\n")
+		writeFixture(t, root, name+"/main.go", "package main\nfunc main(){}\n")
+	}
+	t.Chdir(root)
+	a := launch(t, ".", false, 80, 25)
+	one := openPath(t, a, "one/main.go")
+	two := openPath(t, a, "../two/main.go")
+	press(a, tcell.KeyF21, tcell.KeyEnd, tcell.KeyEnter)
+	waitPicker(t, a)
+	press(a, tcell.KeyF20, tcell.KeyF18)
+	one.Move(1, 5)
+	exitSession(t, a)
+	other := commandsFixture(t)
+	b := launch(t, other, false, 80, 25)
+	if len(b.windows) != 1 || b.current().path == one.path {
+		t.Fatal(screenText(b))
+	}
+	openPath(t, b, filepath.Join(other, "shared/value.go"))
+	exitSession(t, b)
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(root, link); err != nil {
+		t.Fatal(err)
+	}
+	paths := []string{link, filepath.Join(root, "two")}
+	alias := filepath.Join(filepath.Dir(root), "GO SPACE")
+	if _, err := os.Stat(alias); err == nil {
+		paths = append(paths, alias)
+	}
+	for _, path := range paths {
+		c := launch(t, path, false, 80, 25)
+		waitDiscovery(t, c)
+		if len(c.windows) != 3 || c.current().path != one.path || c.current().Col() != 5 || c.tiled || c.maximized || c.target.Label() != "./two" || c.recent[0].Path != one.path || !strings.Contains(screenText(c), "one/main.go") {
+			t.Fatal(path, c.target, c.recent, screenText(c))
+		}
+	}
+	c := launch(t, two.path, false, 80, 25)
+	if c.current().path != two.path || len(c.windows) != 3 {
+		t.Fatal(screenText(c))
+	}
+	fresh := launch(t, root, true, 80, 25)
+	waitDiscovery(t, fresh)
+	if !fresh.maximized || len(fresh.windows) != 1 || fresh.target.Dir != "" {
+		t.Fatal(screenText(fresh))
+	}
+	scratch := launch(t, "", false, 80, 25)
+	typeText(scratch, "draft")
+	if scratch.current().path != "" || !scratch.current().dirty() || scratch.discovery != nil {
+		t.Fatal(screenText(scratch))
+	}
+	again := launch(t, other, false, 80, 25)
+	if len(again.windows) != 2 || again.current().name() != "value.go" {
+		t.Fatal(screenText(again))
+	}
+}
+
+func TestStaleSessionTarget(t *testing.T) {
+	for _, change := range []string{"removed", "module"} {
+		t.Run(change, func(t *testing.T) {
+			isolateState(t)
+			root := commandsFixture(t)
+			a := launch(t, root, false, 80, 25)
+			press(a, tcell.KeyF21, tcell.KeyEnd, tcell.KeyEnter)
+			waitPicker(t, a)
+			exitSession(t, a)
+			if change == "removed" {
+				if err := os.Rename(filepath.Join(root, "cmd/two/app.go"), filepath.Join(root, "cmd/two/app.old")); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				writeFixture(t, root, "go.mod", "module example.org/replacement\ngo 1.22\n")
+			}
+			for _, early := range []bool{true, false} {
+				b := launch(t, root, false, 80, 25)
+				if !early {
+					waitDiscovery(t, b)
+				}
+				press(b, tcell.KeyCtrlR)
+				wait(t, b)
+				if b.output != "" || b.target.Dir != "" || b.view != "Messages" || !strings.Contains(screenText(b), "saved target ./cmd/two unavailable") {
+					t.Fatal(screenText(b), b.items)
+				}
+				press(b, tcell.KeyEsc)
+				exitSession(t, b)
+			}
+			c := launch(t, root, false, 80, 25)
+			old := c.discovery
+			press(c, tcell.KeyF21, tcell.KeyHome, tcell.KeyEnter)
+			waitPicker(t, c)
+			<-old
+			if c.target.Label() != "./cmd/one" || c.discovery != nil || c.savedTarget.Dir != "" {
+				t.Fatal(screenText(c))
+			}
+		})
+	}
+}
+
+func TestSessionExclusionsAndRecovery(t *testing.T) {
+	dir := isolateState(t)
+	root := commandsFixture(t)
+	a := launch(t, root, false, 80, 25)
+	waitDiscovery(t, a)
+	file := writeFixture(t, root, "kept.txt", "private source\nsecond line\nlong last line")
+	d := openPath(t, a, file)
+	d.Move(2, 10)
+	d.top, d.left = 2, 8
+	d.ToggleBreakpoint()
+	removed := writeFixture(t, root, "missing.txt", "old")
+	openPath(t, a, removed)
+	bad := writeFixture(t, root, "bad.txt", "old")
+	openPath(t, a, bad)
+	a.raise(d)
+	d.Insert("unsaved-secret")
+	a.output = "private-output"
+	a.items = []string{"private-message"}
+	a.source = newDocument(filepath.Join(root, "debug-only.go"), "private-frame")
+	press(a, tcell.KeyCtrlQ, tcell.KeyEsc)
+	if err := a.persist(t.Context()); err != nil || a.exiting || !d.dirty() {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatal("saved on cancel", err)
+	}
+	press(a, tcell.KeyCtrlQ)
+	typeText(a, "d")
+	if err := a.persist(t.Context()); err != nil || !a.exiting {
+		t.Fatal(err)
+	}
+	files, err := filepath.Glob(filepath.Join(dir, "*.json"))
+	if err != nil || len(files) != 1 {
+		t.Fatal(files, err)
+	}
+	data, err := os.ReadFile(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range []string{"private source", "unsaved-secret", "private-output", "private-message", "debug-only", "private-frame", "Breakpoint"} {
+		if strings.Contains(string(data), secret) {
+			t.Fatal("persisted", secret)
+		}
+	}
+	if data, err := os.ReadFile(file); err != nil || strings.Contains(string(data), "unsaved-secret") {
+		t.Fatal("wrote source", err)
+	}
+	if err := os.Remove(removed); err != nil {
+		t.Fatal(err)
+	}
+	writeFixture(t, root, "kept.txt", "x")
+	writeFixture(t, root, filepath.Base(bad), "\x00")
+	b := launch(t, root, false, 80, 25)
+	got := b.current()
+	if len(b.windows) != 2 || got.path != d.path || got.Row() != 0 || got.Col() != 1 || got.top != 0 || got.left != 1 || got.CanUndo() || len(got.Breakpoints()) != 0 || b.source != nil || b.job != nil || b.output != "" {
+		t.Fatal(screenText(b))
+	}
+	for _, invalid := range []string{"{", `{"Version":99}`} {
+		writeFixture(t, dir, filepath.Base(files[0]), invalid)
+		c := launch(t, root, false, 80, 25)
+		if len(c.windows) != 1 || !c.editable() || !strings.Contains(c.status, "unavailable") {
+			t.Fatal(screenText(c))
+		}
+		exitSession(t, c)
+		if data, err := os.ReadFile(files[0]); err != nil || string(data) != invalid {
+			t.Fatal("overwrote invalid state", err)
+		}
+	}
+}
+
+func TestStartupInput(t *testing.T) {
+	isolateState(t)
+	root := commandsFixture(t)
+	for _, cancel := range []bool{true, false} {
+		a := setup(t, 80, 25)
+		a.beginStartup(t.Context(), root, false)
+		old := a.startup
+		a.inputEvent(tcell.NewEventPaste(true))
+		a.inputEvent(tcell.NewEventKey(tcell.KeyRune, 'x', 0))
+		a.inputEvent(tcell.NewEventPaste(false))
+		a.inputEvent(tcell.NewEventKey(tcell.KeyRune, 'y', 0))
+		if cancel {
+			a.inputEvent(tcell.NewEventKey(tcell.KeyCtrlC, 0, 0))
+			<-old
+		} else if err := a.applyStartup(<-old); err != nil {
+			t.Fatal(err)
+		}
+		if a.startup != nil || (a.current().path == "") != cancel || !strings.HasPrefix(a.current().Text(), "xy") {
+			t.Fatal(screenText(a))
+		}
+	}
+	scratch := setup(t, 80, 25)
+	scratch.beginStartup(t.Context(), "", false)
+	typeText(scratch, "typed early")
+	if err := scratch.applyStartup(<-scratch.startup); err != nil || !strings.HasPrefix(scratch.current().Text(), "typed early") {
+		t.Fatal(err)
+	}
+	s := tcell.NewSimulationScreen("UTF-8")
+	if err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	a := create(s)
+	a.beginStartup(t.Context(), root, false)
+	a.shutdown()
+	s.Fini()
+}
+
+func TestUnavailableEntryRecovery(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	writeFixture(t, root, "main.go", "package main\nfunc main(){}\n")
+	a := launch(t, root, false, 80, 25)
+	exitSession(t, a)
+	writeFixture(t, root, "main.go", "\x00")
+	b := launch(t, root, false, 80, 25)
+	if !b.editable() || b.current().path != "" {
+		t.Fatal(screenText(b))
+	}
+}
+
+func TestSessionSaveConflict(t *testing.T) {
+	isolateState(t)
+	root := commandsFixture(t)
+	a := launch(t, root, false, 80, 25)
+	d := a.current()
+	d.Insert("// unsaved draft\n")
+	writeFixture(t, root, "go.mod", "module example.org/change\n")
+	press(a, tcell.KeyCtrlQ)
+	typeText(a, "s")
+	if a.exiting || !d.dirty() || a.current() != d || a.view != "Messages" || !strings.Contains(d.Text(), "unsaved draft") {
+		t.Fatal(screenText(a))
+	}
+}
