@@ -12,9 +12,10 @@ import (
 )
 
 type snapshot struct {
-	lines    []string
-	row, col int
-	points   map[int]bool
+	lines      []string
+	row, col   int
+	points     map[int]bool
+	shiftAfter int // Last line before this edit shifted lines. Negative after gofmt.
 }
 
 // Buffer owns source text, the insertion point, history and breakpoint positions.
@@ -56,10 +57,49 @@ func (b *Buffer) Marked(line int) bool { return b.points[line] }
 // ToggleBreakpoint switches the breakpoint at the cursor.
 func (b *Buffer) ToggleBreakpoint() {
 	line := b.row + 1
-	if b.points[line] {
-		delete(b.points, line)
+	on := !b.points[line]
+	b.mark(line, on)
+	b.propagate(line, on, b.undo, true)
+	b.propagate(line, on, b.redo, false)
+}
+
+func (s snapshot) mark(line int, on bool) {
+	if on {
+		s.points[line] = true
 	} else {
-		b.points[line] = true
+		delete(s.points, line)
+	}
+}
+
+// Toggling a breakpoint isn't a text edit. Carry it through the bounded
+// history while its line exists, stopping at a new line or a reformat.
+func (s snapshot) propagate(line int, on bool, history []snapshot, back bool) {
+	for i, next := range slices.Backward(history) {
+		after := next.shiftAfter
+		if back {
+			after = s.shiftAfter
+		}
+		if after < 0 {
+			return
+		}
+		delta := len(next.lines) - len(s.lines)
+		switch {
+		case back && delta > 0 && line == after && !on && next.points[line+1]:
+			// Clearing a joined line clears either original mark on undo.
+			next.mark(line+1, false)
+			next.propagate(line+1, false, history[:i], true)
+		case !back && delta < 0 && (line == after || line == after+1):
+			// Redoing a join combines the two original lines.
+			line = after
+			on = s.points[line] || s.points[line+1]
+		case line > after:
+			line += delta
+			if line <= after {
+				return
+			}
+		}
+		next.mark(line, on)
+		s = next
 	}
 }
 
@@ -117,11 +157,18 @@ func (b *Buffer) Horizontal(delta int) {
 	}
 }
 
-// Jump uses one-based line and byte coordinates from the Go compiler.
-func (b *Buffer) Jump(line, byteCol int) {
-	b.Move(line-1, 0)
-	s := b.lines[b.row]
-	b.col = utf8.RuneCountInString(s[:min(len(s), max(0, byteCol-1))])
+// Jump uses one-based line and byte coordinates from Go. Reject stale
+// positions and offsets inside a UTF-8 encoding without moving the cursor.
+func (b *Buffer) Jump(line, byteCol int) bool {
+	if line < 1 || line > len(b.lines) || byteCol < 1 {
+		return false
+	}
+	s, offset := b.lines[line-1], byteCol-1
+	if offset > len(s) || (offset < len(s) && !utf8.RuneStart(s[offset])) {
+		return false
+	}
+	b.row, b.col = line-1, utf8.RuneCountInString(s[:offset])
+	return true
 }
 
 func (b *Buffer) record() {
@@ -131,6 +178,7 @@ func (b *Buffer) record() {
 		b.undo = b.undo[1:]
 	}
 	b.redo = nil
+	b.shiftAfter = 0
 	// Text lines are immutable. Only the slice and breakpoint map need a copy.
 	b.lines = slices.Clone(b.lines)
 	b.points = maps.Clone(b.points)
@@ -150,6 +198,7 @@ func (b *Buffer) history(back bool) {
 }
 
 func (b *Buffer) shift(after, delta int) {
+	b.shiftAfter = after
 	points := map[int]bool{}
 	for line := range b.points {
 		if line > after {
@@ -232,6 +281,7 @@ func (b *Buffer) Format() error {
 	b.lines = strings.Split(string(data), "\n")
 	b.Move(b.row, b.col)
 	// gofmt can insert or remove lines.
+	b.shiftAfter = -1
 	b.points = map[int]bool{}
 	return nil
 }

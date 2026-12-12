@@ -73,6 +73,11 @@ func (a *app) key(k *tcell.EventKey) {
 		}
 		return
 	}
+	// A new selection, dialog or command supersedes a pending error jump.
+	if a.navigation != nil && a.paused == nil {
+		a.stopNavigation()
+		a.status = ""
+	}
 	if a.draft != nil {
 		a.adjustKey(k)
 		return
@@ -158,6 +163,10 @@ func (a *app) viewKey(key tcell.Key) {
 
 func (a *app) editorKey(k *tcell.EventKey) {
 	key := k.Key()
+	// Don't scroll the launch window underneath an unavailable frame.
+	if a.paused != nil && a.source == nil {
+		return
+	}
 	b := a.active()
 	if a.job == nil {
 		a.status = ""

@@ -125,6 +125,17 @@ func widthOf(s string) int {
 
 func (a *app) editors() {
 	area := a.desktop()
+	if a.job != nil && a.paused != nil && a.source == nil {
+		// Never present the launch document as a different, unavailable frame.
+		w := area.Dx()
+		a.box(0, area.Min.Y, w, area.Dy(), " Paused ", a.palette[activeFrame], doubleFrame)
+		a.put(2, area.Min.Y+1, w-4, a.status, a.palette[statusText])
+		if a.paused.Path != "" {
+			path := fmt.Sprintf("%s:%d", a.paused.Path, a.paused.Line)
+			a.put(2, area.Min.Y+2, w-4, shortName(path, w-4), a.palette[sourceText])
+		}
+		return
+	}
 	if a.paused != nil || (a.maximized && a.draft == nil) {
 		a.editor(a.active(), area, a.status)
 		return
@@ -212,8 +223,12 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 			mark = "●"
 			bar = a.palette[breakpoint]
 		}
+		numberX := x + 2
 		if a.paused != nil && a.paused.Path == b.path && a.paused.Line == i+1 {
-			mark = "▶"
+			mark = "▶" + mark
+			if b.Marked(i + 1) {
+				numberX++
+			}
 			bar = a.palette[execution]
 		}
 		if mark != "" {
@@ -227,7 +242,7 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 		if mark != "" {
 			number = bar
 		}
-		a.put(x+2, y, digits, fmt.Sprintf("%*d", digits, i+1), number)
+		a.put(numberX, y, digits, fmt.Sprintf("%*d", digits, i+1), number)
 		a.put(start-2, y, 1, "│", number)
 		a.sourceLine(line, start, y, cols, left, offset, spans, bar, mark != "")
 		offset += len(line) + 1

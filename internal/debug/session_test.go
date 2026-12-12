@@ -33,7 +33,7 @@ func TestDelve(t *testing.T) {
 	commands <- debug.Continue
 	var stops []debug.Stop
 	var output strings.Builder
-	session := debug.Session{Binary: bin, File: file, Lines: []int{7}, Commands: commands,
+	session := debug.Session{Binary: bin, Dir: dir, Breakpoints: []debug.Breakpoints{{Path: file, Lines: []int{7}}}, Commands: commands,
 		Paused: func(s debug.Stop) { t.Log(s); stops = append(stops, s) }, Output: func(s string) { output.WriteString(s) }}
 	if err := session.Run(ctx); err != nil {
 		t.Fatalf("%v\n%s", err, output.String())
@@ -85,7 +85,7 @@ func main() {
 	prefix, _, _ := strings.Cut(fixture, "x = increment")
 	callLine := 1 + strings.Count(prefix, "\n")
 	s := debug.Session{
-		File: file, Binary: binary, Lines: []int{callLine}, Commands: commands,
+		Dir: dir, Binary: binary, Breakpoints: []debug.Breakpoints{{Path: file, Lines: []int{callLine}}}, Commands: commands,
 		Output: func(string) {},
 		Paused: func(p debug.Stop) { lines = append(lines, p.Line) },
 	}
@@ -94,5 +94,43 @@ func main() {
 	}
 	if len(lines) != 2 || lines[0] != callLine || (lines[1] != 2 && lines[1] != 3) {
 		t.Fatalf("did not step into increment: %v", lines)
+	}
+}
+
+func TestCrossFileDelve(t *testing.T) {
+	if _, err := exec.LookPath("dlv"); err != nil {
+		t.Skip("requires dlv")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
+	defer cancel()
+	dir := filepath.Join(t.TempDir(), "two files")
+	main, err := project.Create(dir, "package main\nfunc main(){\n n := 40\n n = add(n)\n println(n)\n}\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	helper := filepath.Join(dir, "add.go")
+	if err := project.SaveNew(helper, "package main\nfunc add(x int) int {\n y := x + 1\n return y + 1\n}\n"); err != nil {
+		t.Fatal(err)
+	}
+	commands := make(chan debug.Command, 3)
+	commands <- debug.StepInto
+	commands <- debug.Continue
+	commands <- debug.Continue
+	close(commands)
+	req := runner.Request{Dir: dir, Commands: commands, Breakpoints: []debug.Breakpoints{
+		{Path: main, Lines: []int{4}},
+		{Path: helper, Lines: []int{4}},
+	}}
+	var stops []debug.Stop
+	if err := req.Run(ctx, func(e runner.Event) {
+		if e.Paused != nil {
+			stops = append(stops, *e.Paused)
+		}
+	}); err != nil {
+		t.Fatal(err, stops)
+	}
+	t.Log(stops)
+	if len(stops) != 3 || stops[0].Path != main || stops[0].Line != 4 || stops[1].Path != helper || stops[1].Line < 2 || stops[1].Line > 3 || stops[2].Path != helper || stops[2].Line != 4 || !strings.Contains(strings.Join(stops[2].Locals, " "), "y = 41") {
+		t.Fatalf("unexpected stops: %+v", stops)
 	}
 }

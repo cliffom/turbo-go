@@ -47,6 +47,7 @@ var menus = []menu{
 	}},
 	{"Compile", []command{
 		{"build", "Build", 'b', tcell.KeyF9, 0, tcell.KeyCtrlB},
+		{"messages", "Messages", 'm', tcell.KeyCtrlL, 0, 0},
 		{"target", "Select Target", 't', tcell.KeyF9, tcell.ModShift, 0},
 	}},
 	{"Debug", []command{
@@ -165,6 +166,9 @@ func (a *app) disabled(id string) string {
 	if a.job != nil {
 		return "Stop the current job first"
 	}
+	if id == "messages" && len(a.items) == 0 {
+		return "No messages yet"
+	}
 	if id == "target" && a.current().path == "" {
 		return "Open a project file first"
 	}
@@ -213,7 +217,7 @@ func (a *app) execute(id string) {
 	switch id {
 	case "build", "run":
 		if a.paused == nil {
-			if a.current().path == "" {
+			if a.current().path == "" && a.target.Dir == "" {
 				a.pending = id
 				a.prompt = "project"
 			} else {
@@ -222,6 +226,9 @@ func (a *app) execute(id string) {
 			return
 		}
 		a.view = ""
+	case "messages":
+		a.view = "Messages"
+		return
 	case "target":
 		a.selectTarget()
 		return
@@ -264,6 +271,8 @@ func (a *app) execute(id string) {
 			a.targetHint = "Scan stopped"
 			return
 		}
+		a.stopNavigation()
+		a.source, a.paused = nil, nil
 		a.job.stopping = true
 		a.job.cancel()
 		a.status = "Stopping..."
@@ -277,6 +286,7 @@ func (a *app) execute(id string) {
 		case "stepIn":
 			command = debug.StepInto
 		}
+		a.stopNavigation()
 		a.job.commands <- command
 		a.paused = nil
 		a.source = nil

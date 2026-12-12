@@ -22,15 +22,17 @@ type app struct {
 	screen      tcell.Screen
 	palette     palette
 	workspace
-	target          project.Target
-	targetHint      string
-	targetOrigin    string
-	discovery       <-chan discovery
-	cancelDiscovery context.CancelFunc
-	batch           *batch
-	source          *document
-	status, view    string
-	menu, item      int
+	target           project.Target
+	targetHint       string
+	targetOrigin     string
+	discovery        <-chan discovery
+	cancelDiscovery  context.CancelFunc
+	batch            *batch
+	source           *document
+	navigation       <-chan navigation
+	cancelNavigation context.CancelFunc
+	status, view     string
+	menu, item       int
 	dialogState
 	recent                          project.History
 	scans                           sync.WaitGroup
@@ -110,6 +112,8 @@ func Run(ctx context.Context, s tcell.Screen, path string) error {
 			return nil
 		case u := <-a.updates:
 			a.update(u)
+		case result := <-a.navigation:
+			a.showLocation(result)
 		case result := <-a.discovery:
 			a.discovered(result)
 		case result := <-a.results:
@@ -160,6 +164,7 @@ func (a *app) title(b *document) string {
 // shutdown joins the worker before the terminal is restored.
 func (a *app) shutdown() {
 	close(a.quit)
+	a.stopNavigation()
 	a.stopScan()
 	a.stopDiscovery()
 	a.scans.Wait()

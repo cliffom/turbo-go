@@ -91,6 +91,16 @@ func (w *workspace) open(path string) error {
 	return nil
 }
 
+// exactPath is safe on the event loop after a worker has matched aliases.
+func (w *workspace) exactPath(path string) *document {
+	for _, d := range w.windows {
+		if d.path == path {
+			return d
+		}
+	}
+	return nil
+}
+
 func (w *workspace) lookup(path string) *document {
 	for _, d := range w.windows {
 		if project.SamePath(d.path, path) {

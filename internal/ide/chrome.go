@@ -198,5 +198,8 @@ func (a *app) helpRows(w int) []string {
 		"Size / Move uses arrows. Tab switches move and resize.",
 		"Shift+arrows resize. Enter accepts. Esc cancels.",
 		"Select Target chooses a command for every source window.",
+		"Messages recalls errors. Enter jumps to the selected line.",
+		"Run uses breakpoints in all open files built into the target.",
+		"● Breakpoint   ▶ Execution line   ▶● Both",
 		"Set a breakpoint on line 7 of the starter, then Run.", "Build and Run save your changes first.")
 }

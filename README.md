@@ -33,6 +33,7 @@ Unpack the release and run `./turbo-go/tgo` from Terminal. Keep the directory to
 | Close window | Alt+F3 | Ctrl+W |
 | Close all | Shift+F3 | File → Close All |
 | Build | F9 | Ctrl+B |
+| Messages | Ctrl+L | Alt+C, M |
 | Select Target | Shift+F9 | Alt+C, T |
 | Run or continue | Ctrl+F9 | Ctrl+R |
 | Toggle breakpoint | Ctrl+F8 | Alt+D, B |
@@ -73,9 +74,19 @@ A single command is selected automatically. With several commands, the first Bui
 
 Use the arrows, Home, End or Page Up/Down. Enter selects the command and resumes a pending Build or Run. Esc cancels. Opening, switching or closing source windows keeps your selection. New Program selects the new module. Closing all files returns to the scratch program. Selections last for this session.
 
-For example, launch `tgo .` in this repository. Choose `./cmd/tgo`, open `internal/ide/jobs.go` with Ctrl+T and edit it. **F9** builds Turbo Go while you stay in that file. **Ctrl+F9** runs the same command from its package directory, under Delve if the active document has breakpoints.
+For example, launch `tgo .` in this repository. Choose `./cmd/tgo`, open `internal/ide/jobs.go` with Ctrl+T and edit it. **F9** builds Turbo Go while you stay in that file. **Ctrl+F9** runs the same command from its package directory, under Delve if any open file compiled into the command has breakpoints.
 
 Before a build, Turbo Go checks open Go sources in the command and its dependency packages for external changes, then saves edits in those packages. Unsaved imports count. Automatic saves skip tests, names starting with a dot or underscore and unrelated packages. Use F2 or Save All for other files, including module and workspace files. A conflict or an unsaved edit to a dependency in the Go module cache stops the build. If a command disappears, select another one explicitly. **Ctrl+C** stops discovery, a build or a running job.
+
+## Following errors and execution
+
+On a failed build, select a diagnostic in Messages with ↑/↓ and press **Enter**. Turbo Go opens the file at the reported token or brings its existing window forward. **Ctrl+L** (Compile → Messages) recalls the last list and selection, even after switching targets. Relative paths still use the original build directory. Use ←/→ to read long messages. If a file or position is unavailable, choose another row or press Esc.
+
+Press **Ctrl+F8** to toggle breakpoints on executable lines in the command and its imported packages. **Ctrl+F9** starts debugging from any source window. Breakpoints in other commands, tests and files excluded by build constraints stay in their windows. If Delve rejects a breakpoint, execution stops before the program runs. Press Enter on the message, clear the breakpoint with Ctrl+F8, choose an executable line and run again.
+
+A pause expands the source above Locals. **●** marks a breakpoint, **▶** marks the execution line and **▶●** shows both. **F7** steps into a call, **F8** steps over it and **Ctrl+F9** continues. A stop in an open file uses that buffer. Other files, including standard-library code, appear temporarily as read-only source. They leave the window list and recent files unchanged. You can still step, continue or stop if source is unavailable.
+
+**Ctrl+C** stops debugging and returns to the window that started the run. After normal completion, Esc leaves the User Screen. After a failure, Esc leaves Messages. Both return to the same workspace and target.
 
 ## Development
 
@@ -109,4 +120,4 @@ The packaging script downloads and verifies the pinned SDK and builds the binari
 
 ## Current scope
 
-Debug sessions use breakpoints from the active document. A breakpoint temporarily expands the stopped source above Locals. Source is read-only during jobs. Program output is captured (last 64 KiB), with no interactive stdin. F9 checks compilation using a temporary output file. Use File → New Program for a standalone module. Running the initial scratch buffer prompts for a new module directory and keeps your edits. Language-server features, watches and user-selectable themes are future work.
+Source is read-only during jobs. Program output is captured (last 64 KiB), with no interactive stdin. F9 checks compilation using a temporary output file. Use File → New Program for a standalone module. Running the initial scratch buffer prompts for a new module directory and keeps your edits. If you return to an unnamed draft after selecting a target, Build and Run use that target and leave the draft untouched. Language-server features, watches and user-selectable themes are future work.

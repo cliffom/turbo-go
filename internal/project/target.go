@@ -62,6 +62,7 @@ type module struct {
 
 type goPackage struct {
 	Name, Dir         string
+	physical          string // Resolved directory for matching open documents.
 	GoFiles, CgoFiles []string
 	Module            *module
 	DepOnly           bool
