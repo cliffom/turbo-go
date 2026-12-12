@@ -211,6 +211,17 @@ func (a *app) execute(id string) {
 	// Keep the underlying view visible until a dialog succeeds. Escape
 	// should return to the exact help page, output or diagnostic selection.
 	switch id {
+	case "build", "run":
+		if a.paused == nil {
+			if a.current().path == "" {
+				a.pending = id
+				a.prompt = "project"
+			} else {
+				a.start(id)
+			}
+			return
+		}
+		a.view = ""
 	case "target":
 		a.selectTarget()
 		return
@@ -299,13 +310,6 @@ func (a *app) execute(id string) {
 				a.status += " • breakpoints cleared"
 			}
 		}
-	case "build", "run":
-		if a.current().path == "" {
-			a.pending = id
-			a.prompt = "project"
-			return
-		}
-		a.start(id)
 	case "break":
 		a.current().ToggleBreakpoint()
 		if a.current().Marked(a.current().Row() + 1) {

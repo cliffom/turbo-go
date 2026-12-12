@@ -60,7 +60,8 @@ func (a *app) open(path string) error {
 		return err
 	}
 	a.recent.Remember(a.current().path)
-	a.autoTarget(a.current().path)
+	a.current().openedFrom = path
+	a.autoTarget(path)
 	return nil
 }
 

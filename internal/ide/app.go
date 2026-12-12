@@ -24,6 +24,7 @@ type app struct {
 	workspace
 	target          project.Target
 	targetHint      string
+	targetOrigin    string
 	discovery       <-chan discovery
 	cancelDiscovery context.CancelFunc
 	batch           *batch

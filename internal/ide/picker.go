@@ -23,7 +23,7 @@ type picker struct {
 	useRow                bool
 	navigating            bool
 	queuedIndex           int
-	queuedEdge            tcell.Key
+	queuedMoves           []tcell.Key
 }
 
 type listing struct {
@@ -112,13 +112,10 @@ func (a *app) applyListing(result listing) {
 			return
 		}
 		a.showTargets(result.targets)
-		switch p.queuedEdge {
-		case tcell.KeyHome:
-			p.index = 0
-		case tcell.KeyEnd:
-			p.index = len(p.rows) - 1
+		for _, key := range p.queuedMoves {
+			a.moveTarget(key)
 		}
-		p.index = max(0, min(p.index+p.queuedIndex, len(p.rows)-1))
+		p.queuedMoves = nil
 		if p.accept {
 			a.chooseTarget()
 		}
@@ -170,25 +167,47 @@ func (a *app) inputChanged() {
 	}
 }
 
+func (a *app) moveTarget(key tcell.Key) {
+	p := a.picker
+	_, h := a.screen.Size()
+	switch key {
+	case tcell.KeyHome:
+		p.index = 0
+	case tcell.KeyEnd:
+		p.index = len(p.rows) - 1
+	case tcell.KeyUp:
+		p.index--
+	case tcell.KeyDown:
+		p.index++
+	case tcell.KeyPgUp:
+		p.index -= pickerRows(h)
+	case tcell.KeyPgDn:
+		p.index += pickerRows(h)
+	}
+	p.index = max(0, min(p.index, len(p.rows)-1))
+}
+
 func (a *app) pickerKey(k *tcell.EventKey) bool {
 	p := a.picker
 	_, h := a.screen.Size()
 	page := pickerRows(h)
 	if a.prompt == "target" {
 		switch k.Key() {
-		case tcell.KeyHome, tcell.KeyEnd:
+		case tcell.KeyEnter:
+			if a.results != nil {
+				p.accept = true
+			} else {
+				a.chooseTarget()
+			}
+		case tcell.KeyUp, tcell.KeyDown, tcell.KeyHome, tcell.KeyEnd, tcell.KeyPgUp, tcell.KeyPgDn:
 			p.accept = false
 			if a.results != nil {
-				p.queuedEdge, p.queuedIndex = k.Key(), 0
-			} else if k.Key() == tcell.KeyHome {
-				p.index = 0
+				p.queuedMoves = append(p.queuedMoves, k.Key())
 			} else {
-				p.index = len(p.rows) - 1
+				a.moveTarget(k.Key())
 			}
-			return true
-		case tcell.KeyDelete, tcell.KeyBackspace, tcell.KeyBackspace2:
-			return true
 		}
+		return true
 	}
 	delta := 0
 	switch k.Key() {
@@ -228,7 +247,7 @@ func (a *app) pickerKey(k *tcell.EventKey) bool {
 			p.rows, p.total = a.recent, len(a.recent)
 		}
 	default:
-		return a.prompt == "recent" || a.prompt == "target"
+		return a.prompt == "recent"
 	}
 	p.accept = false
 	if a.prompt == "open" && len(a.input) > 0 && !p.useRow {
@@ -237,10 +256,7 @@ func (a *app) pickerKey(k *tcell.EventKey) bool {
 	}
 	if a.results != nil {
 		// Apply navigation to incoming results, never to the previous query.
-		p.queuedIndex += delta
-		if a.prompt != "target" {
-			p.queuedIndex = max(0, p.queuedIndex)
-		}
+		p.queuedIndex = max(0, p.queuedIndex+delta)
 	} else {
 		p.index = max(0, min(len(p.rows)-1, p.index+delta))
 	}
@@ -258,14 +274,6 @@ func (a *app) typedPath() (string, error) {
 
 func (a *app) pick() {
 	p := a.picker
-	if a.prompt == "target" {
-		if a.results != nil {
-			p.accept = true
-			return
-		}
-		a.chooseTarget()
-		return
-	}
 	if p.navigating {
 		p.accept = true
 		return

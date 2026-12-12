@@ -90,3 +90,69 @@ func TestCancelDiscovery(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestExcludedModuleUsesOwnCommand(t *testing.T) {
+	root := t.TempDir()
+	source(t, root, "go.work", "go 1.22\nuse ./other\n")
+	source(t, root, "other/go.mod", "module example.org/other\ngo 1.22\n")
+	source(t, root, "other/main.go", "package main\nfunc main(){println(0)}\n")
+	file, err := project.New(filepath.Join(root, "child"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "other", "linked.go")
+	if err := os.Symlink(file, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{file, filepath.Dir(file), link} {
+		targets, err := project.Discover(t.Context(), path, runner.Go)
+		if err != nil || len(targets) != 1 || targets[0].Work != "" || filepath.Base(targets[0].Dir) != "child" {
+			t.Fatal(targets, err)
+		}
+		if _, _, err := targets[0].Prepare(t.Context(), nil, runner.Go); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestWorkspaceAlongsideExcludedModule(t *testing.T) {
+	root := t.TempDir()
+	work := source(t, root, "go.work", "go 1.22\nuse ./other\n")
+	source(t, root, "other/go.mod", "module example.org/other\ngo 1.22\n")
+	source(t, root, "other/main.go", "package main\nfunc main(){}\n")
+	source(t, root, "go.mod", "module example.org/root\ngo 1.22\n")
+	main := source(t, root, "main.go", "package main\nfunc main(){}\n")
+	for _, path := range []string{root, work, main} {
+		targets, err := project.Discover(t.Context(), path, runner.Go)
+		if err != nil || len(targets) != 1 || (targets[0].Work == "") != (path == main) {
+			t.Fatal(path, targets, err)
+		}
+	}
+}
+
+func TestOverlaySkipsModuleCache(t *testing.T) {
+	root := t.TempDir()
+	cache := filepath.Join(root, "cache")
+	t.Setenv("GOMODCACHE", cache)
+	const lib = "package lib\nconst N=1\n"
+	cached := source(t, cache, "example.org/lib@v1.0.0/lib.go", lib)
+	source(t, cache, "example.org/lib@v1.0.0/go.mod", "module example.org/lib\ngo 1.22\n")
+	source(t, root, "app/go.mod", "module example.org/app\ngo 1.22\nrequire example.org/lib v1.0.0\nreplace example.org/lib => ../cache/example.org/lib@v1.0.0\n")
+	main := source(t, root, "app/main.go", "package main\nfunc main(){}\n")
+	draft := project.Source{Path: cached, Saved: lib, Text: lib + "// draft\n"}
+	targets, err := project.Discover(t.Context(), main, runner.Go, draft)
+	if err != nil || len(targets) != 1 {
+		t.Fatal(targets, err)
+	}
+	target := targets[0]
+	if saved, _, err := target.Prepare(t.Context(), []project.Source{draft}, runner.Go); err != nil || len(saved) != 0 {
+		t.Fatal(saved, err)
+	}
+	source(t, root, "app/main.go", "package main\nimport \"example.org/lib\"\nfunc main(){println(lib.N)}\n")
+	if _, conflict, err := target.Prepare(t.Context(), []project.Source{draft}, runner.Go); err == nil || conflict != cached || !strings.Contains(err.Error(), "module cache") {
+		t.Fatal(conflict, err)
+	}
+	if data, err := os.ReadFile(cached); err != nil || string(data) != lib {
+		t.Fatal("cache changed", err)
+	}
+}

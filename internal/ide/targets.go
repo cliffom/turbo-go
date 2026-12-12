@@ -1,6 +1,7 @@
 package ide
 
 import (
+	"cmp"
 	"context"
 	"path/filepath"
 
@@ -16,9 +17,10 @@ type discovery struct {
 // The initial scan never takes focus. A new selection invalidates the old
 // result channel, even if its worker has already sent an answer.
 func (a *app) autoTarget(path string) {
-	if a.target.Dir != "" || a.discovery != nil {
+	if a.target.Dir != "" || a.targetOrigin != "" {
 		return
 	}
+	a.targetOrigin = path
 	ctx, cancel := context.WithCancel(context.Background())
 	results := make(chan discovery, 1)
 	a.discovery, a.cancelDiscovery = results, cancel
@@ -39,6 +41,7 @@ func (a *app) discovered(result discovery) {
 	a.stopDiscovery()
 	switch {
 	case result.err != nil:
+		a.targetOrigin = ""
 		a.targetHint = "No target"
 	case len(result.targets) == 1:
 		a.setTarget(result.targets[0])
@@ -49,7 +52,7 @@ func (a *app) discovered(result discovery) {
 
 func (a *app) setTarget(t project.Target) {
 	a.stopDiscovery()
-	a.target, a.targetHint = t, ""
+	a.target, a.targetHint, a.targetOrigin = t, "", ""
 }
 
 func (a *app) targetStatus() string {
@@ -65,12 +68,17 @@ func (a *app) targetStatus() string {
 	return ""
 }
 
+func (d *document) discoveryPath() string {
+	return cmp.Or(d.openedFrom, d.path)
+}
+
 func (a *app) selectTarget() {
 	a.stopDiscovery()
-	path := a.current().path
+	path := a.current().discoveryPath()
+	sources := a.buildSources()
 	a.dialogState = dialogState{prompt: "target", picker: &picker{root: filepath.Dir(path)}}
 	a.scan(func(ctx context.Context) listing {
-		targets, err := project.Discover(ctx, path, runner.Go)
+		targets, err := project.Discover(ctx, path, runner.Go, sources...)
 		return listing{targets: targets, err: err}
 	})
 }

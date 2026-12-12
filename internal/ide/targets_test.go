@@ -268,3 +268,162 @@ func TestTargetChangeKeepsDiagnosticBase(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 }
+
+func TestInitialTargetDoesNotFollowFocus(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"first", "second"} {
+		writeFixture(t, root, name+"/go.mod", "module example.org/"+name+"\ngo 1.22\n")
+		writeFixture(t, root, name+"/main.go", "package main\nfunc main(){println(\""+name+"\")}\n")
+	}
+	for _, finished := range []bool{false, true} {
+		a := setup(t, 80, 25)
+		openPath(t, a, filepath.Join(root, "first"))
+		if finished {
+			waitDiscovery(t, a)
+		}
+		second := openPath(t, a, filepath.Join(root, "second"))
+		press(a, tcell.KeyCtrlR)
+		wait(t, a)
+		if a.output != "first\n" || a.current() != second {
+			t.Fatal(finished, screenText(a))
+		}
+	}
+}
+
+func TestDirectoryDiscoverySkipsNestedEntryModule(t *testing.T) {
+	root := t.TempDir()
+	writeFixture(t, root, "go.mod", "module example.org/parent\ngo 1.22\n")
+	writeFixture(t, root, "cmd/a/go.mod", "module example.org/nested\ngo 1.22\n")
+	writeFixture(t, root, "cmd/a/main.go", "package main\nfunc main(){println(1)}\n")
+	writeFixture(t, root, "cmd/b/main.go", "package main\nfunc main(){println(2)}\n")
+	a := setup(t, 80, 25)
+	d := openPath(t, a, root)
+	waitDiscovery(t, a)
+	if a.target.Label() != "./cmd/b" || filepath.Base(filepath.Dir(d.path)) != "a" {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyF21, tcell.KeyEnter)
+	waitPicker(t, a)
+	press(a, tcell.KeyCtrlR)
+	wait(t, a)
+	if a.current() != d || a.output != "2\n" {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestDiscoverUnsavedMain(t *testing.T) {
+	for _, explicit := range []bool{false, true} {
+		root := t.TempDir()
+		writeFixture(t, root, "go.mod", "module example.org/repair\ngo 1.22\n")
+		file := writeFixture(t, root, "main.go", "package mainx\nfunc main(){println(42)}\n")
+		a := setup(t, 80, 25)
+		d := openPath(t, a, file)
+		waitDiscovery(t, a)
+		if a.target.Dir != "" {
+			t.Fatal("selected a library")
+		}
+		press(a, tcell.KeyEnd, tcell.KeyBackspace2)
+		if explicit {
+			press(a, tcell.KeyF21, tcell.KeyEnter)
+			waitPicker(t, a)
+			if a.target.Dir == "" || !d.dirty() {
+				t.Fatal(screenText(a))
+			}
+		}
+		press(a, tcell.KeyCtrlR)
+		wait(t, a)
+		if a.output != "42\n" || d.dirty() {
+			t.Fatal(screenText(a))
+		}
+	}
+}
+
+func TestTargetQueuedBoundaries(t *testing.T) {
+	a := setup(t, 80, 25)
+	openPath(t, a, filepath.Join(commandsFixture(t), "shared/value.go"))
+	for _, tc := range []struct {
+		keys []tcell.Key
+		want string
+	}{
+		{[]tcell.Key{tcell.KeyUp, tcell.KeyDown}, "./cmd/two"},
+		{[]tcell.Key{tcell.KeyEnd, tcell.KeyPgDn, tcell.KeyUp}, "./cmd/one"},
+		{[]tcell.Key{tcell.KeyHome, tcell.KeyPgUp, tcell.KeyDown}, "./cmd/two"},
+	} {
+		press(a, tcell.KeyF21)
+		press(a, tc.keys...)
+		press(a, tcell.KeyEnter)
+		waitPicker(t, a)
+		if a.target.Label() != tc.want {
+			t.Fatal(tc.keys, screenText(a))
+		}
+	}
+}
+
+func TestCancelImplicitSelectorRestoresView(t *testing.T) {
+	root := commandsFixture(t)
+	for _, view := range []string{"Help", "Messages", "User Screen"} {
+		a := setup(t, 80, 25)
+		openPath(t, a, filepath.Join(root, "shared/value.go"))
+		waitDiscovery(t, a)
+		a.output = strings.Repeat("last run\n", 50)
+		a.status = "Program finished"
+		switch view {
+		case "Help":
+			press(a, tcell.KeyF1, tcell.KeyPgDn)
+		case "Messages":
+			a.messages("first\nsecond")
+			press(a, tcell.KeyDown)
+		case "User Screen":
+			press(a, tcell.KeyF53, tcell.KeyUp)
+		}
+		before := screenText(a)
+		for _, key := range []tcell.Key{tcell.KeyF9, tcell.KeyCtrlR} {
+			press(a, key)
+			wait(t, a)
+			if a.prompt != "target" {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyEsc)
+			if a.view != view || a.output == "" || screenText(a) != before {
+				t.Fatal(view, screenText(a))
+			}
+		}
+	}
+}
+
+func TestBuildThroughCaseAlias(t *testing.T) {
+	root := t.TempDir()
+	writeFixture(t, root, "go.mod", "module example.org/demo\ngo 1.22\n")
+	main := writeFixture(t, root, "cmd/main.go", "package main\nimport \"example.org/demo/shared\"\nfunc main(){println(shared.N)}\n")
+	writeFixture(t, root, "shared/lib.go", "package shared\nconst N=1\n")
+	alias := filepath.Join(root, "SHARED", "LIB.go")
+	if _, err := os.Stat(alias); os.IsNotExist(err) {
+		t.Skip("case-sensitive filesystem")
+	}
+	extra := writeFixture(t, root, "extra/n.go", "package extra\nconst N=4\n")
+	a := setup(t, 80, 25)
+	openPath(t, a, main)
+	waitDiscovery(t, a)
+	n := openPath(t, a, extra)
+	n.Move(1, 9)
+	n.Insert("2")
+	lib := openPath(t, a, alias)
+	lib.Move(1, 0)
+	lib.Insert("import \"example.org/demo/extra\"\n")
+	lib.Move(2, 8)
+	lib.Erase(false)
+	lib.Insert("extra.N")
+	press(a, tcell.KeyCtrlR)
+	wait(t, a)
+	if a.output != "42\n" || n.dirty() || lib.dirty() {
+		t.Fatal(screenText(a), a.items)
+	}
+	press(a, tcell.KeyEsc)
+	lib.Insert("// draft")
+	writeFixture(t, root, "shared/lib.go", "package shared\nconst N=9\n")
+	press(a, tcell.KeyF6, tcell.KeyCtrlR)
+	wait(t, a)
+	if a.output != "" || a.current() != lib || !lib.dirty() || !strings.Contains(screenText(a), "changed on disk") {
+		t.Fatal(screenText(a))
+	}
+}

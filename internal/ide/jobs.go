@@ -15,7 +15,7 @@ type job struct {
 	cancel                             context.CancelFunc
 	commands                           chan debug.Command
 	finished                           chan struct{}
-	action                             string
+	action, priorStatus                string
 	preparing, stopping, exitAfterStop bool
 }
 
@@ -35,7 +35,7 @@ type preparation struct {
 
 func prepare(ctx context.Context, target project.Target, path string, sources []project.Source) (preparation, error) {
 	if target.Dir == "" {
-		targets, err := project.Discover(ctx, path, runner.Go)
+		targets, err := project.Discover(ctx, path, runner.Go, sources...)
 		if err != nil || len(targets) != 1 {
 			return preparation{choices: targets}, err
 		}
@@ -47,40 +47,44 @@ func prepare(ctx context.Context, target project.Target, path string, sources []
 	return p, err
 }
 
-// Freeze source text while the worker resolves imports and saves. Even Stop
-// must deliver the list of completed writes before editing can resume.
-func (a *app) start(action string) {
-	a.stopDiscovery()
-	target, path := a.target, a.current().path
+func (a *app) buildSources() []project.Source {
 	var sources []project.Source
 	for _, d := range a.windows {
 		if project.BuildSource(d.path) {
 			sources = append(sources, project.Source{Path: d.path, Text: d.Text(), Saved: d.saved})
 		}
 	}
+	return sources
+}
+
+// Freeze source text while the worker resolves imports and saves. Even Stop
+// must deliver the list of completed writes before editing can resume.
+func (a *app) start(action string) {
+	a.stopDiscovery()
+	target, origin := a.target, a.targetOrigin
+	if origin == "" {
+		origin = a.current().discoveryPath()
+	}
+	sources := a.buildSources()
 	ctx, cancel := context.WithCancel(context.Background())
 	j := &job{
-		cancel:    cancel,
-		commands:  make(chan debug.Command, 1),
-		finished:  make(chan struct{}),
-		action:    action,
-		preparing: true,
+		cancel:      cancel,
+		commands:    make(chan debug.Command, 1),
+		finished:    make(chan struct{}),
+		action:      action,
+		preparing:   true,
+		priorStatus: a.status,
 	}
 	a.job = j
-	a.view = ""
 	a.status = "Checking target…"
-	if action != "build" {
-		a.output = ""
-		a.scroll = 0
-	}
-	req := runner.Request{File: path, BuildOnly: action == "build", Commands: j.commands}
+	req := runner.Request{File: a.current().path, BuildOnly: action == "build", Commands: j.commands}
 	if !req.BuildOnly {
 		req.Breakpoints = a.current().Breakpoints()
 	}
 	go func() {
 		defer close(j.finished)
 		defer cancel()
-		p, err := prepare(ctx, target, path, sources)
+		p, err := prepare(ctx, target, origin, sources)
 		if ctx.Err() != nil {
 			err = ctx.Err()
 		}
@@ -124,7 +128,11 @@ func (a *app) update(u update) {
 		if p.target.Dir != "" && !errors.Is(u.err, context.Canceled) {
 			a.setTarget(p.target)
 		}
-		if !u.done {
+		if len(p.choices) == 0 && !errors.Is(u.err, context.Canceled) {
+			a.view = ""
+			if a.job.action != "build" {
+				a.output, a.scroll = "", 0
+			}
 			a.status = "Building…"
 		}
 	}
@@ -192,7 +200,7 @@ func (a *app) finishJob(u update) {
 		}
 	case u.prepared != nil:
 		a.targetHint = "Choose target"
-		a.status = ""
+		a.status = j.priorStatus
 		a.dialogState = dialogState{prompt: "target", pending: j.action, picker: &picker{}}
 		a.showTargets(u.prepared.choices)
 	case j.action == "build":

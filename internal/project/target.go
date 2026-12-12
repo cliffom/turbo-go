@@ -87,35 +87,31 @@ func decodeList[T any](ctx context.Context, data []byte) ([]T, error) {
 
 // Discover asks Go which packages are commands for this platform. -find
 // avoids loading dependencies while the developer is opening a project.
-func Discover(ctx context.Context, path string, run GoCommand) ([]Target, error) {
+func Discover(ctx context.Context, path string, run GoCommand, sources ...Source) ([]Target, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	dir, err := Resolve(path)
+	path, err := Resolve(path)
 	if err != nil {
 		return nil, err
 	}
-	info, err := os.Stat(dir)
+	path, err = filepath.EvalSymlinks(path)
 	if err != nil {
 		return nil, err
 	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	dir := path
 	if !info.IsDir() {
-		dir = filepath.Dir(dir)
+		dir = filepath.Dir(path)
 	}
-	dir, err = filepath.EvalSymlinks(dir)
+	base, patterns, err := resolveScope(ctx, dir, path, run)
 	if err != nil {
 		return nil, err
 	}
-	base, patterns, err := resolveScope(ctx, dir, run)
-	if err != nil {
-		return nil, err
-	}
-	args := []string{"list", "-find", "-e", "-json=Dir,Name,Module,GoFiles,CgoFiles,Error"}
-	data, err := run(ctx, base.Root, base.Env(), append(args, patterns...)...)
-	if err != nil {
-		return nil, err
-	}
-	pkgs, err := decodeList[goPackage](ctx, data)
+	pkgs, _, err := base.listPackages(ctx, run, sources, "-find", patterns...)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +141,7 @@ func Discover(ctx context.Context, path string, run GoCommand) ([]Target, error)
 	return targets, ctx.Err()
 }
 
-func resolveScope(ctx context.Context, dir string, run GoCommand) (Target, []string, error) {
+func resolveScope(ctx context.Context, dir, path string, run GoCommand) (Target, []string, error) {
 	data, err := run(ctx, dir, nil, "env", "-json", "GOWORK", "GOMOD")
 	if err != nil {
 		return Target{}, nil, err
@@ -155,6 +151,9 @@ func resolveScope(ctx context.Context, dir string, run GoCommand) (Target, []str
 		return Target{}, nil, fmt.Errorf("reading go env: %w", err)
 	}
 
+	if env.GOMOD == os.DevNull {
+		env.GOMOD = ""
+	}
 	base := Target{Root: dir}
 	var patterns []string
 	switch {
@@ -169,15 +168,24 @@ func resolveScope(ctx context.Context, dir string, run GoCommand) (Target, []str
 		if err != nil {
 			return Target{}, nil, err
 		}
+		// An ancestor workspace can omit the module being opened. Keep
+		// that module independent, just like a newly created program.
+		useWorkspace := env.GOMOD == "" || SamePath(path, base.Root) || SamePath(path, base.Work)
 		for _, m := range modules {
+			if SamePath(m.GoMod, env.GOMOD) {
+				useWorkspace = true
+			}
 			if m.Dir != "" {
 				patterns = append(patterns, filepath.Join(m.Dir, "..."))
 			}
 		}
+		if !useWorkspace {
+			return Target{Root: filepath.Dir(env.GOMOD), Mod: env.GOMOD}, []string{"./..."}, nil
+		}
 		if len(patterns) == 0 {
 			return Target{}, nil, errors.New("go.work has no modules")
 		}
-	case env.GOMOD != "" && env.GOMOD != os.DevNull:
+	case env.GOMOD != "":
 		base.Mod = env.GOMOD
 		base.Root = filepath.Dir(base.Mod)
 		patterns = []string{"./..."}
