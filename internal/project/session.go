@@ -92,10 +92,16 @@ func LoadSession(ctx context.Context, path string, run GoCommand, clean bool) (S
 
 // Save atomically replaces the loaded revision. A disabled store is a no-op.
 func (file SessionFile) Save(ctx context.Context, s Session) error {
+	return file.SaveAndAdvance(ctx, s)
+}
+
+// SaveAndAdvance keeps the new revision for later writes if a workspace
+// switch is canceled after the atomic rename.
+func (file *SessionFile) SaveAndAdvance(ctx context.Context, s Session) error {
 	if file.path == "" {
 		return nil
 	}
-	return updateMetadata(ctx, file.path, func() (any, error) {
+	return updateMetadata(ctx, file.path, &file.revision, func() (any, error) {
 		data, err := readMetadata(file.path)
 		if err != nil {
 			return nil, err
@@ -201,7 +207,7 @@ func readMetadata(path string) ([]byte, error) {
 }
 
 // Lock a stable sibling since rename replaces the metadata inode.
-func updateMetadata(ctx context.Context, path string, update func() (any, error)) error {
+func updateMetadata(ctx context.Context, path string, revision *[sha256.Size]byte, update func() (any, error)) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
@@ -256,5 +262,11 @@ func updateMetadata(ctx context.Context, path string, update func() (any, error)
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return os.Rename(f.Name(), path)
+	if err := os.Rename(f.Name(), path); err != nil {
+		return err
+	}
+	if revision != nil {
+		*revision = sha256.Sum256(data)
+	}
+	return nil
 }

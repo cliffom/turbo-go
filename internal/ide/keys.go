@@ -64,6 +64,7 @@ func (a *app) key(k *tcell.EventKey) {
 	key := k.Key()
 	if a.switching {
 		if key == tcell.KeyCtrlC || key == tcell.KeyEsc {
+			a.switchCanceled = true
 			a.cancelStartup()
 		}
 		return

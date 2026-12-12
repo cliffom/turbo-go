@@ -46,7 +46,8 @@ type app struct {
 	cancelScan                      context.CancelFunc
 	items                           []string
 	messageDir, failedPath          string
-	switching, skippingPaste        bool
+	switching, switchCanceled       bool
+	skippingPaste                   bool
 	selected, scroll, messageOffset int
 	output                          string
 	paused                          *debug.Stop

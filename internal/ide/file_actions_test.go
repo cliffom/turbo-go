@@ -61,6 +61,7 @@ func TestNewFileAndSaveAs(t *testing.T) {
 		}
 		press(a, tcell.KeyEsc)
 	}
+	_, caseErr := os.Stat(filepath.Join(root, "MAIN.GO"))
 	if err := os.Remove(main.path); err != nil {
 		t.Fatal(err)
 	}
@@ -68,6 +69,13 @@ func TestNewFileAndSaveAs(t *testing.T) {
 		submitName(a, key, "main.go")
 		if !strings.Contains(a.problem, "already open") {
 			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyEsc)
+	}
+	if caseErr == nil {
+		submitName(a, tcell.KeyF26, "MAIN.GO")
+		if _, err := os.Stat(main.path); !os.IsNotExist(err) || !strings.Contains(a.problem, "already open") || d.path != original {
+			t.Fatal(screenText(a), err)
 		}
 		press(a, tcell.KeyEsc)
 	}
@@ -129,6 +137,17 @@ func TestRecoverConflict(t *testing.T) {
 			typeText(a, "r")
 			if !strings.Contains(screenText(a), "Cannot reload") || d.Text() != draft || !d.dirty() || !d.Marked(2) {
 				t.Fatal(screenText(a))
+			}
+			if err := os.Symlink(other.path, path); err != nil {
+				t.Fatal(err)
+			}
+			press(a, tcell.KeyF28)
+			typeText(a, "r")
+			if !strings.Contains(screenText(a), "regular file") || d.Text() != draft || !d.dirty() {
+				t.Fatal(screenText(a))
+			}
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
 			}
 			writeFixture(t, root, "main.go", external)
 			press(a, tcell.KeyF28)
@@ -272,4 +291,57 @@ func TestSwitchKeepsDraftsOnFailure(t *testing.T) {
 	if !strings.Contains(screenText(a), "another instance") {
 		t.Fatal(screenText(a))
 	}
+}
+
+func TestSwitchCancelAfterSave(t *testing.T) {
+	isolateState(t)
+	root, other := commandsFixture(t), commandsFixture(t)
+	a := launch(t, root, false, 80, 25)
+	d := a.current()
+	typeText(a, "draft")
+	submitName(a, tcell.KeyF27, other)
+	typeText(a, "d")
+	select {
+	case r := <-a.startup:
+		if r.err != nil {
+			t.Fatal(r.err)
+		}
+		// Deliver Esc after the worker finishes but before the result is applied.
+		press(a, tcell.KeyEsc)
+		if err := a.applyStartup(r); err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("switch timed out")
+	}
+	if a.current() != d || !d.dirty() || a.switching || a.view != "" {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyCtrlZ, tcell.KeyEnd)
+	submitName(a, tcell.KeyF27, other)
+	typeText(a, "d")
+	finishSwitch(t, a)
+	if a.view != "" || a.current() == d {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestSwitchDuringScratchStartup(t *testing.T) {
+	isolateState(t)
+	root := commandsFixture(t)
+	a := setup(t, 80, 25)
+	a.beginStartup(t.Context(), "", false)
+	d := openPath(t, a, fixture(t, t.TempDir(), "early.go"))
+	submitName(a, tcell.KeyF27, root)
+	finishSwitch(t, a)
+	if a.view != "" {
+		t.Fatal(screenText(a))
+	}
+	b := launch(t, "", false, 80, 25)
+	for _, item := range b.recent {
+		if item.Path == d.path {
+			return
+		}
+	}
+	t.Fatal("lost scratch history", b.recent)
 }

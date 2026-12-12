@@ -83,7 +83,7 @@ func (h History) SaveContext(ctx context.Context, previous History) error {
 	if err != nil {
 		return err
 	}
-	return updateMetadata(ctx, path, func() (any, error) {
+	return updateMetadata(ctx, path, nil, func() (any, error) {
 		latest, err := LoadHistory()
 		if err != nil {
 			return nil, err

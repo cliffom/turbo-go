@@ -191,7 +191,9 @@ func ReadSource(path string) (string, error) {
 }
 
 func readSource(ctx context.Context, path string) (string, error) {
-	info, err := os.Stat(path)
+	// Open resolves links first. Reject a link substituted later so that
+	// Reload and Save agree about whether the file is still regular.
+	info, err := os.Lstat(path)
 	if err != nil {
 		return "", err
 	}
@@ -223,13 +225,24 @@ func readSource(ctx context.Context, path string) (string, error) {
 	return strings.ReplaceAll(data, "\r\n", "\n"), nil
 }
 
-// SaveNew creates a file without replacing an existing entry.
-func SaveNew(path, src string) error {
+// SaveNew creates a file without replacing an existing entry or claiming
+// a path reserved by an open buffer, even if its file has been removed.
+func SaveNew(path, src string, reserved ...string) error {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
 	if err != nil {
 		return err
 	}
-	_, err = f.WriteString(src)
+	// Only after exclusive creation can the filesystem tell us whether
+	// different spellings of a missing filename actually refer to it.
+	for _, other := range reserved {
+		if SamePath(path, other) {
+			err = fmt.Errorf("%s is already open", filepath.Base(path))
+			break
+		}
+	}
+	if err == nil {
+		_, err = f.WriteString(src)
+	}
 	if e := f.Close(); err == nil {
 		err = e
 	}

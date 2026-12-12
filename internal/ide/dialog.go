@@ -176,9 +176,13 @@ func (a *app) submitPath(path string) error {
 		return err
 	}
 	path = filepath.Join(parent, filepath.Base(path))
+	var reserved []string
 	if file {
 		if a.lookup(path) != nil {
 			return fmt.Errorf("%s is already open", filepath.Base(path))
+		}
+		for _, open := range a.windows {
+			reserved = append(reserved, open.path)
 		}
 	} else {
 		for _, name := range []string{"main.go", "go.mod"} {
@@ -193,15 +197,15 @@ func (a *app) submitPath(path string) error {
 	case "project":
 		path, err = project.Create(path, d.Text())
 	case "newFile":
-		err = project.SaveNew(path, "")
+		err = project.SaveNew(path, "", reserved...)
 	case "copy":
-		if err := project.SaveNew(path, d.Text()); err != nil {
+		if err := project.SaveNew(path, d.Text(), reserved...); err != nil {
 			return err
 		}
 		a.status = "Saved copy • " + filepath.Base(path)
 		return nil
 	case "save":
-		err = project.SaveNew(path, d.Text())
+		err = project.SaveNew(path, d.Text(), reserved...)
 	}
 	if err != nil {
 		return err

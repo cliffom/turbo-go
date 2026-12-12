@@ -23,12 +23,14 @@ type persistence struct {
 
 type startup struct {
 	persistence
-	path    string
-	state   project.Session
-	windows []project.RestoredWindow
-	recent  project.History
-	status  string
-	err     error
+	outgoing       persistence
+	outgoingRecent project.History
+	path           string
+	state          project.Session
+	windows        []project.RestoredWindow
+	recent         project.History
+	status         string
+	err            error
 }
 
 func loadStartup(ctx context.Context, path string, clean bool) startup {
@@ -157,7 +159,13 @@ func (a *app) applyStartup(r startup) error {
 	switching := a.switching
 	a.stopStartup()
 	if switching {
-		if r.err != nil {
+		if a.switchCanceled || r.err != nil {
+			// The user can cancel after a successful write but before
+			// this event. Keep the new revision for the next attempt.
+			a.persistence, a.recent = r.outgoing, r.outgoingRecent
+			if a.switchCanceled {
+				r.err = context.Canceled
+			}
 			a.status = "Workspace unchanged"
 			if !errors.Is(r.err, context.Canceled) {
 				a.messages("Cannot change workspace\n" + r.err.Error())
@@ -250,14 +258,22 @@ func (a *app) snapshot() project.Session {
 // Stage the destination before committing the old layout. The UI keeps
 // ownership of the old windows until the worker reports success.
 func (a *app) switchWorkspace(path string) {
+	pending := a.startup
 	a.stopStartup()
 	ctx, cancel := context.WithCancel(context.Background())
 	ch := make(chan startup, 1)
 	a.startup, a.cancelStartup = ch, cancel
-	a.switching = true
+	a.switching, a.switchCanceled = true, false
 	a.status = "Changing workspace…"
 	state, p, recent := a.snapshot(), a.persistence, slices.Clone(a.recent)
 	a.scans.Go(func() {
+		// Scratch accepts input before the global history is available.
+		// Finish its merge even when a switch immediately follows launch.
+		if pending != nil {
+			initial := <-pending
+			p = initial.persistence
+			recent = initial.recent.WithChanges(nil, recent)
+		}
 		r := loadStartup(ctx, path, false)
 		switch {
 		case ctx.Err() != nil:
@@ -277,11 +293,12 @@ func (a *app) switchWorkspace(path string) {
 				r.loadHistory()
 			}
 		}
+		r.outgoing, r.outgoingRecent = p, recent
 		ch <- r
 	})
 }
 
-func (p persistence) saveBeforeSwitch(ctx context.Context, state project.Session, recent project.History) error {
+func (p *persistence) saveBeforeSwitch(ctx context.Context, state project.Session, recent project.History) error {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	// Write the mergeable history first. The versioned workspace write must
@@ -292,7 +309,7 @@ func (p persistence) saveBeforeSwitch(ctx context.Context, state project.Session
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return p.file.Save(ctx, state)
+	return p.file.SaveAndAdvance(ctx, state)
 }
 
 func (p persistence) saveHistory(ctx context.Context, recent project.History) error {
