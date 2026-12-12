@@ -22,6 +22,10 @@ func isolateState(t *testing.T) string {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_CONFIG_HOME", dir)
+	// Delve 1.27.2 migrates the real account's ~/.dlv into a fresh XDG
+	// directory even with HOME set. Block creation of that directory so
+	// DAP runs with defaults instead of moving files into t.TempDir().
+	writeFixture(t, dir, "dlv", "")
 	t.Setenv("GOWORK", "auto")
 	// A fresh HOME can start a detached Go telemetry helper that races
 	// TempDir cleanup after a short-lived or cancelled discovery.

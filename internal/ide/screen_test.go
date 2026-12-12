@@ -1,0 +1,128 @@
+package ide
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/cliffom/turbo-go/internal/debug"
+	"github.com/cliffom/turbo-go/internal/project"
+	"github.com/cliffom/turbo-go/internal/runner"
+)
+
+// Exercise the visible contract with deterministic stops. TestCrossFileWorkflow
+// and the packaged acceptance script cover the actual debugger.
+func TestWorkspaceScreen(t *testing.T) {
+	for _, size := range [][2]int{{80, 25}, {132, 43}} {
+		w, h := size[0], size[1]
+		t.Run(fmt.Sprintf("%dx%d", w, h), func(t *testing.T) {
+			a := setup(t, w, h)
+			s := a.screen.(tcell.SimulationScreen)
+			root := t.TempDir()
+			main := writeFixture(t, root, "cmd/tgo/main.go", "package main\n\tclean := false\n\tprintln(clean)\n//"+strings.Repeat("x", 160))
+			caller := openPath(t, a, main)
+			a.setTarget(project.Target{Root: root, Dir: root + "/cmd/tgo"})
+			press(a, tcell.KeyDown, tcell.KeyF32)
+			helper := openPath(t, a, writeFixture(t, root, "app.go", "package ide\n// draft"))
+			press(a, tcell.KeyDown, tcell.KeyEnd)
+			typeText(a, "!")
+			press(a, tcell.KeyF19)
+
+			// Check text on its own row so a covered label elsewhere cannot pass.
+			row := func(y int, parts ...string) {
+				t.Helper()
+				screen := screenText(a)
+				line := strings.Split(screen, "\n")[y]
+				for _, part := range parts {
+					if !strings.Contains(line, part) {
+						t.Fatalf("row %d missing %q\n%s", y, part, screen)
+					}
+				}
+			}
+			cursor := func(x, y int) {
+				t.Helper()
+				a.draw()
+				cx, cy, visible := s.GetCursor()
+				if visible != (x >= 0) || visible && (cx != x || cy != y) {
+					t.Fatalf("cursor (%d,%d) visible=%t, want (%d,%d)\n%s", cx, cy, visible, x, y, screenText(a))
+				}
+			}
+			row(1, "1/2  main.go", "┐╔", "2/2  app.go *")
+			row(3, "● 2", "clean := false", "// draft!")
+			row(5, strings.Repeat("x", w/2-11)+" │║")
+			row(h-2, "┘╚", "Target ./cmd/tgo", "2:10")
+			row(h-1, "F10 Menu", "F9 Build", "F6 Next Window")
+			cursor(w/2+16, 3)
+			before := screenText(a)
+
+			press(a, tcell.KeyF10)
+			row(2, "› New Program", "Ctrl+N")
+			row(h-1, "Enter Choose", "Esc Cancel")
+			cursor(-1, -1)
+			press(a, tcell.KeyLeft, tcell.KeyLeft, tcell.KeyEnd, tcell.KeyUp)
+			row(2, "Next Window", "F6")
+			row(10, "2 open")
+			row(11, "›   1  main.go")
+			row(12, "✓  2  app.go *")
+			row(h-1, "Enter Switch", "1–9 Window", "Esc Cancel")
+			cursor(-1, -1)
+			press(a, tcell.KeyEnter)
+			row(1, "╗┌")
+			cursor(7, 3)
+			press(a, tcell.KeyF6, tcell.KeyCtrlF)
+			typeText(a, "draft")
+			row(h/2-3, " Find ")
+			row(h/2, "draft")
+			row(h-1, "Enter Accept", "Esc Cancel", "Ctrl+U Clear")
+			cursor(w/2-23, h/2)
+			press(a, tcell.KeyEsc, tcell.KeyCtrlQ)
+			row(h/2-3, "Unsaved • app.go *")
+			row(h/2, "[S] Save", "[D] Discard")
+			row(h-1, "S Save", "D Discard", "Esc Cancel")
+			cursor(-1, -1)
+			press(a, tcell.KeyEsc)
+			if got := screenText(a); got != before || !a.editable() || a.current() != helper {
+				t.Fatalf("dialog recovery\n%s", got)
+			}
+			cursor(w/2+16, 3)
+
+			commands := make(chan debug.Command, 1)
+			a.job = &job{action: "run", commands: commands, cancel: func() {}}
+			defer func() { a.job = nil }()
+			pause := func(line int, local string) {
+				stop := &debug.Stop{Path: caller.path, Line: line, Locals: []string{local, strings.Repeat("L", 160)}}
+				a.update(update{Event: runner.Event{Paused: stop}})
+			}
+			pause(2, "args = []")
+			row(1, "main.go [read only]")
+			row(3, "▶● 2", "clean := false")
+			row(h-8, "Target ./cmd/tgo", "2:1 ══╝")
+			row(h-7, " Locals ")
+			row(h-6, "args = []")
+			row(h-5, "║ "+strings.Repeat("L", w-4)+" ║")
+			row(h-1, "F7 Step Into", "F8 Step Over", "Ctrl+F9 Continue", "Ctrl+C Stop")
+			cursor(7, 3)
+			press(a, tcell.KeyF8)
+			if len(commands) != 1 || <-commands != debug.StepOver {
+				t.Fatal("F8 did not step over")
+			}
+			pause(3, "clean = false")
+			row(3, "● 2", "clean := false")
+			row(4, "▶ 3", "println(clean)")
+			row(h-6, "clean = false")
+			cursor(7, 4)
+			press(a, tcell.KeyCtrlC)
+			a.update(update{done: true, err: context.Canceled})
+			row(1, "┐╔", "2/2  app.go *")
+			row(h-2, "Stopped")
+			row(h-1, "F9 Build", "F6 Next Window")
+			cursor(w/2+16, 3)
+			if !a.editable() || a.current() != helper || !caller.Marked(2) || strings.Contains(screenText(a), " Locals ") {
+				t.Fatal(screenText(a))
+			}
+		})
+	}
+}
