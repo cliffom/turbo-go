@@ -26,7 +26,7 @@ The [CI workflow](.github/workflows/check.yml) runs both check and integration o
 | `cmd/tgo` | Arguments, private tool discovery, signals, screen creation, exit code | Pass a screen to the IDE. Keep behavior out of main. |
 | `internal/ide` | Event loop, commands, focus, menus, dialogs, screen layout and job updates | Only the UI goroutine mutates documents or draws. |
 | `internal/editor` | Text, positions, editing, history, breakpoints and formatting | Standard library only. No filesystem, network, processes or terminal types. |
-| `internal/project` | Paths, modules, workspace and target discovery, source loading, directory scans, fuzzy matching, recent paths and safe saves | Define Go metadata queries and interpret their results. No child processes or UI state. |
+| `internal/project` | Paths, modules, workspace and target discovery, source loading, directory scans, fuzzy matching, recent paths, session storage and safe saves | Define Go metadata queries and interpret their results. No child processes or UI state. |
 | `internal/runner` | SDK processes, build artifacts, package execution, output, cancellation and debug launch | Take a request snapshot. Emit events without touching the UI. |
 | `internal/debug` | Delve lifetime, socket, DAP messages and paused state | Keep wire types private. Emit typed stops and accept debugger commands. |
 
@@ -47,8 +47,14 @@ The [CI workflow](.github/workflows/check.yml) runs both check and integration o
 - Run directory scans and search ranking off the UI goroutine. Cancel superseded work and ignore its results. Test pasted paths, rapid typing, cancellation and reopening unsaved files.
 - Keep the selected `project.Target` independent of window focus. Use `runner.Go` for cancellable SDK queries. Discovery uses `go list -find`. Build preparation uses `go list -deps` with a temporary overlay of open edits so a changed import affects the save set. Only the event loop marks documents saved, including partial saves on cancellation.
 - Exercise command selection with multiple main packages, shared sources and a workspace. Build and launch in the command directory. Resolve relative compiler positions there and keep that directory with Messages. Match breakpoint snapshots against the exact GoFiles and CgoFiles from the dependency query. Use the path Go compiled for Delve and the editor’s path for document identity. A missing target or failed save must never fall back to a different command.
-- Diagnostic jumps may add an editor window. A pause borrows an open document or uses a temporary read-only source. Keep that view out of window order, history and future workspace persistence. Cancel pending source reads when the location changes or the job ends.
+- Diagnostic jumps may add an editor window. A pause borrows an open document or uses a temporary read-only source. Keep that view out of window order, history and workspace persistence. Cancel pending source reads when the location changes or the job ends.
 - Define colors in `internal/ide/palette.go` and look up named roles at draw time. Cache syntax roles instead of resolved styles. Exercise the classic and limited-color palettes and verify that changing styles preserves cursor position, markers and geometry.
+
+## Workspace persistence
+
+Keep the versioned metadata in `internal/project` separate from loaded source. Resolve the launch scope using the same rules as target discovery. The UI owns the document stack and snapshots it only after exit review succeeds. Save requested bounds, keeping automatic geometry responsive. Revalidate a saved target on both startup and the early Build or Run path.
+
+Use disposable projects with isolated `HOME` and `XDG_CONFIG_HOME` for restoration tests. Exercise fresh app instances, cancellation, two writers, malformed state and a smaller terminal. For a packaged check, launch `tgo .` from a disposable checkout, select a command, tile multiple packages and exit with Alt+X. Compare the reopened screen and check `tgo --clean .` separately. Keep the offline scratch smoke test independent.
 
 ## Terminal review
 

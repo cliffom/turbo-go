@@ -283,8 +283,9 @@ func main() {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := setup(t, 80, 25)
-	main := openPath(t, a, file)
+	isolateState(t)
+	a := launch(t, file, false, 80, 25)
+	main := a.current()
 	main.Move(4, 0)
 	press(a, tcell.KeyF32, tcell.KeyF33)
 	wait(t, a)
@@ -299,11 +300,19 @@ func main() {
 	if a.source == nil || a.source.name() != "strings.go" || !strings.Contains(screenText(a), "▶") || len(a.windows) != 1 || len(a.recent) != recent {
 		t.Fatal(screenText(a), a.items)
 	}
+	if state := a.snapshot(); len(state.Windows) != 1 || state.Windows[0].Path != main.path {
+		t.Fatal(state)
+	}
 	press(a, tcell.KeyF33)
 	wait(t, a)
 	press(a, tcell.KeyEsc)
 	if !a.editable() || a.active() != main || !strings.Contains(a.output, "HELLO") || a.target != target {
 		t.Fatal(screenText(a))
+	}
+	exitSession(t, a)
+	reopened := launch(t, filepath.Dir(file), false, 80, 25)
+	if len(reopened.windows) != 1 || reopened.current().path != main.path || reopened.source != nil || reopened.paused != nil || reopened.output != "" || len(reopened.recent) != recent {
+		t.Fatal(screenText(reopened))
 	}
 }
 

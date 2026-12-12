@@ -16,6 +16,8 @@ import (
 //go:embed starter.txt
 var starter string
 
+const starterModule = "example.com/hello"
+
 // New creates a child directory exclusively. Existing projects are never overwritten.
 func New(dir string) (string, error) { return Create(dir, starter) }
 
@@ -26,7 +28,7 @@ func Create(dir, src string) (string, error) {
 	}
 	file := filepath.Join(dir, "main.go")
 	mod := filepath.Join(dir, "go.mod")
-	if err := os.WriteFile(mod, []byte("module example.com/hello\n\ngo 1.22\n"), 0644); err != nil {
+	if err := os.WriteFile(mod, []byte("module "+starterModule+"\n\ngo 1.22\n"), 0644); err != nil {
 		_ = os.Remove(dir)
 		return "", err
 	}

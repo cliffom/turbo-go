@@ -24,7 +24,11 @@ func main() {
 }
 
 func run(args []string) error {
-	const usage = "usage: tgo [directory | file.go]"
+	const usage = "usage: tgo [--clean] [directory | file.go]\n  --clean  Start without the saved layout or target"
+	clean := len(args) > 0 && args[0] == "--clean"
+	if clean {
+		args = args[1:]
+	}
 	if len(args) > 1 {
 		return errors.New(usage)
 	}
@@ -45,7 +49,7 @@ func run(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
-	return ide.Run(ctx, s, path)
+	return ide.Run(ctx, s, path, clean)
 }
 
 // Use the distribution's SDK and sibling Delve only in this process tree.
