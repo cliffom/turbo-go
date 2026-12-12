@@ -1,0 +1,360 @@
+"""Exercise the packaged IDE on a clean archive of this repository's HEAD."""
+
+import difflib
+import json
+import os
+from pathlib import Path
+import shlex
+import signal
+import subprocess
+import tempfile
+import time
+
+
+def run(*args, **kwargs):
+    return subprocess.check_output(args, text=True, timeout=120, **kwargs).rstrip("\n")
+
+
+def prepare(tmp):
+    revision = run("git", "rev-parse", "HEAD")
+    print("Testing", revision, run("tmux", "-V"), flush=True)
+    run("tar", "-xzf", "dist/turbo-go-darwin-arm64.tar.gz", "-C", tmp)
+    repo = tmp / "repo"
+    repo.mkdir()
+    run("git", "archive", "-o", tmp / "src.tar", revision)
+    run("tar", "-xf", tmp / "src.tar", "-C", repo)
+    app = tmp / "turbo-go"
+    sdk = app / "go/bin/go"
+    (tmp / "home").mkdir()
+    # Delve tries to migrate the account's ~/.dlv even with a private HOME.
+    # Prevent creation of its config directory before invoking even "version".
+    (tmp / "config").mkdir()
+    (tmp / "config/dlv").touch()
+    (tmp / "telemetry").mkdir()
+    (tmp / "telemetry/mode").write_text("off\n")
+    env = dict(
+        HOME=str(tmp / "home"),
+        XDG_CONFIG_HOME=str(tmp / "config"),
+        TMPDIR=str(tmp),
+        TEST_TELEMETRY_DIR=str(tmp / "telemetry"),
+        PATH="/usr/bin:/bin",
+        LANG="en_US.UTF-8",
+        TERM="xterm-256color",
+        GOPROXY="off",
+        GOWORK="off",
+        GOTOOLCHAIN="local",
+        GOFLAGS="-modcacherw",
+    )
+    info = run(sdk, "version", "-m", app / "tgo", env=env)
+    if f"vcs.revision={revision}\n" not in info or "vcs.modified=false" not in info:
+        raise RuntimeError("Repackage a clean HEAD with ./scripts/package.sh")
+    print(run(sdk, "version", env=env), run(app / "dlv", "version", env=env))
+    cache = Path(run("go", "env", "GOMODCACHE")) / "cache/download"
+    run(sdk, "mod", "download", cwd=repo, env=dict(env, GOPROXY=cache.as_uri()))
+    run(sdk, "mod", "verify", cwd=repo, env=env)
+    return env
+
+
+TARGET = "Target ./cmd/tgo"
+
+
+def check(ok, message):
+    if not ok:
+        raise RuntimeError(message)
+
+
+class Terminal:
+    def __init__(self, tmp, env):
+        self.tmp = tmp
+        self.repo = tmp / "repo"
+        self.tmux = ["tmux", "-f", "/dev/null", "-S", str(tmp / "socket")]
+        self.command = "exec " + shlex.join(
+            [
+                "/usr/bin/env",
+                "-i",
+                *(f"{k}={v}" for k, v in env.items()),
+                str(tmp / "turbo-go/tgo"),
+                ".",
+            ]
+        )
+
+    def start(self):
+        run(
+            *self.tmux,
+            "new-session",
+            "-d",
+            "-x",
+            "80",
+            "-y",
+            "25",
+            "-c",
+            self.repo,
+            self.command,
+            ";",
+            "set",
+            "remain-on-exit",
+            "on",
+        )
+        return self.expect(TARGET, "main.go")
+
+    def keys(self, *args):
+        run(*self.tmux, "send-keys", *args)
+
+    def expect(self, *parts, timeout=10, size=None, row=None):
+        end = time.monotonic() + timeout
+        while True:
+            screen = run(*self.tmux, "capture-pane", "-p")
+            rows = screen.splitlines()
+            # A resize can leave an old frame visible until tcell repaints.
+            ready = not size or (
+                len(rows) == size[1] and len(rows[1]) == size[0] and "F10 Menu" in rows[-1]
+            )
+            content = screen if row is None else "\n".join(rows[row : row + 1])
+            if ready and all(part in content for part in parts):
+                return screen
+            if time.monotonic() >= end:
+                raise RuntimeError(f"Expected {parts}\n{screen}")
+            time.sleep(0.1)
+
+    def processes(self):
+        ps = run("ps", "-axww", "-o", "pid=,command=")
+        return [row for row in ps.splitlines() if str(self.tmp) + "/" in row]
+
+    def idle(self, closing=False):
+        for _ in range(50):
+            jobs = [
+                p
+                for p in self.processes()
+                if closing or "tgo-build-" in p or "dlv dap" in p or "/dlv " in p
+            ]
+            if not jobs:
+                return
+            time.sleep(0.1)
+        raise RuntimeError(f"Debugger still running: {jobs}")
+
+    def cleanup(self):
+        subprocess.run([*self.tmux, "kill-server"], check=False, stderr=subprocess.DEVNULL, timeout=10)
+        try:
+            self.idle(closing=True)
+        except RuntimeError:
+            # HUP normally joins all workers. Reap stragglers scoped to this
+            # private directory even if the IDE crashed while paused.
+            for job in self.processes():
+                pid, command = job.split(maxsplit=1)
+                if command.startswith((str(self.tmp) + "/", "dlv dap --client-addr=")) or (
+                    "/debugserver " in command and f"{self.tmp}/tgo-build-" in command
+                ):
+                    try:
+                        os.kill(int(pid), signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+            raise
+
+    def exit(self):
+        self.keys("M-x")
+        for _ in range(100):
+            status = run(*self.tmux, "display-message", "-p", "#{pane_dead}:#{pane_dead_status}")
+            if status == "1:0":
+                self.cleanup()
+                return
+            time.sleep(0.1)
+        raise RuntimeError(f"Exit failed: {status}\n" + run(*self.tmux, "capture-pane", "-p"))
+
+    def resize(self, width, height):
+        run(*self.tmux, "resize-window", "-x", str(width), "-y", str(height))
+        if width == 40:
+            self.expect("Too small to tile")
+        else:
+            self.expect("F10 Menu", size=(width, height))
+
+    def debug(self, line, window):
+        self.keys("C-F9")
+        first = self.expect(
+            f"▶●{line}",
+            "clean := flags.Bool",
+            " Locals ",
+            'name: "tgo"',
+            "main.go [read only]",
+            TARGET,
+            timeout=120,
+        )
+        jobs = self.processes()
+        check(
+            any("dlv dap --client-addr=unix:" in p for p in jobs)
+            and any(p.split(maxsplit=1)[1].startswith(f"{self.tmp}/tgo-build-") for p in jobs),
+            f"Missing live Delve or debuggee: {jobs}",
+        )
+        self.keys("F8")
+        step = [
+            f"▶{line + 1}",
+            f"●{line}",
+            f"step  main.go:{line + 1}",
+            "noMouse := flags.Bool",
+            "clean = *false",
+            "Ctrl+C Stop",
+            TARGET,
+        ]
+        small = self.expect(*step)
+        self.resize(132, 43)
+        large = self.expect(*step, "no-mouse", "selection")
+        self.resize(80, 25)
+        self.expect(*step)
+        self.keys("C-c")
+        self.expect("Stopped", window, "F9 Build")
+        self.idle()
+        self.keys("Right")
+        self.expect(TARGET, window, "F9 Build", "┐╔" if "app.go" in window else f"{line + 1}:5")
+        self.keys("Left")
+        print("PASS live breakpoint, step and stop", line, line + 1, flush=True)
+        return first, small, large
+
+    def reopen(self, line, app_line):
+        # Accept a smaller left tile. Leave the right one automatic on resize.
+        self.keys("F6", "C-F5", "Tab", "Up", "Up")
+        self.expect("40×21  [1,1]")
+        self.keys("Enter", "F6")
+        parts = [TARGET, "1/2  main.go", "2/2  app.go", f"{line + 1}:1", f"{app_line}:5"]
+        before = self.expect(*parts, "┐╔", f"●{line}", f"● {app_line}")
+        self.resize(132, 43)
+        wide = self.expect(*parts, f"●{line}", f"● {app_line}")
+        self.exit()
+
+        folder = self.tmp / "home/Library/Application Support/turbo-go/workspaces"
+        (state,) = folder.glob("*.json")
+        saved = json.loads(state.read_text())
+        left, right = saved["Windows"]
+        check(
+            saved["Tiled"]
+            and not saved["Maximized"]
+            and saved["Target"]["Dir"] == str(self.repo / "cmd/tgo")
+            and left["Path"] == str(self.repo / "cmd/tgo/main.go")
+            and right["Path"] == str(self.repo / "internal/ide/app.go")
+            and left["Bounds"] == {"Min": {"X": 0, "Y": 1}, "Max": {"X": 40, "Y": 22}}
+            and left["Depth"] < right["Depth"]
+            and left["Top"] > 0
+            and right["Top"] > 0,
+            f"Unexpected workspace: {saved}",
+        )
+        self.start()
+        for width, height, original in [(80, 25, before), (132, 43, wide)]:
+            self.resize(width, height)
+            actual = self.expect(*parts)
+            # The two breakpoint dots are deliberately session-only.
+            expected = original.replace(f"●{line} ", f" {line} ").replace(
+                f"● {app_line} ", f"  {app_line} "
+            )
+            check(
+                actual == expected,
+                "\n".join(
+                    difflib.unified_diff(
+                        expected.splitlines(), actual.splitlines(), "before", "restored"
+                    )
+                ),
+            )
+            capture(f"restored-{width}", actual)
+        self.keys("F9")
+        self.expect("Build successful", timeout=120)
+        self.exit()
+        check(json.loads(state.read_text()) == saved, "Workspace changed on round trip")
+        self.start()
+        self.resize(40, 14)
+        self.resize(132, 43)
+        self.expect(TARGET, "1/2  main.go", "2/2  app.go")
+        self.resize(80, 25)
+        self.expect(TARGET, "┐╔", "a.reset()")
+        self.exit()
+        print("PASS restore, build and resize recovery")
+
+    def workflow(self):
+        main = self.repo / "cmd/tgo/main.go"
+        app = self.repo / "internal/ide/app.go"
+        lines = main.read_text().splitlines()
+        app_line = app.read_text().splitlines().index("\ta.reset()") + 1
+        edited = {
+            path: path.read_text().replace("\n", f" acceptance-{path.stem}\n", 1)
+            for path in (main, app)
+        }
+        line = next(i for i, s in enumerate(lines, 1) if "clean := flags.Bool" in s)
+        check(
+            "noMouse := flags.Bool" in lines[line]
+            and "tcell.NewScreen()" in "\n".join(lines[line + 1 :]),
+            "Review pre-terminal breakpoint",
+        )
+        self.start()
+        self.keys("C-f", "clean :=", "Enter", "C-F8")
+        self.expect(f"●{line}", "Breakpoint set")
+        self.debug(line, "main.go")
+
+        self.keys("C-f", "// Command", "Enter", "End", " acceptance-main")
+        self.keys("F3", str(app), "Enter")
+        self.expect("2/2  app.go", TARGET)
+        self.keys("End", " acceptance-app")
+        self.keys("C-f", "a.reset()", "Enter", "C-F8")
+        self.expect("Breakpoint set", "a.reset()")
+        # SGR mouse reports use one-based coordinates. Click Window, Tile, then wheel.
+        self.keys("-l", "\033[<0;55;1M\033[<0;55;1m")
+        self.expect("2 open", "✓  2  app.go *")
+        self.keys("-l", "\033[<0;51;5M\033[<0;51;5m")
+        self.expect("┐╔", "1/2  main.go *", "2/2  app.go *")
+        self.keys("-l", "\033[<65;51;8M")
+        self.expect(f"║ {app_line - 17:3} │", row=2)
+        self.keys("F6", "C-f", "clean :=", "Enter", "Home", "F6")
+        self.expect(TARGET, f"●{line}", f"● {app_line}", "a.reset()", "┐╔")
+        self.keys("F9")
+        built = self.expect("Build successful", "┐╔", timeout=120)
+        check(all(path.read_text() == text for path, text in edited.items()), "Missing edits")
+        print("PASS edit and build both packages from app.go", flush=True)
+
+        self.keys("F6", "C-f", "flags.Bool", "Enter", "x", "F6")
+        self.expect("1/2  main.go *", "xflags", "┐╔", TARGET)
+        # Run forces a rebuild and would stop at the old breakpoint if reused.
+        self.keys("C-F9")
+        error = self.expect(
+            " Messages ",
+            f"›./main.go:{line}:11: undefined: xflags",
+            "Enter Go to error",
+            TARGET,
+            timeout=120,
+        )
+        capture("messages", error)
+        self.idle()
+        self.keys("Enter")
+        jumped = self.expect("clean := xflags", "╗┌", f"{line}:14", f"●{line}", f"● {app_line}")
+
+        # Compare the other window's entire viewport, excluding its changed frame.
+        def viewport(screen):
+            return [row[41:79] for row in screen.splitlines()[2:23]]
+
+        check(viewport(built) == viewport(jumped) and f"{app_line}:5" in jumped, jumped)
+        self.keys("C-z", "F6")
+        self.expect("clean := flags", "main.go *", "┐╔", TARGET)
+        self.keys("F9")
+        self.expect("Build successful", timeout=120)
+        check(main.read_text() == edited[main], "Undo failed to repair main.go")
+        print("PASS failed Run, diagnostic jump, undo and rebuild", flush=True)
+        first, small, large = self.debug(line, "2/2  app.go")
+        capture("breakpoint", first)
+        capture("paused-80", small)
+        capture("paused-132", large)
+        self.reopen(line, app_line)
+        check(all(path.read_text() == text for path, text in edited.items()), "Lost saved edits")
+
+
+def capture(name, text):
+    Path(f"dist/acceptance-{name}.txt").write_text(text + "\n")
+
+
+def interrupt(signum, frame):
+    raise KeyboardInterrupt
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, interrupt)
+    os.chdir(Path(__file__).resolve().parents[1])
+    with tempfile.TemporaryDirectory(prefix="accept-", dir="/private/tmp") as folder:
+        root = Path(folder)
+        terminal = Terminal(root, prepare(root))
+        try:
+            terminal.workflow()
+        finally:
+            terminal.cleanup()

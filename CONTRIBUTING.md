@@ -68,3 +68,42 @@ Use disposable projects with isolated `HOME` and `XDG_CONFIG_HOME` for restorati
 `make integration` includes `TestCrossFileWorkflow` in `internal/ide`. It drives a disposable module through a failed build, an error jump, a repair, stops in two packages, stepping, cancellation, restart, a rejected breakpoint and a call into an unopened file. The scripted DAP tests in `internal/debug` also exercise incomplete and mismatched replies.
 
 For longer randomized editor checks, run `go test -fuzz=FuzzBuffer -fuzztime=30s ./internal/editor`.
+
+## Multi-file acceptance on Turbo Go itself
+
+Use a clean, committed checkout on macOS arm64 with Go 1.27.5, Git, tmux,
+Python 3.9 or newer, and Xcode or Command Line Tools with permission to debug
+child processes. From the repository root run
+
+```sh
+make release
+/usr/bin/python3 scripts/acceptance.py
+```
+
+`make release` includes the independent offline starter smoke test with
+empty caches. The second command checks the archive's embedded Git revision
+against HEAD and opens a disposable `git archive` of that commit. It uses the
+packaged SDK to populate a private module cache from the host's Go download
+cache via a file proxy. If dependencies are missing, run `go mod download`
+with network access first. The IDE starts with module downloads disabled,
+private HOME, XDG and temporary directories, and a private tmux socket.
+Keep the file at the temporary `$XDG_CONFIG_HOME/dlv` in the test setup.
+It prevents Delve 1.27.2 from migrating the real account's `~/.dlv` into
+temporary storage even when HOME points elsewhere.
+
+The script sends keys and SGR mouse reports through a PTY. It stops the
+inner command during flag setup, steps once and stops debugging before
+terminal initialization. It then edits two packages, builds from `app.go`,
+follows a failed Run to `main.go`, undoes the typo and repeats the debugger
+check. It compares the reopened screens at 80×25 and 132×43, allowing only
+the session-only breakpoint dots to disappear. It also checks the saved
+metadata, rebuilds and exercises compact layout recovery. Inspect
+`dist/acceptance-*.txt` after a successful run for the terminal captures.
+
+To run the deterministic tcell screen checks separately, then confirm the
+live Delve cases with verbose output after `make integration`, use
+
+```sh
+go test -count=1 -v -run '^TestWorkspaceScreen$' ./internal/ide
+PATH="$PWD/bin:$PATH" go test -race -count=1 -v -run '^(TestCrossFileWorkflow|TestStepIntoStandardLibrary|TestEditorDelve)$' ./internal/ide
+```
