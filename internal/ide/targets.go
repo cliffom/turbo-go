@@ -112,6 +112,11 @@ func (a *app) chooseTarget() {
 // Only a freshly discovered match can satisfy a saved selection. Even a
 // single replacement needs explicit confirmation in the target picker.
 func discoverSelection(ctx context.Context, path string, saved project.Target, sources []project.Source) ([]project.Target, error) {
+	// New Program and Select Target can deliberately leave the launch
+	// module. Rediscover in the command's own scope and compare all fields.
+	if saved.Dir != "" {
+		path = cmp.Or(saved.Work, saved.Mod, saved.Dir)
+	}
 	targets, err := project.Discover(ctx, path, runner.Go, sources...)
 	if err != nil || saved.Dir == "" {
 		return targets, err

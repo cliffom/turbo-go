@@ -24,7 +24,7 @@ type startup struct {
 	persistence
 	path    string
 	state   project.Session
-	sources []project.Source
+	windows []project.RestoredWindow
 	recent  project.History
 	status  string
 	err     error
@@ -42,15 +42,16 @@ func loadStartup(ctx context.Context, path string, clean bool) startup {
 		if err != nil {
 			r.status = "Workspace state unavailable • try --clean"
 		}
-		r.state.Windows, r.sources, r.err = r.state.RestoreSources(ctx, path)
+		r.windows, r.err = r.state.RestoreSources(ctx, path)
 		r.local = r.state.Recent
 	}
 	r.previous = global.WithChanges(nil, r.local)
 	r.recent = slices.Clone(r.previous)
-	if len(r.state.Windows) > 0 {
-		front := slices.MaxFunc(r.state.Windows, func(a, b project.Window) int { return cmp.Compare(a.Depth, b.Depth) })
-		r.recent.Remember(front.Path)
-		r.local.Remember(front.Path)
+	for _, w := range r.windows {
+		if w.Opened {
+			r.recent.Remember(w.Path)
+			r.local.Remember(w.Path)
+		}
 	}
 	return r
 }
@@ -142,15 +143,17 @@ func (a *app) applyStartup(r startup) error {
 	}
 	s := r.state
 	a.status = r.status
-	if len(s.Windows) == 0 {
+	if len(r.windows) == 0 {
+		// A temporarily unavailable volume must not erase the last layout.
+		a.file = project.SessionFile{}
 		a.status = "No saved files available"
 		a.replay()
 		return nil
 	}
 	a.workspace = workspace{layout: layout{tiled: s.Tiled, maximized: s.Maximized || s.Version == 0}}
 	depth := make(map[*document]int)
-	for i, w := range s.Windows {
-		d := newDocument(w.Path, r.sources[i].Text)
+	for _, w := range r.windows {
+		d := newDocument(w.Path, w.Text)
 		d.openedFrom = w.OpenedFrom
 		d.Move(w.Row, w.Col)
 		d.top = max(0, min(w.Top, d.Row()))

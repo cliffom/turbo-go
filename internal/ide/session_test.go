@@ -23,6 +23,11 @@ func isolateState(t *testing.T) string {
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_CONFIG_HOME", dir)
 	t.Setenv("GOWORK", "auto")
+	// A fresh HOME can start a detached Go telemetry helper that races
+	// TempDir cleanup after a short-lived or cancelled discovery.
+	telemetry := filepath.Join(dir, "telemetry")
+	writeFixture(t, telemetry, "mode", "off\n")
+	t.Setenv("TEST_TELEMETRY_DIR", telemetry)
 	cfg, err := os.UserConfigDir()
 	if err != nil {
 		t.Fatal(err)
@@ -166,7 +171,7 @@ func TestSessionIdentity(t *testing.T) {
 	for _, path := range paths {
 		c := launch(t, path, false, 80, 25)
 		waitDiscovery(t, c)
-		if len(c.windows) != 3 || c.current().path != one.path || c.current().Col() != 5 || c.tiled || c.maximized || c.target.Label() != "./two" || c.recent[0].Path != one.path || !strings.Contains(screenText(c), "one/main.go") {
+		if len(c.windows) != 3 || c.current().path != one.path || c.current().Col() != 5 || c.tiled || c.maximized || c.target.Label() != "./two" || c.recent[0].Path != two.path || !strings.Contains(screenText(c), "one/main.go") {
 			t.Fatal(path, c.target, c.recent, screenText(c))
 		}
 	}
@@ -343,11 +348,19 @@ func TestUnavailableEntryRecovery(t *testing.T) {
 	root := t.TempDir()
 	writeFixture(t, root, "main.go", "package main\nfunc main(){}\n")
 	a := launch(t, root, false, 80, 25)
+	a.current().Move(1, 3)
+	waitDiscovery(t, a)
 	exitSession(t, a)
 	writeFixture(t, root, "main.go", "\x00")
 	b := launch(t, root, false, 80, 25)
 	if !b.editable() || b.current().path != "" {
 		t.Fatal(screenText(b))
+	}
+	exitSession(t, b)
+	writeFixture(t, root, "main.go", "package main\nfunc main(){}\n")
+	c := launch(t, root, false, 80, 25)
+	if c.current().Col() != 3 || c.savedTarget.Dir == "" {
+		t.Fatal(screenText(c))
 	}
 }
 
@@ -362,5 +375,54 @@ func TestSessionSaveConflict(t *testing.T) {
 	typeText(a, "s")
 	if a.exiting || !d.dirty() || a.current() != d || a.view != "Messages" || !strings.Contains(d.Text(), "unsaved draft") {
 		t.Fatal(screenText(a))
+	}
+}
+
+func TestRestoreNewProgramTarget(t *testing.T) {
+	isolateState(t)
+	root := commandsFixture(t)
+	a := launch(t, root, false, 80, 25)
+	press(a, tcell.KeyCtrlN)
+	typeText(a, filepath.Join(t.TempDir(), "another module"))
+	press(a, tcell.KeyEnter)
+	want := a.target
+	if want.Dir == "" {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyF6)
+	exitSession(t, a)
+	b := launch(t, root, false, 80, 25)
+	waitDiscovery(t, b)
+	if b.target != want || b.current().path != a.current().path {
+		t.Fatal(screenText(b))
+	}
+	c := launch(t, root, false, 80, 25)
+	press(c, tcell.KeyCtrlR)
+	wait(t, c)
+	if c.target != want || !strings.Contains(c.output, "Hello, Turbo Go! 42") {
+		t.Fatal(screenText(c), c.items)
+	}
+}
+
+func TestRestoreKeepsRecentDeletion(t *testing.T) {
+	isolateState(t)
+	root := commandsFixture(t)
+	a := launch(t, root, false, 80, 25)
+	file := openPath(t, a, filepath.Join(root, "shared/value.go"))
+	press(a, tcell.KeyCtrlE, tcell.KeyDelete, tcell.KeyEsc)
+	exitSession(t, a)
+	b := launch(t, root, false, 80, 25)
+	if b.current().path != file.path {
+		t.Fatal(screenText(b))
+	}
+	press(b, tcell.KeyCtrlE)
+	for _, row := range b.picker.rows {
+		if row.Path == file.path {
+			t.Fatal("restored a deleted recent path")
+		}
+	}
+	c := launch(t, file.path, false, 80, 25)
+	if c.recent[0].Path != file.path {
+		t.Fatal(c.recent)
 	}
 }

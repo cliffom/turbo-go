@@ -103,11 +103,18 @@ func (file SessionFile) Save(ctx context.Context, s Session) error {
 	})
 }
 
+// RestoredWindow pairs freshly read source with its metadata. Opened is
+// true for an explicit file or a new entry, never for passive restoration.
+type RestoredWindow struct {
+	Window
+	Text   string
+	Opened bool
+}
+
 // RestoreSources reads only regular files. A missing path must never turn
 // into a directory entry or replace another document with an alias.
-func (s Session) RestoreSources(ctx context.Context, path string) ([]Window, []Source, error) {
-	var windows []Window
-	var sources []Source
+func (s Session) RestoreSources(ctx context.Context, path string) ([]RestoredWindow, error) {
+	var windows []RestoredWindow
 	var paths []string
 	add := func(w Window, explicit bool) error {
 		src, err := LocateSource(ctx, w.Path, paths)
@@ -117,18 +124,19 @@ func (s Session) RestoreSources(ctx context.Context, path string) ([]Window, []S
 		if i := slices.Index(paths, src.Path); i >= 0 {
 			if explicit {
 				windows[i].Depth = len(s.Windows)
+				windows[i].Opened = true
+				windows[i].OpenedFrom = ""
 			}
 			return nil
 		}
 		w.Path = src.Path
-		windows = append(windows, w)
-		sources = append(sources, src)
+		windows = append(windows, RestoredWindow{Window: w, Text: src.Text, Opened: explicit})
 		paths = append(paths, src.Path)
 		return nil
 	}
 	for _, w := range s.Windows {
 		if err := ctx.Err(); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		if filepath.IsAbs(w.Path) {
 			if !filepath.IsAbs(w.OpenedFrom) || !under(w.OpenedFrom, w.Path) {
@@ -140,32 +148,32 @@ func (s Session) RestoreSources(ctx context.Context, path string) ([]Window, []S
 	}
 	path, err := Resolve(path)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	info, err := os.Stat(path)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if !info.IsDir() {
 		if err := add(Window{Path: path, Depth: len(s.Windows)}, true); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 	} else if len(windows) == 0 {
 		entry, err := SourcePath(path)
 		if err == nil {
-			err = add(Window{Path: entry, OpenedFrom: path}, false)
+			err = add(Window{Path: entry, OpenedFrom: path}, true)
 		}
 		if err != nil {
 			if manifest := Manifest(path); manifest != "" {
-				err = add(Window{Path: manifest, OpenedFrom: path}, false)
+				err = add(Window{Path: manifest, OpenedFrom: path}, true)
 			}
 			// A previously valid workspace may have lost every source.
 			if err != nil && s.Version == 0 {
-				return nil, nil, err
+				return nil, err
 			}
 		}
 	}
-	return windows, sources, ctx.Err()
+	return windows, ctx.Err()
 }
 
 func readMetadata(path string) ([]byte, error) {
