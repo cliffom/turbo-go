@@ -449,7 +449,16 @@ func main() {
             self.expect("Enter Send", "Ctrl+D EOF", timeout=120)
             self.keys("東京", "Enter")
             self.expect("▶● 7", " Locals ", 'name = "東京"', timeout=30)
-            self.keys("F8")
+            if stop:
+                # Check Edit > Copy while Stop owns Ctrl+C, then click Step Over.
+                self.keys("M-e", "Down", "Down", "Down", "Down")
+                capture("ownership", self.expect("Copy", "Esc Cancel", "Stop the current job first"))
+                self.keys("Escape")
+                paused = self.expect("▶● 7", " Locals ", "F8 Step Over")
+                col = paused.splitlines()[-1].index("F8 Step Over") + 1
+                self.keys("-l", f"\033[<0;{col};25M\033[<0;{col};25m")
+            else:
+                self.keys("F8")
             self.expect("Alt+F5 User Screen", "Ctrl+C Stop")
             self.keys("M-F5")
             self.expect("Enter Send", "東京")

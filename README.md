@@ -62,7 +62,7 @@ Use Ctrl+F to find, Ctrl+G to format Go, Ctrl+Z/Y to undo and redo, and F4 to sw
 
 ## Editing and searching
 
-Hold **Shift** with the arrows, Home, End or Page Up/Down to select text. Esc clears a selection. Typing, pasting or deleting replaces the selection in one undoable edit. Use **Ctrl+X**, **Ctrl+C** and **Ctrl+V** across windows and macOS apps. During discovery, Build, Run or debugging, **Ctrl+C** takes priority as Stop.
+Hold **Shift** with the arrows, Home, End or Page Up/Down to select text. Esc clears a selection. Typing, pasting or deleting replaces the selection in one undoable edit. Use **Ctrl+X**, **Ctrl+C** and **Ctrl+V** across windows and macOS apps. During discovery, Build, Run or debugging, **Ctrl+C** takes priority as Stop. While a job is stopping, pressing **Ctrl+C** again leaves the current view and clipboard unchanged.
 
 If macOS clipboard access fails, Turbo Go reports it and uses its internal copy. After a failed Cut or Copy, Paste keeps using that copy until a successful Cut or Copy updates macOS. Terminal paste still works.
 

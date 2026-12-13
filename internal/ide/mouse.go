@@ -77,6 +77,9 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 	}
 	p := image.Pt(e.Position())
 	buttons := e.Buttons()
+	if buttons != tcell.ButtonNone && !m.held {
+		a.interruptPaste()
+	}
 	if m.size != image.Pt(a.screen.Size()) || a.loading || a.pasting {
 		a.cancelDrag()
 		if buttons == 0 || buttons == tcell.Button1 {

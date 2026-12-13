@@ -101,9 +101,6 @@ func (a *app) inputEvent(ev tcell.Event) {
 	}
 	switch e := ev.(type) {
 	case *tcell.EventMouse:
-		if e.Buttons() != tcell.ButtonNone && !a.mouse.held {
-			a.interruptPaste()
-		}
 		a.mouseEvent(e)
 		return
 	case *tcell.EventFocus:

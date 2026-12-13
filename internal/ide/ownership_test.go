@@ -1,0 +1,479 @@
+package ide
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/uniseg"
+
+	"github.com/cliffom/turbo-go/internal/debug"
+	"github.com/cliffom/turbo-go/internal/editor"
+	"github.com/cliffom/turbo-go/internal/lsp"
+	"github.com/cliffom/turbo-go/internal/project"
+	"github.com/cliffom/turbo-go/internal/runner"
+)
+
+// Read the painted row, since a hint may have been clipped at this width.
+func footerText(a *app) string {
+	_, h := a.screen.Size()
+	return strings.Split(screenText(a), "\n")[h-1]
+}
+
+func clickHint(t *testing.T, a *app, label string) {
+	t.Helper()
+	row := footerText(a)
+	before, _, found := strings.Cut(row, label)
+	if !found {
+		t.Fatalf("missing %q in footer %q", label, row)
+	}
+	_, h := a.screen.Size()
+	x := uniseg.StringWidth(before)
+	// A hold and release over the redrawn footer must not run another action.
+	mouse(a, x, h-1, tcell.Button1)
+	mouse(a, x, h-1, tcell.Button1)
+	mouse(a, x, h-1, tcell.ButtonNone)
+}
+
+// No worker runs in these simulations. Buffered channels let a duplicate
+// dispatch fail a count assertion instead of blocking the UI goroutine.
+func simulatedJob(t *testing.T, a *app) *job {
+	j := &job{action: "run", running: true, cancel: func() {},
+		positions: []cursorState{a.bookmark().cursorState},
+		input:     make(chan string, 2), commands: make(chan debug.Command, 2)}
+	a.job = j
+	t.Cleanup(func() { a.job = nil })
+	return j
+}
+
+func TestKeyboardOnlyPendingPaste(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.enableMouse(true)
+	a.clip.access = func(context.Context, *string) (string, error) { return "paste", nil }
+	d := a.current()
+	base := d.Text()
+	press(a, tcell.KeyCtrlV)
+	reply := a.clip.reading
+	typeText(a, "x")
+	click(a, 2, 0)
+	if a.clip.reading != reply || d.dirty() || a.menu >= 0 {
+		t.Fatal("disabled mouse interrupted the clipboard read")
+	}
+	a.pasted(clipboardReply(t, reply))
+	if d.Text() != "pastex"+base {
+		t.Fatal(d.Text())
+	}
+	press(a, tcell.KeyF10, tcell.KeyEnter)
+	if a.prompt != "new" {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestStoppingOwnership(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	j := simulatedJob(t, a)
+	stops := 0
+	j.cancel = func() { stops++ }
+	press(a, tcell.KeyCtrlC)
+	if !j.stopping || stops != 1 {
+		t.Fatal("Stop did not cancel the job exactly once")
+	}
+	for _, view := range []string{"", "User Screen"} {
+		a.view = view
+		if row := footerText(a); strings.Contains(row, "Ctrl+C Stop") || a.disabled("stop") == "" {
+			t.Errorf("Stop still available during cancellation: %q", row)
+		}
+		press(a, tcell.KeyCtrlC)
+		if stops != 1 || a.view != view {
+			t.Errorf("repeated Stop ran again, calls=%d view=%q", stops, a.view)
+		}
+	}
+}
+
+func requireHint(t *testing.T, a *app, label string) {
+	t.Helper()
+	if row := footerText(a); !strings.Contains(row, label) {
+		t.Fatalf("missing %q in footer %q", label, row)
+	}
+}
+
+// Each interaction must unwind to the same document, caret, selection and
+// build target. Escape in the editor itself clears a selection.
+func TestInputOwnership(t *testing.T) {
+	cases := []struct {
+		name     string
+		selected bool
+		exercise func(*testing.T, *app)
+	}{
+		{"editor", false, func(t *testing.T, a *app) {
+			requireHint(t, a, "F1 Help")
+			if a.disabled("clipCopy") == "" || a.disabled("stop") == "" {
+				t.Fatal("unexpected Copy or Stop")
+			}
+			typeText(a, "界")
+			if a.current().Col() != 4 || a.current().Line(0) != "pac界kage main" {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyCtrlZ, tcell.KeyEsc)
+		}},
+		{"selection", false, func(t *testing.T, a *app) {
+			d := a.current()
+			d.SelectFrom(editor.Position{})
+			requireHint(t, a, "F10 Menu")
+			press(a, tcell.KeyCtrlC)
+			if a.clip.text != "pac" || a.clip.writing == nil || a.clip.pending || !d.Selected() {
+				t.Fatal("expected one Copy without clearing selection")
+			}
+			press(a, tcell.KeyEsc)
+		}},
+		{"discovery", true, func(t *testing.T, a *app) {
+			ch := make(chan discovery, 1)
+			a.discovery = ch
+			calls := 0
+			a.cancelDiscovery = func() { calls++ }
+			requireHint(t, a, "F9 Build")
+			if !strings.Contains(screenText(a), "Ctrl+C Stop") || !strings.Contains(a.disabled("clipCopy"), "discovery") {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyCtrlC)
+			ch <- discovery{targets: []project.Target{{Dir: "obsolete"}}}
+			if calls != 1 || a.discovery != nil || a.clip.writing != nil || a.targetHint != "Scan stopped" || a.disabled("clipCopy") != "" {
+				t.Fatal("discovery did not release Ctrl+C")
+			}
+			invokeCommand(t, a, "clipCopy", "menu")
+			if a.clip.text != "pac" || a.clip.writing == nil || a.clip.pending {
+				t.Fatal("expected one Copy after canceling discovery")
+			}
+		}},
+		{"menu", true, func(t *testing.T, a *app) {
+			a.key(tcell.NewEventKey(tcell.KeyRune, 'd', tcell.ModAlt))
+			press(a, tcell.KeyDown)
+			requireHint(t, a, "Pause at a breakpoint")
+			press(a, tcell.KeyEnter)
+			if a.menu < 0 || a.job != nil || a.status != a.disabled("stepIn") {
+				t.Fatal("disabled step escaped menu")
+			}
+			clickHint(t, a, "Esc Cancel")
+		}},
+		{"file dialog", true, func(t *testing.T, a *app) {
+			press(a, tcell.KeyF26)
+			requireHint(t, a, "Enter Accept")
+			a.inputEvent(tcell.NewEventPaste(true))
+			typeText(a, "x")
+			press(a, tcell.KeyEnter, tcell.KeyCtrlQ, tcell.KeyF4)
+			a.inputEvent(tcell.NewEventPaste(false))
+			if a.prompt != "save" || string(a.input) != "x" {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyEsc)
+		}},
+		{"confirmation", true, func(t *testing.T, a *app) {
+			a.current().saved.Text = "prior"
+			press(a, tcell.KeyCtrlQ)
+			requireHint(t, a, "D Discard")
+			a.inputEvent(tcell.NewEventPaste(true))
+			typeText(a, "ds")
+			a.inputEvent(tcell.NewEventPaste(false))
+			press(a, tcell.KeyF4)
+			if a.prompt != "discard" || a.batch == nil || !a.current().dirty() {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyEsc)
+		}},
+		{"completion", true, func(t *testing.T, a *app) {
+			press(a, tcell.KeyCtrlSpace)
+			a.languageEvent(lsp.Event{ID: a.lang.query.ID, Suggestions: []lsp.Suggestion{{Label: "One"}, {Label: "Two", Documentation: "Second item"}}})
+			press(a, tcell.KeyDown)
+			requireHint(t, a, "F1 Help")
+			press(a, tcell.KeyF1, tcell.KeyF1)
+			if a.view != "" || !strings.Contains(screenText(a), "Second item") {
+				t.Fatal(screenText(a))
+			}
+			clickHint(t, a, "Esc Back")
+			if a.lang.popup.index != 1 || a.lang.popup.doc != "" {
+				t.Fatal("lost completion selection")
+			}
+			clickHint(t, a, "Esc Cancel")
+		}},
+		{"documentation", true, func(t *testing.T, a *app) {
+			press(a, tcell.KeyF13)
+			a.languageEvent(lsp.Event{ID: a.lang.query.ID, Documentation: "func Read()\nSee [First].\n[First]: file:///lib/go.go#1,6"})
+			press(a, tcell.KeyTab)
+			clickHint(t, a, "Enter Follow")
+			q := a.lang.query
+			if q.Target.Label != "First" || q.Method != "hover" {
+				t.Fatal(q)
+			}
+			requireHint(t, a, "Esc Cancel")
+			press(a, tcell.KeyEnter)
+			if a.lang.query.ID != q.ID {
+				t.Fatal("duplicate request while following link")
+			}
+			press(a, tcell.KeyEsc)
+			a.languageEvent(lsp.Event{ID: q.ID, Documentation: "late reply"})
+			requireHint(t, a, "Enter Follow")
+			press(a, tcell.KeyEsc)
+		}},
+		{"preview", true, func(t *testing.T, a *app) {
+			a.lang.back = []visit{a.bookmark()}
+			preview := newDocument("library.go", "package library")
+			a.lang.preview = preview
+			requireHint(t, a, "Esc Back")
+			typeText(a, "x")
+			press(a, tcell.KeyF2)
+			if preview.dirty() || a.status != a.disabled("save") || a.status == "" {
+				t.Fatal("preview accepted an edit or save")
+			}
+			a.definition(lsp.Event{Path: writeFixture(t, t.TempDir(), "next.go", "package next"), Library: true, Definition: &lsp.Position{}})
+			pending := a.navigation
+			if pending == nil {
+				t.Fatal("expected pending definition")
+			}
+			press(a, tcell.KeyEsc)
+			a.scans.Wait()
+			if a.navigation != nil || len(pending) != 1 || a.active() != preview || len(a.lang.back) != 1 {
+				t.Fatal("first Escape must cancel only the pending jump")
+			}
+			press(a, tcell.KeyEsc)
+		}},
+		{"running input", true, func(t *testing.T, a *app) {
+			j := simulatedJob(t, a)
+			a.view = "User Screen"
+			a.inputEvent(tcell.NewEventPaste(true))
+			typeText(a, "draft")
+			press(a, tcell.KeyEnter, tcell.KeyCtrlD, tcell.KeyCtrlC)
+			a.inputEvent(tcell.NewEventPaste(false))
+			if len(j.input) != 0 || j.eof || j.stopping || a.disabled("next") == "" {
+				t.Fatal("paste submitted input or invoked a command")
+			}
+			clickHint(t, a, "Enter Send")
+			if len(j.input) != 1 || <-j.input != "draft\n" || a.output != "draft\n" {
+				t.Fatal("expected exactly one submission")
+			}
+			press(a, tcell.KeyEsc)
+			if a.job != j || a.editable() {
+				t.Fatal("Escape must keep job running")
+			}
+		}},
+		{"paused", true, func(t *testing.T, a *app) {
+			j := simulatedJob(t, a)
+			a.update(update{Event: runner.Event{Paused: &debug.Stop{Path: a.current().path, Line: 1}}})
+			frame := a.bookmark()
+			press(a, tcell.KeyF10, tcell.KeyEsc)
+			requireHint(t, a, "F8 Step Over")
+			typeText(a, "x")
+			if a.paused == nil || a.bookmark() != frame || len(j.commands) != 0 || a.disabled("build") == "" || a.editable() {
+				t.Fatal("menu Escape or typing resumed the debugger")
+			}
+			press(a, tcell.KeyCtrlC)
+			a.update(update{done: true})
+		}},
+		{"stopping", true, func(t *testing.T, a *app) {
+			j := simulatedJob(t, a)
+			press(a, tcell.KeyCtrlC)
+			requireHint(t, a, "Stopping...")
+			a.update(update{Event: runner.Event{Started: true, Paused: &debug.Stop{Path: "stale.go", Line: 1}}})
+			press(a, tcell.KeyF7, tcell.KeyF8)
+			if a.view != "" || a.navigation != nil || a.paused != nil || len(j.commands) != 0 || a.disabled("stop") == "" {
+				t.Fatal("late stop event regained control")
+			}
+			a.update(update{done: true, prepared: &preparation{choices: []project.Target{{Dir: "obsolete"}}}})
+			if a.job != nil || a.status != "Stopped" {
+				t.Fatal(screenText(a))
+			}
+		}},
+		{"workspace switch", true, func(t *testing.T, a *app) {
+			ctx, cancel := context.WithCancel(t.Context())
+			a.switching, a.cancelStartup = true, cancel
+			press(a, tcell.KeyF4, tcell.KeyF10)
+			clickHint(t, a, "Esc Cancel workspace change")
+			if ctx.Err() == nil || !a.switchCanceled {
+				t.Fatal("switch was not canceled")
+			}
+			if err := a.applyStartup(startup{path: "obsolete"}); err != nil || a.status != "Workspace unchanged" {
+				t.Fatal(screenText(a), err)
+			}
+		}},
+	}
+	for _, size := range [][2]int{{80, 25}, {132, 43}} {
+		for _, tc := range cases {
+			t.Run(fmt.Sprintf("%dx%d/%s", size[0], size[1], tc.name), func(t *testing.T) {
+				isolateState(t)
+				a := setup(t, size[0], size[1])
+				a.clip.access = func(context.Context, *string) (string, error) { return "", nil }
+				a.lang.inbox = make(chan lsp.State, 1)
+				d := a.current()
+				d.path = "main.go"
+				d.Move(0, 3)
+				if tc.selected {
+					d.SelectFrom(editor.Position{})
+				}
+				a.draw()
+				s := a.screen.(tcell.SimulationScreen)
+				x, y, _ := s.GetCursor()
+				before, src, target := a.bookmark(), d.Text(), a.target
+				tc.exercise(t, a)
+				a.draw()
+				cx, cy, shown := s.GetCursor()
+				if !a.sourceFocused() || a.exiting || a.batch != nil || a.lang.popup.visible() || !a.highlight ||
+					a.current() != d || d.Text() != src || a.bookmark() != before || a.target != target || !shown || cx != x || cy != y {
+					t.Fatalf("lost editor state or cursor (%d,%d) after interaction\n%s", x, y, screenText(a))
+				}
+			})
+		}
+	}
+}
+
+// Exercise the catalog bindings through the actual keyboard and mouse paths.
+func invokeCommand(t *testing.T, a *app, id, route string) {
+	t.Helper()
+	c := commandByID(id)
+	switch route {
+	case "shortcut":
+		a.key(tcell.NewEventKey(c.key, c.mnemonic, c.mod))
+	case "menu":
+		for _, m := range menus {
+			for _, item := range m.commands {
+				if item.id == id {
+					a.key(tcell.NewEventKey(tcell.KeyRune, m.mnemonic(), tcell.ModAlt))
+					typeText(a, string(c.mnemonic))
+					return
+				}
+			}
+		}
+		t.Fatalf("missing menu for %s", id)
+	case "footer":
+		clickHint(t, a, c.shortcut()+" "+a.label(c))
+	}
+}
+
+func TestCommandRoutes(t *testing.T) {
+	for _, size := range [][2]int{{80, 25}, {132, 43}} {
+		for _, route := range []string{"shortcut", "menu", "footer"} {
+			for _, id := range []string{"stepIn", "next", "stop", "nextWindow", "help"} {
+				t.Run(fmt.Sprintf("%dx%d/%s/%s", size[0], size[1], route, id), func(t *testing.T) {
+					isolateState(t)
+					checkCommandRoute(t, setup(t, size[0], size[1]), id, route)
+				})
+			}
+		}
+	}
+}
+
+func checkCommandRoute(t *testing.T, a *app, id, route string) {
+	a.clip.access = func(context.Context, *string) (string, error) { return "", nil }
+	d := a.current()
+	d.path = "main.go"
+	press(a, tcell.KeyCtrlA)
+	before := a.bookmark()
+	switch id {
+	case "help":
+		invokeCommand(t, a, id, route)
+		if a.view != "Help" || a.menu >= 0 {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyEsc)
+	case "stepIn", "next":
+		if route != "footer" {
+			invokeCommand(t, a, id, route)
+			if a.job != nil || a.status == "" || a.status != a.disabled(id) {
+				t.Fatal(screenText(a))
+			}
+			if a.menu >= 0 {
+				press(a, tcell.KeyEsc)
+			}
+		} else if strings.Contains(footerText(a), commandByID(id).shortcut()+" ") {
+			t.Fatal("idle footer advertises stepping")
+		}
+		j := simulatedJob(t, a)
+		a.update(update{Event: runner.Event{Paused: &debug.Stop{Path: d.path, Line: 1}}})
+		invokeCommand(t, a, id, route)
+		want := debug.StepInto
+		if id == "next" {
+			want = debug.StepOver
+		}
+		if a.paused != nil || a.source != nil || len(j.commands) != 1 || <-j.commands != want {
+			t.Fatal("expected one debugger command", want)
+		}
+		a.update(update{done: true, err: context.Canceled})
+	case "stop":
+		j := simulatedJob(t, a)
+		stops := 0
+		j.cancel = func() { stops++ }
+		a.view = "User Screen"
+		if a.disabled("clipCopy") != "Stop the current job first" {
+			t.Fatal("wrong Copy availability")
+		}
+		invokeCommand(t, a, id, route)
+		if stops != 1 || !j.stopping || a.clip.writing != nil || len(j.input) != 0 {
+			t.Fatal("expected only Stop")
+		}
+		a.update(update{done: true})
+	case "nextWindow":
+		other := newDocument("other.go", "package other")
+		a.add(other)
+		a.raise(d)
+		target := project.NewProgramTarget(writeFixture(t, t.TempDir(), "main.go", d.Text()))
+		a.setTarget(target)
+		a.lang.inbox = make(chan lsp.State, 1)
+		press(a, tcell.KeyF12)
+		request := a.lang.query.ID
+		if request == 0 {
+			t.Fatal("missing definition request")
+		}
+		invokeCommand(t, a, id, route)
+		a.languageEvent(lsp.Event{ID: request, Path: d.path, Definition: &lsp.Position{}})
+		if a.current() != other || a.target != target || a.navigation != nil || other.dirty() || other.Col() != 0 {
+			t.Fatal("late definition or repeated switch changed focus", screenText(a))
+		}
+		press(a, tcell.KeyF6)
+		if a.target != target {
+			t.Fatal("focus changed selected command")
+		}
+	}
+	if a.bookmark() != before || d.dirty() || !a.editable() {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestCompactOwnership(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	press(a, tcell.KeyCtrlA)
+	before := a.bookmark()
+	beforeOpen, _, found := strings.Cut(footerText(a), "F3 Open")
+	if !found {
+		t.Fatal("missing Open before resize")
+	}
+	openX := uniseg.StringWidth(beforeOpen)
+	mouse(a, 79, 23, tcell.Button1)
+	mouse(a, 55, 18, tcell.Button1)
+	if a.draft == nil {
+		t.Fatal("resize did not start")
+	}
+	s := a.screen.(tcell.SimulationScreen)
+	// Leave room for the F3 key but not the full hint.
+	s.SetSize(openX+2, 14)
+	mouse(a, 1, 13, tcell.Button1)
+	mouse(a, 1, 13, tcell.ButtonNone)
+	if !a.maximized || a.draft != nil || a.view != "" || a.mouse.drag != nil {
+		t.Fatal("gesture transferred to compact footer")
+	}
+	if strings.Contains(footerText(a), "F3") {
+		t.Fatal("expected clipped Open")
+	}
+	click(a, openX, 13)
+	if !a.editable() || a.exiting {
+		t.Fatal("clipped hint ran")
+	}
+	s.SetSize(132, 43)
+	clickHint(t, a, "F1 Help")
+	clickHint(t, a, "Esc Back")
+	if !a.editable() || a.bookmark() != before {
+		t.Fatal(screenText(a))
+	}
+}
