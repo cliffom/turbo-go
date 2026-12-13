@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -41,7 +42,11 @@ func TestConcurrentSourceSave(t *testing.T) {
 		return
 	}
 
-	dir := t.TempDir()
+	// A literal bracket in the parent must not affect staging detection.
+	dir := filepath.Join(t.TempDir(), "src[")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
 	path := filepath.Join(dir, "main.go")
 	if err := os.WriteFile(path, []byte(base), 0644); err != nil {
 		t.Fatal(err)
@@ -85,11 +90,17 @@ func TestConcurrentSourceSave(t *testing.T) {
 		}()
 	}
 	for {
-		files, err := filepath.Glob(filepath.Join(dir, ".tgo-*"))
+		files, err := os.ReadDir(dir)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(files) == 2 {
+		staged := 0
+		for _, file := range files {
+			if strings.HasPrefix(file.Name(), ".tgo-") {
+				staged++
+			}
+		}
+		if staged == 2 {
 			break
 		}
 		select {
@@ -120,6 +131,41 @@ func TestConcurrentSourceSave(t *testing.T) {
 	data, err := os.ReadFile(path)
 	if winner == "" || err != nil || string(data) != base+winner {
 		t.Fatalf("winner %q, disk %q, error %v", winner, data, err)
+	}
+}
+
+func TestSourceSaveWithoutDirectoryRead(t *testing.T) {
+	if runtime.GOOS != "darwin" || os.Geteuid() == 0 {
+		t.Skip("requires an unprivileged macOS user")
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "main.go")
+	if err := os.WriteFile(path, []byte("base"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	gate := lockSourceDir(t, dir)
+	if err := os.Chmod(dir, 0300); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(dir, 0700); err != nil {
+			t.Error(err)
+		}
+	})
+	if _, err := os.ReadDir(dir); !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("expected directory listing to be denied, got %v", err)
+	}
+	if err := Save(path, "blocked", "base"); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("expected save to wait for the directory lock, got %v", err)
+	}
+	if err := gate.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := Save(path, "retry", "base"); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "retry" {
+		t.Fatal(string(data), err)
 	}
 }
 

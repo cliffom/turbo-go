@@ -3,6 +3,7 @@ package ide
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -361,12 +362,13 @@ func TestContendedBuildSave(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			isolateState(t)
-			root := t.TempDir()
+			// Open a known file so the bracket tests staging, independent of entry discovery.
+			root := filepath.Join(t.TempDir(), "demo[")
 			writeFixture(t, root, "go.mod", "module example.org/demo\ngo 1.22\n")
-			writeFixture(t, root, "main.go", "package main\nimport \"example.org/demo/lib\"\nfunc main(){println(lib.N)}\n")
+			entry := writeFixture(t, root, "main.go", "package main\nimport \"example.org/demo/lib\"\nfunc main(){println(lib.N)}\n")
 			const base = "package lib\nconst N = 1\n"
 			path := writeFixture(t, root, "lib/value.go", base)
-			a := launch(t, root, false, 80, 25)
+			a := launch(t, entry, false, 80, 25)
 			waitDiscovery(t, a)
 			main := a.current()
 			main.Insert("// first\n")
@@ -384,11 +386,13 @@ func TestContendedBuildSave(t *testing.T) {
 			press(a, tc.key)
 			deadline := time.Now().Add(10 * time.Second)
 			for {
-				files, err := filepath.Glob(filepath.Join(root, "lib", ".tgo-*"))
+				files, err := os.ReadDir(filepath.Dir(path))
 				if err != nil || time.Now().After(deadline) {
 					t.Fatal("second save never staged", err, screenText(a))
 				}
-				if len(files) == 1 {
+				if slices.ContainsFunc(files, func(file os.DirEntry) bool {
+					return strings.HasPrefix(file.Name(), ".tgo-")
+				}) {
 					break
 				}
 				time.Sleep(time.Millisecond)

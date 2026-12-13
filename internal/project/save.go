@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -87,6 +88,12 @@ func saveSource(ctx context.Context, path, src, saved string, wait time.Duration
 	// The directory survives rename and is shared by all spellings of
 	// the same directory. Serialize only the final check and replacement.
 	lock, err := os.Open(dir)
+	if runtime.GOOS == "darwin" && errors.Is(err, os.ErrPermission) {
+		// Darwin's O_SEARCH (sys/fcntl.h) can lock the same directory
+		// with search permission alone. syscall omits O_EXEC.
+		const oSearch = 0x40000000 | syscall.O_DIRECTORY
+		lock, err = os.OpenFile(dir, oSearch, 0)
+	}
 	if err != nil {
 		return err
 	}
