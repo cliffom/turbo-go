@@ -92,22 +92,32 @@ func (b *Buffer) splice(text string) {
 		}
 		// A replacement can remove several complete lines at once. Keep marks
 		// on surviving lines and leave removed marks in the undo snapshot.
-		if removed := z.Row - a.Row; removed == 1 && n == 0 && a.Col > 0 && z.Col == 0 {
-			// Keep the second line's mark just as Delete at end of line does.
-			b.shift(a.Row+1, -1)
-		} else if removed > 0 || n > 0 {
-			b.spliceLines(after, removed, n)
+		removed, added := z.Row-a.Row, n
+		keepBoth := removed > 0 && a.Col > 0 && z.Col == 0
+		if keepBoth && added > 0 {
+			// The first and last lines both survive. Only interior lines
+			// lose their identities when the replacement spans newlines.
+			removed--
+			added--
+		}
+		if removed > 0 || added > 0 {
+			b.spliceLines(after, removed, added, keepBoth && n == 0)
 		}
 		b.lines = slices.Replace(b.lines, a.Row, z.Row+1, parts...)
 	}
 	b.Move(a.Row+n, col)
 }
 
-func (b *Buffer) spliceLines(after, removed, added int) {
+func (b *Buffer) spliceLines(after, removed, added int, joined bool) {
+	b.joined = joined
 	b.shiftAfter = after
 	b.removed, b.added = removed, added
 	points := map[int]bool{}
 	for line := range b.points {
+		if joined && line == after+removed {
+			points[after] = true
+			continue
+		}
 		if line > after && line <= after+removed {
 			continue
 		}

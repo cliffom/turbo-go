@@ -53,6 +53,20 @@ func (a *app) cancelRead() {
 	a.clip.dest = pasteDestination{}
 }
 
+// Preserve edit and submission order while the clipboard is being read.
+// Stop, focus changes and other commands remain available immediately.
+func (a *app) queueAfterPaste(k *tcell.EventKey) bool {
+	switch k.Key() {
+	case tcell.KeyRune:
+		return k.Modifiers()&tcell.ModAlt == 0
+	case tcell.KeyEnter, tcell.KeyCtrlV, tcell.KeyBackspace, tcell.KeyBackspace2, tcell.KeyDelete, tcell.KeyTab:
+		return true
+	case tcell.KeyCtrlD, tcell.KeyCtrlU, tcell.KeyHome, tcell.KeyEnd, tcell.KeyLeft, tcell.KeyRight:
+		return a.acceptingInput()
+	}
+	return false
+}
+
 // Preserve typing that followed a pending paste when the user changes
 // focus before the clipboard replies. Never replay it into another job.
 func (a *app) interruptPaste() {
@@ -135,18 +149,14 @@ func (a *app) pasted(result clipResult) {
 	if a.destination() != dest || a.menu >= 0 || a.pasting || a.switching {
 		return
 	}
-	if result.err != nil {
-		a.status = "Clipboard unavailable"
-		if a.clip.text != "" {
-			result.text = a.clip.text
-			a.status = "Pasted internal copy"
-		} else {
-			result.text = ""
-		}
-	}
-	if result.text == "" || !utf8.ValidString(result.text) || strings.ContainsRune(result.text, 0) {
-		if result.err == nil {
-			a.status = "No clipboard text"
+	if result.err != nil || result.text == "" || !utf8.ValidString(result.text) || strings.ContainsRune(result.text, 0) {
+		status := "No clipboard text"
+		if result.err != nil {
+			status = "Clipboard unavailable"
+			if a.clip.text != "" {
+				a.insertPaste(a.clip.text)
+				status = "Pasted internal copy"
+			}
 		}
 		// Never submit an empty or stale line on a failed Paste.
 		for _, k := range follow {
@@ -154,6 +164,7 @@ func (a *app) pasted(result clipResult) {
 				a.key(k)
 			}
 		}
+		a.status = status
 		return
 	}
 	a.insertPaste(strings.ReplaceAll(result.text, "\r\n", "\n"))

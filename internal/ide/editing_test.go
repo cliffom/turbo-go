@@ -255,7 +255,7 @@ func TestInputAndModals(t *testing.T) {
 	}
 	press(a, tcell.KeyEsc)
 	a.clip.access = func(context.Context, *string) (string, error) { return "value", nil }
-	press(a, tcell.KeyCtrlV, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlV, tcell.KeyEnter, tcell.KeyCtrlD)
 	if a.clip.reading == nil {
 		t.Fatal("Enter raced Paste")
 	}
@@ -267,6 +267,9 @@ func TestInputAndModals(t *testing.T) {
 		}
 	default:
 		t.Fatal("line was not submitted")
+	}
+	if !j.eof {
+		t.Fatal("EOF was not delivered after the pasted line")
 	}
 }
 
@@ -296,5 +299,21 @@ func TestClippedReplacePreview(t *testing.T) {
 	press(a, tcell.KeyEnter, tcell.KeyCtrlA)
 	if s := screenText(a); !strings.Contains(s, "#2 ") || !strings.Contains(s, "#3 ") {
 		t.Fatal(s)
+	}
+}
+
+func TestFailedReadDoesNotSendInternalText(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	j := &job{input: make(chan string, 1), running: true}
+	a.job = j
+	defer func() { a.job = nil }()
+	a.view = "User Screen"
+	a.clip.text = "old"
+	a.clip.access = func(context.Context, *string) (string, error) { return "", errors.New("failed") }
+	press(a, tcell.KeyCtrlV, tcell.KeyEnter)
+	a.pasted(<-a.clip.reading)
+	if len(j.input) != 0 || string(j.line.input) != "old" || !strings.Contains(screenText(a), "internal copy") {
+		t.Fatal(screenText(a))
 	}
 }

@@ -81,3 +81,32 @@ func TestSelectedNewlineJoinsBreakpoints(t *testing.T) {
 		t.Fatal(b.Breakpoints())
 	}
 }
+
+func TestMultilineBoundaryMarks(t *testing.T) {
+	for _, replacement := range []string{"", "\n", "\nnew\n"} {
+		b := New("first\nmiddle\nsecond\ntail")
+		b.Move(1, 0)
+		b.ToggleBreakpoint()
+		b.Move(2, 0)
+		b.ToggleBreakpoint()
+		b.SelectFrom(Position{0, 5})
+		if replacement == "" {
+			b.Erase(false)
+		} else {
+			b.Insert(replacement)
+		}
+		if !slices.Equal(b.Breakpoints(), []int{b.Len() - 1}) {
+			t.Errorf("replacement %q lost trailing mark: %v", replacement, b.Breakpoints())
+		}
+		b.Undo()
+		if !slices.Equal(b.Breakpoints(), []int{2, 3}) {
+			t.Fatal(b.Breakpoints())
+		}
+		b.Redo()
+		b.ToggleBreakpoint()
+		b.Undo()
+		if !slices.Equal(b.Breakpoints(), []int{2}) {
+			t.Errorf("replacement %q restored cleared mark: %v", replacement, b.Breakpoints())
+		}
+	}
+}

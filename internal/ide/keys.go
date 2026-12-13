@@ -63,7 +63,7 @@ func (a *app) menuKey(k *tcell.EventKey) {
 func (a *app) key(k *tcell.EventKey) {
 	key := k.Key()
 	if a.clip.reading != nil {
-		if key == tcell.KeyEnter || key == tcell.KeyCtrlV || key == tcell.KeyRune && k.Modifiers()&tcell.ModAlt == 0 {
+		if a.queueAfterPaste(k) {
 			a.clip.follow = append(a.clip.follow, k)
 			return
 		}

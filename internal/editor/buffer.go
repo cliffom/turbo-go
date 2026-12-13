@@ -16,7 +16,8 @@ type snapshot struct {
 	row, col       int
 	points         map[int]bool
 	removed, added int
-	shiftAfter     int // Last line before this edit shifted lines. Negative after gofmt.
+	joined         bool // Both boundary lines survive on one line.
+	shiftAfter     int  // Last line before this edit shifted lines. Negative after gofmt.
 }
 
 // Buffer owns source text, the insertion point, history and breakpoint positions.
@@ -83,39 +84,28 @@ func (s snapshot) propagate(line int, on bool, history []snapshot, back bool) {
 			edit = s
 		}
 		after := edit.shiftAfter
-		if edit.added != 0 || edit.removed != 0 {
-			from, to := edit.removed, edit.added
-			if back {
-				from, to = to, from
-			}
-			if line > after {
-				if line <= after+from {
-					return
-				}
-				line += to - from
-			}
-			next.mark(line, on)
-			s = next
-			continue
-		}
 		if after < 0 {
 			return
 		}
-		delta := len(next.lines) - len(s.lines)
+		from, to := edit.removed, edit.added
+		if back {
+			from, to = to, from
+		}
+		last := after + edit.removed
 		switch {
-		case back && delta > 0 && line == after && !on && next.points[line+1]:
-			// Clearing a joined line clears either original mark on undo.
-			next.mark(line+1, false)
-			next.propagate(line+1, false, history[:i], true)
-		case !back && delta < 0 && (line == after || line == after+1):
-			// Redoing a join combines the two original lines.
+		case edit.joined && back && line == after && !on && next.points[last]:
+			// Clearing a joined mark clears both originals, even if a
+			// selection removed complete lines between them.
+			next.mark(last, false)
+			next.propagate(last, false, history[:i], true)
+		case edit.joined && !back && (line == after || line == last):
+			on = s.points[after] || s.points[last]
 			line = after
-			on = s.points[line] || s.points[line+1]
 		case line > after:
-			line += delta
-			if line <= after {
+			if line <= after+from {
 				return
 			}
+			line += to - from
 		}
 		next.mark(line, on)
 		s = next
@@ -199,7 +189,7 @@ func (b *Buffer) record() {
 		b.undo = b.undo[1:]
 	}
 	b.redo = nil
-	b.shiftAfter, b.removed, b.added = 0, 0, 0
+	b.shiftAfter, b.removed, b.added, b.joined = 0, 0, 0, false
 	b.anchor, b.match = nil, 0
 	// Text lines are immutable. Only the slice and breakpoint map need a copy.
 	b.lines = slices.Clone(b.lines)
@@ -218,18 +208,6 @@ func (b *Buffer) history(back bool) {
 		b.anchor, b.match = nil, 0
 		*from = (*from)[:n-1]
 	}
-}
-
-func (b *Buffer) shift(after, delta int) {
-	b.shiftAfter = after
-	points := map[int]bool{}
-	for line := range b.points {
-		if line > after {
-			line += delta
-		}
-		points[line] = true
-	}
-	b.points = points
 }
 
 // Insert adds text as one undoable edit.
@@ -257,7 +235,7 @@ func (b *Buffer) Erase(back bool) {
 	if b.col == len(line) {
 		b.lines[b.row] += b.lines[b.row+1]
 		b.lines = append(b.lines[:b.row+1], b.lines[b.row+2:]...)
-		b.shift(b.row+1, -1)
+		b.spliceLines(b.row+1, 1, 0, true)
 	} else {
 		b.lines[b.row] = string(append(line[:b.col], line[b.col+1:]...))
 	}
