@@ -1,0 +1,84 @@
+package ide
+
+import (
+	"fmt"
+	"testing"
+
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/cliffom/turbo-go/internal/benchdata"
+	"github.com/cliffom/turbo-go/internal/editor"
+	"github.com/cliffom/turbo-go/internal/lsp"
+)
+
+func BenchmarkScreen(b *testing.B) {
+	for _, src := range benchdata.Sources() {
+		for _, size := range [][2]int{{80, 25}, {132, 43}} {
+			w, h := size[0], size[1]
+			name := fmt.Sprintf("%s/%dx%d/", src.Name, w, h)
+			screen := func(b *testing.B, highlight bool) *app {
+				isolateState(b)
+				a := setup(b, w, h)
+				*a.current() = *newDocument("", src.Text)
+				a.highlight = highlight
+				// Exercise snapshot coalescing without starting a language server.
+				a.lang.inbox = make(chan lsp.State, 1)
+				a.syncLanguage()
+				b.ReportAllocs()
+				return a
+			}
+			b.Run(name+"EditHighlight", func(b *testing.B) {
+				benchmarkScreenEdit(b, screen(b, true))
+			})
+			b.Run(name+"EditPlain", func(b *testing.B) {
+				benchmarkScreenEdit(b, screen(b, false))
+			})
+			b.Run(name+"Cached", func(b *testing.B) {
+				a := screen(b, true)
+				drawAtEnd(a)
+				for b.Loop() {
+					a.draw()
+				}
+			})
+			b.Run(name+"Scroll", func(b *testing.B) {
+				a := screen(b, true)
+				d := a.current()
+				drawAtEnd(a)
+				end := d.Anchor()
+				// Cross a viewport boundary on every draw, even on one line.
+				next := editor.Position{Row: end.Row - h}
+				if d.Len() == 1 {
+					next = editor.Position{Col: end.Col - w}
+				}
+				for b.Loop() {
+					d.Move(next.Row, next.Col)
+					a.draw()
+					next, end = end, next
+				}
+			})
+		}
+	}
+}
+
+func drawAtEnd(a *app) {
+	d := a.current()
+	d.Move(d.Len()-1, 0)
+	d.Move(d.Row(), d.Length())
+	a.draw()
+}
+
+func benchmarkScreenEdit(b *testing.B, a *app) {
+	next := tcell.NewEventKey(tcell.KeyRune, ' ', 0)
+	back := tcell.NewEventKey(tcell.KeyBackspace2, 0, 0)
+	a.draw()
+	version := a.current().snapshot.Version
+	for b.Loop() {
+		a.key(next)
+		a.syncLanguage()
+		a.draw()
+		next, back = back, next
+	}
+	if a.current().snapshot.Version != version+b.N {
+		b.Fatal("expected a fresh language snapshot per edit")
+	}
+}
