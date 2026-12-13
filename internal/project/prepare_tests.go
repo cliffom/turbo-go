@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -14,6 +13,9 @@ import (
 // A rerun supplies the previous target instead and must still resolve to the
 // same package and module. Call on a worker with immutable editor snapshots.
 func PrepareTests(ctx context.Context, path string, previous Target, sources []Source, run GoCommand) (Target, Preparation, error) {
+	if err := ctx.Err(); err != nil {
+		return Target{}, Preparation{}, err
+	}
 	dir := previous.Dir
 	if dir == "" {
 		if !SourceCandidate(path) {
@@ -23,13 +25,15 @@ func PrepareTests(ctx context.Context, path string, previous Target, sources []S
 		if err != nil {
 			return Target{}, Preparation{}, err
 		}
-		dir = filepath.Dir(file)
+		dir = physicalDir(filepath.Dir(file))
 	}
-	t, _, err := scope(ctx, dir, run)
+	// A package is never a request to open an entire workspace, even
+	// when go.work sits alongside a go.mod it does not include.
+	t, _, err := resolveScope(ctx, dir, "", run)
 	if err != nil {
 		return Target{}, Preparation{}, fmt.Errorf("resolve test package: %w", err)
 	}
-	t.Dir = physicalDir(dir)
+	t.Dir = dir
 	files, err := t.buildSources(ctx, sources, true)
 	if err != nil {
 		return Target{}, Preparation{}, err
@@ -48,6 +52,14 @@ func PrepareTests(ctx context.Context, path string, previous Target, sources []S
 	// An edit can remove a file from the build with a new build tag. Save
 	// that edit too, or the subsequent go test would run the old disk version.
 	// Files excluded both before and after editing must remain untouched.
+	// Keep all compiled edits in the second overlay. They can introduce
+	// imports of packages which an entirely disk-based query would miss.
+	var active []buildSource
+	for _, src := range files {
+		if compiledIn(pkgs, src.diskPath) {
+			active = append(active, src)
+		}
+	}
 	var disk []goPackage
 	var selected []buildSource
 	for _, src := range files {
@@ -66,14 +78,16 @@ func PrepareTests(ctx context.Context, path string, previous Target, sources []S
 		}) {
 			continue
 		}
-		if _, err := os.Stat(src.diskPath); err != nil {
+		// An external edit can itself remove the file from Go's list.
+		// Check the original snapshot before treating it as excluded.
+		if _, err := checkSource(src.diskPath, src.Saved.diskText(), false); err != nil {
 			return t, Preparation{Conflict: src.Path}, err
 		}
 		if src.Text == src.Saved.Text {
 			continue
 		}
 		if disk == nil {
-			disk, _, err = t.listPackages(ctx, run, nil, "-test", ".")
+			disk, _, err = t.listPackages(ctx, run, active, "-test", ".")
 			if err != nil {
 				return t, Preparation{}, err
 			}

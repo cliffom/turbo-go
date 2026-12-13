@@ -19,7 +19,10 @@ func testEdit(t *testing.T, root, name, original, modified string) project.Sourc
 }
 
 func TestPreparePackageTests(t *testing.T) {
-	root := t.TempDir()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	work := source(t, root, "go.work", "go 1.22\nuse (\n ./lib\n ./dep\n)\n")
 	mod := source(t, root, "lib/go.mod", "module example.org/lib\ngo 1.22\n")
 	source(t, root, "dep/go.mod", "module example.org/dep\ngo 1.22\n")
@@ -114,5 +117,45 @@ func TestLinkedTestOverlay(t *testing.T) {
 	_, p, err := project.PrepareTests(t.Context(), main, project.Target{}, []project.Source{file, dep}, runner.Go)
 	if err != nil || !strings.HasSuffix(p.Compiled[file.Path], "/lib/alias_test.go") || len(p.Saved) != 2 {
 		t.Fatal(p, err)
+	}
+}
+
+func TestPrepareNewTestDependencyExclusion(t *testing.T) {
+	root := t.TempDir()
+	source(t, root, "go.mod", "module example.org/newdep\ngo 1.22\n")
+	source(t, root, "lib.go", "package lib\n")
+	source(t, root, "dep/keep.go", "package dep\n")
+	test := testEdit(t, root, "lib_test.go", "package lib\n", "package lib\nimport _ \"example.org/newdep/dep\"\n")
+	old := testEdit(t, root, "dep/old.go", "package dep\n", "//go:build ignore\n\npackage dep\n")
+	_, p, err := project.PrepareTests(t.Context(), test.Path, project.Target{}, []project.Source{test, old}, runner.Go)
+	if err != nil || !slices.Equal(p.Saved, []string{test.Path, old.Path}) || p.Compiled[old.Path] != "" {
+		t.Fatal(p, err)
+	}
+}
+
+func TestPrepareExternalTestExclusion(t *testing.T) {
+	root := t.TempDir()
+	source(t, root, "lib.go", "package lib\n")
+	test := testEdit(t, root, "lib_test.go", "package lib\n", "package lib\n")
+	source(t, root, "lib_test.go", "//go:build ignore\n\npackage lib\n")
+	_, p, err := project.PrepareTests(t.Context(), test.Path, project.Target{}, []project.Source{test}, runner.Go)
+	if err == nil || p.Conflict != test.Path {
+		t.Fatal(p, err)
+	}
+}
+
+func TestPrepareExcludedWorkspaceRoot(t *testing.T) {
+	root := t.TempDir()
+	source(t, root, "go.mod", "module example.org/root\ngo 1.22\n")
+	source(t, root, "go.work", "go 1.22\nuse ./other\n")
+	source(t, root, "other/go.mod", "module example.org/other\ngo 1.22\n")
+	file := source(t, root, "lib.go", "package lib\n")
+	target, _, err := project.PrepareTests(t.Context(), file, project.Target{}, nil, runner.Go)
+	if err != nil || target.Work != "" || target.ModulePath != "example.org/root" {
+		t.Fatal(target, err)
+	}
+	again, _, err := project.PrepareTests(t.Context(), "", target, nil, runner.Go)
+	if err != nil || !again.Matches(target) {
+		t.Fatal(again, err)
 	}
 }
