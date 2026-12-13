@@ -146,13 +146,24 @@ func (a *app) closeSearch(status string) {
 	a.status = status
 }
 
+func replacementCount(total, files int) string {
+	edit, unit := "replacement", "file"
+	if total != 1 {
+		edit += "s"
+	}
+	if files != 1 {
+		unit += "s"
+	}
+	return fmt.Sprintf("%d %s in %d %s", total, edit, files, unit)
+}
+
 func (a *app) applyReplacements() {
 	total := 0
 	for _, r := range a.preview {
 		r.doc.ReplaceAll(a.searchOptions.query, string(a.input))
 		total += r.count
 	}
-	a.closeSearch(fmt.Sprintf("%d replacements in %d file(s)", total, len(a.preview)))
+	a.closeSearch(replacementCount(total, len(a.preview)))
 }
 
 func (a *app) drawPreview(w, h int) {
@@ -167,9 +178,9 @@ func (a *app) drawPreview(w, h int) {
 		total += r.count
 	}
 	a.put(x+2, y+1, width-4, shortName(a.searchOptions.query, (width-8)/2)+" → "+shortName(string(a.input), (width-8)/2), st)
-	a.put(x+2, y+2, width-4, fmt.Sprintf("%d replacements in %d files", total, len(a.preview)), st.Bold(true))
+	a.put(x+2, y+2, width-4, replacementCount(total, len(a.preview)), st.Bold(true))
 	a.previewTop = min(a.previewTop, len(a.preview)-rows)
 	for i, r := range a.preview[a.previewTop : a.previewTop+rows] {
-		a.put(x+2, y+4+i, width-4, fmt.Sprintf("%6d  %s", r.count, shortName(a.windowName(r.doc), width-12)), st)
+		a.put(x+2, y+4+i, width-4, fmt.Sprintf("%6d  %s", r.count, a.reviewName(r.doc, width-12)), st)
 	}
 }

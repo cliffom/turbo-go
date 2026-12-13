@@ -248,6 +248,15 @@ func (a *app) submitPath(path string) error {
 	return nil
 }
 
+func (a *app) reviewName(d *document, width int) string {
+	title := a.windowName(d)
+	if uniseg.StringWidth(title) <= width {
+		return title
+	}
+	pos := fmt.Sprintf("#%d ", slices.Index(a.windows, d)+1)
+	return pos + shortName(title, width-len(pos))
+}
+
 func (a *app) dialog(w, h int) {
 	if a.prompt == "confirmReplace" {
 		a.drawPreview(w, h)
@@ -272,12 +281,7 @@ func (a *app) dialog(w, h int) {
 	}
 	if a.prompt == "discard" {
 		d := a.dialogDocument()
-		title := a.windowName(d)
-		if uniseg.StringWidth(title) > width-16 {
-			pos := fmt.Sprintf("#%d ", slices.Index(a.windows, d)+1)
-			title = pos + shortName(title, width-16-len(pos))
-		}
-		spec.title = "Unsaved • " + title
+		spec.title = "Unsaved • " + a.reviewName(d, width-16)
 	}
 	a.box(x, y, width, 7, " "+spec.title+" ", a.palette[dialogText], raisedFrame)
 	a.put(x+3, y+1, width-6, spec.hint, a.palette[dialogText])

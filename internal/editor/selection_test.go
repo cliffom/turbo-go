@@ -65,3 +65,19 @@ func TestReplaceHistory(t *testing.T) {
 		t.Fatal(b.Breakpoints())
 	}
 }
+
+func TestSelectedNewlineJoinsBreakpoints(t *testing.T) {
+	b := New("first\nsecond")
+	b.Move(1, 0)
+	b.ToggleBreakpoint()
+	b.SelectFrom(Position{0, 5})
+	b.Erase(false)
+	if !b.Marked(1) || b.Text() != "firstsecond" {
+		t.Fatal(b.Text(), b.Breakpoints())
+	}
+	b.ToggleBreakpoint()
+	b.Undo()
+	if len(b.Breakpoints()) != 0 {
+		t.Fatal(b.Breakpoints())
+	}
+}

@@ -301,7 +301,7 @@ func main() {
             self.keys("C-F9")
             self.expect("Enter Send", "Ctrl+D EOF", timeout=120)
             self.keys("東京", "Enter")
-            self.expect("▶●7", " Locals ", 'name = "東京"', timeout=30)
+            self.expect("▶● 7", " Locals ", 'name = "東京"', timeout=30)
             self.keys("F8")
             self.expect("Alt+F5 User Screen", "Ctrl+C Stop")
             self.keys("M-F5")

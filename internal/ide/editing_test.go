@@ -213,3 +213,88 @@ func main(){
 		}
 	}
 }
+
+func TestMousePasteAndFastTyping(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.clip.access = func(context.Context, *string) (string, error) { return "abc", nil }
+	click(a, 8, 0)
+	click(a, 12, 7)
+	if a.clip.reading == nil {
+		t.Fatal("mouse release cancelled Paste")
+	}
+	typeText(a, "!")
+	if a.clip.reading == nil {
+		t.Fatal("typing cancelled Paste")
+	}
+	a.pasted(<-a.clip.reading)
+	if !strings.HasPrefix(a.current().Text(), "abc!") {
+		t.Fatal(a.current().Text())
+	}
+}
+
+func TestInputAndModals(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := a.current()
+	d.Insert("dirty")
+	j := &job{input: make(chan string, 1), running: true}
+	a.job = j
+	defer func() { a.job = nil }()
+	a.view = "User Screen"
+	a.key(tcell.NewEventKey(tcell.KeyRune, 'x', tcell.ModAlt))
+	if a.prompt != "discard" || len(j.line.input) != 0 {
+		t.Fatal("Alt+X did not start exit review")
+	}
+	typeText(a, "s")
+	a.inputEvent(tcell.NewEventPaste(true))
+	typeText(a, "path.go")
+	a.inputEvent(tcell.NewEventPaste(false))
+	if string(a.input) != "path.go" || len(j.line.input) != 0 {
+		t.Fatal("paste missed save prompt")
+	}
+	press(a, tcell.KeyEsc)
+	a.clip.access = func(context.Context, *string) (string, error) { return "value", nil }
+	press(a, tcell.KeyCtrlV, tcell.KeyEnter)
+	if a.clip.reading == nil {
+		t.Fatal("Enter raced Paste")
+	}
+	a.pasted(<-a.clip.reading)
+	select {
+	case text := <-j.input:
+		if text != "value\n" {
+			t.Fatal(text)
+		}
+	default:
+		t.Fatal("line was not submitted")
+	}
+}
+
+func TestClipboardFlushOnExit(t *testing.T) {
+	isolateState(t)
+	a := create(nil)
+	var writes []string
+	a.clip.access = func(_ context.Context, s *string) (string, error) { writes = append(writes, *s); return "", nil }
+	a.add(newDocument("a.go", "A"))
+	press(a, tcell.KeyCtrlA, tcell.KeyCtrlC)
+	a.add(newDocument("b.go", "B"))
+	press(a, tcell.KeyCtrlA, tcell.KeyCtrlX)
+	a.shutdown()
+	if strings.Join(writes, "") != "AB" {
+		t.Fatal(writes)
+	}
+}
+
+func TestClippedReplacePreview(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 40, 14)
+	for _, dir := range []string{"one", "two"} {
+		a.add(newDocument(dir+"/"+strings.Repeat("long/", 14)+"main.go", "foo"))
+	}
+	press(a, tcell.KeyF30, tcell.KeyTab)
+	typeText(a, "foo")
+	press(a, tcell.KeyEnter, tcell.KeyCtrlA)
+	if s := screenText(a); !strings.Contains(s, "#2 ") || !strings.Contains(s, "#3 ") {
+		t.Fatal(s)
+	}
+}

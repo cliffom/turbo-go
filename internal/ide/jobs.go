@@ -188,6 +188,7 @@ func (a *app) update(u update) {
 
 func (a *app) finishJob(u update) {
 	j := a.job
+	a.cancelRead()
 	if j.finished != nil {
 		<-j.finished
 	}

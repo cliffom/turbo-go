@@ -61,8 +61,14 @@ func (a *app) menuKey(k *tcell.EventKey) {
 // Input goes to exactly one owner, from the top modal layer down. Paste
 // contents never reach mnemonic or shortcut dispatch.
 func (a *app) key(k *tcell.EventKey) {
-	a.cancelRead()
 	key := k.Key()
+	if a.clip.reading != nil {
+		if key == tcell.KeyEnter || key == tcell.KeyCtrlV || key == tcell.KeyRune && k.Modifiers()&tcell.ModAlt == 0 {
+			a.clip.follow = append(a.clip.follow, k)
+			return
+		}
+		a.interruptPaste()
+	}
 	if a.switching {
 		if key == tcell.KeyCtrlC || key == tcell.KeyEsc {
 			a.switchCanceled = true
@@ -118,11 +124,11 @@ func (a *app) key(k *tcell.EventKey) {
 		a.item = 0
 		return
 	}
-	if a.acceptingInput() && a.programKey(k) {
-		return
-	}
 	if id := a.shortcut(k); id != "" {
 		a.execute(id)
+		return
+	}
+	if a.acceptingInput() && a.programKey(k) {
 		return
 	}
 	if a.view != "" {

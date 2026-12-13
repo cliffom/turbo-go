@@ -6,6 +6,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/gdamore/tcell/v2"
+
 	"github.com/cliffom/turbo-go/internal/editor"
 )
 
@@ -32,6 +34,7 @@ type clipboard struct {
 	writing  <-chan error
 	pending  bool
 	reading  <-chan clipResult
+	follow   []*tcell.EventKey
 	cancel   context.CancelFunc
 	dest     pasteDestination
 }
@@ -46,7 +49,22 @@ func (a *app) cancelRead() {
 		a.clip.cancel = nil
 	}
 	a.clip.reading = nil
+	a.clip.follow = nil
 	a.clip.dest = pasteDestination{}
+}
+
+// Preserve typing that followed a pending paste when the user changes
+// focus before the clipboard replies. Never replay it into another job.
+func (a *app) interruptPaste() {
+	follow, dest := a.clip.follow, a.clip.dest
+	a.cancelRead()
+	if len(follow) > 0 && dest == a.destination() {
+		for _, k := range follow {
+			if k.Key() == tcell.KeyRune {
+				a.key(k)
+			}
+		}
+	}
 }
 
 func (a *app) copySelection(cut bool) {
@@ -112,7 +130,7 @@ func (a *app) pasteClipboard() {
 }
 
 func (a *app) pasted(result clipResult) {
-	dest := a.clip.dest
+	dest, follow := a.clip.dest, a.clip.follow
 	a.cancelRead()
 	if a.destination() != dest || a.menu >= 0 || a.pasting || a.switching {
 		return
@@ -120,16 +138,28 @@ func (a *app) pasted(result clipResult) {
 	if result.err != nil {
 		a.status = "Clipboard unavailable"
 		if a.clip.text != "" {
-			a.insertPaste(a.clip.text)
+			result.text = a.clip.text
 			a.status = "Pasted internal copy"
+		} else {
+			result.text = ""
+		}
+	}
+	if result.text == "" || !utf8.ValidString(result.text) || strings.ContainsRune(result.text, 0) {
+		if result.err == nil {
+			a.status = "No clipboard text"
+		}
+		// Never submit an empty or stale line on a failed Paste.
+		for _, k := range follow {
+			if k.Key() == tcell.KeyRune {
+				a.key(k)
+			}
 		}
 		return
 	}
-	if result.text == "" || !utf8.ValidString(result.text) || strings.ContainsRune(result.text, 0) {
-		a.status = "No clipboard text"
-		return
-	}
 	a.insertPaste(strings.ReplaceAll(result.text, "\r\n", "\n"))
+	for _, k := range follow {
+		a.key(k)
+	}
 }
 
 func (a *app) insertPaste(text string) {

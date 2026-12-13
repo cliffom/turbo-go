@@ -165,6 +165,10 @@ func (a *app) shutdown() {
 	a.stopNavigation()
 	a.stopScan()
 	a.stopDiscovery()
+	// Drain the serialized writes, including a cut queued just before Exit.
+	for a.clip.writing != nil {
+		a.copied(<-a.clip.writing)
+	}
 	a.scans.Wait()
 	if a.job != nil {
 		a.job.cancel()

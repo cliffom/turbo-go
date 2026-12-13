@@ -101,7 +101,9 @@ func (a *app) inputEvent(ev tcell.Event) {
 	}
 	switch e := ev.(type) {
 	case *tcell.EventMouse:
-		a.cancelRead()
+		if e.Buttons() != tcell.ButtonNone && !a.mouse.held {
+			a.interruptPaste()
+		}
 		a.mouseEvent(e)
 		return
 	case *tcell.EventFocus:
@@ -130,19 +132,20 @@ func (a *app) inputEvent(ev tcell.Event) {
 	}
 	switch e := ev.(type) {
 	case *tcell.EventPaste:
-		a.pasting = e.Start()
 		if e.Start() {
-			a.cancelRead()
+			a.interruptPaste()
+			a.pasting = true
 			a.pasteOwner = a.destination()
 		} else {
+			a.pasting = false
 			defer func() { a.pasteOwner = pasteDestination{} }()
 		}
 		if e.End() {
-			if a.pasteOwner != a.destination() || a.prompt == "confirmReplace" {
+			if a.pasteOwner != a.destination() || a.prompt == "confirmReplace" || a.menu >= 0 {
 				a.paste.Reset()
 				return
 			}
-			if a.acceptingInput() {
+			if a.prompt == "" && a.acceptingInput() {
 				a.job.line.typeInput(a.paste.String())
 			} else if a.prompt != "" && a.prompt != "discard" && a.prompt != "reload" && a.prompt != "recent" && a.prompt != "target" {
 				a.typeInput(a.paste.String())

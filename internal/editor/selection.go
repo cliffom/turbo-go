@@ -92,7 +92,10 @@ func (b *Buffer) splice(text string) {
 		}
 		// A replacement can remove several complete lines at once. Keep marks
 		// on surviving lines and leave removed marks in the undo snapshot.
-		if removed := z.Row - a.Row; removed > 0 || n > 0 {
+		if removed := z.Row - a.Row; removed == 1 && n == 0 && a.Col > 0 && z.Col == 0 {
+			// Keep the second line's mark just as Delete at end of line does.
+			b.shift(a.Row+1, -1)
+		} else if removed > 0 || n > 0 {
 			b.spliceLines(after, removed, n)
 		}
 		b.lines = slices.Replace(b.lines, a.Row, z.Row+1, parts...)
