@@ -59,7 +59,10 @@ func (b *Buffer) Highlight(row int) (start, end int, selected bool) {
 
 // Selection returns the selected text, including any line breaks.
 func (b *Buffer) Selection() string {
-	a, z := b.bounds()
+	return b.rangeText(b.bounds())
+}
+
+func (b *Buffer) rangeText(a, z Position) string {
 	if a == z {
 		return ""
 	}

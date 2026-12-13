@@ -135,6 +135,7 @@ func (a *app) inputEvent(ev tcell.Event) {
 	case *tcell.EventPaste:
 		if e.Start() {
 			a.interruptPaste()
+			a.interruptNavigation()
 			a.dismissLanguage()
 			a.pasting = true
 			a.pasteOwner = a.destination()

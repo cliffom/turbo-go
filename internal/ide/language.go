@@ -20,6 +20,7 @@ type language struct {
 	sent              lsp.State
 	serial            int
 	failed, restarted bool
+	refresh           bool
 	status            string
 	query             lsp.Request
 	version           int // Document revision for the pending query or its popup.
@@ -65,10 +66,22 @@ func (l *language) snapshotFile(d *document) lsp.File {
 	return d.snapshot
 }
 
+// A saved manifest can change both the workspace roots and the dependency
+// graph. Coalesce batch saves before reopening the latest Go buffers.
+func (l *language) diskChanged(path string) {
+	switch filepath.Base(path) {
+	case "go.mod", "go.work":
+		l.refresh = true
+	}
+}
+
 func (a *app) syncLanguage() {
 	l := &a.lang
 	if l.inbox == nil || l.failed || a.loading || a.switching {
 		return
+	}
+	if l.refresh {
+		a.startLanguage(l.exe)
 	}
 	var state lsp.State
 	collect := func(d *document) {

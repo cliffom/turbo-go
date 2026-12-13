@@ -27,6 +27,7 @@ func (b *Buffer) Apply(primary Edit, extra []Edit) bool {
 	valid := func(p Position) bool {
 		return p.Row >= 0 && p.Row < b.Len() && p.Col >= 0 && p.Col <= utf8.RuneCountInString(b.lines[p.Row])
 	}
+	changed := false
 	for i, e := range edits {
 		if !valid(e.Start) || !valid(e.End) || comparePosition(e.Start, e.End) > 0 || !utf8.ValidString(e.Text) {
 			return false
@@ -34,6 +35,11 @@ func (b *Buffer) Apply(primary Edit, extra []Edit) bool {
 		if i > 0 && (comparePosition(e.End, edits[i-1].Start) > 0 || e.Start == edits[i-1].Start) {
 			return false
 		}
+		changed = changed || b.rangeText(e.Start, e.End) != e.Text
+	}
+	if !changed {
+		b.Move(primary.End.Row, primary.End.Col)
+		return true
 	}
 	b.record()
 	var cursor Position

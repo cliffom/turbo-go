@@ -105,6 +105,7 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 		a.mousePress(p)
 	case tcell.WheelUp, tcell.WheelDown:
 		if !m.held && a.editable() {
+			a.interruptNavigation()
 			a.dismissLanguage()
 			a.wheel(p, buttons)
 		}
@@ -122,9 +123,7 @@ func (a *app) mousePress(p image.Point) {
 		return
 	}
 	if p.Y != m.size.Y-1 {
-		if a.navigation != nil && a.paused == nil {
-			a.stopNavigation()
-		}
+		a.interruptNavigation()
 		popup := a.lang.popup.visible()
 		a.dismissLanguage()
 		if popup && p.Y != 0 {

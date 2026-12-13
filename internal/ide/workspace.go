@@ -199,9 +199,13 @@ func (a *app) save(d *document) bool {
 		a.prompt = "save"
 		return false
 	}
+	changed := d.dirty()
 	if err := d.save(); err != nil {
 		a.saveFailed(d, err)
 		return false
+	}
+	if changed {
+		a.lang.diskChanged(d.path)
 	}
 	a.status = "Saved " + d.name()
 	return true
@@ -229,6 +233,9 @@ func (a *app) reload() {
 	a.view, a.status = "", "Reloaded "+d.name()
 	if d.Text() != text && len(d.Breakpoints()) > 0 {
 		a.status = "Reloaded • breakpoints cleared"
+	}
+	if text != d.saved {
+		a.lang.diskChanged(d.path)
 	}
 	d.ReplaceText(text)
 	d.saved = text

@@ -30,5 +30,5 @@ func LanguageRoot(path string) string {
 
 // LibrarySource identifies SDK and module-cache files for read-only previews.
 func LibrarySource(path, sdk, cache string) bool {
-	return (sdk != "" && under(filepath.Join(sdk, "src"), path)) || under(cache, path)
+	return (sdk != "" && under(physicalDir(filepath.Join(sdk, "src")), path)) || under(physicalDir(cache), path)
 }

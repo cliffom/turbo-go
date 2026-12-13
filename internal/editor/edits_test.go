@@ -28,3 +28,27 @@ func TestCompletionTransaction(t *testing.T) {
 		t.Fatal("cleared breakpoint restored")
 	}
 }
+
+func TestCompletionNoChangePreservesRedo(t *testing.T) {
+	b := New("fmt.Println")
+	b.Move(0, 6)
+	b.Insert("x")
+	b.Undo()
+	name := Edit{Position{0, 4}, Position{0, 11}, "Println"}
+	if !b.Apply(name, nil) || b.Col() != 11 || b.CanUndo() || !b.CanRedo() {
+		t.Fatal("unchanged suggestion disturbed history", b.Col(), b.CanUndo(), b.CanRedo())
+	}
+	b.Redo()
+	if b.Text() != "fmt.Prxintln" {
+		t.Fatal(b.Text())
+	}
+	b.Undo()
+	imp := Edit{Position{}, Position{}, "import \"fmt\"\n"}
+	if !b.Apply(name, []Edit{imp}) || b.Row() != 1 || b.Col() != 11 || b.CanRedo() {
+		t.Fatal("missing import edit", b.Text())
+	}
+	b.Undo()
+	if b.Text() != "fmt.Println" || b.CanUndo() {
+		t.Fatal("import was not undone in one step")
+	}
+}

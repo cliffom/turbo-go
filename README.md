@@ -80,6 +80,8 @@ Turbo Go starts one bundled gopls server for the workspace as soon as a Go file 
 - In the editor, **Shift+F1** shows documentation for the symbol under the cursor, such as `Println`. **F1** opens shortcut help.
 - Press **F12** on a name. Project definitions open in editable windows, reusing unsaved buffers. Standard library and module cache sources open in temporary read-only previews outside the window list and recent files. Use **Alt+Left** and **Alt+Right** to retrace jumps, or Esc to leave a preview. Looking up a definition keeps the selected build target.
 
+When you save changes to `go.mod` or `go.work`, Turbo Go restarts gopls to pick up the new dependencies and resends your open Go files, including unsaved edits. Language tools may take a few seconds to refresh.
+
 If the terminal intercepts a shortcut, use **F10** and the menu listed above. After a crash, Turbo Go retries after 1, 2 and 4 seconds and sends the latest open text. If the server stays unavailable, use **Alt+G** to retry. Editing, saving, building, running and debugging work independently of gopls.
 
 ## Using a mouse

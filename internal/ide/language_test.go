@@ -399,6 +399,18 @@ func TestLiveLanguageWorkFile(t *testing.T) {
 	d.Move(2, 19)
 	a.startLanguage(exe)
 	press(a, tcell.KeyF12)
+	waitLanguageQuery(t, a)
+	if a.current() != other || other.Row() != 2 || !other.dirty() {
+		t.Fatal("unsaved cross-module definition", screenText(a))
+	}
+	a.execute("back")
+	if a.current() != d || d.Col() != 19 {
+		t.Fatal(screenText(a))
+	}
+}
+
+func waitLanguageQuery(t *testing.T, a *app) {
+	t.Helper()
 	a.syncLanguage()
 	timeout := time.After(30 * time.Second)
 	for a.lang.query.ID != 0 {
@@ -409,14 +421,150 @@ func TestLiveLanguageWorkFile(t *testing.T) {
 			}
 			a.languageEvent(event)
 		case <-timeout:
-			t.Fatal("definition request timed out")
+			t.Fatal(a.lang.query.Method, "request timed out")
 		}
 	}
-	if a.current() != other || other.Row() != 2 || !other.dirty() {
-		t.Fatal("unsaved cross-module definition", screenText(a))
+}
+
+func TestDefinitionSupersededByInput(t *testing.T) {
+	isolateState(t)
+	file := writeFixture(t, t.TempDir(), "other.go", "package other\n")
+	for _, input := range []string{"paste", "wheel"} {
+		t.Run(input, func(t *testing.T) {
+			a := setup(t, 80, 25)
+			d := a.current()
+			d.ReplaceText(strings.Repeat("// line\n", 60))
+			a.definition(lsp.Event{Path: file, Definition: &lsp.Position{}})
+			if a.navigation == nil {
+				t.Fatal("expected a pending file load")
+			}
+			if input == "paste" {
+				a.inputEvent(tcell.NewEventPaste(true))
+				typeText(a, "pasted")
+			} else {
+				mouse(a, 10, 5, tcell.WheelDown)
+			}
+			waitSource(t, a)
+			if input == "paste" {
+				a.inputEvent(tcell.NewEventPaste(false))
+				if !strings.HasPrefix(d.Text(), "pasted") {
+					t.Error("paste lost")
+				}
+			} else if d.top == 0 {
+				t.Error("did not scroll")
+			}
+			if a.active() != d || len(a.lang.back) != 0 {
+				t.Fatal("superseded definition stole focus")
+			}
+		})
 	}
-	a.execute("back")
-	if a.current() != d || d.Col() != 19 {
-		t.Fatal(screenText(a))
+}
+
+func TestPreviewSkipsMissingHistory(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	start := a.current()
+	root := t.TempDir()
+	missing := visit{path: filepath.Join(root, "gone.go")}
+	file := writeFixture(t, root, "preview.go", "package lib\n")
+	a.lang.back = []visit{a.bookmark(), missing}
+	a.lang.preview = newDocument(file, "package lib\n")
+	press(a, tcell.KeyEsc)
+	waitSource(t, a)
+	if a.active() != start || len(a.lang.back) != 0 || len(a.lang.forward) != 1 {
+		t.Fatal("Esc stuck on missing preview", screenText(a))
+	}
+	a.lang.forward = append(a.lang.forward, missing)
+	a.execute("forward")
+	waitSource(t, a)
+	if a.navigation == nil {
+		t.Fatal("Forward stuck on missing preview")
+	}
+	waitSource(t, a)
+	if a.lang.preview == nil || a.active().name() != "preview.go" || len(a.lang.forward) != 0 {
+		t.Fatal("lost forward destination", screenText(a))
+	}
+	a.lang.forward = []visit{missing}
+	a.execute("forward")
+	waitSource(t, a)
+	if a.lang.preview == nil || len(a.lang.forward) != 0 {
+		t.Fatal("failed Forward should retain the current preview")
+	}
+}
+
+func TestPreviewStopDiscovery(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	preview := newDocument("lib.go", "package lib\n")
+	a.lang.preview = preview
+	cancelled := false
+	a.discovery = make(chan discovery)
+	a.cancelDiscovery = func() { cancelled = true }
+	press(a, tcell.KeyCtrlC)
+	if !cancelled || a.discovery != nil || a.active() != preview {
+		t.Fatal("Ctrl+C should stop discovery and preserve the preview", screenText(a))
+	}
+}
+
+func TestLiveLanguageManifestSave(t *testing.T) {
+	exe, err := exec.LookPath("gopls")
+	if err != nil {
+		t.Skip("make integration installs gopls")
+	}
+	isolateState(t)
+	t.Setenv("GOPROXY", "off")
+	for _, name := range []string{"one/go.mod", "go.work"} {
+		t.Run(name, func(t *testing.T) {
+			root, err := filepath.EvalSymlinks(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			const mod = "module local.test/one\n\ngo 1.22\n"
+			config := mod + "\nrequire local.test/two v0.0.0\nreplace local.test/two => ../original\n"
+			if name == "go.work" {
+				writeFixture(t, root, "one/go.mod", mod)
+				config = "go 1.22\nuse (\n ./one\n ./original\n)\n"
+			}
+			path := writeFixture(t, root, name, config)
+			for _, dir := range []string{"original", "updated"} {
+				writeFixture(t, root, dir+"/go.mod", "module local.test/two\n\ngo 1.22\n")
+				writeFixture(t, root, dir+"/api.go", "package two\n// Hello from "+dir+".\nfunc Hello() {}\n")
+			}
+			entry := writeFixture(t, root, "one/main.go", "package main\n")
+			a := setup(t, 80, 25)
+			if err := a.workspace.open(entry); err != nil {
+				t.Fatal(err)
+			}
+			d := a.current()
+			d.ReplaceText("package main\nimport \"local.test/two\"\nfunc main(){ two.Hello() }\n")
+			d.Move(2, 19)
+			if err := a.workspace.open(path); err != nil {
+				t.Fatal(err)
+			}
+			manifest := a.current()
+			a.startLanguage(exe)
+			check := func(want string) {
+				t.Helper()
+				a.raise(d)
+				press(a, tcell.KeyF13)
+				waitLanguageQuery(t, a)
+				if !d.dirty() || !strings.Contains(a.lang.popup.doc, "Hello from "+want) {
+					t.Fatalf("want %s with unsaved source, got %q (%s)", want, a.lang.popup.doc, a.status)
+				}
+				press(a, tcell.KeyEsc)
+			}
+			check("original")
+			a.raise(manifest)
+			manifest.ReplaceText(strings.ReplaceAll(config, "original", "updated"))
+			a.syncLanguage()
+			check("original")
+			a.raise(manifest)
+			press(a, tcell.KeyF2)
+			if manifest.dirty() {
+				t.Fatal("manifest save failed", screenText(a))
+			}
+			a.syncLanguage()
+			check("updated")
+		})
 	}
 }

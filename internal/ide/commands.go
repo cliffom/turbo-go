@@ -164,7 +164,7 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 func (a *app) disabled(id string) string {
 	if a.lang.preview != nil {
 		switch id {
-		case "back", "forward", "definition", "hover", "help", "restart", "exit", "colors", "run", "build", "problems", "messages", "nextWindow", "prevWindow":
+		case "back", "forward", "definition", "hover", "help", "restart", "exit", "colors", "run", "build", "stop", "problems", "messages", "nextWindow", "prevWindow":
 		default:
 			return "Read only • return with Esc"
 		}
@@ -268,7 +268,7 @@ func (a *app) execute(id string) {
 	case "back", "forward":
 		a.retrace(id == "forward")
 		return
-	case "help", "colors":
+	case "help", "colors", "stop":
 	default:
 		a.lang.preview = nil
 	}

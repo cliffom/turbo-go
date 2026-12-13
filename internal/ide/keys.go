@@ -94,11 +94,7 @@ func (a *app) key(k *tcell.EventKey) {
 		}
 		return
 	}
-	// A new selection, dialog or command supersedes a pending error jump.
-	if a.navigation != nil && a.paused == nil {
-		a.stopNavigation()
-		a.status = ""
-	}
+	a.interruptNavigation()
 	if a.draft != nil {
 		a.adjustKey(k)
 		return

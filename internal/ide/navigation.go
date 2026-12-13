@@ -66,9 +66,24 @@ func (a *app) stopNavigation() {
 	}
 }
 
+// Editor input supersedes an outstanding jump. A debugger stop still owns
+// its source request until execution resumes.
+func (a *app) interruptNavigation() {
+	if a.navigation != nil && a.paused == nil {
+		a.stopNavigation()
+		a.status = ""
+	}
+}
+
 func (a *app) showLocation(n navigation) {
 	a.stopNavigation()
 	if n.err != nil {
+		if j := n.jump; j != nil && j.target != nil {
+			// A dependency may have disappeared since the last visit.
+			a.lang.popVisit(j.forward)
+			a.retrace(j.forward)
+			return
+		}
 		a.status = fmt.Sprintf("Cannot open %s: %s", filepath.Base(n.path), pathError(n.err))
 		return
 	}

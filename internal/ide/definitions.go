@@ -45,11 +45,20 @@ func (a *app) definition(e lsp.Event) {
 	a.navigate(location{path: e.Path, line: e.Definition.Line + 1, jump: j})
 }
 
-func (a *app) retrace(forward bool) {
-	history := &a.lang.back
+func (l *language) history(forward bool) *[]visit {
 	if forward {
-		history = &a.lang.forward
+		return &l.forward
 	}
+	return &l.back
+}
+
+func (l *language) popVisit(forward bool) {
+	h := l.history(forward)
+	*h = slices.Delete(*h, len(*h)-1, len(*h))
+}
+
+func (a *app) retrace(forward bool) {
+	history := a.lang.history(forward)
 	for len(*history) > 0 {
 		v := (*history)[len(*history)-1]
 		j := &jump{origin: a.bookmark(), target: &v, forward: forward, preview: v.doc == nil}
@@ -61,9 +70,11 @@ func (a *app) retrace(forward bool) {
 			a.land(v.doc, j)
 			return
 		}
-		*history = (*history)[:len(*history)-1]
+		a.lang.popVisit(forward)
 	}
-	a.lang.preview = nil
+	if !forward {
+		a.lang.preview = nil
+	}
 	a.status = "No more locations"
 }
 
@@ -82,11 +93,8 @@ func (a *app) land(d *document, j *jump) bool {
 			d.SelectFrom(v.anchor)
 		}
 		d.top, d.left = v.top, v.left
-		from, to := &l.back, &l.forward
-		if j.forward {
-			from, to = to, from
-		}
-		*from = slices.Delete(*from, len(*from)-1, len(*from))
+		l.popVisit(j.forward)
+		to := l.history(!j.forward)
 		*to = pushVisit(*to, j.origin)
 	} else {
 		p, ok := bufferPosition(d, j.position)
