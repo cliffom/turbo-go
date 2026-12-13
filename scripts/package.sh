@@ -14,7 +14,7 @@ echo "$sha  .cache/go.tar.gz" | shasum -a 256 -c -
 stage=$(mktemp -d "$PWD/dist/.build.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
 app="$stage/turbo-go"
-mkdir -p "$app/licenses"
+mkdir -p "$app/licenses" "$app/docs"
 tar -xzf .cache/go.tar.gz -C "$app"
 export GOROOT="$app/go" GOTOOLCHAIN=local
 export PATH="$GOROOT/bin:$PATH"
@@ -24,9 +24,8 @@ go version -m "$app/dlv" | grep -F 'h1:dhcjFjiVoQI53uwsG7EqYiMhdvFuywsBZx4KDOK+s
 go mod verify
 # Include notices for the modules actually linked into either executable.
 cache=$(go env GOMODCACHE)
-for exe in tgo dlv; do
-  go version -m "$app/$exe" >> "$app/versions.txt"
-done
+# Relative binary names keep the local staging path out of the manifest.
+(cd "$stage" && go version -m turbo-go/tgo turbo-go/dlv) > "$app/versions.txt"
 # Git builds can stamp a local module with a pseudo-version. It lives in
 # this checkout, while Delve and all external dependencies use the cache.
 if [[ -f LICENSE ]]; then cp LICENSE "$app/"; fi
@@ -39,7 +38,8 @@ while read -r module; do
   done
   [[ -n "$(ls -A "$target")" ]] || { echo "Missing license for $module"; exit 1; }
 done
-cp README.md CONTRIBUTING.md KICKOFF.md "$app/"
+cp README.md "$app/"
+cp docs/*.md "$app/docs/"
 COPYFILE_DISABLE=1 tar -czf "$stage/turbo-go-darwin-arm64.tar.gz" -C "$stage" turbo-go
 mv "$stage/turbo-go-darwin-arm64.tar.gz" dist/
 (cd dist && shasum -a 256 turbo-go-darwin-arm64.tar.gz > SHA256SUMS)

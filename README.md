@@ -142,7 +142,13 @@ make integration
 
 The development binary uses the Go SDK on PATH. The integration target installs the pinned Delve locally when needed. No plugins are required.
 
-Run `make fmt` to format source and `make check` to verify the build, formatting, imports, vet, lint and race tests. See [CONTRIBUTING.md](CONTRIBUTING.md) for package boundaries and review guidelines.
+Run `make fmt` to format source and `make check` to verify the build, formatting, imports, vet, lint and race tests.
+
+## Contributing
+
+Read the [contribution guide](docs/CONTRIBUTING.md) for package boundaries, verification steps and PR review. The [project kickoff](docs/KICKOFF.md) explains the keyboard-first design. Coding agents should start with `AGENTS.md` at the repository root.
+
+## Building the distribution
 
 To build and verify the complete Apple Silicon distribution, run
 

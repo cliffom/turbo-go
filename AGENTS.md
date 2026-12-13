@@ -1,0 +1,55 @@
+# Working on Turbo Go
+
+These instructions apply throughout the repository. Start with the
+[README](README.md) for current behavior. Keep only `README.md` and
+`AGENTS.md` at the root for documentation. Put other Markdown files in
+`docs/` and update the links here when adding or moving a guide.
+
+| Document | When to use it |
+| --- | --- |
+| [Contribution guide](docs/CONTRIBUTING.md) | Read before editing. Humans and agents share the same package boundaries, conventions, tests and review process. |
+| [Project kickoff](docs/KICKOFF.md) | Check the design goals and first five minutes. The initial setup steps are historical. |
+| [Pull request template](docs/pull_request_template.md) | Use when preparing a PR, including when supplying the body from the command line. |
+
+## Start with the requested change
+
+1. Check `git status -sb` and inspect the existing diff. Preserve other people's
+   changes, including untracked files. Keep unrelated cleanup out of the patch.
+2. Read the issue and its acceptance criteria when available. Identify the
+   existing workflows the change could affect.
+3. Trace the affected behavior through its callers and tests. For a bug,
+   reproduce it and add a regression test that fails before the fix. For a
+   feature, cover the normal path and relevant failure or cancellation paths.
+
+## Protect the working IDE
+
+- Keep the keyboard path from New Program through Build, Run, diagnostic
+  navigation and real Delve stepping usable at 80×25. Share command bindings
+  across menus, shortcuts, help and mouse controls.
+- Keep editor state and drawing on the UI goroutine. Give workers snapshots,
+  cancellation and a shutdown path. Ignore results from superseded work.
+- Preserve unsaved edits on errors and cancellation. Switching focus must
+  leave the selected command alone. Never run an old binary after a failure.
+- Use disposable projects and isolated state for tests. Reuse `isolateState`
+  in IDE tests and `prepare` in [the acceptance script](scripts/acceptance.py).
+  Preserve the temporary Delve configuration guard described in the guide.
+- Keep the bundled toolchain private to the process. Leave global Go, Git
+  and debugger settings alone. Keep builds, caches, captures, private paths
+  and local workspace state out of commits.
+
+## Verify and hand off
+
+- Follow the [verification guide](docs/CONTRIBUTING.md#before-opening-a-pull-request).
+  For Go changes run `make fmt`, inspect the diff, then run `make check` and
+  `make integration`. Check the guide for packaged and terminal tests.
+  Do not weaken checks or replace live debugger evidence with a simulation.
+- Update the user guide for changed behavior and the contribution guide for
+  changed tooling, boundaries or checks. Keep version pins in their owning
+  files. Review the complete patch, including new files, and run
+  `git diff --check` before handoff.
+- Report changes, commands, outcomes, unverified cases and remaining risks.
+  When handling a PR, follow the [review loop](docs/CONTRIBUTING.md#pull-request-review)
+  on its latest commit. Use the available review skill when requested.
+- Stay within the requested Git and GitHub scope. A request to open a PR
+  leaves the merge decision with the maintainer. Merge, close tracking items,
+  tag or publish only when authorized.

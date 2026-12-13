@@ -1,10 +1,27 @@
 # Contributing to Turbo Go
 
-Keep the first five minutes in [KICKOFF.md](KICKOFF.md) working. A user must be able to go from a new program to a real breakpoint with the keyboard alone.
+Start with the [user guide](../README.md) for current behavior and the
+[first five minutes](KICKOFF.md#the-first-five-minutes) for the design goal.
+A user must be able to go from a new program to a real breakpoint with the
+keyboard alone. This guide applies to human and agent contributions alike.
+Coding agents should also read `AGENTS.md` at the repository root.
+
+## Plan a change
+
+Start new work on a topic branch from current `main`. Check for local changes
+first. Use the issue's acceptance criteria to identify what should change and
+which existing workflows to exercise. Keep each PR focused enough to review
+and revert independently.
+
+Add tests alongside the affected package. For fixes, show that the test
+reproduces the original failure. For features, include relevant failure,
+cancellation and recovery cases. Update the README when commands or behavior
+change. Update this guide and the agent instructions when the workflow changes.
 
 ## Before opening a pull request
 
-Run these commands from the repository root with the Go version in `go.mod`.
+Run these commands from the repository root with the Go version in
+`go.mod`. The `Makefile` pins the development tools.
 
 ```sh
 make fmt
@@ -17,7 +34,35 @@ make integration
 - `make integration` puts the pinned Delve binary on PATH for the test command and forces an uncached race run. It needs permission to create a private socket and debug child processes. Plain `go test ./...` skips live debugger cases when Delve is unavailable.
 - `make release` also packages the Apple Silicon archive and exercises it with tmux. Run it for distribution and terminal changes. The first run needs network access for development tools and the SDK. End users do not need the linters or tmux.
 
-The [CI workflow](.github/workflows/check.yml) runs both check and integration on pushes and pull requests. The repository owner can make its **check** job a required status check in branch rules. No installation hooks change a developer's Git settings.
+Choose additional checks by the behavior at risk. Combine rows when a change
+crosses package boundaries.
+
+| Change | Evidence to collect |
+| --- | --- |
+| Documentation only | Check links, commands and examples against the current tree. Run `git diff --check` and inspect the rendered Markdown. |
+| Editing, files or workspace state | Exercise undo, dirty buffers, conflicting writes, cancellation and reopen as applicable. See [workspace persistence](#workspace-persistence). |
+| Terminal input or rendering | Follow [terminal review](#terminal-review). Check 80×25, 132×43 and compact recovery. Include a real terminal capture for visual changes. |
+| Build, Run or debugger | Confirm the intended command runs, a failed build starts nothing and Stop cleans up. Check that live Delve tests ran when debugging is affected. |
+| Changes affecting the packaged starter or multi-file workflow | Run [packaged acceptance](#multi-file-acceptance-on-turbo-go-itself) from a clean commit. Keep the offline starter and self-hosting checks separate. |
+
+## Pull request review
+
+1. Inspect the full change against the merge base with the current target branch.
+   Check new files and run `git diff --check`. Exclude generated files under
+   `bin/`, `.cache/` and `dist/`, personal paths and local configuration.
+2. Use the [PR template](pull_request_template.md). Explain the user-visible
+   result, link related issues and describe how to reproduce the change.
+   Record the platform, commands, results and any
+   skipped or blocked checks. Distinguish simulated screens, real terminal
+   input and live debugger results. Use `Closes #N` only for issues fully resolved.
+3. Open a draft while checks or fixes are pending. The CI workflow in
+   `.github/workflows/check.yml` runs `make check` and
+   `make integration` on pushes and pull requests. Verify both runs for the
+   latest commit on repository branches. Packaging and self-hosting run locally.
+4. Review the complete diff and outstanding threads. Fix actionable findings,
+   add regression coverage and rerun affected checks. After each push, repeat
+   review and verify CI on the new commit. Recheck the diff if the base moves.
+   Mark the PR ready when checks pass and findings are resolved.
 
 ## Package responsibilities
 
@@ -30,7 +75,7 @@ The [CI workflow](.github/workflows/check.yml) runs both check and integration o
 | `internal/runner` | SDK processes, build artifacts, package execution, output, cancellation and debug launch | Take a request snapshot. Emit events without touching the UI. |
 | `internal/debug` | Delve lifetime, socket, DAP messages and paused state | Keep wire types private. Emit typed stops and accept debugger commands. |
 
-[The linter configuration](.golangci.yml) checks package imports in production code. Cross-package integration tests may exercise the real collaborators. Keep implementation details private and add a package only when it has a distinct responsibility.
+The linter configuration in `.golangci.yml` checks package imports in production code. Cross-package integration tests may exercise the real collaborators. Keep implementation details private and add a package only when it has a distinct responsibility.
 
 ## Go conventions
 
@@ -107,3 +152,13 @@ live Delve cases with verbose output after `make integration`, use
 go test -count=1 -v -run '^TestWorkspaceScreen$' ./internal/ide
 PATH="$PWD/bin:$PATH" go test -race -count=1 -v -run '^(TestCrossFileWorkflow|TestStepIntoStandardLibrary|TestEditorDelve)$' ./internal/ide
 ```
+
+## Release checks
+
+For an authorized release, build from the clean tagged commit and run the
+packaged acceptance steps above. Verify the final archive with
+`(cd dist && shasum -a 256 -c SHA256SUMS)`. Check the revision, tool versions,
+license notices and documentation links in the unpacked directory. Keep
+private build paths out of `versions.txt` and any shared terminal captures.
+If the archive changes, regenerate its checksum and repeat the packaged tests.
+Verify the uploaded files against the tested artifacts before publishing.
