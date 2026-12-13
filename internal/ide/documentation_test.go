@@ -53,8 +53,11 @@ func checkDocumentationLinks(t *testing.T, a *app) {
 		if s := screenText(a); !strings.Contains(s, "See also") || !strings.Contains(s, "Fatal is equivalent to Print") || !strings.Contains(s, "os.Exit(1).") || strings.Contains(s, "file:") || strings.Contains(s, "[Print]") {
 			t.Fatal(s)
 		}
-		for _, name := range []string{"Print", "os.Exit"} {
-			press(a, tcell.KeyTab)
+		press(a, tcell.KeyTab)
+		for i, name := range []string{"Print", "os.Exit"} {
+			if i > 0 {
+				press(a, tcell.KeyDown)
+			}
 			parent := screenText(a)
 			if !strings.Contains(parent, "›"+name) || !strings.Contains(parent, "Enter Follow") {
 				t.Fatal(parent)
@@ -79,6 +82,86 @@ func checkDocumentationLinks(t *testing.T, a *app) {
 		if a.lang.popup.visible() || a.active() != d || d.Text() != src || d.Row() != 2 || d.Col() != 20 || len(a.lang.back) != 0 || a.lang.preview != nil {
 			t.Fatal(screenText(a))
 		}
+	}
+}
+
+func TestDocumentationLinkArrows(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.lang.inbox = make(chan lsp.State, 1)
+	press(a, tcell.KeyF13)
+	const doc = "func Read()\nSee [First] and [Last].\n[First]: file:///lib/go.go#1,6\n[Last]: file:///lib/go.go#9,6"
+	a.languageEvent(lsp.Event{ID: a.lang.query.ID, Documentation: doc})
+	original := screenText(a)
+	press(a, tcell.KeyTab, tcell.KeyDown)
+	if s := screenText(a); !strings.Contains(s, "›Last") || !strings.Contains(s, "↑↓ Select") {
+		t.Fatal(s)
+	}
+	press(a, tcell.KeyDown, tcell.KeyEnter)
+	q := a.lang.query
+	if q.Target.Label != "Last" {
+		t.Fatal("Down should stop at the last link", q)
+	}
+	press(a, tcell.KeyUp)
+	a.languageEvent(lsp.Event{ID: q.ID, Documentation: "late reply"})
+	if s := screenText(a); !strings.Contains(s, "›First") || a.lang.query.ID != 0 {
+		t.Fatal(s)
+	}
+	press(a, tcell.KeyUp)
+	if s := screenText(a); s != original || !strings.Contains(s, "↑↓ Scroll") {
+		t.Fatal("Up from the first link should return to the text", s)
+	}
+	for _, key := range []tcell.Key{tcell.KeyPgUp, tcell.KeyPgDn} {
+		press(a, tcell.KeyBacktab, key)
+		if s := screenText(a); s != original {
+			t.Fatal("paging should leave the links even when all text fits", s)
+		}
+	}
+}
+
+func TestDocumentationLinkViewport(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 40, 14)
+	a.lang.inbox = make(chan lsp.State, 1)
+	press(a, tcell.KeyCtrlSpace)
+	item := lsp.Suggestion{Label: "Read", Documentation: strings.Repeat("Text\n", 16) + "[A] [B] [C] [D] [E] [F] [G] [H] [I] [J]"}
+	a.languageEvent(lsp.Event{ID: a.lang.query.ID, Suggestions: []lsp.Suggestion{item}})
+	press(a, tcell.KeyF1)
+	a.draw()
+	press(a, tcell.KeyDown)
+	p := &a.lang.popup
+	if p.scroll != 1 || p.selected != 0 {
+		t.Fatal("Down should scroll before Tab")
+	}
+	press(a, tcell.KeyTab)
+	for _, label := range "ABCDEFGHIJ" {
+		if s := screenText(a); !strings.Contains(s, "›"+string(label)) {
+			t.Fatal("selected link should stay visible", s)
+		}
+		press(a, tcell.KeyDown)
+	}
+	press(a, tcell.KeyTab)
+	if s := screenText(a); !strings.Contains(s, "›A") {
+		t.Fatal("Tab should wrap to the first link", s)
+	}
+	prev := p.scroll
+	press(a, tcell.KeyPgDn)
+	if p.selected != 0 || p.scroll <= prev || p.scroll != min(p.limit, prev+5) {
+		t.Fatal("Page Down should scroll the text and clear link focus")
+	}
+	press(a, tcell.KeyTab)
+	a.draw()
+	prev = p.scroll
+	press(a, tcell.KeyUp, tcell.KeyUp)
+	if p.selected != 0 || p.scroll != prev-1 {
+		t.Fatal("Up should resume scrolling after leaving the first link")
+	}
+	press(a, tcell.KeyBacktab)
+	a.draw()
+	prev = p.scroll
+	press(a, tcell.KeyPgUp)
+	if p.selected != 0 || p.scroll != prev-5 {
+		t.Fatal("Page Up should scroll the text and clear link focus")
 	}
 }
 

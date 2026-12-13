@@ -137,7 +137,11 @@ func (a *app) hints() []hint {
 		} else if len(p.items) > 0 && len(p.history) == 0 {
 			h = append(h, keyHint(tcell.KeyEnter, "Enter", "Accept"))
 		}
-		return append(h, hint{key: "↑↓", label: "Scroll"}, hint{key: "PgUp/Dn", label: "Page"})
+		arrows := "Scroll"
+		if p.selected > 0 {
+			arrows = "Select"
+		}
+		return append(h, hint{key: "↑↓", label: arrows}, hint{key: "PgUp/Dn", label: "Page"})
 	case len(a.lang.popup.items) > 0:
 		return []hint{commandHint("help"), keyHint(tcell.KeyEnter, "Enter", "Accept"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "↑↓", label: "Select"}}
 	case a.lang.popup.message != "":

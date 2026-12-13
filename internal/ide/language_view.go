@@ -158,9 +158,13 @@ func (a *app) languageKey(k *tcell.EventKey) bool {
 			}
 			if p.doc != "" {
 				l.query = lsp.Request{}
-				if next := max(0, min(p.limit, p.scroll+delta)); next != p.scroll {
-					p.selected, p.notice = 0, ""
-					p.scroll = next
+				p.notice = ""
+				if p.selected > 0 && (k.Key() == tcell.KeyUp || k.Key() == tcell.KeyDown) {
+					// Up from the first link returns to the text. Only Tab wraps.
+					p.selected = min(len(p.links), p.selected+delta)
+				} else {
+					p.selected = 0
+					p.scroll = max(0, min(p.limit, p.scroll+delta))
 				}
 			} else {
 				p.index = max(0, min(len(p.items)-1, p.index+delta))
