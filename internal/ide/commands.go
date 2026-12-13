@@ -27,12 +27,18 @@ type menu struct {
 var menus = []menu{
 	{"File", []command{
 		{"new", "New Program", 'n', tcell.KeyCtrlN, 0, 0},
+		{"newFile", "New File", 'f', tcell.KeyF1, tcell.ModCtrl, 0},
 		{"open", "Open", 'o', tcell.KeyF3, 0, tcell.KeyCtrlO},
 		{"quick", "Quick Open", 'q', tcell.KeyCtrlT, 0, 0},
 		{"recent", "Open Recent", 'r', tcell.KeyCtrlE, 0, 0},
 		{"save", "Save", 's', tcell.KeyF2, 0, tcell.KeyCtrlS},
+		{"saveAs", "Save As", 'v', tcell.KeyF2, tcell.ModCtrl, 0},
+		{"copy", "Save a Copy", 'y', tcell.KeyF5, tcell.ModShift, 0},
+		{"reload", "Reload from Disk", 'l', tcell.KeyF4, tcell.ModCtrl, 0},
 		{"saveAll", "Save All", 'a', tcell.KeyF2, tcell.ModShift, 0},
 		{"closeAll", "Close All", 'c', tcell.KeyF3, tcell.ModShift, 0},
+		{"openWorkspace", "Open Workspace", 'w', tcell.KeyF3, tcell.ModCtrl, 0},
+		{"closeWorkspace", "Close Workspace", 'p', tcell.KeyF4, tcell.ModShift, 0},
 		{"exit", "Exit", 'x', tcell.KeyRune, tcell.ModAlt, tcell.KeyCtrlQ},
 	}},
 	{"Edit", []command{
@@ -104,26 +110,12 @@ func shortcut(k *tcell.EventKey) string {
 	key, mod := k.Key(), k.Modifiers()
 	// Some terminals encode modified function keys as higher function numbers.
 	switch key {
-	case tcell.KeyF14:
-		key, mod = tcell.KeyF2, tcell.ModShift
-	case tcell.KeyF15:
-		key, mod = tcell.KeyF3, tcell.ModShift
-	case tcell.KeyF18:
-		key, mod = tcell.KeyF6, tcell.ModShift
-	case tcell.KeyF19:
-		key, mod = tcell.KeyF7, tcell.ModShift
-	case tcell.KeyF20:
-		key, mod = tcell.KeyF8, tcell.ModShift
-	case tcell.KeyF21:
-		key, mod = tcell.KeyF9, tcell.ModShift
-	case tcell.KeyF29:
-		key, mod = tcell.KeyF5, tcell.ModCtrl
+	case tcell.KeyF14, tcell.KeyF15, tcell.KeyF16, tcell.KeyF17, tcell.KeyF18, tcell.KeyF19, tcell.KeyF20, tcell.KeyF21:
+		key, mod = key-12, tcell.ModShift
+	case tcell.KeyF25, tcell.KeyF26, tcell.KeyF27, tcell.KeyF28, tcell.KeyF29, tcell.KeyF32, tcell.KeyF33:
+		key, mod = key-24, tcell.ModCtrl
 	case tcell.KeyF51:
 		key, mod = tcell.KeyF3, tcell.ModAlt
-	case tcell.KeyF32:
-		key, mod = tcell.KeyF8, tcell.ModCtrl
-	case tcell.KeyF33:
-		key, mod = tcell.KeyF9, tcell.ModCtrl
 	case tcell.KeyF53:
 		key, mod = tcell.KeyF5, tcell.ModAlt
 	}
@@ -168,6 +160,9 @@ func (a *app) disabled(id string) string {
 	}
 	if id == "messages" && len(a.items) == 0 {
 		return "No messages yet"
+	}
+	if id == "reload" && a.current().path == "" {
+		return "Save the file first"
 	}
 	if id == "target" && a.current().path == "" {
 		return "Open a project file first"
@@ -235,16 +230,26 @@ func (a *app) execute(id string) {
 	case "open", "quick", "recent":
 		a.startPicker(id)
 		return
-	case "new", "find":
+	case "reload":
+		if a.current().dirty() {
+			a.prompt = "reload"
+		} else {
+			a.reload()
+		}
+		return
+	case "saveAs":
+		a.prompt = "save"
+		return
+	case "new", "find", "newFile", "copy", "openWorkspace":
 		a.prompt = id
 		return
-	case "exit", "saveAll", "closeAll", "close":
+	case "exit", "saveAll", "closeAll", "close", "closeWorkspace":
 		if id == "exit" && a.job != nil && a.job.preparing {
 			a.job.exitAfterStop = true
 			a.job.cancel()
 			return
 		}
-		a.beginBatch(id)
+		a.beginBatch(id, "")
 		return
 	case "save":
 		if a.save(a.current()) {

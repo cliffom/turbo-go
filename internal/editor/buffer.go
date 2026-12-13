@@ -274,14 +274,19 @@ func (b *Buffer) Format() error {
 	if err != nil {
 		return err
 	}
-	if string(data) == b.Text() {
-		return nil
+	b.ReplaceText(string(data))
+	return nil
+}
+
+// ReplaceText records a whole-document change, retaining the closest cursor
+// position. Line breakpoints have no reliable mapping across a replacement.
+func (b *Buffer) ReplaceText(src string) {
+	if src == b.Text() {
+		return
 	}
 	b.record()
-	b.lines = strings.Split(string(data), "\n")
+	b.lines = strings.Split(src, "\n")
 	b.Move(b.row, b.col)
-	// gofmt can insert or remove lines.
 	b.shiftAfter = -1
 	b.points = map[int]bool{}
-	return nil
 }

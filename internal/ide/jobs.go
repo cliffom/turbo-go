@@ -189,15 +189,12 @@ func (a *app) finishJob(u update) {
 	a.source = nil
 	switch {
 	case j.exitAfterStop:
-		a.beginBatch("exit")
+		a.beginBatch("exit", "")
 	case errors.Is(u.err, context.Canceled):
 		a.status = "Stopped"
 		a.view = ""
 	case u.prepared != nil && u.prepared.Conflict != "":
-		d := a.exactPath(u.prepared.Conflict)
-		a.raise(d)
-		a.status = "Save failed • " + d.name()
-		a.messages(fmt.Sprintf("Cannot save %s\n%v", a.windowName(d), u.err))
+		a.saveFailed(a.exactPath(u.prepared.Conflict), u.err)
 	case u.err != nil:
 		a.status = "Failed"
 		a.messages(u.err.Error())
