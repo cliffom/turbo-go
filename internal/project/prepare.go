@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Source is an immutable snapshot of an open document.
@@ -105,7 +106,7 @@ func (t Target) Prepare(ctx context.Context, sources []Source, run GoCommand) (P
 			}
 			edits = append(edits, src)
 		}
-		if err := Save(src.diskPath, src.Saved, src.Saved); err != nil {
+		if _, _, err := checkSource(src.diskPath, src.Saved); err != nil {
 			result.Conflict = src.Path
 			return result, err
 		}
@@ -117,7 +118,7 @@ func (t Target) Prepare(ctx context.Context, sources []Source, run GoCommand) (P
 		if err := ctx.Err(); err != nil {
 			return result, err
 		}
-		if err := Save(src.diskPath, src.Text, src.Saved); err != nil {
+		if err := saveSource(ctx, src.diskPath, src.Text, src.Saved, 2*time.Second); err != nil {
 			result.Conflict = src.Path
 			return result, err
 		}

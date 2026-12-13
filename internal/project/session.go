@@ -11,8 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"syscall"
-	"time"
 )
 
 // Session contains only durable metadata. Windows are in opening order.
@@ -217,21 +215,7 @@ func updateMetadata(ctx context.Context, path string, revision *[sha256.Size]byt
 		return err
 	}
 	defer func() { _ = lock.Close() }()
-	for {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
-		if !errors.Is(err, syscall.EWOULDBLOCK) {
-			break
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(10 * time.Millisecond):
-		}
-	}
-	if err != nil {
+	if err := lockExclusive(ctx, lock); err != nil {
 		return err
 	}
 	value, err := update()

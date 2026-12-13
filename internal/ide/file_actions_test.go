@@ -3,7 +3,9 @@ package ide
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -92,7 +94,7 @@ func TestNewFileAndSaveAs(t *testing.T) {
 }
 
 func TestRecoverConflict(t *testing.T) {
-	for _, key := range []tcell.Key{tcell.KeyF2, tcell.KeyF14, tcell.KeyCtrlR} {
+	for _, key := range []tcell.Key{tcell.KeyF2, tcell.KeyF14, tcell.KeyF9, tcell.KeyCtrlR} {
 		t.Run(keyName(key), func(t *testing.T) {
 			isolateState(t)
 			root := t.TempDir()
@@ -344,4 +346,107 @@ func TestSwitchDuringScratchStartup(t *testing.T) {
 		}
 	}
 	t.Fatal("lost scratch history", b.recent)
+}
+
+// Block the second package's commit after the first document is saved.
+// A worker must report completed writes even when it is stopped in the lock wait.
+func TestContendedBuildSave(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		key, interrupt tcell.Key
+	}{
+		{"build conflict", tcell.KeyF9, 0},
+		{"run conflict", tcell.KeyCtrlR, 0},
+		{"stop", tcell.KeyCtrlR, tcell.KeyCtrlC},
+		{"exit", tcell.KeyCtrlR, tcell.KeyCtrlQ},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			isolateState(t)
+			// Open a known file so the bracket tests staging, independent of entry discovery.
+			root := filepath.Join(t.TempDir(), "demo[")
+			writeFixture(t, root, "go.mod", "module example.org/demo\ngo 1.22\n")
+			entry := writeFixture(t, root, "main.go", "package main\nimport \"example.org/demo/lib\"\nfunc main(){println(lib.N)}\n")
+			const base = "package lib\nconst N = 1\n"
+			path := writeFixture(t, root, "lib/value.go", base)
+			a := launch(t, entry, false, 80, 25)
+			waitDiscovery(t, a)
+			main := a.current()
+			main.Insert("// first\n")
+			lib := openPath(t, a, path)
+			lib.Insert("// second\n")
+			draft := lib.Text()
+			lock, err := os.Open(filepath.Dir(path))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = lock.Close() }()
+			if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+				t.Fatal(err)
+			}
+			press(a, tc.key)
+			deadline := time.Now().Add(10 * time.Second)
+			for {
+				files, err := os.ReadDir(filepath.Dir(path))
+				if err != nil || time.Now().After(deadline) {
+					t.Fatal("second save never staged", err, screenText(a))
+				}
+				if slices.ContainsFunc(files, func(file os.DirEntry) bool {
+					return strings.HasPrefix(file.Name(), ".tgo-")
+				}) {
+					break
+				}
+				time.Sleep(time.Millisecond)
+			}
+			want := base
+			if tc.interrupt != 0 {
+				press(a, tc.interrupt)
+			} else {
+				want = "package lib\nconst N = 2\n"
+				writeFixture(t, root, "lib/value.go", want)
+				if err := lock.Close(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.interrupt != 0 {
+				select {
+				case <-a.job.finished:
+				case <-time.After(time.Second):
+					t.Fatal("canceled save waited for the lock timeout")
+				}
+			}
+			wait(t, a)
+			checkFile(t, main.path, main.Text())
+			checkFile(t, path, want)
+			if main.dirty() || !lib.dirty() || lib.Text() != draft || !lib.CanUndo() || a.job != nil || a.output != "" {
+				t.Fatal(screenText(a))
+			}
+			if files, err := os.ReadDir(filepath.Dir(path)); err != nil || len(files) != 1 {
+				t.Fatal("staging file left behind", files, err)
+			}
+			switch tc.interrupt {
+			case tcell.KeyCtrlQ:
+				if a.prompt != "discard" || a.dialogDocument() != lib {
+					t.Fatal(screenText(a))
+				}
+				press(a, tcell.KeyEsc)
+			case tcell.KeyCtrlC:
+				if a.status != "Stopped" || !a.editable() {
+					t.Fatal(screenText(a))
+				}
+			default:
+				if a.failedPath != lib.path || !strings.Contains(screenText(a), "changed on disk") {
+					t.Fatal(screenText(a), a.items)
+				}
+				return
+			}
+			if err := lock.Close(); err != nil {
+				t.Fatal(err)
+			}
+			press(a, tcell.KeyF2)
+			checkFile(t, path, draft)
+			if lib.dirty() {
+				t.Fatal(screenText(a))
+			}
+		})
+	}
 }

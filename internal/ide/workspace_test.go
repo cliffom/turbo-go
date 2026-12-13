@@ -134,8 +134,11 @@ func TestBuildSavesSiblingsAndReusesDiagnosticWindow(t *testing.T) {
 }
 
 func TestSaveAllConflict(t *testing.T) {
+	isolateState(t)
 	a := setup(t, 80, 25)
 	dir := t.TempDir()
+	first := openPath(t, a, fixture(t, dir, "first.go"))
+	first.Insert("// saved first\n")
 	d := openPath(t, a, fixture(t, dir, "conflict.go"))
 	waitDiscovery(t, a)
 	if a.target.Dir == "" {
@@ -147,8 +150,9 @@ func TestSaveAllConflict(t *testing.T) {
 	if err := os.WriteFile(d.path, []byte("// external"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	a.execute("saveAll")
-	if a.current() != d || a.batch != nil || !strings.Contains(screenText(a), "Cannot save conflict.go") ||
+	press(a, tcell.KeyF14)
+	checkFile(t, first.path, first.Text())
+	if first.dirty() || a.current() != d || a.batch != nil || !strings.Contains(screenText(a), "Cannot save conflict.go") ||
 		!d.dirty() || !other.dirty() {
 		t.Fatal(screenText(a))
 	}

@@ -140,6 +140,10 @@ Press **Ctrl+F5** to adjust the active window. Arrow keys move it and **Shift+ar
 
 **Ctrl+F1** creates an empty file in a new window. **Ctrl+F2** saves the current text under a new name and continues editing there with the same cursor, undo history and breakpoints. The original stays on disk. **Shift+F5** writes a copy and keeps the original window and any unsaved changes. All three commands require an unused name in an existing folder. Relative paths start in the active file’s folder, or the launch directory for an unnamed buffer. The selected command stays the same.
 
+When two Turbo Go instances edit the same file, the first save wins. The other instance reports a conflict and keeps your edits. This also applies to Save All and automatic saves before Build or Run. If a save reports that the folder is busy, retry after the other save finishes.
+
+Turbo Go briefly locks the containing folder while it rechecks and replaces a file. This advisory lock coordinates Turbo Go instances. Other editors can still write between the final check and replacement.
+
 If another editor changed the file, use **Ctrl+F4** to reload it from disk. With unsaved edits, choose **R** to replace them, **C** to save a copy, or **Esc** to cancel. After saving a copy, reload separately when ready. Replacing text clears line breakpoints. **Ctrl+Z** restores the previous text and breakpoints. Retry the interrupted save, build or run yourself.
 
 ## Choosing what to build
