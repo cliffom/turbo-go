@@ -122,6 +122,54 @@ Use disposable projects with isolated `HOME` and `XDG_CONFIG_HOME` for restorati
 
 For longer randomized editor checks, run `go test -fuzz=FuzzBuffer -fuzztime=30s ./internal/editor`.
 
+## Editor performance
+
+From a quiet machine, record the commit, Go version, OS, CPU and benchmark
+parallelism (the numeric suffix on each result). Use the same settings and
+hardware for both revisions. Run without the race detector.
+
+```sh
+git rev-parse HEAD
+go version
+go test -run '^$' -bench . -benchmem -count=5 ./internal/editor ./internal/ide
+TGO_MEASURE_HISTORY=1 go test -run '^TestRetainedHeap$' -count=5 -v ./internal/editor
+```
+
+The [fixtures](../internal/benchdata/source.go) contain 100, 10,000 or 50,000
+lines of Go with tabs, Unicode, strings and multiline comments, or one line
+with an 80 KiB string. Setup and initial draws precede `b.Loop`.
+
+- `BenchmarkBuffer` measures one edit at the start or end, alternating space
+  and backspace to bound the input. Paste replaces a selected 2,048-line
+  block with a different 30 KiB block, including selection time. UndoRedo
+  measures one undo followed by one redo.
+- `BenchmarkScreen` uses tcell at 80×25 and 132×43. Each edit dispatches one
+  alternating space or backspace at the start, queues a language snapshot
+  and draws with highlighting on or off. Cached draws reuse highlighting at
+  the end. Scroll moves the cursor back and forth across a viewport boundary
+  near the bottom (horizontally on the long line) and draws. These simulations
+  exclude live gopls, terminal transport and the system clipboard.
+
+Compare medians and ranges of the five run averages. `ns/op` measures mean
+time per operation within a run. It cannot establish per-keystroke p95.
+`B/op` and `allocs/op` count all allocated bytes and objects per operation,
+including those later collected. The separate opt-in heap test forces GC
+before and after 200 single-character insertions in a live 50,000-line buffer.
+Its delta estimates additional live Go heap across the process. Expect some
+runtime noise. It excludes memory in other processes such as gopls.
+
+To locate CPU costs, focus on one case and keep the binary and profile
+outside the checkout. Profile separately from timing comparisons.
+
+```sh
+profile=$(mktemp -d)
+go test -run '^$' -bench '^BenchmarkScreen$/^50000$/^80x25$/^EditHighlight$' -benchtime=3s -cpuprofile "$profile/cpu.out" -o "$profile/ide.test" ./internal/ide
+go tool pprof -top -cum -nodecount=15 "$profile/ide.test" "$profile/cpu.out"
+```
+
+Read the cumulative column as CPU time in a function and its callees.
+Compare with `EditPlain` to separate highlighting from shared work.
+
 ## Multi-file acceptance on Turbo Go itself
 
 Use a clean, committed checkout on macOS arm64 with Go 1.27.5, Git, tmux,

@@ -13,7 +13,7 @@ import (
 	"github.com/cliffom/turbo-go/internal/project"
 )
 
-func writeFixture(t *testing.T, root, name, contents string) string {
+func writeFixture(t testing.TB, root, name, contents string) string {
 	t.Helper()
 	path := filepath.Join(root, name)
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {

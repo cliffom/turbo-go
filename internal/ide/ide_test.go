@@ -14,7 +14,7 @@ import (
 	"github.com/cliffom/turbo-go/internal/project"
 )
 
-func setup(t *testing.T, w, h int) *app {
+func setup(t testing.TB, w, h int) *app {
 	t.Helper()
 	s := tcell.NewSimulationScreen("UTF-8")
 	if err := s.Init(); err != nil {
