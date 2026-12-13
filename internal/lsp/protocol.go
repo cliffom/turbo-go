@@ -1,0 +1,207 @@
+// Package lsp exchanges versioned Go source snapshots and language queries
+// with a private gopls process. It never accesses live editor state.
+package lsp
+
+import (
+	"bufio"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/url"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"unicode/utf16"
+)
+
+// File is an immutable snapshot. An empty path represents the unnamed starter.
+type File struct {
+	Path, Text     string
+	Version        int
+	Saved, Preview bool
+}
+
+// Position uses zero-based lines and UTF-16 code units.
+type Position struct{ Line, Character int }
+
+// At converts an editor cursor to an LSP position.
+func At(row, col int, text string) Position {
+	p := Position{Line: row}
+	for _, r := range text {
+		if col <= 0 {
+			break
+		}
+		p.Character += utf16.RuneLen(r)
+		col--
+	}
+	return p
+}
+
+// Column rejects a stale offset or a position inside a surrogate pair.
+func (p Position) Column(line string) (int, bool) {
+	n := 0
+	for _, r := range line {
+		if p.Character <= 0 {
+			break
+		}
+		p.Character -= utf16.RuneLen(r)
+		n++
+	}
+	return n, p.Character == 0
+}
+
+// Range is a half-open span in one file.
+type Range struct{ Start, End Position }
+
+// Edit replaces a range in the original snapshot.
+type Edit struct {
+	Range   Range
+	NewText string
+}
+
+// Suggestion includes the primary replacement and optional import edits.
+type Suggestion struct {
+	Label, Detail       string
+	TextEdit            *Edit
+	AdditionalTextEdits []Edit
+	InsertTextFormat    int
+}
+
+// Diagnostic describes a problem in a specific version of an open file.
+type Diagnostic struct {
+	Range    Range
+	Severity int
+	Message  string
+}
+
+// Request identifies a cursor query. ID zero cancels the current query.
+type Request struct {
+	ID           int
+	Method, Path string
+	Position     Position
+}
+
+// State replaces the previous desired server state in its entirety.
+type State struct {
+	Files []File
+	Query Request
+}
+
+// Event is a status change, a diagnostic publication, or a query reply.
+type Event struct {
+	Status        string
+	Ready, Failed bool
+	Path          string
+	Version       int
+	Problems      []Diagnostic
+	ID            int
+	Suggestions   []Suggestion
+	Documentation string
+	Definition    *Position
+	Library       bool
+	Err           error
+}
+
+type object = map[string]any
+
+func uri(path string) string { return (&url.URL{Scheme: "file", Path: path}).String() }
+
+func filePath(raw string) (string, error) {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "file" || u.Host != "" || !filepath.IsAbs(u.Path) {
+		return "", errors.New("invalid gopls file location")
+	}
+	return filepath.Clean(u.Path), nil
+}
+
+type message struct {
+	ID             json.RawMessage
+	Method         string
+	Params, Result json.RawMessage
+	Error          *struct{ Message string }
+}
+
+func readMessage(r *bufio.Reader) (message, error) {
+	var m message
+	size := 0
+	for {
+		line, err := r.ReadSlice('\n')
+		if err != nil {
+			return m, err
+		}
+		if len(line) == 2 && line[0] == '\r' {
+			break
+		}
+		key, value, _ := strings.Cut(string(line), ":")
+		if strings.EqualFold(key, "Content-Length") {
+			size, err = strconv.Atoi(strings.TrimSpace(value))
+			if err != nil {
+				return m, err
+			}
+		}
+	}
+	if size <= 0 || size > 32<<20 {
+		return m, fmt.Errorf("invalid gopls content length %d", size)
+	}
+	body := make([]byte, size)
+	if _, err := io.ReadFull(r, body); err != nil {
+		return m, err
+	}
+	err := json.Unmarshal(body, &m)
+	return m, err
+}
+
+func writeMessage(w io.Writer, body object) error {
+	body["jsonrpc"] = "2.0"
+	data, err := json.Marshal(body)
+	if err != nil {
+		return err
+	}
+	if _, err = fmt.Fprintf(w, "Content-Length: %d\r\n\r\n", len(data)); err != nil {
+		return err
+	}
+	_, err = w.Write(data)
+	return err
+}
+
+func (s *session) reply(m message) Event {
+	q := s.pending
+	e := Event{ID: q.ID}
+	if m.Error != nil {
+		e.Err = errors.New(m.Error.Message)
+		return e
+	}
+	switch q.Method {
+	case "completion":
+		var result struct{ Items []Suggestion }
+		e.Err = json.Unmarshal(m.Result, &result)
+		for _, item := range result.Items {
+			if item.TextEdit != nil && item.InsertTextFormat != 2 {
+				e.Suggestions = append(e.Suggestions, item)
+			}
+		}
+	case "hover":
+		var result struct{ Contents struct{ Value string } }
+		e.Err = json.Unmarshal(m.Result, &result)
+		e.Documentation = strings.TrimSpace(result.Contents.Value)
+	case "definition":
+		var locs []struct {
+			URI   string
+			Range Range
+		}
+		e.Err = json.Unmarshal(m.Result, &locs)
+		if len(locs) > 0 && e.Err == nil {
+			e.Path, e.Err = filePath(locs[0].URI)
+			if e.Err == nil {
+				e.Definition = &locs[0].Range.Start
+				if e.Path == s.scratchFile() {
+					e.Path = ""
+				} else {
+					e.Library = s.library(e.Path)
+				}
+			}
+		}
+	}
+	return e
+}

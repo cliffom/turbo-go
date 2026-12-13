@@ -28,6 +28,8 @@ These instructions apply throughout the repository. Start with the
   across menus, shortcuts, help and mouse controls.
 - Keep editor state and drawing on the UI goroutine. Give workers snapshots,
   cancellation and a shutdown path. Ignore results from superseded work.
+- Test language changes with the pinned gopls from `make integration`.
+  Keep scratch analysis isolated and check unsaved edits after server restart.
 - Preserve unsaved edits on errors and cancellation. Switching focus must
   leave the selected command alone. Never run an old binary after a failure.
 - Use disposable projects and isolated state for tests. Reuse `isolateState`

@@ -108,6 +108,7 @@ func (a *app) inputEvent(ev tcell.Event) {
 		return
 	case *tcell.EventFocus:
 		if !e.Focused {
+			a.dismissLanguage()
 			a.cancelDrag()
 		}
 		return
@@ -134,6 +135,7 @@ func (a *app) inputEvent(ev tcell.Event) {
 	case *tcell.EventPaste:
 		if e.Start() {
 			a.interruptPaste()
+			a.dismissLanguage()
 			a.pasting = true
 			a.pasteOwner = a.destination()
 		} else {
@@ -187,6 +189,10 @@ func (a *app) applyStartup(r startup) error {
 				a.messages("Cannot change workspace\n" + r.err.Error())
 			}
 			return nil
+		}
+		a.lang.preview, a.lang.back, a.lang.forward = nil, nil, nil
+		if a.lang.exe != "" {
+			a.startLanguage(a.lang.exe)
 		}
 		a.setTarget(project.Target{})
 		a.reset()

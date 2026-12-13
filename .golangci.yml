@@ -44,6 +44,9 @@ linters:
         runner:
           files: ["**/internal/runner/*.go", "!$test"]
           allow: ["$gostd", "github.com/cliffom/turbo-go/internal/debug"]
+        lsp:
+          files: ["**/internal/lsp/*.go", "!$test"]
+          allow: ["$gostd", "github.com/cliffom/turbo-go/internal/runner", "github.com/cliffom/turbo-go/internal/project"]
         ui:
           files: ["**/internal/ide/*.go", "!$test"]
           deny:

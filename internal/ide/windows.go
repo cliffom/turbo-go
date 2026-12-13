@@ -50,6 +50,7 @@ func (a *app) chooseWindow(index int) {
 	if a.job != nil || index < 0 || index >= len(a.windows) {
 		return
 	}
+	a.lang.preview = nil
 	a.raise(a.windows[index])
 	a.menu = -1
 	a.view, a.status = "", ""

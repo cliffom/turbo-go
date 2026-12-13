@@ -12,9 +12,13 @@ import (
 )
 
 type snapshot struct {
-	lines          []string
-	row, col       int
-	points         map[int]bool
+	lines    []string
+	row, col int
+	points   map[int]bool
+	shifts   []lineShift
+}
+
+type lineShift struct {
 	removed, added int
 	joined         bool // Both boundary lines survive on one line.
 	shiftAfter     int  // Last line before this edit shifted lines. Negative after gofmt.
@@ -79,33 +83,39 @@ func (s snapshot) mark(line int, on bool) {
 // history while its line exists, stopping at a new line or a reformat.
 func (s snapshot) propagate(line int, on bool, history []snapshot, back bool) {
 	for i, next := range slices.Backward(history) {
-		edit := next
+		shifts := next.shifts
 		if back {
-			edit = s
+			shifts = s.shifts
 		}
-		after := edit.shiftAfter
-		if after < 0 {
-			return
-		}
-		from, to := edit.removed, edit.added
-		if back {
-			from, to = to, from
-		}
-		last := after + edit.removed
-		switch {
-		case edit.joined && back && line == after && !on && next.points[last]:
-			// Clearing a joined mark clears both originals, even if a
-			// selection removed complete lines between them.
-			next.mark(last, false)
-			next.propagate(last, false, history[:i], true)
-		case edit.joined && !back && (line == after || line == last):
-			on = s.points[after] || s.points[last]
-			line = after
-		case line > after:
-			if line <= after+from {
+		for j := range shifts {
+			if back {
+				j = len(shifts) - 1 - j
+			}
+			edit := shifts[j]
+			after := edit.shiftAfter
+			if after < 0 {
 				return
 			}
-			line += to - from
+			from, to := edit.removed, edit.added
+			if back {
+				from, to = to, from
+			}
+			last := after + edit.removed
+			switch {
+			case edit.joined && back && line == after && !on && next.points[last]:
+				// Clearing a joined mark clears both originals, even if a
+				// selection removed complete lines between them.
+				next.mark(last, false)
+				next.propagate(last, false, history[:i], true)
+			case edit.joined && !back && (line == after || line == last):
+				on = s.points[after] || s.points[last]
+				line = after
+			case line > after:
+				if line <= after+from {
+					return
+				}
+				line += to - from
+			}
 		}
 		next.mark(line, on)
 		s = next
@@ -189,7 +199,7 @@ func (b *Buffer) record() {
 		b.undo = b.undo[1:]
 	}
 	b.redo = nil
-	b.shiftAfter, b.removed, b.added, b.joined = 0, 0, 0, false
+	b.shifts = nil
 	b.anchor, b.match = nil, 0
 	// Text lines are immutable. Only the slice and breakpoint map need a copy.
 	b.lines = slices.Clone(b.lines)
@@ -273,6 +283,6 @@ func (b *Buffer) ReplaceText(src string) {
 	b.record()
 	b.lines = strings.Split(src, "\n")
 	b.Move(b.row, b.col)
-	b.shiftAfter = -1
+	b.shifts = []lineShift{{shiftAfter: -1}}
 	b.points = map[int]bool{}
 }

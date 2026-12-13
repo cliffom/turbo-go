@@ -10,6 +10,7 @@ import (
 )
 
 type location struct {
+	jump          *jump
 	path          string
 	line, byteCol int
 	status        string
@@ -45,7 +46,7 @@ func (a *app) navigate(loc location) {
 	ctx, cancel := context.WithCancel(context.Background())
 	ch := make(chan navigation, 1)
 	a.navigation, a.cancelNavigation = ch, cancel
-	persistent := a.paused == nil
+	persistent := a.paused == nil && (loc.jump == nil || !loc.jump.preview)
 	recent := slices.Clone(a.recent)
 	a.scans.Go(func() {
 		file, err := project.LocateSource(ctx, loc.path, paths)
@@ -75,6 +76,15 @@ func (a *app) showLocation(n navigation) {
 	existing := d != nil
 	if !existing {
 		d = newDocument(n.file.Path, n.file.Text)
+	}
+	if n.jump != nil {
+		if a.job != nil || !a.land(d, n.jump) {
+			return
+		}
+		if !existing && n.recent != nil {
+			a.recent = n.recent
+		}
+		return
 	}
 	if !d.Jump(n.line, n.byteCol) {
 		a.status = fmt.Sprintf("Invalid position in %s at %d:%d", d.name(), n.line, n.byteCol)

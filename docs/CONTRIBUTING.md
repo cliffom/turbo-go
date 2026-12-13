@@ -21,7 +21,8 @@ change. Update this guide and the agent instructions when the workflow changes.
 ## Before opening a pull request
 
 Run these commands from the repository root with the Go version in
-`go.mod`. The `Makefile` pins the development tools.
+`go.mod`. The `Makefile` pins the linter and development debugger.
+`scripts/gopls.sh` pins the server version and module hash for integration and packaging.
 
 ```sh
 make fmt
@@ -31,7 +32,7 @@ make integration
 
 - `make fmt` applies gofmt with simplification and goimports. Review the diff before committing.
 - `make check` checks module tidiness and hashes, runs vet and the configured linters, runs tests under the race detector and builds `bin/tgo`. It leaves source files untouched. The Makefile reuses the pinned golangci-lint version from GOPATH/bin when available or builds a local copy under `.cache/tools`.
-- `make integration` puts the pinned Delve binary on PATH for the test command and forces an uncached race run. It needs permission to create a private socket and debug child processes. Plain `go test ./...` skips live debugger cases when Delve is unavailable.
+- `make integration` puts the pinned Delve and gopls binaries on PATH for the test command and forces an uncached race run. It needs permission to create a private socket and debug child processes. Plain `go test ./...` skips live cases for tools missing from PATH.
 - `make release` also packages the Apple Silicon archive and exercises it with tmux. Run it for distribution and terminal changes. The first run needs network access for development tools and the SDK. End users do not need the linters or tmux.
 
 Choose additional checks by the behavior at risk. Combine rows when a change
@@ -73,6 +74,7 @@ crosses package boundaries.
 | `internal/editor` | Text, positions, editing, history, breakpoints and formatting | Standard library only. No filesystem, network, processes or terminal types. |
 | `internal/project` | Paths, modules, workspace and target discovery, source loading, directory scans, fuzzy matching, recent paths, session storage and safe saves | Define Go metadata queries and interpret their results. No child processes or UI state. |
 | `internal/runner` | SDK processes, build artifacts, package execution, input pipes, output, macOS clipboard commands, cancellation and debug launch | Take a request snapshot. Emit events without touching the UI. |
+| `internal/lsp` | gopls protocol, workspace folders, document synchronization, requests and recovery | Exchange immutable snapshots and typed events. Use `internal/runner` to launch the server and `internal/project` for scratch modules and library paths. |
 | `internal/debug` | Delve lifetime, socket, DAP messages and paused state | Keep wire types private. Emit typed stops and accept debugger commands. |
 
 The linter configuration in `.golangci.yml` checks package imports in production code. Cross-package integration tests may exercise the real collaborators. Keep implementation details private and add a package only when it has a distinct responsibility.
@@ -95,6 +97,12 @@ The linter configuration in `.golangci.yml` checks package imports in production
 - Exercise command selection with multiple main packages, shared sources and a workspace. Build and launch in the command directory. Resolve relative compiler positions there and keep that directory with Messages. Match breakpoint snapshots against the exact GoFiles and CgoFiles from the dependency query. Use the path Go compiled for Delve and the editor’s path for document identity. A missing target or failed save must never fall back to a different command.
 - Diagnostic jumps may add an editor window. A pause borrows an open document or uses a temporary read-only source. Keep that view out of window order, history and workspace persistence. Cancel pending source reads when the location changes or the job ends.
 - Define colors in `internal/ide/palette.go` and look up named roles at draw time. Cache syntax roles instead of resolved styles. Exercise the classic and limited-color palettes and verify that changing styles preserves cursor position, markers and geometry.
+
+## Language intelligence
+
+Keep one server per IDE workspace. Combine queued updates into the latest complete set of open Go documents. Check document versions for diagnostics and request identity, cursor and focus for replies. Convert between UTF-16 positions and editor runes at the boundary. Keep completion and import edits in one undo record. Keep live Problems separate from build Messages and definition previews separate from paused debugger sources.
+
+Run `make integration` for offline scratch, multi-module, Go workspace and unsaved edit tests with the pinned server. Use the packaged smoke test to verify the shortcuts from startup with empty caches, restart while stopped in Delve and operation without gopls. Packaged acceptance terminates only the disposable server, edits the buffer during recovery and checks the new diagnostic, undo and build.
 
 ## Workspace persistence
 

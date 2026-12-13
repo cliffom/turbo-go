@@ -21,11 +21,12 @@ export PATH="$GOROOT/bin:$PATH"
 go build -trimpath -o "$app/tgo" ./cmd/tgo
 GOBIN="$app" go install -trimpath github.com/go-delve/delve/cmd/dlv@v1.27.2
 go version -m "$app/dlv" | grep -F 'h1:dhcjFjiVoQI53uwsG7EqYiMhdvFuywsBZx4KDOK+sYE=' >/dev/null
+bash scripts/gopls.sh "$app"
 go mod verify
-# Include notices for the modules actually linked into either executable.
+# Include notices for the modules actually linked into the executables.
 cache=$(go env GOMODCACHE)
 # Relative binary names keep the local staging path out of the manifest.
-(cd "$stage" && go version -m turbo-go/tgo turbo-go/dlv) > "$app/versions.txt"
+(cd "$stage" && go version -m turbo-go/tgo turbo-go/dlv turbo-go/gopls) > "$app/versions.txt"
 # Git builds can stamp a local module with a pseudo-version. It lives in
 # this checkout, while Delve and all external dependencies use the cache.
 if [[ -f LICENSE ]]; then cp LICENSE "$app/"; fi
@@ -33,7 +34,9 @@ awk -v localmod="$(go list -m)" '($1=="dep" || $1=="mod") && $2!=localmod && $3 
 while read -r module; do
   target="$app/licenses/$module"
   mkdir -p "$target"
-  for file in "$cache/$module"/{LICENSE*,COPYING*,NOTICE*,PATENTS*}; do
+  # The Go module cache escapes uppercase letters as ! plus lowercase.
+  escaped=$(printf '%s' "$module" | LC_ALL=C sed -E 's/([A-Z])/!\1/g' | LC_ALL=C tr 'A-Z' 'a-z')
+  for file in "$cache/$escaped"/{LICENSE*,COPYING*,NOTICE*,PATENTS*}; do
     if [[ -f "$file" ]]; then cp "$file" "$target/"; fi
   done
   [[ -n "$(ls -A "$target")" ]] || { echo "Missing license for $module"; exit 1; }

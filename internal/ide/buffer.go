@@ -2,12 +2,15 @@ package ide
 
 import (
 	"github.com/cliffom/turbo-go/internal/editor"
+	"github.com/cliffom/turbo-go/internal/lsp"
 	"github.com/cliffom/turbo-go/internal/project"
 )
 
 // A document binds an editor buffer to its last saved version and viewport.
 type document struct {
 	*editor.Buffer
+	snapshot    lsp.File
+	problems    []lsp.Diagnostic
 	path, saved string
 	openedFrom  string // May be a directory containing a nested module.
 	top, left   int

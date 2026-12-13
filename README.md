@@ -4,7 +4,7 @@ A keyboard-driven terminal IDE for Go on Apple Silicon Macs.
 
 ## Start
 
-Unpack the release and run `./turbo-go/tgo` from Terminal. Keep the directory together. The archive includes Go 1.27.5 and Delve 1.27.2. It uses the SDK for this process only. Debugging requires Apple's debugserver from Xcode or Command Line Tools. If macOS requests developer tools access, allow the terminal you use for debugging. The local build is ad-hoc signed and has not been notarized.
+Unpack the release and run `./turbo-go/tgo` from Terminal. Keep the directory together. The archive includes Go 1.27.5, Delve 1.27.2 and gopls v0.25.0. It uses the SDK for this process only. Debugging requires Apple's debugserver from Xcode or Command Line Tools. If macOS requests developer tools access, allow the terminal you use for debugging. The local build is ad-hoc signed and has not been notarized.
 
 ## First program
 
@@ -40,9 +40,15 @@ Unpack the release and run `./turbo-go/tgo` from Terminal. Keep the directory to
 | Close workspace | Shift+F4 | Alt+F, P |
 | Select all | Ctrl+A | Edit → Select All |
 | Cut / copy / paste | Ctrl+X / Ctrl+C / Ctrl+V | Edit menu |
+| Complete | Ctrl+Space | Edit → Complete |
+| Go to Definition | F12 | Search → Go to Definition |
+| Back / Forward | Alt+Left / Alt+Right | Search menu |
+| Go Documentation | Shift+F1 | Help → Go Documentation |
+| Restart gopls | Alt+G | Options → Restart gopls |
 | Find / Find Next | Ctrl+F / Ctrl+F7 | Search menu |
 | Replace | Ctrl+F6 | Alt+S, R |
 | Build | F9 | Ctrl+B |
+| Problems | Ctrl+K | Compile → Problems |
 | Messages | Ctrl+L | Alt+C, M |
 | Select Target | Shift+F9 | Alt+C, T |
 | Run or continue | Ctrl+F9 | Ctrl+R |
@@ -63,6 +69,17 @@ If macOS clipboard access fails, Turbo Go reports it and uses its internal copy.
 **Ctrl+F** finds literal, case-sensitive text. Tab switches between Current file and All open files, including unsaved text. Enter highlights the match without selecting it. **Ctrl+F7** repeats the search in opening order and wraps. Opening Find or Replace again starts in Current file.
 
 **Ctrl+F6** opens Replace. Enter the search text, press Enter and type the replacement, leaving it empty to delete. Press Enter to replace one match from the cursor or **Ctrl+A** to replace all. With All open files, review filenames and counts first. Press Enter to apply or Esc to cancel. Changes stay in memory until saved. Ctrl+Z undoes the whole replacement in the current file. Undo separately in other files.
+
+## Go language tools
+
+Turbo Go starts one bundled gopls server for the workspace as soon as a Go file opens. It sees unsaved edits in every open Go file, including files from other modules. The initial **NONAME.GO** program uses a private temporary module. You can try the following before saving or building. The first analysis may take a few seconds.
+
+- Change `fmt` on line 8 to `fmtt`. A **!** marks the line. Read the message on the current line or press **Ctrl+K** for Problems across all open files. Use the arrows to select a problem and Enter to jump to it. **Ctrl+L** still shows the last build messages. Undo with **Ctrl+Z**.
+- Type a dot after a package or value, or press **Ctrl+Space**. Keep typing to narrow the list. Use ↑/↓ and **Enter** to accept. **Tab** still indents and **Esc** dismisses the list. When gopls supplies a missing import, Turbo Go applies it with the completion. One undo removes both. Accepting a suggestion neither saves the file nor installs a package.
+- On `Println`, press **Shift+F1** to read documentation. Scroll with the arrows or Page Up/Down. Esc closes the popup. **F1** opens shortcut help.
+- Press **F12** on a name. Project definitions open in editable windows, reusing unsaved buffers. Standard library and module cache sources open in temporary read-only previews outside the window list and recent files. Use **Alt+Left** and **Alt+Right** to retrace jumps, or Esc to leave a preview. Looking up a definition keeps the selected build target.
+
+If the terminal intercepts a shortcut, use **F10** and the menu listed above. After a crash, Turbo Go retries after 1, 2 and 4 seconds and sends the latest open text. If the server stays unavailable, use **Alt+G** to retry. Editing, saving, building, running and debugging work independently of gopls.
 
 ## Using a mouse
 
@@ -160,7 +177,7 @@ make integration
 ./bin/tgo cmd/tgo/main.go
 ```
 
-The development binary uses the Go SDK on PATH. The integration target installs the pinned Delve locally when needed. No plugins are required.
+The development binary uses the Go SDK on PATH. Run `make integration` to install the pinned Delve and gopls binaries locally. Turbo Go looks for gopls alongside `tgo`. No plugins are required.
 
 Run `make fmt` to format source and `make check` to verify the build, formatting, imports, vet, lint and race tests.
 
@@ -185,4 +202,4 @@ The packaging script downloads and verifies the pinned SDK and builds the binari
 
 ## Current scope
 
-Source is read-only during jobs. The User Screen keeps the last 64 KiB of output and submitted lines. Input is line based. Programs that require a raw terminal need a separate terminal. F9 checks compilation using a temporary output file. Use File → New Program for a standalone module. Running the initial scratch buffer prompts for a new module directory and keeps your edits. If you return to an unnamed draft after selecting a target, Build and Run use that target and leave the draft untouched. Language-server features, watches and user-selectable themes are future work.
+Source is read-only during jobs. The User Screen keeps the last 64 KiB of output and submitted lines. Input is line based. Programs that require a raw terminal need a separate terminal. F9 checks compilation using a temporary output file. Use File → New Program for a standalone module. Running the initial scratch buffer prompts for a new module directory and keeps your edits. If you return to an unnamed draft after selecting a target, Build and Run use that target and leave the draft untouched. Watches and user-selectable themes are future work.

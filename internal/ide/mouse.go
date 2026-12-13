@@ -105,6 +105,7 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 		a.mousePress(p)
 	case tcell.WheelUp, tcell.WheelDown:
 		if !m.held && a.editable() {
+			a.dismissLanguage()
 			a.wheel(p, buttons)
 		}
 	default:
@@ -119,6 +120,16 @@ func (a *app) mousePress(p image.Point) {
 	}
 	if (a.prompt != "" || a.draft != nil || (a.view != "" && a.menu < 0)) && p.Y != m.size.Y-1 {
 		return
+	}
+	if p.Y != m.size.Y-1 {
+		if a.navigation != nil && a.paused == nil {
+			a.stopNavigation()
+		}
+		popup := a.lang.popup.visible()
+		a.dismissLanguage()
+		if popup && p.Y != 0 {
+			return
+		}
 	}
 	for _, c := range m.controls {
 		if p.In(c.rect) {

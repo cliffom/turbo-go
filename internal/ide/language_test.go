@@ -1,0 +1,368 @@
+package ide
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/cliffom/turbo-go/internal/editor"
+	"github.com/cliffom/turbo-go/internal/lsp"
+	"github.com/cliffom/turbo-go/internal/project"
+)
+
+func TestLanguageSnapshots(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.lang.inbox = make(chan lsp.State, 1)
+	a.syncLanguage()
+	d := a.current()
+	first := d.snapshot.Version
+	typeText(a, "// edits")
+	a.syncLanguage()
+	typeText(a, ".")
+	a.syncLanguage()
+	q := a.lang.query
+	if q.Method != "completion" {
+		t.Fatal(q)
+	}
+	press(a, tcell.KeyEsc)
+	a.syncLanguage()
+	state := <-a.lang.inbox
+	if len(state.Files) != 1 || state.Files[0].Text != d.Text() || state.Query.ID != 0 {
+		t.Fatal(state)
+	}
+	a.languageEvent(lsp.Event{ID: q.ID, Documentation: "late"})
+	a.languageEvent(lsp.Event{Version: first, Problems: []lsp.Diagnostic{{Message: "obsolete"}}})
+	if a.lang.popup.visible() || len(d.problems) > 0 {
+		t.Fatal("stale results applied")
+	}
+
+	a.messages("bad.go:12:5: old build")
+	a.messageOffset = 3
+	press(a, tcell.KeyEsc)
+	d.Move(7, 1)
+	d.ToggleBreakpoint()
+	a.languageEvent(lsp.Event{Version: d.snapshot.Version, Problems: []lsp.Diagnostic{{Message: "a live error", Range: lsp.Range{Start: lsp.Position{Line: 7, Character: 1}}}}})
+	if screen := screenText(a); !strings.Contains(screen, "● 8 !") || !strings.Contains(screen, "a live error") {
+		t.Fatal(screen)
+	}
+	press(a, tcell.KeyCtrlK)
+	if screen := screenText(a); !strings.Contains(screen, " Problems ") || !strings.Contains(screen, ":8:5  a live error") {
+		t.Fatal(screen)
+	}
+	press(a, tcell.KeyEnter, tcell.KeyCtrlL)
+	if a.view != "Messages" || a.messageOffset != 3 || len(a.items) != 1 || !strings.Contains(a.items[0], "old build") {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestLanguageLargeEditAndCancelledJump(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.lang.inbox = make(chan lsp.State, 1)
+	d := a.current()
+	d.Insert(strings.Repeat("// pasted text 🙂\n", 25000))
+	a.syncLanguage()
+	press(a, tcell.KeyF12)
+	a.syncLanguage()
+	id := a.lang.query.ID
+	press(a, tcell.KeyEsc)
+	a.languageEvent(lsp.Event{ID: id, Definition: &lsp.Position{}})
+	if id == 0 || d.Row() != 25000 || len(a.lang.back) != 0 {
+		t.Fatal("cancelled jump changed position")
+	}
+	for range 12 {
+		d.Insert(" ")
+		a.syncLanguage()
+	}
+	latest := <-a.lang.inbox
+	if len(latest.Files) != 1 || latest.Files[0].Text != d.Text() || latest.Query.ID != 0 {
+		t.Fatal("did not coalesce pending updates")
+	}
+}
+
+func TestLanguagePopup(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.lang.inbox = make(chan lsp.State, 1)
+	d := a.current()
+	d.Move(7, 6)
+	a.syncLanguage()
+	press(a, tcell.KeyF13)
+	a.languageEvent(lsp.Event{ID: a.lang.query.ID, Documentation: strings.Repeat("Wide 🙂 documentation.\n", 30)})
+	for _, size := range [][2]int{{80, 25}, {40, 14}, {132, 43}} {
+		a.screen.(tcell.SimulationScreen).SetSize(size[0], size[1])
+		if screen := screenText(a); !strings.Contains(screen, "Go Documentation") || !strings.Contains(screen, "Esc Back") {
+			t.Fatal(screen)
+		}
+		press(a, tcell.KeyPgDn)
+	}
+	press(a, tcell.KeyEsc)
+	if a.lang.popup.visible() || d.Col() != 6 {
+		t.Fatal("lost cursor")
+	}
+	press(a, tcell.KeyCtrlSpace)
+	item := lsp.Suggestion{Label: "Print", TextEdit: &lsp.Edit{Range: lsp.Range{Start: lsp.Position{Line: 7, Character: 5}, End: lsp.Position{Line: 7, Character: 12}}, NewText: "Print"}}
+	a.languageEvent(lsp.Event{ID: a.lang.query.ID, Suggestions: []lsp.Suggestion{item}})
+	if screen := screenText(a); !strings.Contains(screen, "›Print") {
+		t.Fatal(screen)
+	}
+	press(a, tcell.KeyEnter)
+	if !strings.Contains(d.Line(7), "fmt.Print(") {
+		t.Fatal(d.Text())
+	}
+	press(a, tcell.KeyCtrlZ)
+	if d.dirty() {
+		t.Fatal(d.Text())
+	}
+	press(a, tcell.KeyCtrlSpace)
+	a.languageEvent(lsp.Event{ID: a.lang.query.ID, Suggestions: []lsp.Suggestion{item}})
+	press(a, tcell.KeyTab)
+	if !strings.Contains(d.Line(7), "P\trintln") {
+		t.Fatal(d.Text())
+	}
+}
+
+func TestLanguageChangedUnderPopup(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.lang.inbox = make(chan lsp.State, 1)
+	d := a.current()
+	d.Move(7, 6)
+	suggest := func() {
+		press(a, tcell.KeyCtrlSpace)
+		a.syncLanguage()
+	}
+	reply := func(id int) {
+		a.languageEvent(lsp.Event{ID: id, Suggestions: []lsp.Suggestion{{Label: "old", TextEdit: &lsp.Edit{NewText: "old"}}}})
+	}
+	change := func() {
+		d.ReplaceText(d.Text() + "// update elsewhere\n")
+		a.syncLanguage()
+	}
+	suggest()
+	id := a.lang.query.ID
+	change()
+	reply(id)
+	if a.lang.popup.visible() {
+		t.Fatal("accepted a reply for the previous version at an unchanged cursor")
+	}
+	suggest()
+	reply(a.lang.query.ID)
+	if !a.lang.popup.visible() {
+		t.Fatal("missing suggestion")
+	}
+	change()
+	if a.lang.popup.visible() {
+		t.Fatal("suggestion survived a document version change")
+	}
+}
+
+func TestDefinitionHistory(t *testing.T) {
+	isolateState(t)
+	root, rootErr := filepath.EvalSymlinks(t.TempDir())
+	if rootErr != nil {
+		t.Fatal(rootErr)
+	}
+	a := setup(t, 80, 25)
+	start := a.current()
+	start.Move(7, 8)
+	start.SelectFrom(editor.Position{Row: 7, Col: 5})
+	other := newDocument(writeFixture(t, root, "other.go", "package p\n"), "package p\n")
+	other.Insert("// unsaved\n")
+	a.add(other)
+	a.raise(start)
+	pos := lsp.Position{Line: 1, Character: 1}
+	a.definition(lsp.Event{Path: other.path, Definition: &pos})
+	if a.current() != other || !other.dirty() {
+		t.Fatal("open buffer replaced")
+	}
+	file := writeFixture(t, root, "lib.go", "package lib\nfunc F(){}\n")
+	a.definition(lsp.Event{Path: file, Library: true, Definition: &pos})
+	load := func() {
+		select {
+		case n := <-a.navigation:
+			a.showLocation(n)
+		case <-time.After(5 * time.Second):
+			t.Fatal("navigation timeout")
+		}
+	}
+	load()
+	if a.lang.preview == nil || a.editable() || len(a.windows) != 2 || len(a.recent) != 0 {
+		t.Fatal(screenText(a))
+	}
+	typeText(a, "x")
+	press(a, tcell.KeyCtrlS)
+	if a.active().dirty() || a.prompt != "" {
+		t.Fatal("edited library")
+	}
+	a.execute("back")
+	a.execute("back")
+	if a.active() != start || start.Col() != 8 || !start.Selected() {
+		t.Fatal("lost origin")
+	}
+	a.execute("forward")
+	a.execute("forward")
+	load()
+	if a.active().path != file || a.lang.preview == nil {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc)
+	if a.active() != other {
+		t.Fatal("Esc lost origin")
+	}
+	a.definition(lsp.Event{Path: filepath.Join(root, "missing.go"), Definition: &pos})
+	load()
+	if a.active() != other || len(a.lang.forward) != 1 {
+		t.Fatal("failed jump changed history")
+	}
+}
+
+func TestLiveLanguageWorkspace(t *testing.T) {
+	exe, err := exec.LookPath("gopls")
+	if err != nil {
+		t.Skip("make integration installs gopls")
+	}
+	isolateState(t)
+	t.Setenv("GOPROXY", "off")
+	root, rootErr := filepath.EvalSymlinks(t.TempDir())
+	if rootErr != nil {
+		t.Fatal(rootErr)
+	}
+	a := setup(t, 80, 25)
+	a.startLanguage(exe)
+	await := func(test func() bool) {
+		t.Helper()
+		timeout := time.After(45 * time.Second)
+		for !test() {
+			a.syncLanguage()
+			select {
+			case e := <-a.lang.events:
+				if e.Err != nil {
+					t.Fatalf("gopls: %v", e.Err)
+				}
+				a.languageEvent(e)
+			case <-timeout:
+				t.Fatalf("timeout: %s", screenText(a))
+			}
+		}
+	}
+	scratch := a.current()
+	scratch.ReplaceText("package main\n\nfunc main(){ strings.ToU }\n")
+	scratch.Move(2, 24)
+	press(a, tcell.KeyCtrlSpace)
+	await(func() bool { return a.lang.popup.visible() })
+	found := false
+	for i, item := range a.lang.popup.items {
+		if item.Label == "ToUpper" {
+			a.lang.popup.index = i
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEnter)
+	if !strings.Contains(scratch.Text(), "\"strings\"") || !strings.Contains(scratch.Text(), "strings.ToUpper") {
+		t.Fatal(scratch.Text())
+	}
+	press(a, tcell.KeyCtrlZ)
+	if scratch.Text() != "package main\n\nfunc main(){ strings.ToU }\n" {
+		t.Fatal(scratch.Text())
+	}
+	var docs []*document
+	for _, name := range []string{"first", "second"} {
+		path, err := project.New(filepath.Join(root, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := newDocument(path, project.Starter())
+		d.ReplaceText("package main\nfunc main(){ " + name + "() }\n")
+		docs = append(docs, d)
+		a.add(d)
+	}
+	a.setTarget(project.NewProgramTarget(docs[0].path))
+	target := a.target
+	check := func() bool {
+		return len(docs[0].problems) > 0 && strings.Contains(docs[0].problems[0].Message, "first") && len(docs[1].problems) > 0 && strings.Contains(docs[1].problems[0].Message, "second")
+	}
+	await(check)
+	a.execute("restart")
+	typeText(a, "// recovery")
+	press(a, tcell.KeyEnter)
+	await(check)
+	if a.target != target || !strings.HasPrefix(docs[1].Text(), "// recovery") {
+		t.Fatal("lost edits or target")
+	}
+	saved, err := os.ReadFile(docs[1].path)
+	if err != nil || string(saved) != project.Starter() {
+		t.Fatal("unexpected write", err)
+	}
+	a.raise(scratch)
+	press(a, tcell.KeyF26)
+	typeText(a, filepath.Join(root, "loose.go"))
+	press(a, tcell.KeyEnter)
+	if scratch.path == "" || a.current() != scratch {
+		t.Fatal(screenText(a))
+	}
+	a.syncLanguage()
+	await(func() bool { return len(scratch.problems) > 0 })
+}
+
+func TestLiveLanguageWorkFile(t *testing.T) {
+	exe, err := exec.LookPath("gopls")
+	if err != nil {
+		t.Skip("make integration installs gopls")
+	}
+	isolateState(t)
+	t.Setenv("GOPROXY", "off")
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFixture(t, root, "go.work", "go 1.22\nuse (\n ./one\n ./two\n)\n")
+	writeFixture(t, root, "one/go.mod", "module local.test/one\ngo 1.22\n")
+	writeFixture(t, root, "two/go.mod", "module local.test/two\ngo 1.22\n")
+	entry := writeFixture(t, root, "one/main.go", "package main\nimport \"local.test/two\"\nfunc main(){ two.Hello() }\n")
+	lib := writeFixture(t, root, "two/api.go", "package two\n")
+	a := setup(t, 80, 25)
+	if err := a.workspace.open(entry); err != nil {
+		t.Fatal(err)
+	}
+	d := a.current()
+	if err := a.workspace.open(lib); err != nil {
+		t.Fatal(err)
+	}
+	other := a.current()
+	other.ReplaceText("package two\n// Hello greets the caller.\nfunc Hello() {}\n")
+	a.raise(d)
+	d.Move(2, 19)
+	a.startLanguage(exe)
+	press(a, tcell.KeyF12)
+	a.syncLanguage()
+	timeout := time.After(30 * time.Second)
+	for a.lang.query.ID != 0 {
+		select {
+		case event := <-a.lang.events:
+			if event.Err != nil {
+				t.Fatal(event.Err)
+			}
+			a.languageEvent(event)
+		case <-timeout:
+			t.Fatal("definition request timed out")
+		}
+	}
+	if a.current() != other || other.Row() != 2 || !other.dirty() {
+		t.Fatal("unsaved cross-module definition", screenText(a))
+	}
+	a.execute("back")
+	if a.current() != d || d.Col() != 19 {
+		t.Fatal(screenText(a))
+	}
+}
