@@ -103,6 +103,8 @@ For native terminal selection, start with `tgo --no-mouse .` (also works with `-
 
 You can also type or paste a path. Relative paths start in the displayed folder. Use **Tab** to browse a typed folder, or **Enter** to open its Go entry file. Ctrl+U clears the field.
 
+Turbo Go treats folder names literally, including `[`, `*` and `?`. When choosing an entry file, it looks for `main.go` first, then `main.go` in the first matching subfolder of `cmd`, then the first `.go` file in the folder. Ties follow filename order.
+
 **Ctrl+T** searches the nearest enclosing Go module, falling back to the current folder. Type letters in order, such as `idmgo` for `internal/ide/messages.go`. Quick Open shows up to 100 matches with relative paths. It skips hidden entries, symlinks, `vendor` and `node_modules`. Use F3 to reach those directly. Esc cancels a search even while scanning.
 
 **Ctrl+E** reopens recent files and Go modules. If a module has no conventional entry file, the browser opens at its root. Delete removes the selected history entry without touching the file. Turbo Go saves up to 24 paths locally on workspace change or exit in `~/Library/Application Support/turbo-go/recent.json` on macOS.

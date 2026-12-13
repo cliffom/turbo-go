@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -46,13 +47,19 @@ var ErrNoSource = errors.New("no Go source found")
 
 // Entry prefers main.go, including the usual cmd/name layout.
 func Entry(dir string) (string, error) {
-	for _, pattern := range []string{"main.go", "cmd/*/main.go", "*.go"} {
-		paths, err := filepath.Glob(filepath.Join(dir, pattern))
+	main := filepath.Join(dir, "main.go")
+	if _, err := os.Lstat(main); err == nil {
+		return main, nil
+	}
+	// Keep the literal directory out of the patterns, even in parent components.
+	root := os.DirFS(dir)
+	for _, pattern := range []string{"cmd/*/main.go", "*.go"} {
+		paths, err := fs.Glob(root, pattern)
 		if err != nil {
 			return "", err
 		}
 		if len(paths) > 0 {
-			return paths[0], nil
+			return filepath.Join(dir, paths[0]), nil
 		}
 	}
 	return "", fmt.Errorf("%w in %s", ErrNoSource, dir)

@@ -65,6 +65,55 @@ func exitSession(t *testing.T, a *app) {
 	}
 }
 
+func TestLiteralProjectDirectory(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(root, "demo[1]")
+	writeFixture(t, root, "demo1/go.mod", "module example.org/sibling\n")
+	writeFixture(t, root, "demo1/main.go", "package main\nfunc main(){println(\"sibling\")}\n")
+	writeFixture(t, dir, "go.mod", "module example.org/requested\n")
+	const src = "package main\nfunc main(){println(\"requested\")}\n"
+	path := writeFixture(t, dir, "main.go", src)
+	checkProject := func(t *testing.T, a *app) {
+		t.Helper()
+		waitDiscovery(t, a)
+		if a.current().path != path || a.current().Text() != src || a.target.Dir != dir {
+			t.Fatal(a.current().path, a.target, screenText(a))
+		}
+	}
+	t.Run("startup and reopen", func(t *testing.T) {
+		isolateState(t)
+		a := launch(t, dir, false, 80, 25)
+		checkProject(t, a)
+		exitSession(t, a)
+		checkProject(t, launch(t, dir, false, 80, 25))
+	})
+	t.Run("open, recent and switch", func(t *testing.T) {
+		isolateState(t)
+		a := launch(t, commandsFixture(t), false, 80, 25)
+		press(a, tcell.KeyF21, tcell.KeyEnd, tcell.KeyEnter)
+		waitPicker(t, a)
+		target := a.target
+		if target.Label() != "./cmd/two" {
+			t.Fatal(screenText(a))
+		}
+		openPath(t, a, dir)
+		if a.current().path != path || a.current().Text() != src || a.target != target {
+			t.Fatal("F3", screenText(a))
+		}
+		// Close the file and choose the module below it in Open Recent.
+		press(a, tcell.KeyCtrlW, tcell.KeyCtrlE, tcell.KeyDown, tcell.KeyEnter)
+		if a.current().path != path || a.current().Text() != src || a.target != target {
+			t.Fatal("Open Recent", screenText(a))
+		}
+		submitName(a, tcell.KeyF27, dir)
+		finishSwitch(t, a)
+		checkProject(t, a)
+	})
+}
+
 func TestSessionRoundTrip(t *testing.T) {
 	state := isolateState(t)
 	root := commandsFixture(t)

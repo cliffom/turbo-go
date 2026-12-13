@@ -266,6 +266,41 @@ class Terminal:
         self.exit()
         print("PASS restore, build and resize recovery")
 
+    def literal_directory(self):
+        self.repo = self.tmp / "demo[1]"
+        sibling = self.tmp / "demo1"
+        for folder, module in [(self.repo, "requested"), (sibling, "sibling")]:
+            folder.mkdir()
+            (folder / "go.mod").write_text(f"module example.org/{module}\ngo 1.22\n")
+            (folder / "main.go").write_text(
+                f'package main\nfunc main() {{ println("HELLO {folder.name}") }}\n'
+            )
+        main = self.repo / "main.go"
+        original = (sibling / "main.go").read_bytes()
+        edited = main.read_text().replace("package main", "package main // edited")
+        target = "Target . (demo[1])"
+        self.start(target)
+        capture("literal-directory", self.expect(target, 'println("HELLO demo[1]")'))
+        self.keys("End", " // edited", "F2")
+        self.expect("Saved main.go", "package main // edited")
+        check(main.read_text() == edited, "F2 missed the requested module")
+        self.keys("C-F9")
+        self.expect("HELLO demo[1]", "Program finished", timeout=120)
+        self.keys("Escape")
+        self.expect("F9 Build")
+
+        # A module without a Go entry should open its own manifest.
+        empty = self.tmp / "empty[1]"
+        empty.mkdir()
+        (empty / "go.mod").write_text("module example.org/empty\ngo 1.22\n")
+        (self.tmp / "empty1").mkdir()
+        (self.tmp / "empty1/main.go").write_bytes(original)
+        self.keys("F3", str(empty), "Enter")
+        self.expect("go.mod", "module example.org/empty", target)
+        self.exit()
+        check((sibling / "main.go").read_bytes() == original, "Sibling source changed")
+        print("PASS literal directory, F2, Run and manifest fallback", flush=True)
+
     def language(self):
         self.repo = self.tmp / "language"
         self.repo.mkdir()
@@ -494,6 +529,7 @@ if __name__ == "__main__":
         terminal = Terminal(root, prepare(root))
         try:
             terminal.workflow()
+            terminal.literal_directory()
             terminal.language()
             terminal.documentation()
             terminal.interactive()
