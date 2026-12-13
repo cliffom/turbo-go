@@ -150,7 +150,10 @@ terminal initialization. It then edits two packages, builds from `app.go`,
 follows a failed Run to `main.go`, undoes the typo and repeats the debugger
 check. It compares the reopened screens at 80×25 and 132×43, allowing only
 the session-only breakpoint dots to disappear. It also checks the saved
-metadata, rebuilds and exercises compact layout recovery. A second disposable module exercises Unicode selection and replacement review, then reads input under Delve and during a normal run. It covers stepping over a silent read, Stop, restart, EOF and cursor restoration. Use an injected clipboard in automated tests because a private HOME still shares the host pasteboard. Inspect
+metadata, rebuilds and exercises compact layout recovery. Sibling modules named
+`demo[1]` and `demo1` check that the displayed source, F2 and Run use the
+requested folder. A separate fixture checks the manifest fallback.
+Another disposable module exercises Unicode selection and replacement review, then reads input under Delve and during a normal run. It covers stepping over a silent read, Stop, restart, EOF and cursor restoration. Use an injected clipboard in automated tests because a private HOME still shares the host pasteboard. Inspect
 `dist/acceptance-*.txt` after a successful run for the terminal captures.
 
 To run the deterministic tcell screen checks separately, then confirm the
