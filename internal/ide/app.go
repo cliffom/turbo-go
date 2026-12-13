@@ -12,10 +12,14 @@ import (
 
 	"github.com/cliffom/turbo-go/internal/debug"
 	"github.com/cliffom/turbo-go/internal/project"
+	"github.com/cliffom/turbo-go/internal/runner"
 )
 
 // The event loop is the sole owner of app and the tcell screen.
 type app struct {
+	clip        clipboard
+	pasteOwner  pasteDestination
+	lastFind    search
 	priorView   string
 	priorScroll int
 	screen      tcell.Screen
@@ -61,6 +65,7 @@ type app struct {
 func create(screen tcell.Screen) *app {
 	a := &app{
 		screen:    screen,
+		clip:      clipboard{access: runner.Clipboard},
 		palette:   classicPalette(),
 		menu:      -1,
 		highlight: true,
@@ -105,6 +110,10 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool) 
 			if err := a.applyStartup(r); err != nil {
 				return err
 			}
+		case err := <-a.clip.writing:
+			a.copied(err)
+		case result := <-a.clip.reading:
+			a.pasted(result)
 		case u := <-a.updates:
 			a.update(u)
 		case result := <-a.navigation:
@@ -151,6 +160,7 @@ func (a *app) title(b *document) string {
 // shutdown joins the worker before the terminal is restored.
 func (a *app) shutdown() {
 	close(a.quit)
+	a.cancelRead()
 	a.stopStartup()
 	a.stopNavigation()
 	a.stopScan()

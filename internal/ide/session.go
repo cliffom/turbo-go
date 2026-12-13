@@ -101,6 +101,7 @@ func (a *app) inputEvent(ev tcell.Event) {
 	}
 	switch e := ev.(type) {
 	case *tcell.EventMouse:
+		a.cancelRead()
 		a.mouseEvent(e)
 		return
 	case *tcell.EventFocus:
@@ -112,11 +113,11 @@ func (a *app) inputEvent(ev tcell.Event) {
 		a.cancelDrag()
 	}
 	if a.loading {
-		if key, ok := ev.(*tcell.EventKey); ok && !a.queuedPaste && (key.Key() == tcell.KeyCtrlC || (len(a.queued) == 0 && shortcut(key) == "exit")) {
+		if key, ok := ev.(*tcell.EventKey); ok && !a.queuedPaste && (key.Key() == tcell.KeyCtrlC || (len(a.queued) == 0 && a.shortcut(key) == "exit")) {
 			a.stopStartup()
 			a.status = ""
 			a.replay()
-			if shortcut(key) == "exit" {
+			if a.shortcut(key) == "exit" {
 				a.execute("exit")
 			}
 			return
@@ -130,8 +131,20 @@ func (a *app) inputEvent(ev tcell.Event) {
 	switch e := ev.(type) {
 	case *tcell.EventPaste:
 		a.pasting = e.Start()
+		if e.Start() {
+			a.cancelRead()
+			a.pasteOwner = a.destination()
+		} else {
+			defer func() { a.pasteOwner = pasteDestination{} }()
+		}
 		if e.End() {
-			if a.prompt != "" && a.prompt != "discard" && a.prompt != "reload" && a.prompt != "recent" && a.prompt != "target" {
+			if a.pasteOwner != a.destination() || a.prompt == "confirmReplace" {
+				a.paste.Reset()
+				return
+			}
+			if a.acceptingInput() {
+				a.job.line.typeInput(a.paste.String())
+			} else if a.prompt != "" && a.prompt != "discard" && a.prompt != "reload" && a.prompt != "recent" && a.prompt != "target" {
 				a.typeInput(a.paste.String())
 				a.inputChanged()
 			} else if a.editable() {

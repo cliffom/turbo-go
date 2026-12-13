@@ -12,6 +12,10 @@ import (
 )
 
 type job struct {
+	input                              chan string
+	line                               textField
+	running, eof                       bool
+	positions                          []cursorState
 	cancel                             context.CancelFunc
 	commands                           chan debug.Command
 	finished                           chan struct{}
@@ -74,9 +78,15 @@ func (a *app) start(action string) {
 		preparing:   true,
 		priorStatus: a.status,
 	}
+	if action == "run" {
+		j.input = make(chan string, 16)
+		for _, d := range a.windows {
+			j.positions = append(j.positions, cursorState{d, d.Row(), d.Col(), d.top, d.left, d.Anchor()})
+		}
+	}
 	a.job = j
 	a.status = "Checking target…"
-	req := runner.Request{BuildOnly: action == "build", Commands: j.commands}
+	req := runner.Request{BuildOnly: action == "build", Commands: j.commands, Input: j.input}
 	// Snapshot on the UI goroutine. The worker matches these copies to the
 	// selected build after resolving unsaved imports and build constraints.
 	points := make(map[string][]int)
@@ -150,23 +160,21 @@ func (a *app) update(u update) {
 	}
 	// Stop must not reopen a view or navigate to a queued pause. Retain
 	// output already sent by the worker so User Screen can still show it.
-	firstOutput := a.output == "" && u.Output != ""
 	if u.Output != "" {
-		a.output += u.Output
-		if len(a.output) > 64*1024 {
-			a.output = a.output[len(a.output)-64*1024:]
-		}
+		a.appendOutput(u.Output)
 	}
 	if a.job.stopping && !u.done {
 		return
 	}
-	if u.Started {
+	if u.Started && a.paused == nil {
+		a.job.running = true
 		a.status = "Running"
-	}
-	if firstOutput && a.paused == nil && a.view == "" {
 		a.view = "User Screen"
+		a.scroll = 0
 	}
 	if p := u.Paused; p != nil {
+		a.cancelRead()
+		a.job.running = false
 		a.paused = p
 		a.source = nil
 		a.view = ""
@@ -184,6 +192,13 @@ func (a *app) finishJob(u update) {
 		<-j.finished
 	}
 	a.stopNavigation()
+	for _, c := range j.positions {
+		c.doc.Move(c.row, c.col)
+		if c.anchor.Row != c.row || c.anchor.Col != c.col {
+			c.doc.SelectFrom(c.anchor)
+		}
+		c.doc.top, c.doc.left = c.top, c.left
+	}
 	a.job = nil
 	a.paused = nil
 	a.source = nil

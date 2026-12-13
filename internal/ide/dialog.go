@@ -14,11 +14,18 @@ import (
 )
 
 type dialogState struct {
+	searchOptions   search
+	preview         []replacement
+	previewTop      int
 	picker          *picker
 	prompt, pending string
-	input           []rune
-	caret           int
-	problem         string
+	textField
+}
+
+type textField struct {
+	input   []rune
+	caret   int
+	problem string
 }
 
 var prompts = map[string]struct{ title, hint string }{
@@ -29,11 +36,13 @@ var prompts = map[string]struct{ title, hint string }{
 	"new":           {"New Program", "Enter a new directory, e.g. ~/turbo-hello"},
 	"project":       {"Save Program", "Enter a new directory for main.go and go.mod"},
 	"save":          {"Save As", "Enter a new file path, e.g. ~/main.go"},
-	"find":          {"Find", "Search forward, wrapping at the end"},
+	"find":          {"Find", ""},
+	"replace":       {"Replace", ""},
+	"with":          {"Replace with", ""},
 	"discard":       {"Unsaved changes", "Save changes before closing?"},
 }
 
-func (d *dialogState) typeInput(text string) {
+func (d *textField) typeInput(text string) {
 	text = strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) {
 			return -1
@@ -72,36 +81,45 @@ func (a *app) dialogKey(k *tcell.EventKey) {
 	if a.picker != nil && a.pickerKey(k) {
 		return
 	}
-	before := len(a.input)
-	a.problem = ""
-	switch k.Key() {
-	case tcell.KeyEnter:
-		a.submit()
-	case tcell.KeyLeft:
-		a.caret = max(0, a.caret-1)
-	case tcell.KeyRight:
-		a.caret = min(len(a.input), a.caret+1)
-	case tcell.KeyHome:
-		a.caret = 0
-	case tcell.KeyEnd:
-		a.caret = len(a.input)
-	case tcell.KeyCtrlU:
-		a.input = nil
-		a.caret = 0
-	case tcell.KeyBackspace, tcell.KeyBackspace2:
-		if a.caret > 0 {
-			a.caret--
-			a.input = append(a.input[:a.caret], a.input[a.caret+1:]...)
-		}
-	case tcell.KeyDelete:
-		if a.caret < len(a.input) {
-			a.input = append(a.input[:a.caret], a.input[a.caret+1:]...)
-		}
-	case tcell.KeyRune:
-		a.typeInput(string(k.Rune()))
+	if a.searchKey(k) {
+		return
 	}
+	if k.Key() == tcell.KeyEnter {
+		a.submit()
+		return
+	}
+	before := len(a.input)
+	a.edit(k)
 	if len(a.input) != before {
 		a.inputChanged()
+	}
+}
+
+func (f *textField) edit(k *tcell.EventKey) {
+	f.problem = ""
+	switch k.Key() {
+	case tcell.KeyLeft:
+		f.caret = max(0, f.caret-1)
+	case tcell.KeyRight:
+		f.caret = min(len(f.input), f.caret+1)
+	case tcell.KeyHome:
+		f.caret = 0
+	case tcell.KeyEnd:
+		f.caret = len(f.input)
+	case tcell.KeyCtrlU:
+		f.input = nil
+		f.caret = 0
+	case tcell.KeyBackspace, tcell.KeyBackspace2:
+		if f.caret > 0 {
+			f.caret--
+			f.input = append(f.input[:f.caret], f.input[f.caret+1:]...)
+		}
+	case tcell.KeyDelete:
+		if f.caret < len(f.input) {
+			f.input = append(f.input[:f.caret], f.input[f.caret+1:]...)
+		}
+	case tcell.KeyRune:
+		f.typeInput(string(k.Rune()))
 	}
 }
 
@@ -139,7 +157,8 @@ func (a *app) submit() {
 	}
 	var err error
 	if a.prompt == "find" {
-		err = a.current().Find(input)
+		a.searchOptions.query = input
+		err = a.findText(a.searchOptions, false)
 	} else {
 		err = a.submitPath(input)
 	}
@@ -230,6 +249,10 @@ func (a *app) submitPath(path string) error {
 }
 
 func (a *app) dialog(w, h int) {
+	if a.prompt == "confirmReplace" {
+		a.drawPreview(w, h)
+		return
+	}
 	if a.picker != nil {
 		a.drawPicker(w, h)
 		return
@@ -237,6 +260,13 @@ func (a *app) dialog(w, h int) {
 	width := min(w-6, 62)
 	x, y := (w-width)/2, h/2-3
 	spec := prompts[a.prompt]
+	if a.searchPrompt() {
+		spec.hint = "Current file"
+		if a.searchOptions.all {
+			spec.hint = "All open files"
+		}
+		spec.hint += "   Tab changes scope"
+	}
 	if a.prompt == "reload" {
 		spec.title = "Reload • " + shortName(a.windowName(a.current()), width-16)
 	}
@@ -251,6 +281,9 @@ func (a *app) dialog(w, h int) {
 	}
 	a.box(x, y, width, 7, " "+spec.title+" ", a.palette[dialogText], raisedFrame)
 	a.put(x+3, y+1, width-6, spec.hint, a.palette[dialogText])
+	if a.prompt == "with" {
+		a.put(x+3, y+2, width-6, "Find: "+a.searchOptions.query, a.palette[dialogText])
+	}
 	if a.prompt == "reload" {
 		a.screen.HideCursor()
 		a.put(x+2, y+3, width-4, "[R] Reload   [C] Save a Copy", a.palette[dialogText].Bold(true))
@@ -277,9 +310,11 @@ func (a *app) dialog(w, h int) {
 	}
 }
 
-func (a *app) inputField(x, y, width int) {
-	input := string(a.input)
-	before := string(a.input[:a.caret])
+func (a *app) inputField(x, y, width int) { a.drawField(x, y, width, &a.textField) }
+
+func (a *app) drawField(x, y, width int, f *textField) {
+	input := string(f.input)
+	before := string(f.input[:f.caret])
 	col := uniseg.StringWidth(before)
 	// Advance by whole grapheme clusters so the caret stays in the field.
 	g := uniseg.NewGraphemes(before)

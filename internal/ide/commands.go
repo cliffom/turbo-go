@@ -7,6 +7,7 @@ import (
 	"github.com/gdamore/tcell/v2"
 
 	"github.com/cliffom/turbo-go/internal/debug"
+	"github.com/cliffom/turbo-go/internal/editor"
 )
 
 // The menus are the command catalog. Keys, help text and status hints all
@@ -45,8 +46,16 @@ var menus = []menu{
 		{"undo", "Undo", 'u', tcell.KeyCtrlZ, 0, 0},
 		{"redo", "Redo", 'r', tcell.KeyCtrlY, 0, 0},
 		{"format", "Format Go", 'f', tcell.KeyCtrlG, 0, 0},
+		{"cut", "Cut", 't', tcell.KeyCtrlX, 0, 0},
+		{"clipCopy", "Copy", 'c', tcell.KeyCtrlC, 0, 0},
+		{"paste", "Paste", 'p', tcell.KeyCtrlV, 0, 0},
+		{"selectAll", "Select All", 'a', tcell.KeyCtrlA, 0, 0},
 	}},
-	{"Search", []command{{"find", "Find", 'f', tcell.KeyCtrlF, 0, 0}}},
+	{"Search", []command{
+		{"find", "Find", 'f', tcell.KeyCtrlF, 0, 0},
+		{"findNext", "Find Next", 'n', tcell.KeyF7, tcell.ModCtrl, 0},
+		{"replace", "Replace", 'r', tcell.KeyF6, tcell.ModCtrl, 0},
+	}},
 	{"Run", []command{
 		{"run", "Run", 'r', tcell.KeyF9, tcell.ModCtrl, tcell.KeyCtrlR},
 		{"stop", "Stop", 's', tcell.KeyCtrlC, 0, 0},
@@ -106,13 +115,13 @@ func commandByID(id string) command {
 	panic("unknown command: " + id)
 }
 
-func shortcut(k *tcell.EventKey) string {
+func (a *app) shortcut(k *tcell.EventKey) string {
 	key, mod := k.Key(), k.Modifiers()
 	// Some terminals encode modified function keys as higher function numbers.
 	switch key {
 	case tcell.KeyF14, tcell.KeyF15, tcell.KeyF16, tcell.KeyF17, tcell.KeyF18, tcell.KeyF19, tcell.KeyF20, tcell.KeyF21:
 		key, mod = key-12, tcell.ModShift
-	case tcell.KeyF25, tcell.KeyF26, tcell.KeyF27, tcell.KeyF28, tcell.KeyF29, tcell.KeyF32, tcell.KeyF33:
+	case tcell.KeyF25, tcell.KeyF26, tcell.KeyF27, tcell.KeyF28, tcell.KeyF29, tcell.KeyF30, tcell.KeyF31, tcell.KeyF32, tcell.KeyF33:
 		key, mod = key-24, tcell.ModCtrl
 	case tcell.KeyF51:
 		key, mod = tcell.KeyF3, tcell.ModAlt
@@ -128,6 +137,9 @@ func shortcut(k *tcell.EventKey) string {
 				return c.id
 			}
 			if key == c.key && mod == c.mod && (key != tcell.KeyRune || unicode.ToLower(k.Rune()) == c.mnemonic) {
+				if c.id == "clipCopy" && (a.job != nil || a.discovery != nil) {
+					continue
+				}
 				return c.id
 			}
 		}
@@ -138,6 +150,21 @@ func shortcut(k *tcell.EventKey) string {
 // disabled returns the same explanation for menu and shortcut invocation.
 func (a *app) disabled(id string) string {
 	switch id {
+	case "cut", "clipCopy":
+		if a.job != nil || (id == "clipCopy" && a.discovery != nil) || a.view != "" || !a.current().Selected() {
+			return "Select source text first"
+		}
+	case "paste":
+		if a.acceptingInput() {
+			return ""
+		}
+		if a.view != "" {
+			return "Return to the editor to paste"
+		}
+	case "findNext":
+		if a.lastFind.query == "" {
+			return "Use Find first"
+		}
 	case "help", "colors", "screen", "exit":
 		return ""
 	case "stop":
@@ -240,7 +267,7 @@ func (a *app) execute(id string) {
 	case "saveAs":
 		a.prompt = "save"
 		return
-	case "new", "find", "newFile", "copy", "openWorkspace":
+	case "new", "find", "replace", "newFile", "copy", "openWorkspace":
 		a.prompt = id
 		return
 	case "exit", "saveAll", "closeAll", "close", "closeWorkspace":
@@ -255,6 +282,9 @@ func (a *app) execute(id string) {
 		if a.save(a.current()) {
 			a.view = ""
 		}
+		return
+	case "paste":
+		a.pasteClipboard()
 		return
 	case "adjust":
 		a.beginAdjustment()
@@ -292,6 +322,7 @@ func (a *app) execute(id string) {
 			command = debug.StepInto
 		}
 		a.stopNavigation()
+		a.job.running = command != debug.Continue
 		a.job.commands <- command
 		a.paused = nil
 		a.source = nil
@@ -299,6 +330,16 @@ func (a *app) execute(id string) {
 		return
 	}
 	switch id {
+	case "selectAll":
+		d := a.current()
+		d.Move(d.Len()-1, len(d.Line(d.Len()-1)))
+		d.SelectFrom(editor.Position{})
+	case "cut", "clipCopy":
+		a.copySelection(id == "cut")
+	case "findNext":
+		if err := a.findText(a.lastFind, false); err != nil {
+			a.status = err.Error()
+		}
 	case "tile", "cascade":
 		a.layout = layout{tiled: id == "tile"}
 		a.status = ""

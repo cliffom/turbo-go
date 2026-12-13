@@ -72,7 +72,7 @@ crosses package boundaries.
 | `internal/ide` | Event loop, commands, focus, menus, dialogs, screen layout and job updates | Only the UI goroutine mutates documents or draws. |
 | `internal/editor` | Text, positions, editing, history, breakpoints and formatting | Standard library only. No filesystem, network, processes or terminal types. |
 | `internal/project` | Paths, modules, workspace and target discovery, source loading, directory scans, fuzzy matching, recent paths, session storage and safe saves | Define Go metadata queries and interpret their results. No child processes or UI state. |
-| `internal/runner` | SDK processes, build artifacts, package execution, output, cancellation and debug launch | Take a request snapshot. Emit events without touching the UI. |
+| `internal/runner` | SDK processes, build artifacts, package execution, input pipes, output, macOS clipboard commands, cancellation and debug launch | Take a request snapshot. Emit events without touching the UI. |
 | `internal/debug` | Delve lifetime, socket, DAP messages and paused state | Keep wire types private. Emit typed stops and accept debugger commands. |
 
 The linter configuration in `.golangci.yml` checks package imports in production code. Cross-package integration tests may exercise the real collaborators. Keep implementation details private and add a package only when it has a distinct responsibility.
@@ -142,7 +142,7 @@ terminal initialization. It then edits two packages, builds from `app.go`,
 follows a failed Run to `main.go`, undoes the typo and repeats the debugger
 check. It compares the reopened screens at 80×25 and 132×43, allowing only
 the session-only breakpoint dots to disappear. It also checks the saved
-metadata, rebuilds and exercises compact layout recovery. Inspect
+metadata, rebuilds and exercises compact layout recovery. A second disposable module exercises Unicode selection and replacement review, then reads input under Delve and during a normal run. It covers stepping over a silent read, Stop, restart, EOF and cursor restoration. Use an injected clipboard in automated tests because a private HOME still shares the host pasteboard. Inspect
 `dist/acceptance-*.txt` after a successful run for the terminal captures.
 
 To run the deterministic tcell screen checks separately, then confirm the

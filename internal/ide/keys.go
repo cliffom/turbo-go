@@ -8,7 +8,7 @@ import (
 
 func (a *app) menuKey(k *tcell.EventKey) {
 	m := menus[a.menu]
-	if id := shortcut(k); id != "" {
+	if id := a.shortcut(k); id != "" {
 		a.execute(id)
 		return
 	}
@@ -61,6 +61,7 @@ func (a *app) menuKey(k *tcell.EventKey) {
 // Input goes to exactly one owner, from the top modal layer down. Paste
 // contents never reach mnemonic or shortcut dispatch.
 func (a *app) key(k *tcell.EventKey) {
+	a.cancelRead()
 	key := k.Key()
 	if a.switching {
 		if key == tcell.KeyCtrlC || key == tcell.KeyEsc {
@@ -117,7 +118,10 @@ func (a *app) key(k *tcell.EventKey) {
 		a.item = 0
 		return
 	}
-	if id := shortcut(k); id != "" {
+	if a.acceptingInput() && a.programKey(k) {
+		return
+	}
+	if id := a.shortcut(k); id != "" {
 		a.execute(id)
 		return
 	}
@@ -184,7 +188,11 @@ func (a *app) editorKey(k *tcell.EventKey) {
 	if a.job == nil {
 		a.status = ""
 	}
+	anchor := b.Anchor()
 	switch key {
+	case tcell.KeyEsc:
+		b.Move(b.Row(), b.Col())
+		return
 	case tcell.KeyUp:
 		b.Move(b.Row()-1, b.Col())
 	case tcell.KeyDown:
@@ -219,5 +227,9 @@ func (a *app) editorKey(k *tcell.EventKey) {
 				b.Insert(string(k.Rune()))
 			}
 		}
+		return
+	}
+	if a.editable() && k.Modifiers()&tcell.ModShift != 0 {
+		b.SelectFrom(anchor)
 	}
 }
