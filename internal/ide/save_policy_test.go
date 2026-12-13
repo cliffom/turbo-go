@@ -73,6 +73,14 @@ func TestChooseLineEndings(t *testing.T) {
 			if !strings.Contains(screenText(a), "Mixed line endings") {
 				t.Fatal(screenText(a))
 			}
+			// Menu shortcuts must never confirm a whole-file conversion.
+			for _, key := range "wlc" {
+				a.key(tcell.NewEventKey(tcell.KeyRune, key, tcell.ModAlt))
+				checkFile(t, path, mixed)
+				if a.prompt != "endings" {
+					t.Fatal("menu shortcut chose a format or copy")
+				}
+			}
 			a.inputEvent(tcell.NewEventPaste(true))
 			typeText(a, "lw")
 			a.inputEvent(tcell.NewEventPaste(false))

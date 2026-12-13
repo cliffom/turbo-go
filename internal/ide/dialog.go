@@ -69,20 +69,21 @@ func (a *app) dialogKey(k *tcell.EventKey) {
 		return
 	}
 	if a.prompt == "endings" {
-		if k.Key() == tcell.KeyRune {
-			switch unicode.ToLower(k.Rune()) {
-			case 'l', 'w':
-				endings := project.LF
-				if unicode.ToLower(k.Rune()) == 'w' {
-					endings = project.CRLF
-				}
-				a.dialogState = dialogState{}
-				if a.saveWithEndings(a.current(), endings) {
-					a.view = ""
-				}
-			case 'c':
-				a.prompt = "copy"
+		if k.Key() != tcell.KeyRune || k.Modifiers()&^tcell.ModShift != 0 {
+			return
+		}
+		switch choice := unicode.ToLower(k.Rune()); choice {
+		case 'l', 'w':
+			endings := project.LF
+			if choice == 'w' {
+				endings = project.CRLF
 			}
+			a.dialogState = dialogState{}
+			if a.saveWithEndings(a.current(), endings) {
+				a.view = ""
+			}
+		case 'c':
+			a.prompt = "copy"
 		}
 		return
 	}
