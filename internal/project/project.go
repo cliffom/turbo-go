@@ -73,45 +73,6 @@ func Manifest(dir string) string {
 	return ""
 }
 
-// Save uses a sibling temporary file and rejects unexpected on-disk changes.
-func Save(path, src, saved string) error {
-	st, err := os.Lstat(path)
-	if err != nil {
-		return err
-	}
-	if !st.Mode().IsRegular() {
-		return fmt.Errorf("%s is no longer a regular file", path)
-	}
-	old, err := os.ReadFile(path)
-	if err != nil {
-		return err
-	}
-	if strings.ReplaceAll(string(old), "\r\n", "\n") != saved {
-		return fmt.Errorf("file changed on disk: %s", path)
-	}
-	if src == saved {
-		return nil
-	}
-	if strings.Contains(string(old), "\r\n") {
-		src = strings.ReplaceAll(src, "\n", "\r\n")
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".tgo-*")
-	if err != nil {
-		return err
-	}
-	defer func() { _ = os.Remove(tmp.Name()) }()
-	if _, err = tmp.WriteString(src); err == nil {
-		err = tmp.Chmod(st.Mode().Perm())
-	}
-	if closeErr := tmp.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
-}
-
 // Starter returns the editable example used for new programs.
 func Starter() string { return starter }
 
