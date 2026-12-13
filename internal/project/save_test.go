@@ -30,7 +30,7 @@ func lockSourceDir(t *testing.T, dir string) *os.File {
 func TestConcurrentSourceSave(t *testing.T) {
 	const base = "package main\n"
 	if path := os.Getenv("TGO_TEST_SAVE_PATH"); path != "" {
-		err := saveSource(t.Context(), path, base+os.Getenv("TGO_TEST_EDIT"), base, 5*time.Second)
+		err := saveSource(t.Context(), path, base+os.Getenv("TGO_TEST_EDIT"), revision(base), LF, 5*time.Second)
 		switch {
 		case err == nil:
 			fmt.Println("saved")
@@ -155,13 +155,13 @@ func TestSourceSaveWithoutDirectoryRead(t *testing.T) {
 	if _, err := os.ReadDir(dir); !errors.Is(err, os.ErrPermission) {
 		t.Fatalf("expected directory listing to be denied, got %v", err)
 	}
-	if err := Save(path, "blocked", "base"); !errors.Is(err, context.DeadlineExceeded) {
+	if err := Save(path, "blocked", revision("base"), LF); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("expected save to wait for the directory lock, got %v", err)
 	}
 	if err := gate.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if err := Save(path, "retry", "base"); err != nil {
+	if err := Save(path, "retry", revision("base"), LF); err != nil {
 		t.Fatal(err)
 	}
 	if data, err := os.ReadFile(path); err != nil || string(data) != "retry" {
@@ -176,7 +176,7 @@ func TestSourceSaveLockTimeout(t *testing.T) {
 		t.Fatal(err)
 	}
 	gate := lockSourceDir(t, dir)
-	if err := Save(path, "draft", "base"); !errors.Is(err, context.DeadlineExceeded) {
+	if err := Save(path, "draft", revision("base"), LF); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("expected bounded lock wait, got %v", err)
 	}
 	if files, err := os.ReadDir(dir); err != nil || len(files) != 1 {
@@ -185,13 +185,77 @@ func TestSourceSaveLockTimeout(t *testing.T) {
 	if err := gate.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if err := Save(path, "retry", "base"); err != nil {
+	if err := Save(path, "retry", revision("base"), LF); err != nil {
 		t.Fatal(err)
 	}
 	if err := SaveNew(path, "overwrite"); !errors.Is(err, os.ErrExist) {
 		t.Fatal("expected exclusive creation", err)
 	}
 	if data, err := os.ReadFile(path); err != nil || string(data) != "retry" {
+		t.Fatal(string(data), err)
+	}
+}
+
+func TestSourceRoundTrip(t *testing.T) {
+	for _, raw := range []string{"a\nb\n", "a\nb", "a\r\nb\r\n", "a\r\nb", "one line"} {
+		t.Run(fmt.Sprintf("%q", raw), func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "src")
+			if err := os.WriteFile(path, []byte(raw), 0644); err != nil {
+				t.Fatal(err)
+			}
+			link := filepath.Join(dir, "link")
+			if err := os.Symlink(path, link); err != nil {
+				t.Fatal(err)
+			}
+			src, err := LocateSource(t.Context(), link, nil)
+			if err != nil || src.Text != strings.ReplaceAll(raw, "\r\n", "\n") {
+				t.Fatal(src, err)
+			}
+			// Respect a new, still writable mode set after opening.
+			if err := os.Chmod(path, 0750); err != nil {
+				t.Fatal(err)
+			}
+			if err := Save(src.Path, "世界"+src.Text, src.Saved, src.Saved.Endings); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := os.Readlink(link); err != nil || got != path {
+				t.Fatal("link replaced", got, err)
+			}
+			if data, err := os.ReadFile(link); err != nil || string(data) != "世界"+raw {
+				t.Fatalf("on disk %q, %v", data, err)
+			}
+			if st, err := os.Stat(path); err != nil || st.Mode() != 0750 {
+				t.Fatal("permissions changed", st, err)
+			}
+			if err := Save(link, "replace link", revision("世界"+raw), LF); err == nil {
+				t.Fatal("accepted a substituted symlink")
+			}
+		})
+	}
+}
+
+func TestStageFailure(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("requires directory permissions")
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "source")
+	if err := os.WriteFile(path, []byte("old"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(dir, 0700); err != nil {
+			t.Error(err)
+		}
+	})
+	if err := Save(path, "new", revision("old"), LF); !errors.Is(err, os.ErrPermission) {
+		t.Fatal("expected staging failure", err)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "old" {
 		t.Fatal(string(data), err)
 	}
 }

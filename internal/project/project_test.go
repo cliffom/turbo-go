@@ -18,10 +18,10 @@ func TestSafeSave(t *testing.T) {
 	if err = os.WriteFile(file, []byte("external\r\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err = Save(file, "overwrite", Starter()); err == nil {
+	if err = Save(file, "overwrite", revision(Starter()), LF); err == nil {
 		t.Fatal("overwrote external edit")
 	}
-	if err = Save(file, "edited\n", "external\n"); err != nil {
+	if err = Save(file, "edited\n", revision("external\r\n"), CRLF); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(file)

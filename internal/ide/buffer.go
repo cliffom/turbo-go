@@ -11,7 +11,8 @@ type document struct {
 	*editor.Buffer
 	snapshot    lsp.File
 	problems    []lsp.Diagnostic
-	path, saved string
+	path        string
+	saved       project.Revision
 	openedFrom  string // May be a directory containing a nested module.
 	top, left   int
 	colorSource string
@@ -19,16 +20,22 @@ type document struct {
 }
 
 func newDocument(path, src string) *document {
-	return &document{Buffer: editor.New(src), path: path, saved: src}
+	return loadedDocument(path, project.Revision{Text: src})
 }
 
-func (b *document) dirty() bool { return b.Text() != b.saved }
+func loadedDocument(path string, saved project.Revision) *document {
+	return &document{Buffer: editor.New(saved.Text), path: path, saved: saved}
+}
 
-func (b *document) save() error {
+func (b *document) dirty() bool { return b.Text() != b.saved.Text }
+
+func (b *document) save(endings project.LineEnding) error {
 	src := b.Text()
-	if err := project.Save(b.path, src, b.saved); err != nil {
+	if err := project.Save(b.path, src, b.saved, endings); err != nil {
 		return err
 	}
-	b.saved = src
+	if b.dirty() {
+		b.saved = project.Revision{Text: src, Endings: endings}
+	}
 	return nil
 }

@@ -92,7 +92,7 @@ func (a *app) showLocation(n navigation) {
 	d := a.exactPath(n.file.Path)
 	existing := d != nil
 	if !existing {
-		d = newDocument(n.file.Path, n.file.Text)
+		d = loadedDocument(n.file.Path, n.file.Saved)
 	}
 	if n.jump != nil {
 		if a.job != nil || !a.land(d, n.jump) {

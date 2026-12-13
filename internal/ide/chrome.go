@@ -159,6 +159,8 @@ func (a *app) hints() []hint {
 		return []hint{keyHint(tcell.KeyEnter, "Enter", "Apply"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "↑↓", label: "Scroll"}}
 	case a.prompt == "with":
 		return []hint{keyHint(tcell.KeyEnter, "Enter", "Replace"), keyHint(tcell.KeyCtrlA, "Ctrl+A", "Replace All"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), keyHint(tcell.KeyTab, "Tab", "Scope")}
+	case a.prompt == "endings":
+		return []hint{{"L", "LF", command{key: tcell.KeyRune, mnemonic: 'l'}}, {"W", "CRLF", command{key: tcell.KeyRune, mnemonic: 'w'}}, {"C", "Save a Copy", command{key: tcell.KeyRune, mnemonic: 'c'}}, keyHint(tcell.KeyEsc, "Esc", "Cancel")}
 	case a.prompt == "reload":
 		return []hint{{"R", "Reload", command{key: tcell.KeyRune, mnemonic: 'r'}}, {"C", "Save a Copy", command{key: tcell.KeyRune, mnemonic: 'c'}}, keyHint(tcell.KeyEsc, "Esc", "Cancel")}
 	case a.prompt == "discard":

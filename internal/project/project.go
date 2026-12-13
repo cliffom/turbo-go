@@ -150,48 +150,48 @@ func LocateSource(ctx context.Context, path string, open []string) (Source, erro
 			return Source{Path: other}, nil
 		}
 	}
-	text, err := readSource(ctx, path)
-	return Source{Path: path, Text: text, Saved: text}, err
+	saved, err := readSource(ctx, path)
+	return Source{Path: path, Text: saved.Text, Saved: saved}, err
 }
 
 // ReadSource loads a regular UTF-8 file with normalized line endings.
-func ReadSource(path string) (string, error) {
+func ReadSource(path string) (Revision, error) {
 	return readSource(context.Background(), path)
 }
 
-func readSource(ctx context.Context, path string) (string, error) {
+func readSource(ctx context.Context, path string) (Revision, error) {
 	// Open resolves links first. Reject a link substituted later so that
 	// Reload and Save agree about whether the file is still regular.
 	info, err := os.Lstat(path)
 	if err != nil {
-		return "", err
+		return Revision{}, err
 	}
 	if !info.Mode().IsRegular() {
-		return "", errors.New("expected a regular file")
+		return Revision{}, errors.New("expected a regular file")
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return "", err
+		return Revision{}, err
 	}
 	defer func() { _ = f.Close() }()
 	var buf strings.Builder
 	for {
 		if err := ctx.Err(); err != nil {
-			return "", err
+			return Revision{}, err
 		}
 		_, err := io.CopyN(&buf, f, 64*1024)
 		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
-			return "", err
+			return Revision{}, err
 		}
 	}
 	data := buf.String()
 	if !utf8.ValidString(data) || strings.ContainsRune(data, 0) {
-		return "", errors.New("expected a UTF-8 text file")
+		return Revision{}, errors.New("expected a UTF-8 text file")
 	}
-	return strings.ReplaceAll(data, "\r\n", "\n"), nil
+	return revision(data), nil
 }
 
 // SaveNew creates a file without replacing an existing entry or claiming

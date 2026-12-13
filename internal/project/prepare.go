@@ -14,7 +14,8 @@ import (
 
 // Source is an immutable snapshot of an open document.
 type Source struct {
-	Path, Text, Saved string
+	Path, Text string
+	Saved      Revision
 }
 
 // SourceCandidate is a cheap prefilter for the UI. Only the worker knows
@@ -99,16 +100,21 @@ func (t Target) Prepare(ctx context.Context, sources []Source, run GoCommand) (P
 		if !relevant {
 			continue
 		}
-		if src.Text != src.Saved {
+		dirty := src.Text != src.Saved.Text
+		if dirty {
 			if under(cache, src.Path) {
 				result.Conflict = src.Path
 				return result, fmt.Errorf("cannot build with edits in the Go module cache: %s", src.Path)
 			}
 			edits = append(edits, src)
 		}
-		if _, _, err := checkSource(src.diskPath, src.Saved); err != nil {
+		if _, err := checkSource(src.diskPath, src.Saved.diskText(), dirty); err != nil {
 			result.Conflict = src.Path
 			return result, err
+		}
+		if dirty && src.Saved.Endings == Mixed {
+			result.Conflict = src.Path
+			return result, ErrMixedEndings
 		}
 	}
 	if listErr != nil {
@@ -118,7 +124,7 @@ func (t Target) Prepare(ctx context.Context, sources []Source, run GoCommand) (P
 		if err := ctx.Err(); err != nil {
 			return result, err
 		}
-		if err := saveSource(ctx, src.diskPath, src.Text, src.Saved, 2*time.Second); err != nil {
+		if err := saveSource(ctx, src.diskPath, src.Text, src.Saved, src.Saved.Endings, 2*time.Second); err != nil {
 			result.Conflict = src.Path
 			return result, err
 		}
@@ -155,7 +161,7 @@ func (t Target) listPackages(ctx context.Context, run GoCommand, sources []build
 	args := []string{"list", mode, "-e", "-json=Dir,Name,Module,GoFiles,CgoFiles,DepOnly,Error"}
 	var cache, manifest string
 	var replacements overlay
-	if slices.ContainsFunc(sources, func(src buildSource) bool { return src.Text != src.Saved }) {
+	if slices.ContainsFunc(sources, func(src buildSource) bool { return src.Text != src.Saved.Text }) {
 		out, err := run(ctx, dir, t.Env(), "env", "GOMODCACHE")
 		if err != nil {
 			return nil, "", err
@@ -259,7 +265,7 @@ type overlay map[string]string
 func writeOverlay(ctx context.Context, temp, cache string, sources []buildSource) (overlay, error) {
 	replace := make(overlay)
 	for i, src := range sources {
-		if src.Text == src.Saved || under(cache, src.Path) {
+		if src.Text == src.Saved.Text || under(cache, src.Path) {
 			continue
 		}
 		if err := ctx.Err(); err != nil {

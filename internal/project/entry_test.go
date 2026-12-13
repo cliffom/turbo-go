@@ -38,7 +38,7 @@ func TestLiteralEntry(t *testing.T) {
 			if err != nil || got != want {
 				t.Fatalf("SourcePath(%q) = %q, %v, want %q", dir, got, err, want)
 			}
-			if text, err := project.ReadSource(got); err != nil || text != "requested" {
+			if text, err := project.ReadSource(got); err != nil || text.Text != "requested" {
 				t.Fatal(text, err)
 			}
 		})

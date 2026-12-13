@@ -139,7 +139,7 @@ func TestOverlaySkipsModuleCache(t *testing.T) {
 	source(t, cache, "example.org/lib@v1.0.0/go.mod", "module example.org/lib\ngo 1.22\n")
 	source(t, root, "app/go.mod", "module example.org/app\ngo 1.22\nrequire example.org/lib v1.0.0\nreplace example.org/lib => ../cache/example.org/lib@v1.0.0\n")
 	main := source(t, root, "app/main.go", "package main\nfunc main(){}\n")
-	draft := project.Source{Path: cached, Saved: lib, Text: lib + "// draft\n"}
+	draft := project.Source{Path: cached, Saved: project.Revision{Text: lib}, Text: lib + "// draft\n"}
 	targets, err := project.Discover(t.Context(), main, runner.Go, draft)
 	if err != nil || len(targets) != 1 {
 		t.Fatal(targets, err)
@@ -174,8 +174,8 @@ func TestSymlinkedReplacement(t *testing.T) {
 		t.Fatal(targets, err)
 	}
 	sources := []project.Source{
-		{Path: file, Saved: original, Text: "package lib\nimport \"example.org/lib/extra\"\nconst N=extra.N\n"},
-		{Path: dep, Saved: extra, Text: "package extra\nconst N=42\n"},
+		{Path: file, Saved: project.Revision{Text: original}, Text: "package lib\nimport \"example.org/lib/extra\"\nconst N=extra.N\n"},
+		{Path: dep, Saved: project.Revision{Text: extra}, Text: "package extra\nconst N=42\n"},
 	}
 	result, err := targets[0].Prepare(t.Context(), sources, runner.Go)
 	if err != nil || len(result.Saved) != 2 {
@@ -207,7 +207,7 @@ func TestLinkedFileExcludedByEdit(t *testing.T) {
 	if err != nil || len(targets) != 1 {
 		t.Fatal(targets, err)
 	}
-	draft := project.Source{Path: file, Saved: saved, Text: "//go:build ignore\n\n" + saved}
+	draft := project.Source{Path: file, Saved: project.Revision{Text: saved}, Text: "//go:build ignore\n\n" + saved}
 	result, err := targets[0].Prepare(t.Context(), []project.Source{draft}, runner.Go)
 	if err != nil || len(result.Saved) != 1 || result.Compiled[file] != "" {
 		t.Fatal(result, err)

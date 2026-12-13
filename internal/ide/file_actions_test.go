@@ -357,6 +357,7 @@ func TestContendedBuildSave(t *testing.T) {
 	}{
 		{"build conflict", tcell.KeyF9, 0},
 		{"run conflict", tcell.KeyCtrlR, 0},
+		{"permissions", tcell.KeyCtrlR, 0},
 		{"stop", tcell.KeyCtrlR, tcell.KeyCtrlC},
 		{"exit", tcell.KeyCtrlR, tcell.KeyCtrlQ},
 	} {
@@ -397,12 +398,19 @@ func TestContendedBuildSave(t *testing.T) {
 				}
 				time.Sleep(time.Millisecond)
 			}
-			want := base
+			want, reason := base, "changed on disk"
 			if tc.interrupt != 0 {
 				press(a, tc.interrupt)
 			} else {
-				want = "package lib\nconst N = 2\n"
-				writeFixture(t, root, "lib/value.go", want)
+				if tc.name == "permissions" {
+					reason = "read-only"
+					if err := os.Chmod(path, 0444); err != nil {
+						t.Fatal(err)
+					}
+				} else {
+					want = "package lib\nconst N = 2\n"
+					writeFixture(t, root, "lib/value.go", want)
+				}
 				if err := lock.Close(); err != nil {
 					t.Fatal(err)
 				}
@@ -434,7 +442,7 @@ func TestContendedBuildSave(t *testing.T) {
 					t.Fatal(screenText(a))
 				}
 			default:
-				if a.failedPath != lib.path || !strings.Contains(screenText(a), "changed on disk") {
+				if a.failedPath != lib.path || !strings.Contains(screenText(a), reason) {
 					t.Fatal(screenText(a), a.items)
 				}
 				return

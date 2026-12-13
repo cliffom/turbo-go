@@ -33,6 +33,7 @@ var prompts = map[string]struct{ title, hint string }{
 	"copy":          {"Save a Copy", "Enter a new path. Keep editing the original."},
 	"openWorkspace": {"Open Workspace", "Enter a project directory or file path"},
 	"reload":        {"Reload from Disk", "Replace unsaved edits?"},
+	"endings":       {"Mixed line endings", "Convert all lines and save?"},
 	"new":           {"New Program", "Enter a new directory, e.g. ~/turbo-hello"},
 	"project":       {"Save Program", "Enter a new directory for main.go and go.mod"},
 	"save":          {"Save As", "Enter a new file path, e.g. ~/main.go"},
@@ -64,6 +65,24 @@ func (a *app) dialogKey(k *tcell.EventKey) {
 	if a.prompt == "discard" {
 		if k.Key() == tcell.KeyRune {
 			a.confirm(unicode.ToLower(k.Rune()))
+		}
+		return
+	}
+	if a.prompt == "endings" {
+		if k.Key() == tcell.KeyRune {
+			switch unicode.ToLower(k.Rune()) {
+			case 'l', 'w':
+				endings := project.LF
+				if unicode.ToLower(k.Rune()) == 'w' {
+					endings = project.CRLF
+				}
+				a.dialogState = dialogState{}
+				if a.saveWithEndings(a.current(), endings) {
+					a.view = ""
+				}
+			case 'c':
+				a.prompt = "copy"
+			}
 		}
 		return
 	}
@@ -234,7 +253,7 @@ func (a *app) submitPath(path string) error {
 	if a.prompt == "save" || a.prompt == "project" {
 		// Keep the window's cursor, undo history and breakpoints.
 		d.path, d.openedFrom = path, ""
-		d.saved = d.Text()
+		d.saved = project.Revision{Text: d.Text()}
 		a.recent.Remember(d.path)
 		a.autoTarget(d.path)
 		a.status = "Saved " + filepath.Base(path)
@@ -278,12 +297,21 @@ func (a *app) dialog(w, h int) {
 	if a.prompt == "reload" {
 		spec.title = "Reload • " + shortName(a.windowName(a.current()), width-16)
 	}
+	if (a.prompt == "copy" || a.prompt == "save") && a.dialogDocument().saved.Endings == project.Mixed {
+		spec.hint = "New file will use LF endings"
+	}
 	if a.prompt == "discard" {
 		d := a.dialogDocument()
 		spec.title = "Unsaved • " + a.reviewName(d, width-16)
 	}
 	a.box(x, y, width, 7, " "+spec.title+" ", a.palette[dialogText], raisedFrame)
 	a.put(x+3, y+1, width-6, spec.hint, a.palette[dialogText])
+	if a.prompt == "endings" {
+		a.screen.HideCursor()
+		a.put(x+2, y+3, width-4, "[L] LF   [W] Windows CRLF", a.palette[dialogText].Bold(true))
+		a.put(x+2, y+4, width-4, "[C] Save a Copy   [Esc] Cancel", a.palette[dialogText])
+		return
+	}
 	if a.prompt == "with" {
 		a.put(x+3, y+2, width-6, "Find: "+a.searchOptions.query, a.palette[dialogText])
 	}
