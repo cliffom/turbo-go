@@ -24,6 +24,8 @@ func TestProtectedSave(t *testing.T) {
 				a := launch(t, path, false, 80, 25)
 				waitDiscovery(t, a)
 				d := a.current()
+				// The workspace resolves symlinks in the temporary directory.
+				original := d.path
 				d.Insert("// café\n")
 				draft, disk := d.Text(), tc.disk
 				switch tc.name {
@@ -52,7 +54,7 @@ func TestProtectedSave(t *testing.T) {
 				press(a, tcell.KeyEnter)
 				checkFile(t, filepath.Join(root, "rescue.txt"), draft)
 				checkFile(t, path, disk)
-				if !d.dirty() || d.Text() != draft || d.path != path {
+				if a.current() != d || !d.dirty() || d.Text() != draft || d.path != original {
 					t.Fatal("copy changed original document")
 				}
 			})
