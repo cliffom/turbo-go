@@ -460,6 +460,77 @@ func TestDefinitionSupersededByInput(t *testing.T) {
 	}
 }
 
+func TestPreviewPagesUseDesktop(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	source := strings.Repeat("// line\n", 100)
+	for _, name := range []string{"a.go", "b.go", "c.go"} {
+		a.add(newDocument(name, source))
+	}
+	a.execute("tile")
+	origin := a.current()
+	tile := a.restored(a.desktop())[origin]
+	a.lang.back = []visit{a.bookmark()}
+	a.lang.preview = newDocument("lib.go", source)
+	for _, size := range [][2]int{{80, 25}, {132, 43}} {
+		a.screen.(tcell.SimulationScreen).SetSize(size[0], size[1])
+		a.draw()
+		press(a, tcell.KeyPgDn)
+		if got, want := a.active().Row(), a.desktop().Dy()-3; got != want {
+			t.Errorf("%v: preview moved %d lines, want %d", size, got, want)
+		}
+		press(a, tcell.KeyPgUp)
+		if a.active().Row() != 0 || origin.Row() != 0 {
+			t.Fatal("paging moved the underlying window or lost the preview position")
+		}
+	}
+	a.screen.(tcell.SimulationScreen).SetSize(80, 25)
+	press(a, tcell.KeyEsc, tcell.KeyPgDn)
+	if a.active() != origin || origin.Row() != tile.Dy()-3 {
+		t.Fatal("Esc did not restore tiled paging")
+	}
+}
+
+func TestDefinitionHistoryAfterServerFailure(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.lang.inbox = make(chan lsp.State, 1)
+	first := a.current()
+	other := newDocument("other.go", "package other\n")
+	a.add(other)
+	a.raise(first)
+	for _, d := range []*document{other, first, other} {
+		a.definition(lsp.Event{Path: d.path, Definition: &lsp.Position{}})
+	}
+	a.execute("back")
+	a.syncLanguage()
+	a.languageEvent(lsp.Event{Status: "gopls unavailable", Failed: true})
+	// The other file occurs in both directions. Only its visits should go.
+	press(a, tcell.KeyF6, tcell.KeyCtrlW)
+	a.syncLanguage()
+	if len(a.lang.back) != 1 || a.lang.back[0].doc != first || a.disabled("back") != "" {
+		t.Error("Back should retain only the open document")
+	}
+	if len(a.lang.forward) != 0 || a.disabled("forward") == "" {
+		t.Error("Forward retained the closed document")
+	}
+	if len(a.lang.sent.Files) != 0 || len(a.lang.inbox) != 0 {
+		t.Error("failed server retained source snapshots")
+	}
+	a.execute("closeAll")
+	a.syncLanguage()
+	if len(a.lang.back) != 0 || a.disabled("back") == "" {
+		t.Error("Close All left stale navigation history")
+	}
+	// Opening a file replaces the untouched starter but keeps preview visits.
+	preview := visit{path: "lib.go"}
+	a.lang.back = []visit{preview, a.bookmark()}
+	openPath(t, a, fixture(t, t.TempDir(), "main.go"))
+	if len(a.lang.back) != 1 || a.lang.back[0] != preview {
+		t.Fatal("replacing the starter should remove only its own visit")
+	}
+}
+
 func TestPreviewSkipsMissingHistory(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)

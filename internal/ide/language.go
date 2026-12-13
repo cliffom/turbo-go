@@ -12,23 +12,23 @@ import (
 
 // language belongs to the event loop. The worker sees only immutable snapshots.
 type language struct {
-	exe               string
-	cancel            context.CancelFunc
-	done              <-chan struct{}
-	inbox             chan lsp.State
-	events            <-chan lsp.Event
-	sent              lsp.State
-	serial            int
-	failed, restarted bool
-	refresh           bool
-	status            string
-	query             lsp.Request
-	version           int // Document revision for the pending query or its popup.
-	automatic         bool
-	popup             popup
-	preview           *document
-	back, forward     []visit
-	problem, offset   int
+	exe             string
+	cancel          context.CancelFunc
+	done            <-chan struct{}
+	inbox           chan lsp.State
+	events          <-chan lsp.Event
+	sent            lsp.State
+	serial          int
+	restarted       bool
+	refresh         bool
+	status          string
+	query           lsp.Request
+	version         int // Document revision for the pending query or its popup.
+	automatic       bool
+	popup           popup
+	preview         *document
+	back, forward   []visit
+	problem, offset int
 }
 
 func (a *app) startLanguage(exe string) {
@@ -77,7 +77,7 @@ func (l *language) diskChanged(path string) {
 
 func (a *app) syncLanguage() {
 	l := &a.lang
-	if l.inbox == nil || l.failed || a.loading || a.switching {
+	if l.inbox == nil || a.loading || a.switching {
 		return
 	}
 	if l.refresh {
@@ -107,10 +107,6 @@ func (a *app) syncLanguage() {
 	if state.Query == l.sent.Query && slices.Equal(state.Files, l.sent.Files) {
 		return
 	}
-	// Do not retain closed documents and their undo histories.
-	closed := func(v visit) bool { return v.doc != nil && !slices.Contains(a.windows, v.doc) }
-	l.back = slices.DeleteFunc(l.back, closed)
-	l.forward = slices.DeleteFunc(l.forward, closed)
 	l.sent = state
 	// The UI is the only producer. Replace any queued snapshot instead of
 	// waiting for a busy language server to consume it.
@@ -129,7 +125,7 @@ func (a *app) dismissLanguage() {
 
 func (a *app) askLanguage(method string, automatic bool) {
 	d, l := a.active(), &a.lang
-	if l.failed || l.inbox == nil || a.job != nil || d.path != "" && filepath.Ext(d.path) != ".go" {
+	if l.inbox == nil || a.job != nil || d.path != "" && filepath.Ext(d.path) != ".go" {
 		if !automatic {
 			a.status = "Go language tools unavailable"
 		}
@@ -150,7 +146,12 @@ func (a *app) languageEvent(e lsp.Event) {
 		l.restarted = l.status != ""
 		l.status = ""
 	case e.Status != "":
-		l.failed, l.status, l.restarted = e.Failed, e.Status, false
+		l.status, l.restarted = e.Status, false
+		if e.Failed {
+			// The worker has exhausted its retries. A manual restart creates
+			// a new inbox and sends fresh snapshots of the remaining windows.
+			l.inbox, l.sent = nil, lsp.State{}
+		}
 		a.dismissLanguage()
 		for _, d := range a.windows {
 			d.problems = nil

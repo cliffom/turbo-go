@@ -108,9 +108,13 @@ func (w *workspace) restored(area image.Rectangle) map[*document]image.Rectangle
 	return result
 }
 
+func (a *app) fullDesktopEditor() bool {
+	return a.lang.preview != nil || a.paused != nil || (a.maximized && a.draft == nil)
+}
+
 func (a *app) pageSize() int {
 	area := a.desktop()
-	if !a.maximized && a.paused == nil {
+	if !a.fullDesktopEditor() {
 		if r := a.restored(area)[a.current()]; !r.Empty() {
 			area = r
 		}

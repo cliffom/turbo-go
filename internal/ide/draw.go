@@ -136,7 +136,7 @@ func (a *app) editors() {
 		}
 		return
 	}
-	if a.lang.preview != nil || a.paused != nil || (a.maximized && a.draft == nil) {
+	if a.fullDesktopEditor() {
 		a.editor(a.active(), area, a.status)
 		return
 	}

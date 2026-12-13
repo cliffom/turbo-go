@@ -59,6 +59,7 @@ func (a *app) open(path string) error {
 	if err != nil {
 		return err
 	}
+	a.pruneHistory() // Opening a file can replace the untouched welcome buffer.
 	a.recent.Remember(a.current().path)
 	a.current().openedFrom = path
 	a.autoTarget(path)
@@ -179,12 +180,14 @@ func (a *app) advanceBatch() {
 		a.status = "All changes saved"
 	case "close":
 		a.closeCurrent()
+		a.pruneHistory()
 		if len(a.windows) == 1 && a.current().path == "" {
 			a.setTarget(project.Target{})
 		}
 		a.status = ""
 	case "closeAll":
 		a.reset()
+		a.pruneHistory()
 		a.setTarget(project.Target{})
 		a.status = ""
 	case "openWorkspace", "closeWorkspace":

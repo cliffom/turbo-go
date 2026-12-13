@@ -45,6 +45,13 @@ func (a *app) definition(e lsp.Event) {
 	a.navigate(location{path: e.Path, line: e.Definition.Line + 1, jump: j})
 }
 
+// Window lifetime is independent of gopls. Keep path-only preview visits.
+func (a *app) pruneHistory() {
+	closed := func(v visit) bool { return v.doc != nil && !slices.Contains(a.windows, v.doc) }
+	a.lang.back = slices.DeleteFunc(a.lang.back, closed)
+	a.lang.forward = slices.DeleteFunc(a.lang.forward, closed)
+}
+
 func (l *language) history(forward bool) *[]visit {
 	if forward {
 		return &l.forward
