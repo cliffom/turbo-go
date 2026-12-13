@@ -205,14 +205,14 @@ metadata, rebuilds and exercises compact layout recovery. Sibling modules named
 requested folder. A separate fixture checks the manifest fallback.
 The recovery fixture blocks Run on a read-only file and Build on mixed line
 endings, saves an LF copy, then chooses CRLF with F2 and retries Run.
-Another disposable module exercises Unicode selection and replacement review, then reads input under Delve and during a normal run. It covers stepping over a silent read, Stop, restart, EOF and cursor restoration. Use an injected clipboard in automated tests because a private HOME still shares the host pasteboard. Inspect
+Another disposable module exercises Unicode selection and replacement review, then reads input under Delve and during a normal run. At a breakpoint it checks why Copy is disabled and steps over a silent read using the clickable F8 hint. After Stop and restart it repeats the step by keyboard and checks EOF and cursor restoration. Use an injected clipboard in automated tests because a private HOME still shares the host pasteboard. Inspect
 `dist/acceptance-*.txt` after a successful run for the terminal captures.
 
 To run the deterministic tcell screen checks separately, then confirm the
 live Delve cases with verbose output after `make integration`, use
 
 ```sh
-go test -count=1 -v -run '^TestWorkspaceScreen$' ./internal/ide
+go test -count=1 -v -run '^Test(WorkspaceScreen|InputOwnership|CommandRoutes|CompactOwnership|KeyboardOnlyPendingPaste|StoppingOwnership)$' ./internal/ide
 PATH="$PWD/bin:$PATH" go test -race -count=1 -v -run '^(TestCrossFileWorkflow|TestStepIntoStandardLibrary|TestEditorDelve)$' ./internal/ide
 ```
 

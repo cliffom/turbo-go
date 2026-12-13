@@ -186,7 +186,13 @@ func (a *app) disabled(id string) string {
 			return "No next location"
 		}
 	case "cut", "clipCopy":
-		if a.job != nil || (id == "clipCopy" && a.discovery != nil) || a.view != "" || !a.current().Selected() {
+		if a.job != nil {
+			return "Stop the current job first"
+		}
+		if id == "clipCopy" && a.discovery != nil {
+			return "Copy unavailable during target discovery"
+		}
+		if a.view != "" || !a.current().Selected() {
 			return "Select source text first"
 		}
 	case "paste":
@@ -203,6 +209,9 @@ func (a *app) disabled(id string) string {
 	case "help", "colors", "screen", "exit":
 		return ""
 	case "stop":
+		if a.job != nil && a.job.stopping {
+			return "Stopping..."
+		}
 		if a.job == nil && a.discovery == nil {
 			return "No program is running"
 		}

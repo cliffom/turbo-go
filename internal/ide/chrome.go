@@ -198,7 +198,7 @@ func (a *app) hints() []hint {
 		return []hint{keyHint(tcell.KeyEnter, "Enter", "Send"), keyHint(tcell.KeyCtrlD, "Ctrl+D", "EOF"), commandHint("stop"), keyHint(tcell.KeyEsc, "Esc", "Editor"), {label: a.status}}
 	case a.view == "User Screen":
 		h := []hint{keyHint(tcell.KeyEsc, "Esc", "Editor"), {key: "↑↓", label: "Scroll"}}
-		if a.job != nil {
+		if a.job != nil && a.disabled("stop") == "" {
 			h = append(h, commandHint("stop"))
 		}
 		return append(h, hint{key: "", label: a.status})
@@ -216,7 +216,11 @@ func (a *app) hints() []hint {
 		run.label = "Continue"
 		return []hint{commandHint("stepIn"), commandHint("next"), run, commandHint("stop"), menuKey}
 	case a.job != nil:
-		return []hint{commandHint("stop"), menuKey, commandHint("screen"), {key: "", label: "Source read only"}}
+		stop := commandHint("stop")
+		if reason := a.disabled("stop"); reason != "" {
+			stop = hint{label: reason}
+		}
+		return []hint{stop, menuKey, commandHint("screen"), {key: "", label: "Source read only"}}
 	default:
 		h := []hint{commandHint("help"), menuKey, commandHint("run"), commandHint("save"), commandHint("open"), commandHint("build")}
 		if len(a.windows) > 1 {
