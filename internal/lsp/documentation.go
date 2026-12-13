@@ -112,7 +112,21 @@ func symbolReference(label string) bool {
 	return true
 }
 
-var completionSelector = regexp.MustCompile(`([\pL_][\pL\pN_]*)\.[\pL\pN_]*$`)
+// Parse through the cursor, adding a placeholder for a bare dot. The selector
+// may span lines or include comments, and the rest of the file may be incomplete.
+func completionSelector(f File, pos Position) (*ast.File, *ast.SelectorExpr, *token.FileSet) {
+	src := sourcePrefix(f.Text, pos) + "_"
+	fs := token.NewFileSet()
+	file, _ := parser.ParseFile(fs, "", src, parser.SkipObjectResolution|parser.AllErrors)
+	if file != nil {
+		for n := range ast.Preorder(file) {
+			if sel, ok := n.(*ast.SelectorExpr); ok && fs.PositionFor(sel.Sel.End(), false).Offset == len(src) {
+				return file, sel, fs
+			}
+		}
+	}
+	return file, nil, fs
+}
 
 // Resolve the selected declaration (e.g. log.Fatal) in the unsaved source,
 // including import aliases, without inserting the completion.
@@ -120,41 +134,43 @@ func completionSymbol(f File, pos Position, symbol string) string {
 	if strings.Contains(symbol, ".") {
 		return symbol
 	}
-	match := completionSelector.FindStringSubmatch(sourcePrefix(f.Text, pos))
-	if match == nil {
+	file, sel, _ := completionSelector(f, pos)
+	if sel == nil {
 		return symbol
 	}
-	pkg := match[1]
-	file, _ := parser.ParseFile(token.NewFileSet(), "", f.Text, parser.ImportsOnly)
-	if file != nil {
-		for _, imp := range file.Imports {
-			importPath, err := strconv.Unquote(imp.Path.Value)
-			if err != nil {
-				continue
-			}
-			name := path.Base(importPath)
-			if imp.Name != nil {
-				name = imp.Name.Name
-			}
-			if name == pkg {
-				return importPath + "." + symbol
-			}
+	pkg, ok := sel.X.(*ast.Ident)
+	if !ok {
+		return symbol
+	}
+	for _, imp := range file.Imports {
+		importPath, err := strconv.Unquote(imp.Path.Value)
+		if err != nil {
+			continue
+		}
+		name := path.Base(importPath)
+		if imp.Name != nil {
+			name = imp.Name.Name
+		}
+		if name == pkg.Name {
+			return importPath + "." + symbol
 		}
 	}
-	return pkg + "." + symbol
+	return pkg.Name + "." + symbol
 }
 
-// The last rune before the selector dot belongs to the receiver expression.
+// Query the end of the whole receiver. On ')' or ']' gopls may instead
+// report the type of the last argument or index.
 func receiverPosition(f File, pos Position) Position {
-	prefix := strings.TrimRightFunc(sourcePrefix(f.Text, pos), func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' })
-	trimmed := strings.TrimRight(prefix, " \t\r\n")
-	if !strings.HasSuffix(trimmed, ".") {
+	_, sel, fs := completionSelector(f, pos)
+	if sel == nil {
 		return pos
 	}
-	pos.Line -= strings.Count(prefix[len(trimmed):], "\n")
-	receiver := strings.TrimRight(trimmed[:len(trimmed)-1], " \t")
-	line := receiver[strings.LastIndexByte(receiver, '\n')+1:]
-	return At(pos.Line, utf8.RuneCountInString(line)-1, line)
+	return sourcePosition(f.Text, fs.PositionFor(sel.X.End(), false))
+}
+
+func sourcePosition(text string, p token.Position) Position {
+	line := text[p.Offset-p.Column+1 : p.Offset]
+	return At(p.Line-1, utf8.RuneCountInString(line), line)
 }
 
 // gopls returns the name's range in the type declaration. Prefer an open
@@ -233,9 +249,7 @@ func hoverPosition(f File, pos Position) Position {
 			fun = sel.Sel
 		}
 		if id, ok := fun.(*ast.Ident); ok {
-			start := fs.PositionFor(id.Pos(), false)
-			line := f.Text[start.Offset-start.Column+1 : start.Offset]
-			return At(start.Line-1, utf8.RuneCountInString(line), line)
+			return sourcePosition(f.Text, fs.PositionFor(id.Pos(), false))
 		}
 		break
 	}

@@ -388,7 +388,7 @@ func TestLiveLanguageWorkspace(t *testing.T) {
 		}
 	}
 	checkDocumentationLinks(t, a)
-	checkMethodLinks(t, a)
+	checkSelectorLinks(t, a)
 	scratch := a.current()
 	scratch.ReplaceText("package main\n\nfunc main(){ strings.ToU }\n")
 	scratch.Move(2, 24)

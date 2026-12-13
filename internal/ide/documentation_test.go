@@ -137,40 +137,63 @@ func TestDocumentationHistory(t *testing.T) {
 	}
 }
 
-func checkMethodLinks(t *testing.T, a *app) {
+func checkSelectorLinks(t *testing.T, a *app) {
 	t.Helper()
-	d := a.current()
-	for _, tt := range []struct{ receiver, name, link, want string }{
-		{`strings.NewReader("x")`, "Size", "Reader.ReadAt", "ReadAt implements"},
-		{`wrapper{}`, "Size", "Reader.ReadAt", "ReadAt implements"},
-		{`strings.NewReader("x")`, "Reset", "Reader", "A Reader implements"},
+	const header = `package main
+import (
+    "strings"
+    lg "log"
+)
+type wrapper struct{*strings.Reader}
+// Target holds the result.
+type Target int
+type Widget struct {
+    // Field contains the [Target] value.
+    Field Target
+}
+func main(){
+`
+	for _, tt := range []struct{ expr, name, link, want string }{
+		{`r := strings.NewReader("x"); r.Si`, "Size", "Reader.ReadAt", "ReadAt implements"},
+		{`r := wrapper{}; r.Si`, "Size", "Reader.ReadAt", "ReadAt implements"},
+		{`r := strings.NewReader("x"); r.Re`, "Reset", "Reader", "A Reader implements"},
+		{`strings.NewReader("x").Si`, "Size", "Reader.ReadAt", "ReadAt implements"},
+		{`var readers []*strings.Reader; readers[0].Si`, "Size", "Reader.ReadAt", "ReadAt implements"},
+		{`var w Widget; _ = w.Fie`, "Field", "Target", "Target holds the result"},
+		{"lg.\n    Fat", "Fatal", "Print", "func Print("},
 	} {
-		line := "func main(){ r := " + tt.receiver + "; r." + tt.name[:2]
-		src := "package main\nimport \"strings\"\n" + line + " }\ntype wrapper struct{*strings.Reader}\n"
-		d.ReplaceText(src)
-		d.Move(2, len(line))
-		press(a, tcell.KeyCtrlSpace)
-		waitLanguageQuery(t, a)
-		for i, item := range a.lang.popup.items {
-			if item.Label == tt.name {
-				a.lang.popup.index = i
-				break
+		t.Run(tt.expr, func(t *testing.T) {
+			defer a.dismissLanguage()
+			d := a.current()
+			prefix := header + tt.expr
+			src := prefix + "\n}\n"
+			row := strings.Count(prefix, "\n")
+			d.ReplaceText(src)
+			col := len([]rune(d.Line(row)))
+			d.Move(row, col)
+			press(a, tcell.KeyCtrlSpace)
+			waitLanguageQuery(t, a)
+			for i, item := range a.lang.popup.items {
+				if item.Label == tt.name {
+					a.lang.popup.index = i
+					break
+				}
 			}
-		}
-		press(a, tcell.KeyF1, tcell.KeyTab)
-		if s := screenText(a); !strings.Contains(s, "›"+tt.link) {
-			t.Fatal(s)
-		}
-		press(a, tcell.KeyEnter)
-		waitLanguageQuery(t, a)
-		if !strings.Contains(a.lang.popup.doc, tt.want) {
-			t.Fatal(screenText(a))
-		}
-		press(a, tcell.KeyEsc, tcell.KeyEsc)
-		if d.Text() != src || d.Col() != len(line) || !strings.Contains(screenText(a), "›"+tt.name+" ") {
-			t.Fatal(screenText(a))
-		}
-		press(a, tcell.KeyEsc)
+			press(a, tcell.KeyF1, tcell.KeyTab)
+			if s := screenText(a); !strings.Contains(s, "›"+tt.link) {
+				t.Fatal(s)
+			}
+			press(a, tcell.KeyEnter)
+			waitLanguageQuery(t, a)
+			if !strings.Contains(a.lang.popup.doc, tt.want) {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyEsc, tcell.KeyEsc)
+			if d.Text() != src || d.Row() != row || d.Col() != col || !strings.Contains(screenText(a), "›"+tt.name+" ") {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyEsc)
+		})
 	}
 }
 

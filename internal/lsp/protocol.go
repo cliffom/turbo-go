@@ -69,8 +69,8 @@ type Suggestion struct {
 	InsertTextFormat             int
 }
 
-// Method reports whether gopls identified a receiver method (LSP kind 2).
-func (s Suggestion) Method() bool { return s.Kind == 2 }
+// Member reports whether gopls identified a method or field (LSP kinds 2 and 5).
+func (s Suggestion) Member() bool { return s.Kind == 2 || s.Kind == 5 }
 
 // Diagnostic describes a problem in a specific version of an open file.
 type Diagnostic struct {

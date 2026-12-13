@@ -36,9 +36,30 @@ func TestCompletionReferences(t *testing.T) {
 	if doc != "func Fatal(v ...any)\nPrint then os.Exit(1). Keep [3]int, G[T] and [Web](https://example.org)." || len(links) != 2 || links[0].Label != "Print" || links[1].Label != "os.Exit" {
 		t.Fatal(doc, links)
 	}
-	f := File{Text: "package p\nimport lg \"log\"\nfunc f(){ lg.Fat }"}
-	if target := completionSymbol(f, Position{2, 16}, "Fatal"); target != "log.Fatal" {
-		t.Fatal(target)
+	for _, expr := range []string{"lg.Fat", "lg.\n\tFat", "lg. /* comment */\n\t", "lg."} {
+		prefix := "package p\nimport lg \"log\"\nfunc f(){ " + expr
+		f := File{Text: prefix + " }"}
+		cursor := sourceEnd(prefix)
+		if target := completionSymbol(f, cursor, "Fatal"); target != "log.Fatal" {
+			t.Errorf("%q: got %q", expr, target)
+		}
+	}
+}
+
+func sourceEnd(prefix string) Position {
+	line := prefix[strings.LastIndex(prefix, "\n")+1:]
+	return At(strings.Count(prefix, "\n"), len([]rune(line)), line)
+}
+
+func TestReceiverPosition(t *testing.T) {
+	for _, expr := range []string{`strings.NewReader("🙂")`, "readers[0]", "r", "对象.Reader"} {
+		receiver := "package p\nfunc f(){ " + expr
+		for _, suffix := range []string{".", ".Si", ".\n\tSi", " /* comment */ .Si"} {
+			prefix := receiver + suffix
+			if got := receiverPosition(File{Text: prefix}, sourceEnd(prefix)); got != sourceEnd(receiver) {
+				t.Errorf("%q: got %v, want %v", prefix, got, sourceEnd(receiver))
+			}
+		}
 	}
 }
 
@@ -59,14 +80,10 @@ func TestHoverPosition(t *testing.T) {
 	} {
 		src := "package p\nfunc main(){ " + tt.src + "\n}"
 		before, after, _ := strings.Cut(src, "|")
-		pos := func(prefix string) Position {
-			line := prefix[strings.LastIndex(prefix, "\n")+1:]
-			return At(strings.Count(prefix, "\n"), len([]rune(line)), line)
-		}
-		cursor := pos(before)
+		cursor := sourceEnd(before)
 		want := cursor
 		if tt.want != "" {
-			want = pos(before[:strings.LastIndex(before, tt.want)])
+			want = sourceEnd(before[:strings.LastIndex(before, tt.want)])
 		}
 		if got := hoverPosition(File{Text: before + after}, cursor); got != want {
 			t.Errorf("%s: got %v want %v", tt.src, got, want)

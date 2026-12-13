@@ -83,7 +83,7 @@ func (a *app) followDoc(link lsp.DocLink) {
 	p := &a.lang.popup
 	item := p.items[p.index]
 	link.Owner = item.Label
-	if item.Method() {
+	if item.Member() {
 		a.requestDoc("typeDefinition", link)
 	} else {
 		a.requestDoc("resolve", link)
