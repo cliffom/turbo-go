@@ -14,13 +14,33 @@ import (
 
 type popup struct {
 	items         []lsp.Suggestion
+	message       string // Completion status with no selectable edits.
 	doc           string
 	index         int // Selected completion, preserved while reading its documentation.
 	scroll, limit int
 	cursor        image.Point
 }
 
-func (p popup) visible() bool { return len(p.items) > 0 || p.doc != "" }
+func (p popup) visible() bool { return len(p.items) > 0 || p.doc != "" || p.message != "" }
+
+func identifierRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_'
+}
+
+// Backspace extends the search only while deleting part of the name.
+// Removing the dot or crossing a line ends the completion session.
+func completionEdit(d *document, k *tcell.EventKey) bool {
+	if k.Modifiers()&(tcell.ModAlt|tcell.ModCtrl) != 0 {
+		return false
+	}
+	switch k.Key() {
+	case tcell.KeyRune:
+		return identifierRune(k.Rune())
+	case tcell.KeyBackspace, tcell.KeyBackspace2:
+		return !d.Selected() && d.Col() > 0 && identifierRune([]rune(d.Line(d.Row()))[d.Col()-1])
+	}
+	return false
+}
 
 func completionHelp(item lsp.Suggestion) string {
 	signature := strings.TrimSpace(item.Label + " " + item.Detail)
@@ -54,7 +74,7 @@ func (a *app) languageKey(k *tcell.EventKey) bool {
 		p.doc = completionHelp(p.items[p.index])
 		return true
 	}
-	if p.visible() && k.Modifiers() == 0 {
+	if p.visible() && p.message == "" && k.Modifiers() == 0 {
 		switch k.Key() {
 		case tcell.KeyUp, tcell.KeyDown, tcell.KeyPgUp, tcell.KeyPgDn:
 			delta := 1
@@ -79,14 +99,14 @@ func (a *app) languageKey(k *tcell.EventKey) bool {
 			return true
 		}
 	}
-	more := len(p.items) > 0 || l.query.Method == "completion"
+	more := len(p.items) > 0 || p.message != "" || l.query.Method == "completion"
 	a.dismissLanguage()
-	if more && a.editable() && k.Modifiers()&(tcell.ModAlt|tcell.ModCtrl) == 0 {
-		if k.Key() == tcell.KeyRune && (unicode.IsLetter(k.Rune()) || unicode.IsDigit(k.Rune()) || k.Rune() == '_') {
-			a.editorKey(k)
-			a.askLanguage("completion", true)
-			return true
-		}
+	if more && a.editable() && completionEdit(a.current(), k) {
+		a.editorKey(k)
+		a.askLanguage("completion", true)
+		// Old text edits are invalid as soon as the prefix changes.
+		l.popup.message = "Updating…"
+		return true
 	}
 	return false
 }
@@ -129,6 +149,9 @@ func (a *app) drawPopup(w, h int) {
 	} else {
 		width = min(46, w-4)
 		title = " Complete "
+		if p.message != "" {
+			rows = append(rows, p.message)
+		}
 		for _, item := range p.items {
 			rows = append(rows, item.Label+"  "+item.Detail)
 		}
@@ -152,7 +175,7 @@ func (a *app) drawPopup(w, h int) {
 	a.box(x, y, width, n+2, title, a.palette[dialogText], raisedFrame)
 	for i, row := range rows[first : first+n] {
 		st := a.palette[dialogText]
-		if p.doc == "" && first+i == p.index {
+		if len(p.items) > 0 && p.doc == "" && first+i == p.index {
 			st = a.palette[selection]
 			a.fill(x+1, y+1+i, width-2, st)
 			a.put(x+1, y+1+i, 1, "›", st)

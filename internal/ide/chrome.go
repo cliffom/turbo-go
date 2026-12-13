@@ -129,6 +129,8 @@ func (a *app) hints() []hint {
 		return h
 	case len(a.lang.popup.items) > 0:
 		return []hint{commandHint("help"), keyHint(tcell.KeyEnter, "Enter", "Accept"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "↑↓", label: "Select"}}
+	case a.lang.popup.message != "":
+		return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel")}
 	case a.draft != nil:
 		if a.tiled && !canTile(a.desktop(), len(a.windows)) {
 			return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "", label: "Enlarge terminal to adjust"}}

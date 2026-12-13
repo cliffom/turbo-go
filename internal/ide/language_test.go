@@ -128,6 +128,87 @@ func TestLanguagePopup(t *testing.T) {
 	}
 }
 
+func TestCompletionTerminalKeys(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.lang.inbox = make(chan lsp.State, 1)
+	d := a.current()
+	d.ReplaceText("fmt.")
+	d.Move(0, 4)
+	for _, seq := range []string{"\x00", "\x1b[32;5u", "\x1b[27;5;32~", " "} {
+		events := make(chan tcell.Event, 8)
+		tcell.NewInputProcessor(events).ScanUTF8([]byte(seq))
+		if len(events) != 1 {
+			t.Fatalf("%q produced %d events", seq, len(events))
+		}
+		a.inputEvent(<-events)
+		if seq == " " {
+			if d.Text() != "fmt. " || a.lang.query.ID != 0 {
+				t.Error("plain Space should insert a space")
+			}
+			continue
+		}
+		if a.lang.query.Method != "completion" || d.Text() != "fmt." || a.lang.automatic {
+			t.Errorf("Ctrl+Space %q did not request completion at fmt.", seq)
+		}
+		press(a, tcell.KeyEsc)
+	}
+}
+
+func TestCompletionBackspace(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.lang.inbox = make(chan lsp.State, 1)
+	d := a.current()
+	d.ReplaceText("fmt")
+	d.Move(0, 3)
+	typeText(a, ".app")
+	reply := func(label string) {
+		t.Helper()
+		q := a.lang.query
+		if q.Method != "completion" || q.Position.Character != d.Col() {
+			t.Fatalf("missing request for %q: %+v", d.Text(), q)
+		}
+		a.languageEvent(lsp.Event{ID: q.ID, Suggestions: []lsp.Suggestion{{Label: label}}})
+	}
+	reply("Append")
+	press(a, tcell.KeyBackspace)
+	a.syncLanguage()
+	if d.Text() != "fmt.ap" || !strings.Contains(screenText(a), " Complete ") {
+		t.Error("Backspace should keep the popup open during refresh")
+	}
+	reply("Appendf")
+	typeText(a, "zzz")
+	a.languageEvent(lsp.Event{ID: a.lang.query.ID})
+	if !strings.Contains(screenText(a), "No matches") {
+		t.Fatal("lost completion after an unmatched prefix")
+	}
+	press(a, tcell.KeyBackspace2)
+	late := a.lang.query.ID
+	press(a, tcell.KeyBackspace, tcell.KeyBackspace, tcell.KeyBackspace2, tcell.KeyBackspace)
+	a.syncLanguage()
+	a.languageEvent(lsp.Event{ID: late, Suggestions: []lsp.Suggestion{{Label: "obsolete"}}})
+	if d.Text() != "fmt." || late == 0 || len(a.lang.popup.items) != 0 {
+		t.Fatal("rapid deletion accepted an obsolete suggestion")
+	}
+	reply("Println")
+	if !strings.Contains(screenText(a), "›Println") {
+		t.Fatal("missing suggestions at the dot")
+	}
+	press(a, tcell.KeyBackspace)
+	if d.Text() != "fmt" || a.lang.popup.visible() || a.lang.query.ID != 0 {
+		t.Fatal("deleting the dot should end completion")
+	}
+	typeText(a, ".界")
+	press(a, tcell.KeyBackspace)
+	reply("Append")
+	typeText(a, "a")
+	press(a, tcell.KeyEsc, tcell.KeyBackspace)
+	if d.Text() != "fmt." || a.lang.popup.visible() || a.lang.query.ID != 0 {
+		t.Fatal("Backspace reopened a dismissed completion")
+	}
+}
+
 func TestCompletionHelp(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)

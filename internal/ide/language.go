@@ -163,6 +163,8 @@ func (a *app) languageEvent(e lsp.Event) {
 	case e.ID != 0 && e.ID == l.query.ID:
 		q := l.query
 		l.query = lsp.Request{}
+		refreshing := l.popup.message != ""
+		l.popup.message = ""
 		d := a.active()
 		if !a.sourceFocused() || a.job != nil || a.pasting || d.path != q.Path || d.snapshot.Version != l.version || d.snapshot.Text != d.Text() || q.Position != lsp.At(d.Row(), d.Col(), d.Line(d.Row())) {
 			return
@@ -174,6 +176,8 @@ func (a *app) languageEvent(e lsp.Event) {
 			}
 		case len(e.Suggestions) > 0:
 			l.popup = popup{items: e.Suggestions}
+		case refreshing:
+			l.popup.message = "No matches"
 		case e.Documentation != "":
 			l.popup = popup{doc: e.Documentation}
 		case e.Definition != nil:

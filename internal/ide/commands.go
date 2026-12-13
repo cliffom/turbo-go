@@ -132,6 +132,11 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 	switch key {
 	case tcell.KeyNUL:
 		key = tcell.KeyCtrlSpace
+	case tcell.KeyRune:
+		// CSI-u and modifyOtherKeys can report Ctrl+Space as a modified rune.
+		if k.Rune() == ' ' && mod == tcell.ModCtrl {
+			key = tcell.KeyCtrlSpace
+		}
 	case tcell.KeyF13, tcell.KeyF14, tcell.KeyF15, tcell.KeyF16, tcell.KeyF17, tcell.KeyF18, tcell.KeyF19, tcell.KeyF20, tcell.KeyF21:
 		key, mod = key-12, tcell.ModShift
 	case tcell.KeyF25, tcell.KeyF26, tcell.KeyF27, tcell.KeyF28, tcell.KeyF29, tcell.KeyF30, tcell.KeyF31, tcell.KeyF32, tcell.KeyF33:

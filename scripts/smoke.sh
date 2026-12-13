@@ -60,6 +60,25 @@ check_language() {
   terminal capture-pane -p
   keys Escape
   expect '›Appendf'
+  keys a p p
+  expect 'fmt.app('
+  expect '›Append ' 150
+  keys BSpace BSpace BSpace
+  expect 'fmt.('
+  expect 'Errorf  func' 150
+  # Reopen the list with both legacy and extended Ctrl+Space encodings.
+  keys Escape
+  expect 'F9 Build'
+  keys C-Space
+  expect '›Append ' 150
+  keys Escape
+  expect 'F9 Build'
+  keys -l $'\033[32;5u'
+  expect '›Append ' 150
+  keys Escape
+  expect 'F9 Build'
+  keys -l $'\033[27;5;32~'
+  expect '›Append ' 150
   keys P r i n t l
   expect '›Println' 150
   terminal capture-pane -p
