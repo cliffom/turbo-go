@@ -1,0 +1,118 @@
+package project_test
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/cliffom/turbo-go/internal/project"
+	"github.com/cliffom/turbo-go/internal/runner"
+)
+
+func testEdit(t *testing.T, root, name, original, modified string) project.Source {
+	t.Helper()
+	return project.Source{Path: source(t, root, name, original), Saved: project.Revision{Text: original}, Text: modified}
+}
+
+func TestPreparePackageTests(t *testing.T) {
+	root := t.TempDir()
+	work := source(t, root, "go.work", "go 1.22\nuse (\n ./lib\n ./dep\n)\n")
+	mod := source(t, root, "lib/go.mod", "module example.org/lib\ngo 1.22\n")
+	source(t, root, "dep/go.mod", "module example.org/dep\ngo 1.22\n")
+	source(t, root, "lib/lib.go", "package lib\n")
+	command := source(t, root, "lib/cmd/main.go", "package main\nfunc main(){}\n")
+	files := []project.Source{
+		testEdit(t, root, "lib/ext_test.go", "package lib_test\n", "package lib_test\nimport _ \"example.org/dep\"\n"),
+		testEdit(t, root, "lib/local_test.go", "package lib\n", "package lib\n// internal\n"),
+		testEdit(t, root, "dep/d.go", "package dep\n", "package dep\nconst V = 1\n"),
+		testEdit(t, root, "lib/remove_test.go", "package lib\n", "//go:build ignore\n\npackage lib\n"),
+		testEdit(t, root, "lib/ignore_test.go", "//go:build ignore\n\npackage lib\n", "//go:build ignore\n\npackage lib\n// edit\n"),
+		testEdit(t, root, "dep/unused_test.go", "package dep\n", "package dep\n// dirty\n"),
+		testEdit(t, root, "lib/cmd/edit.go", "package main\n", "package main\n// dirty\n"),
+	}
+	commands, err := project.Discover(t.Context(), command, runner.Go)
+	if err != nil || len(commands) != 1 {
+		t.Fatal(commands, err)
+	}
+	target, prepared, err := project.PrepareTests(t.Context(), files[0].Path, project.Target{}, files, runner.Go)
+	if err != nil || !project.SamePath(target.Work, work) || !project.SamePath(target.Mod, mod) || target.ModulePath != "example.org/lib" {
+		t.Fatal(target, err)
+	}
+	if len(prepared.Saved) != 4 || len(prepared.Compiled) != 3 {
+		t.Fatal(prepared)
+	}
+	for i, f := range files {
+		want := f.Saved.Text
+		if i < 4 {
+			want = f.Text
+		}
+		data, err := os.ReadFile(f.Path)
+		if err != nil || string(data) != want || slices.Contains(prepared.Saved, f.Path) != (i < 4) || (i < 3 && !project.SamePath(prepared.Compiled[f.Path], f.Path)) {
+			t.Fatal(f.Path, string(data), prepared, err)
+		}
+	}
+	if err := os.Remove(files[5].Path); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := project.PrepareTests(t.Context(), command, target, files[5:6], runner.Go); err != nil {
+		t.Fatal("unrelated deleted dependency test blocked rerun", err)
+	}
+	again, _, err := project.PrepareTests(t.Context(), command, target, nil, runner.Go)
+	if err != nil || !again.Matches(target) || project.SamePath(again.Dir, commands[0].Dir) {
+		t.Fatal(again, err)
+	}
+	source(t, root, "lib/go.mod", "module example.org/replaced\ngo 1.22\n")
+	if _, _, err := project.PrepareTests(t.Context(), command, target, nil, runner.Go); err == nil {
+		t.Fatal("rerun accepted replacement module")
+	}
+}
+
+func TestPrepareTestSafety(t *testing.T) {
+	root := t.TempDir()
+	file := testEdit(t, root, "main.go", "package main\n", "package main\nfunc main(){}\n")
+	test := testEdit(t, root, "main_test.go", "package main\n", "package main\n// edit\n")
+	files := []project.Source{file, test}
+	prepare := func(ctx context.Context) (project.Preparation, error) {
+		_, p, err := project.PrepareTests(ctx, file.Path, project.Target{}, files, runner.Go)
+		return p, err
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := prepare(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	if _, _, err := project.PrepareTests(t.Context(), "", project.Target{}, nil, runner.Go); err == nil {
+		t.Fatal("unnamed source")
+	}
+	source(t, root, "main_test.go", "package main\n// external\n")
+	if p, err := prepare(t.Context()); err == nil || p.Conflict != test.Path || len(p.Saved) != 0 {
+		t.Fatal(p, err)
+	}
+	if data, err := os.ReadFile(file.Path); err != nil || string(data) != file.Saved.Text {
+		t.Fatal("partial write on preflight failure", err)
+	}
+	source(t, root, "main_test.go", test.Saved.Text)
+	if p, err := prepare(t.Context()); err != nil || len(p.Saved) != 2 {
+		t.Fatal(p, err)
+	}
+}
+
+func TestLinkedTestOverlay(t *testing.T) {
+	root := t.TempDir()
+	source(t, root, "go.mod", "module example.org/links\ngo 1.22\n")
+	main := source(t, root, "lib/lib.go", "package lib\n")
+	file := testEdit(t, root, "sources/test.go", "package lib\n", "package lib\nimport _ \"example.org/links/extra\"\n")
+	dep := testEdit(t, root, "extra/value.go", "package extra\n", "package extra\n// modified\n")
+	link := filepath.Join(filepath.Dir(main), "alias_test.go")
+	if err := os.Symlink(file.Path, link); err != nil {
+		t.Fatal(err)
+	}
+	_, p, err := project.PrepareTests(t.Context(), main, project.Target{}, []project.Source{file, dep}, runner.Go)
+	if err != nil || !strings.HasSuffix(p.Compiled[file.Path], "/lib/alias_test.go") || len(p.Saved) != 2 {
+		t.Fatal(p, err)
+	}
+}

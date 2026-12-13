@@ -1,0 +1,116 @@
+package project
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+// PrepareTests resolves the active file separately from the application command.
+// A rerun supplies the previous target instead and must still resolve to the
+// same package and module. Call on a worker with immutable editor snapshots.
+func PrepareTests(ctx context.Context, path string, previous Target, sources []Source, run GoCommand) (Target, Preparation, error) {
+	dir := previous.Dir
+	if dir == "" {
+		if !SourceCandidate(path) {
+			return Target{}, Preparation{}, errors.New("open a named Go source or test file first")
+		}
+		file, err := Resolve(path)
+		if err != nil {
+			return Target{}, Preparation{}, err
+		}
+		dir = filepath.Dir(file)
+	}
+	t, _, err := scope(ctx, dir, run)
+	if err != nil {
+		return Target{}, Preparation{}, fmt.Errorf("resolve test package: %w", err)
+	}
+	t.Dir = physicalDir(dir)
+	files, err := t.buildSources(ctx, sources, true)
+	if err != nil {
+		return Target{}, Preparation{}, err
+	}
+	pkgs, cache, err := t.listPackages(ctx, run, files, "-test", ".")
+	if err != nil {
+		return Target{}, Preparation{}, err
+	}
+	if err = t.identifyTests(pkgs); err != nil {
+		return Target{}, Preparation{}, err
+	}
+	if previous.Dir != "" && !t.Matches(previous) {
+		return Target{}, Preparation{}, errors.New("test package changed, select it again")
+	}
+
+	// An edit can remove a file from the build with a new build tag. Save
+	// that edit too, or the subsequent go test would run the old disk version.
+	// Files excluded both before and after editing must remain untouched.
+	var disk []goPackage
+	var selected []buildSource
+	for _, src := range files {
+		if err := ctx.Err(); err != nil {
+			return Target{}, Preparation{}, err
+		}
+		if compiledIn(pkgs, src.diskPath) {
+			selected = append(selected, src)
+			continue
+		}
+		if !slices.ContainsFunc(pkgs, func(p goPackage) bool {
+			if p.linksTo(src.diskPath) {
+				return true
+			}
+			return SamePath(p.physical, filepath.Dir(src.diskPath)) && (!p.DepOnly || !strings.HasSuffix(src.diskPath, "_test.go"))
+		}) {
+			continue
+		}
+		if _, err := os.Stat(src.diskPath); err != nil {
+			return t, Preparation{Conflict: src.Path}, err
+		}
+		if src.Text == src.Saved.Text {
+			continue
+		}
+		if disk == nil {
+			disk, _, err = t.listPackages(ctx, run, nil, "-test", ".")
+			if err != nil {
+				return t, Preparation{}, err
+			}
+		}
+		if compiledIn(disk, src.diskPath) {
+			selected = append(selected, src)
+		}
+	}
+	result, err := t.savePrepared(ctx, selected, pkgs, cache, nil)
+	return t, result, err
+}
+
+func compiledIn(pkgs []goPackage, path string) bool {
+	dir := filepath.Dir(path)
+	for _, p := range pkgs {
+		if (SamePath(dir, p.physical) || p.linksTo(path)) && p.compiledPath(path) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func (t *Target) identifyTests(pkgs []goPackage) error {
+	for _, p := range pkgs {
+		if p.DepOnly || p.ForTest != "" || !SamePath(p.Dir, t.Dir) {
+			continue
+		}
+		if p.Name == "" {
+			if p.Error != nil {
+				return fmt.Errorf("test package: %s", p.Error.Err)
+			}
+			break
+		}
+		if p.Module != nil {
+			t.Mod, t.ModulePath = p.Module.GoMod, p.Module.Path
+		}
+		return nil
+	}
+	return fmt.Errorf("no Go package to test in %s", t.Dir)
+}
