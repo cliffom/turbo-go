@@ -7,8 +7,9 @@ terminal() { tmux -f /dev/null -S "$tmp/socket" "$@"; }
 cleanup() { terminal kill-server 2>/dev/null || true; rm -rf "$tmp"; }
 trap cleanup EXIT
 tar -xzf dist/turbo-go-darwin-arm64.tar.gz -C "$tmp"
-terminal new-session -d -x 80 -y 25 -c "$tmp" \
-  "exec /usr/bin/env -i TERM=xterm-256color LANG=en_US.UTF-8 PATH=/usr/bin:/bin HOME=$tmp GOCACHE=$tmp/cache GOPATH=$tmp/gopath GOPROXY=off GOSUMDB=off ./turbo-go/tgo"
+# Prevent Delve from migrating the real account's configuration.
+mkdir "$tmp/config"
+touch "$tmp/config/dlv"
 keys() { terminal send-keys "$@"; }
 expect() {
   local screen
@@ -24,6 +25,83 @@ expect() {
   done
   echo "Missing $1"; echo "$screen"; exit 1
 }
+# Exercise the real server before the first save, then repeat on disk.
+check_language() {
+  keys Down Down Down Down Down Down Down Home Right Right Right Right t
+  expect 'undefined: fmtt' 450
+  keys C-k
+  expect ' Problems '
+  expect 'undefined: fmtt'
+  terminal capture-pane -p
+  keys Down Enter
+  expect '8:5'
+  keys C-z Home Right Right Right Right Right Right S-F1
+  expect ' Go Documentation ' 150
+  expect 'Println('
+  terminal capture-pane -p
+  keys Escape
+  sleep 0.15
+  keys F12
+  expect 'print.go [read only]' 150
+  keys M-Left
+  expect '8:10'
+  keys M-Right
+  expect 'print.go [read only]' 150
+  keys Escape
+  sleep 0.15
+  keys Home Right Right Right Right DC DC DC DC DC DC DC DC .
+  expect ' Complete ' 150
+  expect 'F1 Help'
+  keys Down
+  expect '›Appendf'
+  keys F1
+  expect 'func Appendf('
+  expect 'Appendf formats according'
+  terminal capture-pane -p
+  keys Escape
+  expect '›Appendf'
+  keys a p p
+  expect 'fmt.app('
+  expect '›Append ' 150
+  keys BSpace BSpace BSpace
+  expect 'fmt.('
+  expect 'Errorf  func' 150
+  # Reopen the list with both legacy and extended Ctrl+Space encodings.
+  keys Escape
+  expect 'F9 Build'
+  keys C-Space
+  expect '›Append ' 150
+  keys Escape
+  expect 'F9 Build'
+  keys -l $'\033[32;5u'
+  expect '›Append ' 150
+  keys Escape
+  expect 'F9 Build'
+  keys -l $'\033[27;5;32~'
+  expect '›Append ' 150
+  keys P r i n t l
+  expect '›Println' 150
+  terminal capture-pane -p
+  keys Enter
+  expect 'fmt.Println("Hello, Turbo Go!", answer)'
+  keys Home Right Right Right Right Right Right Right C-Space
+  expect ' Complete ' 150
+  keys Escape
+  sleep 0.15
+  keys Home Up Up Up Up Up Up Up Home
+}
+
+start_ide() {
+  terminal new-session -d -x 80 -y 25 -c "$tmp" \
+    "exec /usr/bin/env -i TERM=xterm-256color LANG=en_US.UTF-8 PATH=/usr/bin:/bin HOME=$tmp XDG_CONFIG_HOME=$tmp/config GOCACHE=$tmp/cache GOPATH=$tmp/gopath GOPROXY=off GOSUMDB=off ./turbo-go/tgo"
+}
+start_ide
+expect 'NONAME.GO'
+check_language
+keys M-x
+sleep 0.3
+if terminal has-session 2>/dev/null; then echo 'Scratch exit failed'; exit 1; fi
+start_ide
 expect 'NONAME.GO'
 keys F1
 expect 'Ctrl+P opens the menus'
@@ -41,6 +119,7 @@ expect 'file exists'
 keys C-u
 keys hello Enter
 expect 'main.go'
+check_language
 keys C-F9
 expect 'Hello, Turbo Go! 42' 450
 expect 'Program finished'
@@ -56,6 +135,9 @@ keys Up C-F8
 expect '●'
 keys C-F9
 expect 'answer = 40' 450
+keys M-g
+expect 'gopls ready' 150
+expect 'answer = 40'
 terminal capture-pane -p
 keys M-d
 expect 'Step Over'
@@ -181,10 +263,12 @@ keys M-x
 sleep 0.3
 if terminal has-session 2>/dev/null; then echo 'Exit failed'; exit 1; fi
 
-# Exercise the eight-color fallback in a fresh terminal.
+# Exercise the eight-color fallback without the optional language server.
+mv "$tmp/turbo-go/gopls" "$tmp/turbo-go/gopls.disabled"
 terminal new-session -d -x 80 -y 25 -c "$tmp" \
-  "exec /usr/bin/env -i TERM=xterm LANG=en_US.UTF-8 PATH=/usr/bin:/bin HOME=$tmp ./turbo-go/tgo hello"
+  "exec /usr/bin/env -i TERM=xterm LANG=en_US.UTF-8 PATH=/usr/bin:/bin HOME=$tmp XDG_CONFIG_HOME=$tmp/config ./turbo-go/tgo hello"
 expect 'main.go'
+expect 'gopls unavailable'
 keys M-f r
 expect 'third/main.go'
 expect 'alpha 你好/main.go'

@@ -42,7 +42,12 @@ func run(args []string) error {
 		flags.Usage()
 		return errors.New("expected at most one launch path")
 	}
-	if err := configureTools(); err != nil {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	bin := filepath.Dir(exe)
+	if err := configureTools(bin); err != nil {
 		return fmt.Errorf("configure toolchain: %w", err)
 	}
 	s, err := tcell.NewScreen()
@@ -51,16 +56,12 @@ func run(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
-	return ide.Run(ctx, s, flags.Arg(0), *clean, *noMouse)
+	// Never substitute a global language server for a missing bundled tool.
+	return ide.Run(ctx, s, flags.Arg(0), *clean, *noMouse, filepath.Join(bin, "gopls"))
 }
 
 // Use the distribution's SDK and sibling Delve only in this process tree.
-func configureTools() error {
-	exe, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	bin := filepath.Dir(exe)
+func configureTools(bin string) error {
 	root := filepath.Join(bin, "go")
 	var paths []string
 	if _, err := os.Stat(filepath.Join(bin, "dlv")); err == nil {

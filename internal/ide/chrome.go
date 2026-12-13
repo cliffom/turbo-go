@@ -121,6 +121,31 @@ func (a *app) hints() []hint {
 	switch {
 	case a.switching:
 		return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel workspace change")}
+	case a.lang.popup.doc != "":
+		p := a.lang.popup
+		if a.lang.query.Target.Label != "" {
+			return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel"), {label: "Loading documentation…"}}
+		}
+		h := []hint{back}
+		if len(p.links) > 0 {
+			h = append(h, keyHint(tcell.KeyTab, "Tab", "Link"))
+		}
+		if p.notice != "" {
+			h = append(h, hint{label: p.notice})
+		} else if p.selected > 0 {
+			h = append(h, keyHint(tcell.KeyEnter, "Enter", "Follow"))
+		} else if len(p.items) > 0 && len(p.history) == 0 {
+			h = append(h, keyHint(tcell.KeyEnter, "Enter", "Accept"))
+		}
+		arrows := "Scroll"
+		if p.selected > 0 {
+			arrows = "Select"
+		}
+		return append(h, hint{key: "↑↓", label: arrows}, hint{key: "PgUp/Dn", label: "Page"})
+	case len(a.lang.popup.items) > 0:
+		return []hint{commandHint("help"), keyHint(tcell.KeyEnter, "Enter", "Accept"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "↑↓", label: "Select"}}
+	case a.lang.popup.message != "":
+		return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel")}
 	case a.draft != nil:
 		if a.tiled && !canTile(a.desktop(), len(a.windows)) {
 			return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "", label: "Enlarge terminal to adjust"}}
@@ -175,13 +200,15 @@ func (a *app) hints() []hint {
 			h = append(h, commandHint("stop"))
 		}
 		return append(h, hint{key: "", label: a.status})
-	case a.view == "Messages":
-		if a.failedPath != "" && a.failedPath == a.current().path && a.job == nil {
+	case a.view == "Messages" || a.view == "Problems":
+		if a.view == "Messages" && a.failedPath != "" && a.failedPath == a.current().path && a.job == nil {
 			return []hint{back, commandHint("reload"), commandHint("copy"), commandHint("saveAs")}
 		}
 		return []hint{back, keyHint(tcell.KeyEnter, "Enter", "Go to error"), {key: "↑↓", label: "Select"}, {key: "←→", label: "Scroll text"}}
 	case a.view == "Help":
 		return []hint{back, {key: "↑↓", label: "Scroll"}, menuKey, keyHint(tcell.KeyCtrlP, "Ctrl+P", "Menu")}
+	case a.lang.preview != nil:
+		return []hint{back, commandHint("definition"), commandHint("hover"), menuKey}
 	case a.paused != nil:
 		run := commandHint("run")
 		run.label = "Continue"

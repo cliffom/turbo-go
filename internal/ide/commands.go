@@ -50,11 +50,15 @@ var menus = []menu{
 		{"clipCopy", "Copy", 'c', tcell.KeyCtrlC, 0, 0},
 		{"paste", "Paste", 'p', tcell.KeyCtrlV, 0, 0},
 		{"selectAll", "Select All", 'a', tcell.KeyCtrlA, 0, 0},
+		{"completion", "Complete", 'm', tcell.KeyCtrlSpace, 0, 0},
 	}},
 	{"Search", []command{
 		{"find", "Find", 'f', tcell.KeyCtrlF, 0, 0},
 		{"findNext", "Find Next", 'n', tcell.KeyF7, tcell.ModCtrl, 0},
 		{"replace", "Replace", 'r', tcell.KeyF6, tcell.ModCtrl, 0},
+		{"definition", "Go to Definition", 'd', tcell.KeyF12, 0, 0},
+		{"back", "Back", 'b', tcell.KeyLeft, tcell.ModAlt, 0},
+		{"forward", "Forward", 'o', tcell.KeyRight, tcell.ModAlt, 0},
 	}},
 	{"Run", []command{
 		{"run", "Run", 'r', tcell.KeyF9, tcell.ModCtrl, tcell.KeyCtrlR},
@@ -64,13 +68,17 @@ var menus = []menu{
 		{"build", "Build", 'b', tcell.KeyF9, 0, tcell.KeyCtrlB},
 		{"messages", "Messages", 'm', tcell.KeyCtrlL, 0, 0},
 		{"target", "Select Target", 't', tcell.KeyF9, tcell.ModShift, 0},
+		{"problems", "Problems", 'p', tcell.KeyCtrlK, 0, 0},
 	}},
 	{"Debug", []command{
 		{"break", "Toggle Breakpoint", 'b', tcell.KeyF8, tcell.ModCtrl, 0},
 		{"stepIn", "Step Into", 'i', tcell.KeyF7, 0, 0},
 		{"next", "Step Over", 'o', tcell.KeyF8, 0, 0},
 	}},
-	{"Options", []command{{"colors", "Syntax Colors", 's', tcell.KeyF4, 0, 0}}},
+	{"Options", []command{
+		{"colors", "Syntax Colors", 's', tcell.KeyF4, 0, 0},
+		{"restart", "Restart gopls", 'g', tcell.KeyRune, tcell.ModAlt, 0},
+	}},
 	{"Window", []command{
 		{"nextWindow", "Next Window", 'n', tcell.KeyF6, 0, 0},
 		{"prevWindow", "Previous Window", 'p', tcell.KeyF6, tcell.ModShift, 0},
@@ -81,7 +89,10 @@ var menus = []menu{
 		{"close", "Close Window", 'c', tcell.KeyF3, tcell.ModAlt, tcell.KeyCtrlW},
 		{"screen", "User Screen", 'u', tcell.KeyF5, tcell.ModAlt, 0},
 	}},
-	{"Help", []command{{"help", "Help", 'h', tcell.KeyF1, 0, 0}}},
+	{"Help", []command{
+		{"help", "Help", 'h', tcell.KeyF1, 0, 0},
+		{"hover", "Go Documentation", 'g', tcell.KeyF1, tcell.ModShift, 0},
+	}},
 }
 
 func (m menu) mnemonic() rune { return unicode.ToLower(rune(m.name[0])) }
@@ -119,7 +130,14 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 	key, mod := k.Key(), k.Modifiers()
 	// Some terminals encode modified function keys as higher function numbers.
 	switch key {
-	case tcell.KeyF14, tcell.KeyF15, tcell.KeyF16, tcell.KeyF17, tcell.KeyF18, tcell.KeyF19, tcell.KeyF20, tcell.KeyF21:
+	case tcell.KeyNUL:
+		key = tcell.KeyCtrlSpace
+	case tcell.KeyRune:
+		// CSI-u and modifyOtherKeys can report Ctrl+Space as a modified rune.
+		if k.Rune() == ' ' && mod == tcell.ModCtrl {
+			key = tcell.KeyCtrlSpace
+		}
+	case tcell.KeyF13, tcell.KeyF14, tcell.KeyF15, tcell.KeyF16, tcell.KeyF17, tcell.KeyF18, tcell.KeyF19, tcell.KeyF20, tcell.KeyF21:
 		key, mod = key-12, tcell.ModShift
 	case tcell.KeyF25, tcell.KeyF26, tcell.KeyF27, tcell.KeyF28, tcell.KeyF29, tcell.KeyF30, tcell.KeyF31, tcell.KeyF32, tcell.KeyF33:
 		key, mod = key-24, tcell.ModCtrl
@@ -149,7 +167,24 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 
 // disabled returns the same explanation for menu and shortcut invocation.
 func (a *app) disabled(id string) string {
+	if a.lang.preview != nil {
+		switch id {
+		case "back", "forward", "definition", "hover", "help", "restart", "exit", "colors", "run", "build", "stop", "problems", "messages", "nextWindow", "prevWindow":
+		default:
+			return "Read only • return with Esc"
+		}
+	}
 	switch id {
+	case "restart":
+		return ""
+	case "back":
+		if len(a.lang.back) == 0 {
+			return "No previous location"
+		}
+	case "forward":
+		if len(a.lang.forward) == 0 {
+			return "No next location"
+		}
 	case "cut", "clipCopy":
 		if a.job != nil || (id == "clipCopy" && a.discovery != nil) || a.view != "" || !a.current().Selected() {
 			return "Select source text first"
@@ -225,6 +260,23 @@ func (a *app) execute(id string) {
 		return
 	}
 	a.menu = -1
+	a.dismissLanguage()
+	switch id {
+	case "restart":
+		a.startLanguage(a.lang.exe)
+		a.lang.status = "Restarting gopls…"
+		return
+	case "hover", "completion", "definition":
+		a.view = ""
+		a.askLanguage(id, false)
+		return
+	case "back", "forward":
+		a.retrace(id == "forward")
+		return
+	case "help", "colors", "stop":
+	default:
+		a.lang.preview = nil
+	}
 	if id == "help" {
 		if a.view == "Help" {
 			a.closeView()
@@ -248,6 +300,9 @@ func (a *app) execute(id string) {
 			return
 		}
 		a.view = ""
+	case "problems":
+		a.view = "Problems"
+		return
 	case "messages":
 		a.view = "Messages"
 		return

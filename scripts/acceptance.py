@@ -49,6 +49,7 @@ def prepare(tmp):
     if f"vcs.revision={revision}\n" not in info or "vcs.modified=false" not in info:
         raise RuntimeError("Repackage a clean HEAD with ./scripts/package.sh")
     print(run(sdk, "version", env=env), run(app / "dlv", "version", env=env))
+    print(run(app / "gopls", "version", env=env))
     cache = Path(run("go", "env", "GOMODCACHE")) / "cache/download"
     run(sdk, "mod", "download", cwd=repo, env=dict(env, GOPROXY=cache.as_uri()))
     run(sdk, "mod", "verify", cwd=repo, env=env)
@@ -265,6 +266,76 @@ class Terminal:
         self.exit()
         print("PASS restore, build and resize recovery")
 
+    def language(self):
+        self.repo = self.tmp / "language"
+        self.repo.mkdir()
+        (self.repo / "go.mod").write_text("module example.org/language\ngo 1.22\n")
+        src = 'package main\nimport "fmt"\nfunc main() { fmt.Println("hello") }\n'
+        main = self.repo / "main.go"
+        main.write_text(src)
+        self.start("Target . (language)")
+        self.keys("C-f", "fmt.Println", "Enter", "Right", "Right", "Right", "t")
+        self.expect("undefined: fmtt", timeout=45)
+        # Only terminate the server in this disposable unpacked archive.
+        server = str(self.tmp / "turbo-go/gopls")
+        servers = [p.split(maxsplit=1) for p in self.processes()]
+        (pid,) = [int(pid) for pid, cmd in servers if cmd == server]
+        os.kill(pid, signal.SIGKILL)
+        self.expect("gopls restarting", "main.go *")
+        self.keys("t", "C-k")
+        self.expect(" Problems ", "undefined: fmttt", timeout=45)
+        check(main.read_text() == src, "Restart saved the buffer")
+        self.keys("Escape")
+        self.expect("F9 Build")
+        self.resize(132, 43)
+        self.keys("C-k")
+        capture("problems", self.expect(" Problems ", "undefined: fmttt"))
+        self.keys("Escape")
+        self.expect("F9 Build")
+        self.keys("C-z", "C-z", "M-g", "F9")
+        self.expect("Build successful", timeout=120)
+        check(main.read_text() == src, "Restart lost undo history")
+        self.exit()
+        print("PASS packaged gopls crash, unsaved edits, undo and build", flush=True)
+
+    def documentation(self):
+        self.repo = self.tmp / "documentation"
+        self.repo.mkdir()
+        (self.repo / "go.mod").write_text("module example.org/documentation\ngo 1.22\n")
+        src = 'package main\nimport "log"\nfunc main() { log.Fatal("example") }\n'
+        main = self.repo / "main.go"
+        main.write_text(src)
+        self.start("Target . (documentation)")
+        self.keys("C-f", "log.Fatal(", "Enter", *(["Right"] * len("log.Fatal(")), "S-F1")
+        page = self.expect("func log.Fatal", "equivalent to Print", "os.Exit(1).", "See also", timeout=45)
+        check("file:" not in page and "[Print]" not in page, "Raw gopls reference in help")
+        self.keys("Tab")
+        capture("documentation", self.expect("›Print", "Enter Follow", "↑↓ Select"))
+        self.keys("Down")
+        self.expect("›os.Exit", "Enter Follow")
+        self.keys("Up")
+        self.expect("›Print")
+        self.keys("Up")
+        self.expect("↑↓ Scroll")
+        self.keys("Tab")
+        self.expect("›Print", "Enter Follow")
+        self.keys("Enter")
+        self.expect("func Print(", "Print calls Output")
+        self.keys("Escape")
+        self.expect("func log.Fatal", "›Print")
+        # The Tab hint routes a real mouse click through the keyboard binding.
+        self.keys("-l", "\033[<0;12;25M\033[<0;12;25m")
+        self.expect("›os.Exit", "Enter Follow")
+        self.keys("Enter")
+        self.expect("func Exit(")
+        self.keys("Escape")
+        self.expect("func log.Fatal", "›os.Exit")
+        self.keys("Escape")
+        self.expect("F9 Build")
+        check(main.read_text() == src, "Documentation modified the source")
+        self.exit()
+        print("PASS packaged documentation links and history", flush=True)
+
     def interactive(self):
         self.repo = self.tmp / "input"
         self.repo.mkdir()
@@ -423,6 +494,8 @@ if __name__ == "__main__":
         terminal = Terminal(root, prepare(root))
         try:
             terminal.workflow()
+            terminal.language()
+            terminal.documentation()
             terminal.interactive()
         finally:
             terminal.cleanup()

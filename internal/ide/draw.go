@@ -136,7 +136,7 @@ func (a *app) editors() {
 		}
 		return
 	}
-	if a.paused != nil || (a.maximized && a.draft == nil) {
+	if a.fullDesktopEditor() {
 		a.editor(a.active(), area, a.status)
 		return
 	}
@@ -207,8 +207,13 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 		}
 		spans = b.colors
 	}
+	issues := map[int]string{}
+	for _, diag := range b.problems {
+		if _, ok := issues[diag.Range.Start.Line]; !ok {
+			issues[diag.Range.Start.Line] = diag.Message
+		}
+	}
 	offset := 0
-
 	for i := 0; i < b.Len(); i++ {
 		line := b.Line(i)
 		if i >= first+rows {
@@ -245,7 +250,11 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 			number = bar
 		}
 		a.put(numberX, y, digits, fmt.Sprintf("%*d", digits, i+1), number)
-		a.put(start-2, y, 1, "│", number)
+		if issues[i] != "" {
+			a.put(start-2, y, 1, "!", a.palette[diagnosticText])
+		} else {
+			a.put(start-2, y, 1, "│", number)
+		}
 		a.sourceLine(b, i, line, start, y, cols, left, offset, spans, bar, mark != "")
 		offset += len(line) + 1
 	}
@@ -254,6 +263,20 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 	a.put(rect.Max.X-len(loc)-3, bottom-1, len(loc), loc, a.palette[sourceText])
 	if !active {
 		return
+	}
+	if status == "" {
+		status = issues[b.Row()]
+	}
+	notice := a.lang.status
+	if a.lang.restarted {
+		notice = "gopls ready"
+	}
+	if notice != "" && a.draft == nil {
+		if status == "" {
+			status = notice
+		} else if uniseg.StringWidth(status+" • "+notice) <= w-len(loc)-9 {
+			status += " • " + notice
+		}
 	}
 	if status == "" && b.path == "" {
 		status = commandByID("new").shortcut() + " New Program   Ctrl+P Menu"
@@ -270,6 +293,7 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 		a.put(x+3, bottom-1, w-len(loc)-7, " "+status+" ", a.palette[statusText])
 	}
 	if a.sourceFocused() {
+		a.lang.popup.cursor = image.Pt(start+cx-left, top+1+b.Row()-first)
 		a.screen.ShowCursor(start+cx-left, top+1+b.Row()-first)
 	}
 }
@@ -360,6 +384,12 @@ func (a *app) overlay(w, h int) {
 		return
 	}
 	rows := a.items
+	list := a.view == "Messages" || a.view == "Problems"
+	selected, offset := a.selected, a.messageOffset
+	if a.view == "Problems" {
+		rows = a.problemLines()
+		selected, offset = a.lang.problem, a.lang.offset
+	}
 	if a.view == "Help" {
 		rows = a.helpRows(w)
 	}
@@ -368,8 +398,8 @@ func (a *app) overlay(w, h int) {
 	x, y := (w-width)/2, (h-n-2)/2
 	a.box(x, y, width, n+2, " "+a.view+" ", a.palette[dialogText], raisedFrame)
 	start := 0
-	if a.view == "Messages" {
-		start = max(0, a.selected-n+1)
+	if list {
+		start = max(0, selected-n+1)
 	} else {
 		a.scroll = min(a.scroll, len(rows)-n)
 		start = a.scroll
@@ -380,8 +410,8 @@ func (a *app) overlay(w, h int) {
 	}
 	for i := 0; i < n; i++ {
 		st := a.palette[dialogText]
-		if a.view == "Messages" {
-			if start+i == a.selected {
+		if list {
+			if start+i == selected {
 				st = a.palette[selectedDiagnostic]
 			} else if diagnostic.MatchString(rows[start+i]) {
 				st = a.palette[diagnosticText]
@@ -389,10 +419,10 @@ func (a *app) overlay(w, h int) {
 		}
 		a.fill(x+1, y+1+i, width-2, st)
 		row := rows[start+i]
-		if a.view == "Messages" && start+i == a.selected {
+		if list && start+i == selected {
 			a.put(x+1, y+1+i, 1, "›", st)
 			r := []rune(row)
-			row = string(r[min(len(r), a.messageOffset):])
+			row = string(r[min(len(r), offset):])
 		}
 		a.put(x+2, y+1+i, width-4, row, st)
 	}
@@ -416,6 +446,9 @@ func (a *app) draw() {
 	a.editors()
 	if a.view != "" {
 		a.overlay(w, h)
+	}
+	if a.lang.popup.visible() && a.sourceFocused() {
+		a.drawPopup(w, h)
 	}
 	a.menuBar(w)
 	if a.prompt != "" {

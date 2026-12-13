@@ -59,7 +59,10 @@ func (b *Buffer) Highlight(row int) (start, end int, selected bool) {
 
 // Selection returns the selected text, including any line breaks.
 func (b *Buffer) Selection() string {
-	a, z := b.bounds()
+	return b.rangeText(b.bounds())
+}
+
+func (b *Buffer) rangeText(a, z Position) string {
 	if a == z {
 		return ""
 	}
@@ -77,7 +80,9 @@ func (b *Buffer) Selection() string {
 	return out.String()
 }
 
-func (b *Buffer) splice(text string) {
+func (b *Buffer) splice(text string) { b.replace(text, true) }
+
+func (b *Buffer) replace(text string, record bool) {
 	a, z := b.bounds()
 	parts := strings.Split(text, "\n")
 	parts[0] = string([]rune(b.lines[a.Row])[:a.Col]) + parts[0]
@@ -85,7 +90,9 @@ func (b *Buffer) splice(text string) {
 	col := utf8.RuneCountInString(parts[n])
 	parts[n] += string([]rune(b.lines[z.Row])[z.Col:])
 	if !slices.Equal(parts, b.lines[a.Row:z.Row+1]) {
-		b.record()
+		if record {
+			b.record()
+		}
 		after := a.Row + 1
 		if a.Col == 0 {
 			after--
@@ -109,9 +116,7 @@ func (b *Buffer) splice(text string) {
 }
 
 func (b *Buffer) spliceLines(after, removed, added int, joined bool) {
-	b.joined = joined
-	b.shiftAfter = after
-	b.removed, b.added = removed, added
+	b.shifts = append(b.shifts, lineShift{removed, added, joined, after})
 	points := map[int]bool{}
 	for line := range b.points {
 		if joined && line == after+removed {

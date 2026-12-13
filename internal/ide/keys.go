@@ -61,6 +61,7 @@ func (a *app) menuKey(k *tcell.EventKey) {
 // Input goes to exactly one owner, from the top modal layer down. Paste
 // contents never reach mnemonic or shortcut dispatch.
 func (a *app) key(k *tcell.EventKey) {
+	a.lang.restarted = false
 	key := k.Key()
 	if a.clip.reading != nil {
 		if a.queueAfterPaste(k) {
@@ -93,10 +94,9 @@ func (a *app) key(k *tcell.EventKey) {
 		}
 		return
 	}
-	// A new selection, dialog or command supersedes a pending error jump.
-	if a.navigation != nil && a.paused == nil {
-		a.stopNavigation()
-		a.status = ""
+	if a.interruptNavigation() && key == tcell.KeyEsc && a.sourceFocused() {
+		// Cancel only the file load. A second Esc may leave the preview.
+		return
 	}
 	if a.draft != nil {
 		a.adjustKey(k)
@@ -104,6 +104,9 @@ func (a *app) key(k *tcell.EventKey) {
 	}
 	if a.prompt != "" {
 		a.dialogKey(k)
+		return
+	}
+	if a.languageKey(k) {
 		return
 	}
 	if key == tcell.KeyRune && k.Modifiers()&tcell.ModAlt != 0 {
@@ -147,6 +150,10 @@ func (a *app) closeView() {
 }
 
 func (a *app) viewKey(key tcell.Key) {
+	if a.view == "Problems" {
+		a.problemKey(key)
+		return
+	}
 	switch key {
 	case tcell.KeyEsc:
 		a.closeView()
@@ -197,6 +204,10 @@ func (a *app) editorKey(k *tcell.EventKey) {
 	anchor := b.Anchor()
 	switch key {
 	case tcell.KeyEsc:
+		if a.lang.preview != nil {
+			a.retrace(false)
+			return
+		}
 		b.Move(b.Row(), b.Col())
 		return
 	case tcell.KeyUp:
@@ -231,6 +242,9 @@ func (a *app) editorKey(k *tcell.EventKey) {
 		case tcell.KeyRune:
 			if k.Modifiers()&(tcell.ModCtrl|tcell.ModAlt) == 0 {
 				b.Insert(string(k.Rune()))
+				if k.Rune() == '.' {
+					a.askLanguage("completion", true)
+				}
 			}
 		}
 		return

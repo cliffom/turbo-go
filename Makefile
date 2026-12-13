@@ -39,6 +39,7 @@ integration:
 		GOBIN="$(CURDIR)/bin" go install github.com/go-delve/delve/cmd/dlv@v$(DLV_VERSION); \
 	fi
 	bin/dlv version
+	bash scripts/gopls.sh "$(CURDIR)/bin"
 	PATH="$(CURDIR)/bin:$$PATH" go test -race -count=1 ./...
 
 release: check integration

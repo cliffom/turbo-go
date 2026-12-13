@@ -217,17 +217,16 @@ func (a *app) submitPath(path string) error {
 		path, err = project.Create(path, d.Text())
 	case "newFile":
 		err = project.SaveNew(path, "", reserved...)
-	case "copy":
-		if err := project.SaveNew(path, d.Text(), reserved...); err != nil {
-			return err
-		}
-		a.status = "Saved copy • " + filepath.Base(path)
-		return nil
-	case "save":
+	case "copy", "save":
 		err = project.SaveNew(path, d.Text(), reserved...)
 	}
 	if err != nil {
 		return err
+	}
+	a.lang.diskChanged(path)
+	if a.prompt == "copy" {
+		a.status = "Saved copy • " + filepath.Base(path)
+		return nil
 	}
 	if a.prompt == "project" || a.prompt == "new" {
 		a.setTarget(project.NewProgramTarget(path))

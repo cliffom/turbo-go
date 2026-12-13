@@ -59,6 +59,7 @@ func (a *app) open(path string) error {
 	if err != nil {
 		return err
 	}
+	a.pruneHistory() // Opening a file can replace the untouched welcome buffer.
 	a.recent.Remember(a.current().path)
 	a.current().openedFrom = path
 	a.autoTarget(path)
@@ -179,12 +180,14 @@ func (a *app) advanceBatch() {
 		a.status = "All changes saved"
 	case "close":
 		a.closeCurrent()
+		a.pruneHistory()
 		if len(a.windows) == 1 && a.current().path == "" {
 			a.setTarget(project.Target{})
 		}
 		a.status = ""
 	case "closeAll":
 		a.reset()
+		a.pruneHistory()
 		a.setTarget(project.Target{})
 		a.status = ""
 	case "openWorkspace", "closeWorkspace":
@@ -199,9 +202,13 @@ func (a *app) save(d *document) bool {
 		a.prompt = "save"
 		return false
 	}
+	changed := d.dirty()
 	if err := d.save(); err != nil {
 		a.saveFailed(d, err)
 		return false
+	}
+	if changed {
+		a.lang.diskChanged(d.path)
 	}
 	a.status = "Saved " + d.name()
 	return true
@@ -229,6 +236,9 @@ func (a *app) reload() {
 	a.view, a.status = "", "Reloaded "+d.name()
 	if d.Text() != text && len(d.Breakpoints()) > 0 {
 		a.status = "Reloaded • breakpoints cleared"
+	}
+	if text != d.saved {
+		a.lang.diskChanged(d.path)
 	}
 	d.ReplaceText(text)
 	d.saved = text

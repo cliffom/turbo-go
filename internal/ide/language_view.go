@@ -1,0 +1,380 @@
+package ide
+
+import (
+	"fmt"
+	"image"
+	"strings"
+	"unicode"
+
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/uniseg"
+
+	"github.com/cliffom/turbo-go/internal/lsp"
+)
+
+type popup struct {
+	items   []lsp.Suggestion
+	message string // Completion status with no selectable edits.
+	docPage
+	history []docPage
+	index   int // Selected completion, preserved while reading its documentation.
+	cursor  image.Point
+}
+
+type docPage struct {
+	doc           string
+	links         []lsp.DocLink
+	selected      int // One-based. Zero keeps Enter available to accept a completion.
+	scroll, limit int
+	notice        string
+}
+
+func newDocPage(text string, completion bool) docPage {
+	doc, links := lsp.Documentation(text, completion)
+	return docPage{doc: doc, links: links}
+}
+
+func (p popup) visible() bool { return len(p.items) > 0 || p.doc != "" || p.message != "" }
+
+func identifierRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_'
+}
+
+// Backspace extends the search only while deleting part of the name.
+// Removing the dot or crossing a line ends the completion session.
+func completionEdit(d *document, k *tcell.EventKey) bool {
+	if k.Modifiers()&(tcell.ModAlt|tcell.ModCtrl) != 0 {
+		return false
+	}
+	switch k.Key() {
+	case tcell.KeyRune:
+		return identifierRune(k.Rune())
+	case tcell.KeyBackspace, tcell.KeyBackspace2:
+		return !d.Selected() && d.Col() > 0 && identifierRune([]rune(d.Line(d.Row()))[d.Col()-1])
+	}
+	return false
+}
+
+func completionHelp(item lsp.Suggestion) string {
+	signature := strings.TrimSpace(item.Label + " " + item.Detail)
+	if strings.HasPrefix(item.Detail, "func(") {
+		signature = "func " + item.Label + strings.TrimPrefix(item.Detail, "func")
+	}
+	doc := strings.TrimSpace(item.Documentation)
+	if doc == "" {
+		doc = "No documentation available."
+	}
+	return signature + "\n\n" + doc
+}
+
+func (a *app) requestDoc(method string, link lsp.DocLink) {
+	d, l := a.active(), &a.lang
+	l.serial++
+	l.query = lsp.Request{ID: l.serial, Method: method, Path: d.path, Position: lsp.At(d.Row(), d.Col(), d.Line(d.Row())), Target: link}
+}
+
+// Completion comments contain only names. Resolve the selected declaration
+// first so its hover can provide exact links, including promoted methods.
+func (a *app) followDoc(link lsp.DocLink) {
+	if link.Path != "" {
+		a.requestDoc("hover", link)
+		return
+	}
+	p := &a.lang.popup
+	item := p.items[p.index]
+	link.Owner = item.Label
+	if item.Member() {
+		a.requestDoc("typeDefinition", link)
+	} else {
+		a.requestDoc("resolve", link)
+	}
+}
+
+func (a *app) docBack() {
+	l := &a.lang
+	p := &l.popup
+	switch {
+	case l.query.Target.Label != "":
+		l.query = lsp.Request{}
+	case len(p.history) > 0:
+		last := len(p.history) - 1
+		p.docPage = p.history[last]
+		p.history = p.history[:last]
+	case p.doc != "" && len(p.items) > 0:
+		p.docPage = docPage{}
+	default:
+		a.dismissLanguage()
+	}
+}
+
+func (p *docPage) selectLink(reverse bool) {
+	p.notice = ""
+	n := len(p.links)
+	if n == 0 {
+		return
+	}
+	if reverse {
+		p.selected--
+		if p.selected < 1 {
+			p.selected = n
+		}
+	} else {
+		p.selected = p.selected%n + 1
+	}
+}
+
+// Handle the popup before ordinary navigation but leave global shortcuts,
+// paste, and editing commands with their normal owners.
+func (a *app) languageKey(k *tcell.EventKey) bool {
+	l := &a.lang
+	p := &l.popup
+	if !p.visible() && l.query.ID == 0 {
+		return false
+	}
+	if k.Key() == tcell.KeyEsc {
+		a.docBack()
+		return true
+	}
+	if len(p.items) > 0 && a.shortcut(k) == "help" {
+		if p.doc == "" {
+			p.docPage = newDocPage(completionHelp(p.items[p.index]), true)
+		}
+		return true
+	}
+	if p.doc != "" && (k.Key() == tcell.KeyTab || k.Key() == tcell.KeyBacktab) {
+		l.query = lsp.Request{}
+		p.selectLink(k.Key() == tcell.KeyBacktab || k.Modifiers()&tcell.ModShift != 0)
+		return true
+	}
+	if p.visible() && p.message == "" && k.Modifiers() == 0 {
+		switch k.Key() {
+		case tcell.KeyUp, tcell.KeyDown, tcell.KeyPgUp, tcell.KeyPgDn:
+			delta := 1
+			if k.Key() == tcell.KeyPgUp || k.Key() == tcell.KeyPgDn {
+				delta = 5
+			}
+			if k.Key() == tcell.KeyPgUp || k.Key() == tcell.KeyUp {
+				delta = -delta
+			}
+			if p.doc != "" {
+				l.query = lsp.Request{}
+				p.notice = ""
+				if p.selected > 0 && (k.Key() == tcell.KeyUp || k.Key() == tcell.KeyDown) {
+					// Up from the first link returns to the text. Only Tab wraps.
+					p.selected = min(len(p.links), p.selected+delta)
+				} else {
+					p.selected = 0
+					p.scroll = max(0, min(p.limit, p.scroll+delta))
+				}
+			} else {
+				p.index = max(0, min(len(p.items)-1, p.index+delta))
+			}
+			return true
+		case tcell.KeyEnter:
+			if l.query.Target.Label != "" {
+				return true
+			}
+			if p.selected > 0 {
+				a.followDoc(p.links[p.selected-1])
+				p.notice = ""
+			} else if len(p.history) > 0 {
+				return true
+			} else if len(p.items) > 0 {
+				a.acceptSuggestion()
+			} else {
+				a.dismissLanguage()
+			}
+			return true
+		}
+	}
+	more := len(p.items) > 0 || p.message != "" || l.query.Method == "completion"
+	a.dismissLanguage()
+	if more && a.editable() && completionEdit(a.current(), k) {
+		a.editorKey(k)
+		a.askLanguage("completion", true)
+		// Old text edits are invalid as soon as the prefix changes.
+		l.popup.message = "Updating…"
+		return true
+	}
+	return false
+}
+
+func wrapDoc(text string, width int) []string {
+	var rows []string
+	for _, line := range strings.Split(strings.ReplaceAll(text, "\t", "    "), "\n") {
+		g := uniseg.NewGraphemes(line)
+		start, size, space, tail := 0, 0, 0, 0
+		for g.Next() {
+			if size+g.Width() > width {
+				end, _ := g.Positions()
+				if space > start {
+					rows = append(rows, line[start:space])
+					start, size = space, tail
+				} else {
+					rows = append(rows, line[start:end])
+					start, size = end, 0
+				}
+			}
+			size += g.Width()
+			tail += g.Width()
+			if g.Str() == " " {
+				_, space = g.Positions()
+				tail = 0
+			}
+		}
+		rows = append(rows, line[start:])
+	}
+	return rows
+}
+
+func (a *app) drawPopup(w, h int) {
+	p := &a.lang.popup
+	width := min(60, w-4)
+	title := " Go Documentation "
+	var rows []string
+	signatureRows, linkStart, selected := 0, -1, -1
+	if p.doc != "" {
+		signature, body, _ := strings.Cut(p.doc, "\n")
+		rows = wrapDoc(signature, width-4)
+		signatureRows = len(rows)
+		if body = strings.Trim(body, "\n"); body != "" {
+			rows = append(rows, "")
+			rows = append(rows, wrapDoc(body, width-4)...)
+		}
+		if len(p.links) > 0 {
+			rows = append(rows, "", "See also")
+			linkStart = len(rows)
+			for _, link := range p.links {
+				rows = append(rows, link.Label)
+			}
+			if p.selected > 0 {
+				selected = linkStart + p.selected - 1
+			}
+		}
+	} else {
+		width = min(46, w-4)
+		title = " Complete "
+		if p.message != "" {
+			rows = append(rows, p.message)
+		}
+		for _, item := range p.items {
+			rows = append(rows, item.Label+"  "+item.Detail)
+		}
+	}
+	above, below := p.cursor.Y-1, h-p.cursor.Y-3
+	n := min(len(rows), 9, max(above, below)-2)
+	if n < 1 {
+		return
+	}
+	y := p.cursor.Y + 1
+	if n+2 > below {
+		y = p.cursor.Y - n - 2
+	}
+	x := min(p.cursor.X, w-width-2)
+	first := max(0, p.index-n+1)
+	if p.doc != "" {
+		p.limit = len(rows) - n
+		p.scroll = min(p.scroll, p.limit)
+		if selected >= 0 {
+			p.scroll = max(selected-n+1, min(p.scroll, selected))
+		}
+		first = p.scroll
+	} else if len(p.items) > 0 {
+		selected = p.index
+	}
+	a.box(x, y, width, n+2, title, a.palette[dialogText], raisedFrame)
+	for i, row := range rows[first : first+n] {
+		st := a.palette[dialogText]
+		switch {
+		case first+i < signatureRows || first+i == linkStart-1:
+			st = a.palette[mnemonicText].Bold(true)
+		case first+i == selected:
+			st = a.palette[selection]
+			a.fill(x+1, y+1+i, width-2, st)
+			a.put(x+1, y+1+i, 1, "›", st)
+		case linkStart >= 0 && first+i >= linkStart:
+			st = st.Underline(true)
+		}
+		a.put(x+2, y+1+i, width-4, row, st)
+	}
+	if n < len(rows) {
+		a.put(x+2, y+n+1, width-4, fmt.Sprintf(" %d–%d / %d ", first+1, first+n, len(rows)), a.palette[dialogText])
+	}
+}
+
+type problem struct {
+	doc        *document
+	diagnostic lsp.Diagnostic
+}
+
+func (a *app) problems() []problem {
+	var all []problem
+	for _, d := range a.windows {
+		for _, diag := range d.problems {
+			all = append(all, problem{d, diag})
+		}
+	}
+	return all
+}
+
+func (a *app) problemKey(key tcell.Key) {
+	l := &a.lang
+	rows := a.problems()
+	if key == tcell.KeyEsc {
+		a.closeView()
+		return
+	}
+	if len(rows) == 0 {
+		return
+	}
+	l.problem = min(l.problem, len(rows)-1)
+	switch key {
+	case tcell.KeyEnter:
+		entry := rows[l.problem]
+		if pos, ok := bufferPosition(entry.doc, entry.diagnostic.Range.Start); ok {
+			a.raise(entry.doc)
+			entry.doc.Move(pos.Row, pos.Col)
+			a.view, a.status = "", ""
+		}
+	case tcell.KeyUp:
+		l.problem--
+	case tcell.KeyDown:
+		l.problem++
+	case tcell.KeyPgUp:
+		l.problem -= 8
+	case tcell.KeyPgDn:
+		l.problem += 8
+	case tcell.KeyLeft:
+		l.offset = max(0, l.offset-8)
+		return
+	case tcell.KeyRight:
+		l.offset += 8
+		return
+	}
+	l.problem = max(0, min(l.problem, len(rows)-1))
+	l.offset = 0
+}
+
+func (a *app) problemLines() []string {
+	var lines []string
+	for _, item := range a.problems() {
+		d := item.diagnostic
+		p, ok := bufferPosition(item.doc, d.Range.Start)
+		if !ok {
+			p.Row = d.Range.Start.Line
+		} else {
+			p.Col = widthOf(string([]rune(item.doc.Line(p.Row))[:p.Col]))
+		}
+		lines = append(lines, fmt.Sprintf("%s:%d:%d  %s", a.windowName(item.doc), p.Row+1, p.Col+1, d.Message))
+	}
+	if len(lines) == 0 {
+		msg := "No problems reported"
+		if a.lang.status != "" {
+			msg = a.lang.status
+		}
+		lines = append(lines, msg)
+	}
+	a.lang.problem = min(a.lang.problem, len(lines)-1)
+	a.lang.offset = min(a.lang.offset, max(0, len([]rune(lines[a.lang.problem]))-8))
+	return lines
+}

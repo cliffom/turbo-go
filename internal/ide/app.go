@@ -17,6 +17,7 @@ import (
 
 // The event loop is the sole owner of app and the tcell screen.
 type app struct {
+	lang        language
 	clip        clipboard
 	pasteOwner  pasteDestination
 	lastFind    search
@@ -80,11 +81,14 @@ func (a *app) active() *document {
 	if a.source != nil {
 		return a.source
 	}
+	if a.lang.preview != nil {
+		return a.lang.preview
+	}
 	return a.current()
 }
 
 // Run initializes the terminal, processes events and restores the screen on exit.
-func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool) error {
+func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, server string) error {
 	a := create(s)
 	if err := s.Init(); err != nil {
 		return err
@@ -99,8 +103,10 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool) 
 	events := make(chan tcell.Event, 32)
 	a.scans.Go(func() { s.ChannelEvents(events, a.quit) })
 	a.beginStartup(ctx, path, clean)
+	a.startLanguage(server)
 	for !a.exiting {
 		if !a.pasting {
+			a.syncLanguage()
 			a.draw()
 		}
 		select {
@@ -114,6 +120,8 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool) 
 			a.copied(err)
 		case result := <-a.clip.reading:
 			a.pasted(result)
+		case event := <-a.lang.events:
+			a.languageEvent(event)
 		case u := <-a.updates:
 			a.update(u)
 		case result := <-a.navigation:
@@ -144,14 +152,16 @@ func (a *app) sourceFocused() bool {
 	return !a.switching && a.prompt == "" && a.view == "" && a.menu < 0
 }
 
-func (a *app) editable() bool { return a.sourceFocused() && a.job == nil && a.draft == nil }
+func (a *app) editable() bool {
+	return a.sourceFocused() && a.lang.preview == nil && a.job == nil && a.draft == nil
+}
 
 func (a *app) title(b *document) string {
 	name := a.windowName(b)
-	if len(a.windows) > 1 && a.source == nil {
+	if len(a.windows) > 1 && a.source == nil && a.lang.preview == nil {
 		name = fmt.Sprintf("%d/%d  %s", slices.Index(a.windows, b)+1, len(a.windows), name)
 	}
-	if a.source != nil {
+	if a.source != nil || a.lang.preview != nil {
 		name += " [read only]"
 	}
 	return fmt.Sprintf(" %s ", name)
@@ -160,6 +170,9 @@ func (a *app) title(b *document) string {
 // shutdown joins the worker before the terminal is restored.
 func (a *app) shutdown() {
 	close(a.quit)
+	if a.lang.cancel != nil {
+		a.lang.cancel()
+	}
 	a.cancelRead()
 	a.stopStartup()
 	a.stopNavigation()
