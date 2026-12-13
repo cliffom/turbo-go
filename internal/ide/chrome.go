@@ -130,6 +130,10 @@ func (a *app) hints() []hint {
 			action, other = other, action
 		}
 		return []hint{{key: "↔↕", label: action}, keyHint(tcell.KeyTab, "Tab", other), keyHint(tcell.KeyEnter, "Enter", "OK"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "Shift+arrows", label: "Resize"}}
+	case a.prompt == "confirmReplace":
+		return []hint{keyHint(tcell.KeyEnter, "Enter", "Apply"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "↑↓", label: "Scroll"}}
+	case a.prompt == "with":
+		return []hint{keyHint(tcell.KeyEnter, "Enter", "Replace"), keyHint(tcell.KeyCtrlA, "Ctrl+A", "Replace All"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), keyHint(tcell.KeyTab, "Tab", "Scope")}
 	case a.prompt == "reload":
 		return []hint{{"R", "Reload", command{key: tcell.KeyRune, mnemonic: 'r'}}, {"C", "Save a Copy", command{key: tcell.KeyRune, mnemonic: 'c'}}, keyHint(tcell.KeyEsc, "Esc", "Cancel")}
 	case a.prompt == "discard":
@@ -163,6 +167,8 @@ func (a *app) hints() []hint {
 			return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "↑↓", label: "Select"}, {key: "", label: reason}}
 		}
 		return []hint{{key: "←→", label: "Menu"}, {key: "↑↓", label: "Select"}, keyHint(tcell.KeyEnter, "Enter", "Choose"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "Alt+letter", label: "Open menu"}}
+	case a.acceptingInput():
+		return []hint{keyHint(tcell.KeyEnter, "Enter", "Send"), keyHint(tcell.KeyCtrlD, "Ctrl+D", "EOF"), commandHint("stop"), keyHint(tcell.KeyEsc, "Esc", "Editor"), {label: a.status}}
 	case a.view == "User Screen":
 		h := []hint{keyHint(tcell.KeyEsc, "Esc", "Editor"), {key: "↑↓", label: "Scroll"}}
 		if a.job != nil {
@@ -234,7 +240,9 @@ func (a *app) helpRows(w int) []string {
 			}
 		}
 	}
-	return append(rows, "", "Open accepts paths. Tab browses a folder. Backspace goes up.",
+	return append(rows, "", "Shift+arrows select text. Ctrl+C copies or stops an active job.",
+		"Enter sends a line. Ctrl+D ends input. Alt+F5 shows output.",
+		"Open accepts paths. Tab browses a folder. Backspace goes up.",
 		"Quick Open matches letters in order across the module.",
 		"Open Recent lists files and projects. Del removes a row.",
 		"Drag a title to move or the lower right corner to size.",

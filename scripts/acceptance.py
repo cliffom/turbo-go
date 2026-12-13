@@ -78,7 +78,7 @@ class Terminal:
             ]
         )
 
-    def start(self):
+    def start(self, target=TARGET):
         run(
             *self.tmux,
             "new-session",
@@ -95,7 +95,7 @@ class Terminal:
             "remain-on-exit",
             "on",
         )
-        return self.expect(TARGET, "main.go")
+        return self.expect(target, "main.go")
 
     def keys(self, *args):
         run(*self.tmux, "send-keys", *args)
@@ -203,7 +203,7 @@ class Terminal:
         self.expect("Stopped", window, "F9 Build")
         self.idle()
         self.keys("Right")
-        self.expect(TARGET, window, "F9 Build", "┐╔" if "app.go" in window else f"{line + 1}:5")
+        self.expect(TARGET, window, "F9 Build", "┐╔" if "app.go" in window else f"{line}:6")
         self.keys("Left")
         print("PASS live breakpoint, step and stop", line, line + 1, flush=True)
         return first, small, large
@@ -213,7 +213,7 @@ class Terminal:
         self.keys("F6", "C-F5", "Tab", "Up", "Up")
         self.expect("40×21  [1,1]")
         self.keys("Enter", "F6")
-        parts = [TARGET, "1/2  main.go", "2/2  app.go", f"{line + 1}:1", f"{app_line}:5"]
+        parts = [TARGET, "1/2  main.go", "2/2  app.go", f"{line}:14", f"{app_line}:5"]
         before = self.expect(*parts, "┐╔", f"●{line}", f"● {app_line}")
         self.resize(132, 43)
         wide = self.expect(*parts, f"●{line}", f"● {app_line}")
@@ -264,6 +264,73 @@ class Terminal:
         self.expect(TARGET, "┐╔", "a.reset()")
         self.exit()
         print("PASS restore, build and resize recovery")
+
+    def interactive(self):
+        self.repo = self.tmp / "input"
+        self.repo.mkdir()
+        (self.repo / "go.mod").write_text("module example.org/input\ngo 1.22\n")
+        src = """package main
+import ("bufio"; "fmt"; "os")
+func main() {
+    s := bufio.NewScanner(os.Stdin)
+    s.Scan()
+    name := s.Text()
+    s.Scan()
+    second := s.Text()
+    fmt.Println("received", name, second, s.Scan())
+}
+// café
+"""
+        main = self.repo / "main.go"
+        main.write_text(src)
+        self.start("Target . (input)")
+        self.keys("C-f", "café", "Enter", "S-Right", "S-Right", "S-Right", "S-Right")
+        run(*self.tmux, "set-buffer", "東京")
+        run(*self.tmux, "paste-buffer", "-p")
+        self.expect("// 東京", "main.go *")
+        self.keys("C-z", "C-F6", "café", "Enter", "東京", "Tab", "C-a")
+        capture("replace", self.expect("Replace All", "1 replacement", "main.go", "Enter Apply"))
+        self.keys("Escape")
+        self.expect("// café", "F9 Build")
+        self.keys("C-f", "second :=", "Enter", "Up", "Home", "C-F8")
+        self.expect("● 7", "Breakpoint set")
+        self.keys("Home", "Down", "Right")
+        self.expect("8:2")
+
+        for stop in (True, False):
+            self.keys("C-F9")
+            self.expect("Enter Send", "Ctrl+D EOF", timeout=120)
+            self.keys("東京", "Enter")
+            self.expect("▶● 7", " Locals ", 'name = "東京"', timeout=30)
+            self.keys("F8")
+            self.expect("Alt+F5 User Screen", "Ctrl+C Stop")
+            self.keys("M-F5")
+            self.expect("Enter Send", "東京")
+            if stop:
+                self.keys("stale", "C-c")
+                self.expect("Stopped", "8:2", "F9 Build")
+                self.idle()
+                continue
+            self.keys("cafx", "BSpace", "é")
+            capture("input", self.expect("café", "Enter Send"))
+            self.keys("Enter")
+            self.expect("▶ 8", " Locals ")
+            self.keys("C-F9")
+            self.expect("Enter Send")
+            self.keys("C-d")
+            output = self.expect("received 東京 café false", "Program finished")
+            check("stale" not in output, output)
+            self.keys("Escape")
+            self.expect("8:2", "F9 Build")
+        self.keys("Up", "C-F8", "Down", "C-F9")
+        self.expect("Enter Send", timeout=120)
+        self.keys("first", "Enter", "second", "Enter", "C-d")
+        self.expect("received first second false", "Program finished")
+        self.keys("Escape")
+        self.expect("8:2", "F9 Build")
+        check(main.read_text() == src, "Interactive input changed source")
+        self.exit()
+        print("PASS Unicode selection, replacement review, Run, Delve input, Stop and EOF")
 
     def workflow(self):
         main = self.repo / "cmd/tgo/main.go"
@@ -356,5 +423,6 @@ if __name__ == "__main__":
         terminal = Terminal(root, prepare(root))
         try:
             terminal.workflow()
+            terminal.interactive()
         finally:
             terminal.cleanup()

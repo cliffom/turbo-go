@@ -8,7 +8,7 @@ import (
 
 func (a *app) menuKey(k *tcell.EventKey) {
 	m := menus[a.menu]
-	if id := shortcut(k); id != "" {
+	if id := a.shortcut(k); id != "" {
 		a.execute(id)
 		return
 	}
@@ -62,6 +62,13 @@ func (a *app) menuKey(k *tcell.EventKey) {
 // contents never reach mnemonic or shortcut dispatch.
 func (a *app) key(k *tcell.EventKey) {
 	key := k.Key()
+	if a.clip.reading != nil {
+		if a.queueAfterPaste(k) {
+			a.clip.follow = append(a.clip.follow, k)
+			return
+		}
+		a.interruptPaste()
+	}
 	if a.switching {
 		if key == tcell.KeyCtrlC || key == tcell.KeyEsc {
 			a.switchCanceled = true
@@ -117,8 +124,11 @@ func (a *app) key(k *tcell.EventKey) {
 		a.item = 0
 		return
 	}
-	if id := shortcut(k); id != "" {
+	if id := a.shortcut(k); id != "" {
 		a.execute(id)
+		return
+	}
+	if a.acceptingInput() && a.programKey(k) {
 		return
 	}
 	if a.view != "" {
@@ -184,7 +194,11 @@ func (a *app) editorKey(k *tcell.EventKey) {
 	if a.job == nil {
 		a.status = ""
 	}
+	anchor := b.Anchor()
 	switch key {
+	case tcell.KeyEsc:
+		b.Move(b.Row(), b.Col())
+		return
 	case tcell.KeyUp:
 		b.Move(b.Row()-1, b.Col())
 	case tcell.KeyDown:
@@ -219,5 +233,9 @@ func (a *app) editorKey(k *tcell.EventKey) {
 				b.Insert(string(k.Rune()))
 			}
 		}
+		return
+	}
+	if a.editable() && k.Modifiers()&tcell.ModShift != 0 {
+		b.SelectFrom(anchor)
 	}
 }

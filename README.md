@@ -38,6 +38,10 @@ Unpack the release and run `./turbo-go/tgo` from Terminal. Keep the directory to
 | Close all | Shift+F3 | File → Close All |
 | Open workspace | Ctrl+F3 | Alt+F, W |
 | Close workspace | Shift+F4 | Alt+F, P |
+| Select all | Ctrl+A | Edit → Select All |
+| Cut / copy / paste | Ctrl+X / Ctrl+C / Ctrl+V | Edit menu |
+| Find / Find Next | Ctrl+F / Ctrl+F7 | Search menu |
+| Replace | Ctrl+F6 | Alt+S, R |
 | Build | F9 | Ctrl+B |
 | Messages | Ctrl+L | Alt+C, M |
 | Select Target | Shift+F9 | Alt+C, T |
@@ -49,6 +53,16 @@ Unpack the release and run `./turbo-go/tgo` from Terminal. Keep the directory to
 | Exit | Alt+X | Ctrl+Q |
 
 Use Ctrl+F to find, Ctrl+G to format Go, Ctrl+Z/Y to undo and redo, and F4 to switch syntax colors. Formatting that changes source clears line breakpoints. In file dialogs, use the arrows, Home, End and Delete to edit a path or Ctrl+U to clear it. Build and Run save changes first. Open only projects you trust.
+
+## Editing and searching
+
+Hold **Shift** with the arrows, Home, End or Page Up/Down to select text. Esc clears a selection. Typing, pasting or deleting replaces the selection in one undoable edit. Use **Ctrl+X**, **Ctrl+C** and **Ctrl+V** across windows and macOS apps. During discovery, Build, Run or debugging, **Ctrl+C** takes priority as Stop.
+
+If macOS clipboard access fails, Turbo Go reports it and uses its internal copy. After a failed Cut or Copy, Paste keeps using that copy until a successful Cut or Copy updates macOS. Terminal paste still works.
+
+**Ctrl+F** finds literal, case-sensitive text. Tab switches between Current file and All open files, including unsaved text. Enter highlights the match without selecting it. **Ctrl+F7** repeats the search in opening order and wraps. Opening Find or Replace again starts in Current file.
+
+**Ctrl+F6** opens Replace. Enter the search text, press Enter and type the replacement, leaving it empty to delete. Press Enter to replace one match from the cursor or **Ctrl+A** to replace all. With All open files, review filenames and counts first. Press Enter to apply or Esc to cancel. Changes stay in memory until saved. Ctrl+Z undoes the whole replacement in the current file. Undo separately in other files.
 
 ## Using a mouse
 
@@ -127,6 +141,12 @@ A pause expands the source above Locals. **●** marks a breakpoint, **▶** mar
 
 **Ctrl+C** stops debugging and returns to the window that started the run. After normal completion, Esc leaves the User Screen. After a failure, Esc leaves Messages. Both return to the same workspace and target.
 
+### Entering program input
+
+**Ctrl+F9** opens the User Screen when a program starts or continues, even before it prints. Edit the bottom line with arrows, Home, End, Backspace and Delete. Ctrl+U clears it. Paste inserts text without submitting it and drops control characters, including newlines. **Enter** sends a line and echoes it into the output. **Ctrl+D** on an empty line closes input while the program keeps running. **Ctrl+C** stops it.
+
+A breakpoint returns you to source and Locals. When F7 or F8 waits for input, press **Alt+F5** to type. The draft survives a pause in the same run. After Stop, or after leaving the finished User Screen with Esc, you return to the original editor position.
+
 ## Development
 
 With Go 1.27.5 installed, run
@@ -165,4 +185,4 @@ The packaging script downloads and verifies the pinned SDK and builds the binari
 
 ## Current scope
 
-Source is read-only during jobs. Program output is captured (last 64 KiB), with no interactive stdin. F9 checks compilation using a temporary output file. Use File → New Program for a standalone module. Running the initial scratch buffer prompts for a new module directory and keeps your edits. If you return to an unnamed draft after selecting a target, Build and Run use that target and leave the draft untouched. Language-server features, watches and user-selectable themes are future work.
+Source is read-only during jobs. The User Screen keeps the last 64 KiB of output and submitted lines. Input is line based. Programs that require a raw terminal need a separate terminal. F9 checks compilation using a temporary output file. Use File → New Program for a standalone module. Running the initial scratch buffer prompts for a new module directory and keeps your edits. If you return to an unnamed draft after selecting a target, Build and Run use that target and leave the draft untouched. Language-server features, watches and user-selectable themes are future work.

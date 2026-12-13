@@ -40,6 +40,8 @@ type Session struct {
 	Binary, Dir string
 	Breakpoints []Breakpoints
 	Commands    <-chan Command
+	Input       *os.File
+	Running     func()
 	Paused      func(Stop)
 	Output      func(string)
 }
@@ -66,6 +68,9 @@ func (s Session) Run(ctx context.Context) (err error) {
 	defer closeListener()
 	cmd := exec.Command("dlv", "dap", "--client-addr=unix:"+path)
 	cmd.Dir = s.Dir
+	if s.Input != nil {
+		cmd.Stdin = s.Input
+	}
 	cmd.WaitDelay = 2 * time.Second
 	var log bytes.Buffer
 	cmd.Stdout = &log
@@ -212,6 +217,10 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 				pending = pending[1:]
 				request = 0
 				err = configure()
+			case *dap.ConfigurationDoneResponse, *dap.ContinueResponse:
+				if s.Running != nil {
+					s.Running()
+				}
 			case *dap.StoppedEvent:
 				thread = m.Body.ThreadId
 				stop = Stop{Reason: strings.TrimSpace(m.Body.Reason + " " + m.Body.Text)}

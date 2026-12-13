@@ -246,7 +246,7 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 		}
 		a.put(numberX, y, digits, fmt.Sprintf("%*d", digits, i+1), number)
 		a.put(start-2, y, 1, "│", number)
-		a.sourceLine(line, start, y, cols, left, offset, spans, bar, mark != "")
+		a.sourceLine(b, i, line, start, y, cols, left, offset, spans, bar, mark != "")
 		offset += len(line) + 1
 	}
 	a.scrollbar(v, border)
@@ -274,9 +274,10 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 	}
 }
 
-func (a *app) sourceLine(line string, start, y, cols, left, offset int, spans map[int]span, bar tcell.Style, marked bool) {
+func (a *app) sourceLine(b *document, row int, line string, start, y, cols, left, offset int, spans map[int]span, bar tcell.Style, marked bool) {
+	lo, hi, selected := b.Highlight(row)
 	var current span
-	x := 0
+	x, col := 0, 0
 	g := uniseg.NewGraphemes(line)
 
 	for g.Next() {
@@ -291,7 +292,22 @@ func (a *app) sourceLine(line string, start, y, cols, left, offset int, spans ma
 		if marked {
 			st = bar
 		}
+		next := col + len(g.Runes())
+		paint := col < hi && next > lo
+		col = next
+		if paint {
+			if selected {
+				st = a.palette[selection]
+			} else {
+				st = a.palette[selectedMnemonic].Underline(true)
+			}
+		}
 		if g.Str() == "\t" {
+			if paint {
+				for i := max(x, left); i < min(x+4-x%4, left+cols); i++ {
+					a.screen.Put(start+i-left, y, " ", st)
+				}
+			}
 			x += 4 - x%4
 			continue
 		}
@@ -307,6 +323,9 @@ func (a *app) sourceLine(line string, start, y, cols, left, offset int, spans ma
 			}
 		}
 		x += n
+	}
+	if selected && hi > col && x >= left && x < left+cols {
+		a.screen.Put(start+x-left, y, " ", a.palette[selection])
 	}
 }
 
@@ -325,6 +344,10 @@ func (a *app) panel(w, h int) {
 func (a *app) overlay(w, h int) {
 	a.screen.HideCursor()
 	if a.view == "User Screen" {
+		if a.acceptingInput() {
+			h--
+			a.drawField(0, h-1, w, &a.job.line)
+		}
 		lines := strings.Split(strings.TrimSuffix(a.output, "\n"), "\n")
 		a.scroll = min(a.scroll, max(0, len(lines)-h+2))
 		start := max(0, len(lines)-h+2-a.scroll)

@@ -20,18 +20,27 @@ func TestCommandCatalog(t *testing.T) {
 		access[m.mnemonic()] = true
 		letters := map[rune]bool{}
 		for _, c := range m.commands {
-			if ids[c.id] || keys[c.shortcut()] || letters[c.mnemonic] || !strings.ContainsRune(strings.ToLower(c.label), c.mnemonic) {
+			binding := c.shortcut()
+			if c.id == "stop" {
+				if binding != "Ctrl+C" || !keys[binding] {
+					t.Fatal("expected shared Copy/Stop binding")
+				}
+				binding += " (active)"
+				a.job = &job{}
+			}
+			if ids[c.id] || keys[binding] || letters[c.mnemonic] || !strings.ContainsRune(strings.ToLower(c.label), c.mnemonic) {
 				t.Fatalf("conflicting or missing binding: %+v", c)
 			}
 			ids[c.id] = true
 			letters[c.mnemonic] = true
-			keys[c.shortcut()] = true
-			if !strings.Contains(help, c.shortcut()) || shortcut(tcell.NewEventKey(c.key, c.mnemonic, c.mod)) != c.id {
+			keys[binding] = true
+			if !strings.Contains(help, c.shortcut()) || a.shortcut(tcell.NewEventKey(c.key, c.mnemonic, c.mod)) != c.id {
 				t.Errorf("help or shortcut mismatch: %v", c)
 			}
+			a.job = nil
 			if c.alternate != 0 {
 				key := keyName(c.alternate)
-				if keys[key] || !strings.Contains(help, key) || shortcut(tcell.NewEventKey(c.alternate, 0, tcell.ModCtrl)) != c.id {
+				if keys[key] || !strings.Contains(help, key) || a.shortcut(tcell.NewEventKey(c.alternate, 0, tcell.ModCtrl)) != c.id {
 					t.Error("bad alias", key)
 				}
 				keys[key] = true

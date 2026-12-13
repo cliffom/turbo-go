@@ -2,6 +2,7 @@ package debug_test
 
 import (
 	"context"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -132,5 +133,68 @@ func TestCrossFileDelve(t *testing.T) {
 	t.Log(stops)
 	if len(stops) != 3 || stops[0].Path != main || stops[0].Line != 4 || stops[1].Path != helper || stops[1].Line < 2 || stops[1].Line > 3 || stops[2].Path != helper || stops[2].Line != 4 || !strings.Contains(strings.Join(stops[2].Locals, " "), "y = 41") {
 		t.Fatalf("unexpected stops: %+v", stops)
+	}
+}
+
+func TestDelveInput(t *testing.T) {
+	if _, err := exec.LookPath("dlv"); err != nil {
+		t.Skip("requires dlv")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+	defer cancel()
+	dir := filepath.Join(t.TempDir(), "input")
+	file, err := project.Create(dir, `package main
+import ("fmt";"os";"bufio")
+func main(){
+ s:=bufio.NewScanner(os.Stdin)
+ s.Scan()
+ name:=s.Text()
+ s.Scan()
+ second:=s.Text()
+ fmt.Println(name,second,s.Scan())
+}
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exe := filepath.Join(dir, "app")
+	if err := runner.Build(ctx, dir, exe, true); err != nil {
+		t.Fatal(err)
+	}
+	in, out, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = in.Close(); _ = out.Close() }()
+	cmds := make(chan debug.Command, 1)
+	var output strings.Builder
+	var stops []debug.Stop
+	s := debug.Session{Dir: dir, Binary: exe, Input: in, Commands: cmds, Output: func(text string) { output.WriteString(text) }, Breakpoints: []debug.Breakpoints{{Path: file, Lines: []int{7}}}}
+	s.Running = func() {
+		if len(stops) == 0 {
+			if _, err := out.WriteString("東京\n"); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	s.Paused = func(p debug.Stop) {
+		stops = append(stops, p)
+		if len(stops) == 1 {
+			cmds <- debug.StepOver
+			if _, err := out.WriteString("café\n"); err != nil {
+				t.Error(err)
+			}
+			if err := out.Close(); err != nil {
+				t.Error(err)
+			}
+		} else {
+			cmds <- debug.Continue
+		}
+	}
+	if err := s.Run(ctx); err != nil {
+		t.Fatalf("%v: %s", err, output.String())
+	}
+	if len(stops) != 2 || stops[1].Line != 8 || !strings.Contains(strings.Join(stops[0].Locals, " "), "東京") || !strings.Contains(output.String(), "東京 café false") {
+		t.Fatalf("stops %v, output %q", stops, output.String())
 	}
 }
