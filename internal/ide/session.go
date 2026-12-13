@@ -144,7 +144,7 @@ func (a *app) inputEvent(ev tcell.Event) {
 			defer func() { a.pasteOwner = pasteDestination{} }()
 		}
 		if e.End() {
-			if a.pasteOwner != a.destination() || a.prompt == "confirmReplace" || a.menu >= 0 {
+			if a.pasteOwner != a.destination() || a.prompt == "endings" || a.prompt == "confirmReplace" || a.menu >= 0 {
 				a.paste.Reset()
 				return
 			}
@@ -233,7 +233,7 @@ func (a *app) applyStartup(r startup) error {
 	a.workspace = workspace{layout: layout{tiled: s.Tiled, maximized: s.Maximized || s.Version == 0}}
 	depth := make(map[*document]int)
 	for _, w := range r.windows {
-		d := newDocument(w.Path, w.Text)
+		d := loadedDocument(w.Path, w.Revision)
 		d.openedFrom = w.OpenedFrom
 		d.Move(w.Row, w.Col)
 		d.top = max(0, min(w.Top, d.Row()))

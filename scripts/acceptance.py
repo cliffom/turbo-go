@@ -301,6 +301,47 @@ class Terminal:
         check((sibling / "main.go").read_bytes() == original, "Sibling source changed")
         print("PASS literal directory, F2, Run and manifest fallback", flush=True)
 
+    def save_recovery(self):
+        self.repo = self.tmp / "recovery"
+        self.repo.mkdir()
+        (self.repo / "go.mod").write_text("module example.org/recovery\ngo 1.22\n")
+        main = self.repo / "main.go"
+        original = b'package main\r\nfunc main() { println("RECOVERED") }\n'
+        main.write_bytes(original)
+        main.chmod(0o444)
+        self.start("Target . (recovery)")
+        self.keys("End", " // edited", "C-F9")
+        self.expect("Cannot save main.go", "read-only", "Save a Copy")
+        check(main.read_bytes() == original, "Run replaced protected source")
+        main.chmod(0o750)
+        self.keys("Escape")
+        self.expect("F9 Build")
+        self.keys("F9")
+        self.expect("mixed line endings", "F2")
+        self.keys("Escape")
+        self.expect("F9 Build")
+        self.keys("F2")
+        capture("mixed-endings", self.expect("Mixed line endings", "Windows CRLF", "Save a Copy"))
+        self.keys("Escape")
+        self.expect("F9 Build")
+        self.keys("F2", "c")
+        self.expect("New file will use LF endings")
+        self.keys("rescue.txt", "Enter")
+        self.expect("Saved copy", "package main // edited")
+        edited = original.replace(b"main\r\n", b"main // edited\n")
+        check((self.repo / "rescue.txt").read_bytes() == edited, "Incorrect recovery copy")
+        check(main.read_bytes() == original, "Copy changed original")
+        self.keys("F2", "w")
+        self.expect("Saved main.go")
+        check(main.read_bytes() == edited.replace(b"\n", b"\r\n"), "Wrong line endings")
+        check(main.stat().st_mode & 0o777 == 0o750, "Changed executable mode")
+        self.keys("C-F9")
+        self.expect("RECOVERED", "Program finished", timeout=120)
+        self.keys("Escape")
+        self.expect("F9 Build")
+        self.exit()
+        print("PASS protected Run, mixed endings, recovery copy and retry", flush=True)
+
     def language(self):
         self.repo = self.tmp / "language"
         self.repo.mkdir()
@@ -530,6 +571,7 @@ if __name__ == "__main__":
         try:
             terminal.workflow()
             terminal.literal_directory()
+            terminal.save_recovery()
             terminal.language()
             terminal.documentation()
             terminal.interactive()

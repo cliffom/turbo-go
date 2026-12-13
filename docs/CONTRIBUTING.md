@@ -106,6 +106,8 @@ Run `make integration` for offline scratch, multi-module, Go workspace and unsav
 
 ## Workspace persistence
 
+Keep the exact saved source revision separate from the editor's LF text. Carry it through open, navigation, workspace restore, reload and build preparation. Test newline-only conflicts and protected files on macOS. Check the destination again under the directory lock before rename. Only an explicit single-file save may request conversion of mixed endings.
+
 Keep the versioned metadata in `internal/project` separate from loaded source. Resolve the launch scope using the same rules as target discovery. The UI owns the document stack and snapshots it only after unsaved-file review succeeds on switch or exit. Stage the incoming workspace before saving the outgoing layout. Keep the original windows until both steps succeed. Save requested bounds, keeping automatic geometry responsive. Revalidate a saved target on both startup and the early Build or Run path.
 
 Use disposable projects with isolated `HOME` and `XDG_CONFIG_HOME` for restoration tests. Exercise fresh app instances, cancellation, two writers, malformed state and a smaller terminal. For a packaged check, launch `tgo .` from a disposable checkout, select a command, tile multiple packages and exit with Alt+X. Compare the reopened screen and check `tgo --clean .` separately. Keep the offline scratch smoke test independent.
@@ -201,6 +203,8 @@ the session-only breakpoint dots to disappear. It also checks the saved
 metadata, rebuilds and exercises compact layout recovery. Sibling modules named
 `demo[1]` and `demo1` check that the displayed source, F2 and Run use the
 requested folder. A separate fixture checks the manifest fallback.
+The recovery fixture blocks Run on a read-only file and Build on mixed line
+endings, saves an LF copy, then chooses CRLF with F2 and retries Run.
 Another disposable module exercises Unicode selection and replacement review, then reads input under Delve and during a normal run. It covers stepping over a silent read, Stop, restart, EOF and cursor restoration. Use an injected clipboard in automated tests because a private HOME still shares the host pasteboard. Inspect
 `dist/acceptance-*.txt` after a successful run for the terminal captures.
 

@@ -88,7 +88,7 @@ func (w *workspace) open(path string) error {
 			w.stack = nil
 		}
 	}
-	w.add(newDocument(path, src))
+	w.add(loadedDocument(path, src))
 	return nil
 }
 
@@ -202,8 +202,16 @@ func (a *app) save(d *document) bool {
 		a.prompt = "save"
 		return false
 	}
+	return a.saveWithEndings(d, d.saved.Endings)
+}
+
+func (a *app) saveWithEndings(d *document, endings project.LineEnding) bool {
 	changed := d.dirty()
-	if err := d.save(); err != nil {
+	if err := d.save(endings); err != nil {
+		if a.batch == nil && errors.Is(err, project.ErrMixedEndings) {
+			a.prompt = "endings"
+			return false
+		}
 		a.saveFailed(d, err)
 		return false
 	}
@@ -227,19 +235,19 @@ func (a *app) saveFailed(d *document, err error) {
 func (a *app) reload() {
 	d := a.current()
 	a.dialogState = dialogState{}
-	text, err := project.ReadSource(d.path)
+	saved, err := project.ReadSource(d.path)
 	if err != nil {
 		a.messages(fmt.Sprintf("Cannot reload %s\n%v", a.windowName(d), err))
 		a.failedPath = d.path
 		return
 	}
 	a.view, a.status = "", "Reloaded "+d.name()
-	if d.Text() != text && len(d.Breakpoints()) > 0 {
+	if d.Text() != saved.Text && len(d.Breakpoints()) > 0 {
 		a.status = "Reloaded • breakpoints cleared"
 	}
-	if text != d.saved {
+	if saved != d.saved {
 		a.lang.diskChanged(d.path)
 	}
-	d.ReplaceText(text)
-	d.saved = text
+	d.ReplaceText(saved.Text)
+	d.saved = saved
 }

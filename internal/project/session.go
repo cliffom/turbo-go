@@ -116,7 +116,7 @@ func (file *SessionFile) SaveAndAdvance(ctx context.Context, s Session) error {
 // true for an explicit file or a new entry, never for passive restoration.
 type RestoredWindow struct {
 	Window
-	Text   string
+	Revision
 	Opened bool
 }
 
@@ -139,7 +139,7 @@ func (s Session) RestoreSources(ctx context.Context, path string) ([]RestoredWin
 			return nil
 		}
 		w.Path = src.Path
-		windows = append(windows, RestoredWindow{Window: w, Text: src.Text, Opened: explicit})
+		windows = append(windows, RestoredWindow{Window: w, Revision: src.Saved, Opened: explicit})
 		paths = append(paths, src.Path)
 		return nil
 	}
