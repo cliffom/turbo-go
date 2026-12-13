@@ -94,7 +94,10 @@ func (a *app) key(k *tcell.EventKey) {
 		}
 		return
 	}
-	a.interruptNavigation()
+	if a.interruptNavigation() && key == tcell.KeyEsc && a.sourceFocused() {
+		// Cancel only the file load. A second Esc may leave the preview.
+		return
+	}
 	if a.draft != nil {
 		a.adjustKey(k)
 		return

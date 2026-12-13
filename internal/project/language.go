@@ -1,6 +1,7 @@
 package project
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 )
@@ -18,14 +19,16 @@ func ScratchModule() (string, error) {
 	return physicalDir(dir), nil
 }
 
-// LanguageRoot keeps workspace inference local to each module, including
-// modules outside their go.work directory. Loose files use their own directory.
-func LanguageRoot(path string) string {
+// LanguagePaths returns the workspace root and the on-disk spelling Go
+// uses for overlays. Keep the original editor path for replies to the UI.
+func LanguagePaths(ctx context.Context, path string) (root, source string, err error) {
 	dir := filepath.Dir(path)
-	if root := ModuleRoot(dir); root != "" {
-		return root
+	root = ModuleRoot(dir)
+	if root == "" {
+		root = dir
 	}
-	return dir
+	source, err = overlayPath(ctx, root, path)
+	return root, source, err
 }
 
 // LibrarySource identifies SDK and module-cache files for read-only previews.

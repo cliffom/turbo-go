@@ -17,6 +17,8 @@ import (
 	"github.com/cliffom/turbo-go/internal/runner"
 )
 
+type documentPath struct{ root, source string }
+
 type session struct {
 	ctx                 context.Context
 	cancel              context.CancelFunc
@@ -25,7 +27,7 @@ type session struct {
 	state               *State
 	sdk, cache, scratch string
 	files               map[string]File
-	folders             map[string]string // document path to workspace root
+	folders             map[string]documentPath // keyed by editor path
 	pending             Request
 	deadline            <-chan time.Time
 	initialized         bool
@@ -50,7 +52,7 @@ func run(ctx context.Context, exe string, updates <-chan State, events chan<- Ev
 	for failures := 0; ctx.Err() == nil; failures++ {
 		started := time.Now()
 		child, cancel := context.WithCancel(ctx)
-		s := &session{ctx: child, cancel: cancel, events: events, state: &state, sdk: sdk, cache: cache, files: map[string]File{}, folders: map[string]string{}}
+		s := &session{ctx: child, cancel: cancel, events: events, state: &state, sdk: sdk, cache: cache, files: map[string]File{}, folders: map[string]documentPath{}}
 		err := runner.LanguageServer(child, exe, func(in io.ReadCloser, out io.WriteCloser) error {
 			s.output = out
 			return s.serve(in, updates)
@@ -244,23 +246,23 @@ func (s *session) handle(m message) error {
 func (s *session) scratchFile() string      { return filepath.Join(s.scratch, "main.go") }
 func (s *session) library(path string) bool { return project.LibrarySource(path, s.sdk, s.cache) }
 func (s *session) fileURI(path string) string {
-	if path == "" {
-		path = s.scratchFile()
+	if doc, ok := s.folders[path]; ok {
+		path = doc.source
 	}
 	return uri(path)
 }
 
 func (s *session) updateFolders(files []File) (added, removed []object, err error) {
 	old, now := map[string]bool{}, map[string]bool{}
-	for _, root := range s.folders {
-		old[root] = true
+	for _, doc := range s.folders {
+		old[doc.root] = true
 	}
-	next := map[string]string{}
+	next := map[string]documentPath{}
 	for _, f := range files {
 		if f.Preview {
 			continue
 		}
-		root, ok := s.folders[f.Path]
+		doc, ok := s.folders[f.Path]
 		if !ok {
 			if f.Path == "" {
 				if s.scratch == "" {
@@ -269,13 +271,16 @@ func (s *session) updateFolders(files []File) (added, removed []object, err erro
 						return nil, nil, err
 					}
 				}
-				root = s.scratch
+				doc = documentPath{s.scratch, s.scratchFile()}
 			} else {
-				root = project.LanguageRoot(f.Path)
+				doc.root, doc.source, err = project.LanguagePaths(s.ctx, f.Path)
+				if err != nil {
+					return nil, nil, err
+				}
 			}
 		}
-		next[f.Path] = root
-		now[root] = true
+		next[f.Path] = doc
+		now[doc.root] = true
 	}
 	folder := func(path string) object { return object{"uri": uri(path), "name": filepath.Base(path)} }
 	added, removed = []object{}, []object{}
@@ -361,13 +366,20 @@ func (s *session) sync() error {
 	s.deadline = time.After(15 * time.Second)
 	if q.Method == "resolve" {
 		id := s.fileURI(q.Path)
-		target := completionSymbol(s.files[id], q.Position, q.Target.Symbol)
+		target := q.Target.Owner
+		if q.Target.Path != "" {
+			id = s.fileURI(q.Target.Path)
+		} else {
+			target = completionSymbol(s.files[id], q.Position, target)
+		}
 		arg := object{"textDocument": object{"uri": id}, "target": target}
 		return s.send(object{"id": q.ID, "method": "workspace/executeCommand", "params": object{
 			"command": "gopls.resolve_target", "arguments": []object{arg},
 		}})
 	}
-	if q.Target.Label != "" {
+	if q.Method == "typeDefinition" {
+		q.Position = receiverPosition(s.files[s.fileURI(q.Path)], q.Position)
+	} else if q.Target.Label != "" {
 		q.Path, q.Position = q.Target.Path, q.Target.Position
 	} else if q.Method == "hover" {
 		q.Position = hoverPosition(s.files[s.fileURI(q.Path)], q.Position)

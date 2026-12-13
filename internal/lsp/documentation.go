@@ -12,12 +12,14 @@ import (
 	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/cliffom/turbo-go/internal/project"
 )
 
 // DocLink identifies a related symbol in a gopls documentation comment.
 type DocLink struct {
 	Label, Path string
-	Symbol      string // Completion comments have names but no source coordinates.
+	Owner       string // Completion declaration to look up before following Label.
 	Position    Position
 }
 
@@ -76,11 +78,8 @@ func Documentation(text string, completion bool) (string, []DocLink) {
 			if !docBoundary(before) || !docBoundary(after) {
 				continue
 			}
-			if !ok {
-				if !completion || !symbolReference(label) || strings.HasPrefix(line[m[1]:], "(http") || after == ':' {
-					continue
-				}
-				link.Symbol = strings.TrimPrefix(label, "*")
+			if !ok && (!completion || !symbolReference(label) || strings.HasPrefix(line[m[1]:], "(http") || after == ':') {
+				continue
 			}
 			out.WriteString(line[last:m[0]])
 			out.WriteString(label)
@@ -115,8 +114,8 @@ func symbolReference(label string) bool {
 
 var completionSelector = regexp.MustCompile(`([\pL_][\pL\pN_]*)\.[\pL\pN_]*$`)
 
-// A completion like log.Fat may refer to [Print] in package log. Use the
-// source snapshot, including any unsaved import alias, without inserting it.
+// Resolve the selected declaration (e.g. log.Fatal) in the unsaved source,
+// including import aliases, without inserting the completion.
 func completionSymbol(f File, pos Position, symbol string) string {
 	if strings.Contains(symbol, ".") {
 		return symbol
@@ -143,6 +142,37 @@ func completionSymbol(f File, pos Position, symbol string) string {
 		}
 	}
 	return pkg + "." + symbol
+}
+
+// The last rune before the selector dot belongs to the receiver expression.
+func receiverPosition(f File, pos Position) Position {
+	prefix := strings.TrimRightFunc(sourcePrefix(f.Text, pos), func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' })
+	trimmed := strings.TrimRight(prefix, " \t\r\n")
+	if !strings.HasSuffix(trimmed, ".") {
+		return pos
+	}
+	pos.Line -= strings.Count(prefix[len(trimmed):], "\n")
+	receiver := strings.TrimRight(trimmed[:len(trimmed)-1], " \t")
+	line := receiver[strings.LastIndexByte(receiver, '\n')+1:]
+	return At(pos.Line, utf8.RuneCountInString(line)-1, line)
+}
+
+// gopls returns the name's range in the type declaration. Prefer an open
+// overlay, since the type might not exist on disk yet.
+func (s *session) receiverName(loc location, path string) (string, error) {
+	f, ok := s.files[loc.URI]
+	if !ok {
+		src, err := project.LocateSource(s.ctx, path, nil)
+		if err != nil {
+			return "", err
+		}
+		f.Text = src.Text
+	}
+	start, end := len(sourcePrefix(f.Text, loc.Range.Start)), len(sourcePrefix(f.Text, loc.Range.End))
+	if start >= end || !token.IsIdentifier(f.Text[start:end]) {
+		return "", nil
+	}
+	return f.Text[start:end], nil
 }
 
 // sourcePrefix returns the part of the snapshot up to a UTF-16 cursor.

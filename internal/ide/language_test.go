@@ -388,6 +388,7 @@ func TestLiveLanguageWorkspace(t *testing.T) {
 		}
 	}
 	checkDocumentationLinks(t, a)
+	checkMethodLinks(t, a)
 	scratch := a.current()
 	scratch.ReplaceText("package main\n\nfunc main(){ strings.ToU }\n")
 	scratch.Move(2, 24)
@@ -720,5 +721,90 @@ func TestLiveLanguageManifestSave(t *testing.T) {
 			a.syncLanguage()
 			check("updated")
 		})
+	}
+}
+
+func TestCancelPreviewLoad(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.lang.back = []visit{a.bookmark(), {path: writeFixture(t, t.TempDir(), "prior.go", "package prior\n")}}
+	preview := newDocument("lib.go", "package lib\n")
+	a.lang.preview = preview
+	for _, back := range []bool{false, true} {
+		if back {
+			a.execute("back")
+		} else {
+			a.definition(lsp.Event{Path: writeFixture(t, t.TempDir(), "next.go", "package next\n"), Library: true, Definition: &lsp.Position{}})
+		}
+		if a.navigation == nil {
+			t.Fatal("expected pending navigation")
+		}
+		press(a, tcell.KeyEsc)
+		if a.navigation != nil || a.active() != preview || len(a.lang.back) != 2 || len(a.lang.forward) != 0 {
+			t.Fatal("Esc should only cancel the pending file load")
+		}
+	}
+	press(a, tcell.KeyEsc)
+	waitSource(t, a)
+	if a.active().name() != "prior.go" {
+		t.Fatal("second Esc should go back")
+	}
+}
+
+func TestLiveLanguageCaseAlias(t *testing.T) {
+	exe, err := exec.LookPath("gopls")
+	if err != nil {
+		t.Skip("make integration installs gopls")
+	}
+	isolateState(t)
+	t.Setenv("GOPROXY", "off")
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFixture(t, root, "go.mod", "module example.org/alias\ngo 1.22\n")
+	writeFixture(t, root, "shared/lib.go", "package shared\n")
+	alias := filepath.Join(root, "SHARED", "LIB.GO")
+	if _, err := os.Stat(alias); os.IsNotExist(err) {
+		t.Skip("case-sensitive volume")
+	}
+	main := writeFixture(t, root, "main.go", "package main\nimport \"example.org/alias/shared\"\nfunc main(){shared.Hello()}\n")
+	a := setup(t, 80, 25)
+	if err := a.workspace.open(main); err != nil {
+		t.Fatal(err)
+	}
+	entry := a.current()
+	if err := a.workspace.open(alias); err != nil {
+		t.Fatal(err)
+	}
+	lib := a.current()
+	lib.ReplaceText("package shared\n// Hello from the unsaved alias.\nfunc Hello(){ missing() }\n")
+	lib.Move(2, 6)
+	a.startLanguage(exe)
+	press(a, tcell.KeyF13)
+	waitLanguageQuery(t, a)
+	if !strings.Contains(a.lang.popup.doc, "unsaved alias") {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc)
+	a.raise(entry)
+	entry.Move(2, 20)
+	press(a, tcell.KeyF12)
+	waitLanguageQuery(t, a)
+	waitSource(t, a)
+	if a.active() != lib || lib.Row() != 2 || len(a.windows) != 2 {
+		t.Fatal(screenText(a))
+	}
+	timeout := time.After(30 * time.Second)
+	for len(lib.problems) == 0 {
+		select {
+		case e := <-a.lang.events:
+			a.languageEvent(e)
+		case <-timeout:
+			t.Fatal("no diagnostics for alias")
+		}
+	}
+	if !strings.Contains(lib.problems[0].Message, "missing") {
+		t.Fatal(lib.problems)
 	}
 }

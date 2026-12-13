@@ -67,14 +67,27 @@ func completionHelp(item lsp.Suggestion) string {
 	return signature + "\n\n" + doc
 }
 
-func (a *app) followDoc(link lsp.DocLink) {
+func (a *app) requestDoc(method string, link lsp.DocLink) {
 	d, l := a.active(), &a.lang
-	method := "hover"
-	if link.Symbol != "" {
-		method = "resolve"
-	}
 	l.serial++
 	l.query = lsp.Request{ID: l.serial, Method: method, Path: d.path, Position: lsp.At(d.Row(), d.Col(), d.Line(d.Row())), Target: link}
+}
+
+// Completion comments contain only names. Resolve the selected declaration
+// first so its hover can provide exact links, including promoted methods.
+func (a *app) followDoc(link lsp.DocLink) {
+	if link.Path != "" {
+		a.requestDoc("hover", link)
+		return
+	}
+	p := &a.lang.popup
+	item := p.items[p.index]
+	link.Owner = item.Label
+	if item.Method() {
+		a.requestDoc("typeDefinition", link)
+	} else {
+		a.requestDoc("resolve", link)
+	}
 }
 
 func (a *app) docBack() {

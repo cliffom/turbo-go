@@ -69,7 +69,7 @@ func (l *language) snapshotFile(d *document) lsp.File {
 // A saved manifest can change both the workspace roots and the dependency
 // graph. Coalesce batch saves before reopening the latest Go buffers.
 func (l *language) diskChanged(path string) {
-	switch filepath.Base(path) {
+	switch strings.ToLower(filepath.Base(path)) {
 	case "go.mod", "go.work":
 		l.refresh = true
 	}
@@ -85,7 +85,7 @@ func (a *app) syncLanguage() {
 	}
 	var state lsp.State
 	collect := func(d *document) {
-		if d.path != "" && filepath.Ext(d.path) != ".go" {
+		if d.path != "" && !strings.EqualFold(filepath.Ext(d.path), ".go") {
 			d.snapshot = lsp.File{}
 			d.problems = nil
 			return
@@ -125,7 +125,7 @@ func (a *app) dismissLanguage() {
 
 func (a *app) askLanguage(method string, automatic bool) {
 	d, l := a.active(), &a.lang
-	if l.inbox == nil || a.job != nil || d.path != "" && filepath.Ext(d.path) != ".go" {
+	if l.inbox == nil || a.job != nil || d.path != "" && !strings.EqualFold(filepath.Ext(d.path), ".go") {
 		if !automatic {
 			a.status = "Go language tools unavailable"
 		}
@@ -170,19 +170,8 @@ func (a *app) languageEvent(e lsp.Event) {
 			return
 		}
 		switch {
-		case q.Method == "resolve" && e.Err == nil && e.Definition != nil:
-			a.followDoc(lsp.DocLink{Label: q.Target.Label, Path: e.Path, Position: *e.Definition})
 		case q.Target.Label != "":
-			if e.Err != nil || e.Documentation == "" {
-				l.popup.notice = "Link unavailable"
-				return
-			}
-			l.popup.history = append(l.popup.history, l.popup.docPage)
-			if len(l.popup.history) > 32 {
-				// Keep the original completion or symbol page when cycling through links.
-				l.popup.history = slices.Delete(l.popup.history, 1, 2)
-			}
-			l.popup.docPage = newDocPage(e.Documentation, false)
+			a.docReply(q, e)
 		case e.Err != nil:
 			if !l.automatic {
 				a.status = "gopls: " + e.Err.Error()
@@ -198,6 +187,44 @@ func (a *app) languageEvent(e lsp.Event) {
 		case !l.automatic:
 			a.status = "No " + q.Method + " available"
 		}
+	}
+}
+
+// Every step gets a fresh request ID and goes through the same origin,
+// version and cancellation checks as the original hover.
+func (a *app) docReply(q lsp.Request, e lsp.Event) {
+	p := &a.lang.popup
+	link := q.Target
+	if e.Err != nil {
+		p.notice = "Link unavailable"
+		return
+	}
+	switch {
+	case q.Method == "typeDefinition" && e.Receiver != "":
+		link.Path = e.Path
+		link.Owner = e.Receiver + "." + link.Owner
+		a.requestDoc("resolve", link)
+	case q.Method == "resolve" && e.Definition != nil:
+		link.Path, link.Position = e.Path, *e.Definition
+		a.requestDoc("hover", link)
+	case q.Method == "hover" && link.Owner != "":
+		_, links := lsp.Documentation(e.Documentation, false)
+		for _, target := range links {
+			if target.Label == link.Label {
+				a.requestDoc("hover", target)
+				return
+			}
+		}
+		p.notice = "Link unavailable"
+	case e.Documentation != "":
+		p.history = append(p.history, p.docPage)
+		if len(p.history) > 32 {
+			// Keep the original completion or symbol page when cycling through links.
+			p.history = slices.Delete(p.history, 1, 2)
+		}
+		p.docPage = newDocPage(e.Documentation, false)
+	default:
+		p.notice = "Link unavailable"
 	}
 }
 

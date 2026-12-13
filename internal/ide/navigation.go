@@ -68,11 +68,13 @@ func (a *app) stopNavigation() {
 
 // Editor input supersedes an outstanding jump. A debugger stop still owns
 // its source request until execution resumes.
-func (a *app) interruptNavigation() {
+func (a *app) interruptNavigation() bool {
 	if a.navigation != nil && a.paused == nil {
 		a.stopNavigation()
 		a.status = ""
+		return true
 	}
+	return false
 }
 
 func (a *app) showLocation(n navigation) {

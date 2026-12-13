@@ -33,11 +33,11 @@ Read uses T, log.Print and T. Keep G[T], [T]byte and []byte.
 
 func TestCompletionReferences(t *testing.T) {
 	doc, links := Documentation("func Fatal(v ...any)\n[Print] then [os.Exit](1). Keep [3]int, G[T] and [Web](https://example.org).", true)
-	if doc != "func Fatal(v ...any)\nPrint then os.Exit(1). Keep [3]int, G[T] and [Web](https://example.org)." || len(links) != 2 || links[0].Symbol != "Print" || links[1].Symbol != "os.Exit" {
+	if doc != "func Fatal(v ...any)\nPrint then os.Exit(1). Keep [3]int, G[T] and [Web](https://example.org)." || len(links) != 2 || links[0].Label != "Print" || links[1].Label != "os.Exit" {
 		t.Fatal(doc, links)
 	}
 	f := File{Text: "package p\nimport lg \"log\"\nfunc f(){ lg.Fat }"}
-	if target := completionSymbol(f, Position{2, 16}, "Print"); target != "log.Print" {
+	if target := completionSymbol(f, Position{2, 16}, "Fatal"); target != "log.Fatal" {
 		t.Fatal(target)
 	}
 }

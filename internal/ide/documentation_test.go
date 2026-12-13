@@ -136,3 +136,65 @@ func TestDocumentationHistory(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 }
+
+func checkMethodLinks(t *testing.T, a *app) {
+	t.Helper()
+	d := a.current()
+	for _, tt := range []struct{ receiver, name, link, want string }{
+		{`strings.NewReader("x")`, "Size", "Reader.ReadAt", "ReadAt implements"},
+		{`wrapper{}`, "Size", "Reader.ReadAt", "ReadAt implements"},
+		{`strings.NewReader("x")`, "Reset", "Reader", "A Reader implements"},
+	} {
+		line := "func main(){ r := " + tt.receiver + "; r." + tt.name[:2]
+		src := "package main\nimport \"strings\"\n" + line + " }\ntype wrapper struct{*strings.Reader}\n"
+		d.ReplaceText(src)
+		d.Move(2, len(line))
+		press(a, tcell.KeyCtrlSpace)
+		waitLanguageQuery(t, a)
+		for i, item := range a.lang.popup.items {
+			if item.Label == tt.name {
+				a.lang.popup.index = i
+				break
+			}
+		}
+		press(a, tcell.KeyF1, tcell.KeyTab)
+		if s := screenText(a); !strings.Contains(s, "›"+tt.link) {
+			t.Fatal(s)
+		}
+		press(a, tcell.KeyEnter)
+		waitLanguageQuery(t, a)
+		if !strings.Contains(a.lang.popup.doc, tt.want) {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyEsc, tcell.KeyEsc)
+		if d.Text() != src || d.Col() != len(line) || !strings.Contains(screenText(a), "›"+tt.name+" ") {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyEsc)
+	}
+}
+
+func TestCancelMethodDocumentation(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.lang.inbox = make(chan lsp.State, 1)
+	press(a, tcell.KeyCtrlSpace)
+	a.languageEvent(lsp.Event{ID: a.lang.query.ID, Suggestions: []lsp.Suggestion{{Label: "Size", Kind: 2, Documentation: "See [Reader.ReadAt]."}}})
+	press(a, tcell.KeyF1, tcell.KeyTab)
+	page := screenText(a)
+	press(a, tcell.KeyEnter)
+	q := a.lang.query
+	if q.Method != "typeDefinition" {
+		t.Fatal(q)
+	}
+	a.languageEvent(lsp.Event{ID: q.ID, Path: "/stdlib/reader.go", Receiver: "Reader"})
+	pending := a.lang.query
+	if pending.Method != "resolve" || pending.Target.Owner != "Reader.Size" || pending.ID == q.ID {
+		t.Fatal(pending)
+	}
+	press(a, tcell.KeyEsc)
+	a.languageEvent(lsp.Event{ID: pending.ID, Path: "/stdlib/reader.go", Definition: &lsp.Position{}})
+	if a.lang.query.ID != 0 || screenText(a) != page {
+		t.Fatal(screenText(a))
+	}
+}

@@ -62,11 +62,15 @@ type Edit struct {
 
 // Suggestion includes the primary replacement and optional import edits.
 type Suggestion struct {
+	Kind                         int
 	Label, Detail, Documentation string
 	TextEdit                     *Edit
 	AdditionalTextEdits          []Edit
 	InsertTextFormat             int
 }
+
+// Method reports whether gopls identified a receiver method (LSP kind 2).
+func (s Suggestion) Method() bool { return s.Kind == 2 }
 
 // Diagnostic describes a problem in a specific version of an open file.
 type Diagnostic struct {
@@ -99,6 +103,7 @@ type Event struct {
 	ID            int
 	Suggestions   []Suggestion
 	Documentation string
+	Receiver      string
 	Definition    *Position
 	Library       bool
 	Err           error
@@ -199,6 +204,15 @@ func (s *session) reply(m message) Event {
 			e.Path, e.Err = filePath(loc.URI)
 			e.Definition = &loc.Range.Start
 		}
+	case "typeDefinition":
+		var locs []location
+		e.Err = json.Unmarshal(m.Result, &locs)
+		if e.Err == nil && len(locs) == 1 {
+			e.Path, e.Err = filePath(locs[0].URI)
+			if e.Err == nil {
+				e.Receiver, e.Err = s.receiverName(locs[0], e.Path)
+			}
+		}
 	case "definition":
 		var locs []location
 		e.Err = json.Unmarshal(m.Result, &locs)
@@ -206,8 +220,8 @@ func (s *session) reply(m message) Event {
 			e.Path, e.Err = filePath(locs[0].URI)
 			if e.Err == nil {
 				e.Definition = &locs[0].Range.Start
-				if e.Path == s.scratchFile() {
-					e.Path = ""
+				if open, ok := s.files[locs[0].URI]; ok && !open.Preview {
+					e.Path = open.Path
 				} else {
 					e.Library = s.library(e.Path)
 				}
