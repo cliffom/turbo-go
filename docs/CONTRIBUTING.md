@@ -102,7 +102,7 @@ The linter configuration in `.golangci.yml` checks package imports in production
 
 Keep one server per IDE workspace. Combine queued updates into the latest complete set of open Go documents. Check document versions for diagnostics and request identity, cursor and focus for replies. Convert between UTF-16 positions and editor runes at the boundary. Keep completion and import edits in one undo record. Keep live Problems separate from build Messages and definition previews separate from paused debugger sources.
 
-Run `make integration` for offline scratch, multi-module, Go workspace and unsaved edit tests with the pinned server. Use the packaged smoke test to verify the shortcuts from startup with empty caches, restart while stopped in Delve and operation without gopls. Packaged acceptance terminates only the disposable server, edits the buffer during recovery and checks the new diagnostic, undo and build.
+Run `make integration` for offline scratch, multi-module, Go workspace and unsaved edit tests with the pinned server. Use the packaged smoke test to check that F1 shows the highlighted completion’s documentation and Esc restores the selection with empty caches. Verify restart while stopped in Delve and operation without gopls. Packaged acceptance terminates only the disposable server, edits the buffer during recovery and checks the new diagnostic, undo and build.
 
 ## Workspace persistence
 

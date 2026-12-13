@@ -15,7 +15,7 @@ Unpack the release and run `./turbo-go/tgo` from Terminal. Keep the directory to
 
 ## Keyboard guide
 
-**F10** or **Ctrl+P** opens the menus. Use arrows and Enter, or press **Alt** with an underlined menu letter and then the underlined command letter. For example, **Alt+D**, then **B** toggles a breakpoint. **F1** shows all shortcuts. **Esc** returns to the previous view.
+**F10** or **Ctrl+P** opens the menus. Use arrows and Enter, or press **Alt** with an underlined menu letter and then the underlined command letter. For example, **Alt+D**, then **B** toggles a breakpoint. **F1** shows all shortcuts unless the completion list is open. **Esc** returns to the previous view.
 
 | Action | Turbo key | Alternative |
 | --- | --- | --- |
@@ -75,8 +75,9 @@ If macOS clipboard access fails, Turbo Go reports it and uses its internal copy.
 Turbo Go starts one bundled gopls server for the workspace as soon as a Go file opens. It sees unsaved edits in every open Go file, including files from other modules. The initial **NONAME.GO** program uses a private temporary module. You can try the following before saving or building. The first analysis may take a few seconds.
 
 - Change `fmt` on line 8 to `fmtt`. A **!** marks the line. Read the message on the current line or press **Ctrl+K** for Problems across all open files. Use the arrows to select a problem and Enter to jump to it. **Ctrl+L** still shows the last build messages. Undo with **Ctrl+Z**.
-- Type a dot after a package or value, or press **Ctrl+Space**. Keep typing to narrow the list. Use ↑/↓ and **Enter** to accept. **Tab** still indents and **Esc** dismisses the list. When gopls supplies a missing import, Turbo Go applies it with the completion. One undo removes both. Accepting a suggestion neither saves the file nor installs a package.
-- On `Println`, press **Shift+F1** to read documentation. Scroll with the arrows or Page Up/Down. Esc closes the popup. **F1** opens shortcut help.
+- Type a dot after a package or value, or press **Ctrl+Space**. Keep typing to narrow the list. Use ↑/↓ to highlight a suggestion and **Enter** to accept it. **Tab** still indents and **Esc** dismisses the list. When gopls supplies a missing import, Turbo Go applies it with the completion. One undo removes both. Accepting a suggestion neither saves the file nor installs a package.
+- With a suggestion highlighted, press **F1** to read its signature and available documentation before inserting it. Scroll with ↑/↓ or Page Up/Down. **Esc** returns to the same selection. Press **Enter** to accept it or **Esc** again to dismiss the list.
+- In the editor, **Shift+F1** shows documentation for the symbol under the cursor, such as `Println`. **F1** opens shortcut help.
 - Press **F12** on a name. Project definitions open in editable windows, reusing unsaved buffers. Standard library and module cache sources open in temporary read-only previews outside the window list and recent files. Use **Alt+Left** and **Alt+Right** to retrace jumps, or Esc to leave a preview. Looking up a definition keeps the selected build target.
 
 If the terminal intercepts a shortcut, use **F10** and the menu listed above. After a crash, Turbo Go retries after 1, 2 and 4 seconds and sends the latest open text. If the server stays unavailable, use **Alt+G** to retry. Editing, saving, building, running and debugging work independently of gopls.

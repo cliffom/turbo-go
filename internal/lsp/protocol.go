@@ -62,10 +62,10 @@ type Edit struct {
 
 // Suggestion includes the primary replacement and optional import edits.
 type Suggestion struct {
-	Label, Detail       string
-	TextEdit            *Edit
-	AdditionalTextEdits []Edit
-	InsertTextFormat    int
+	Label, Detail, Documentation string
+	TextEdit                     *Edit
+	AdditionalTextEdits          []Edit
+	InsertTextFormat             int
 }
 
 // Diagnostic describes a problem in a specific version of an open file.

@@ -175,8 +175,10 @@ func (s *session) initialize() error {
 		"capabilities": object{
 			"workspace": object{"workspaceFolders": true, "configuration": true},
 			"textDocument": object{
-				"hover":              object{"contentFormat": []string{"plaintext"}},
-				"completion":         object{"completionItem": object{"snippetSupport": false}},
+				"hover": object{"contentFormat": []string{"plaintext"}},
+				"completion": object{"completionItem": object{
+					"snippetSupport": false, "documentationFormat": []string{"plaintext"},
+				}},
 				"publishDiagnostics": object{"versionSupport": true},
 			},
 		},

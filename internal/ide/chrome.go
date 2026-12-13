@@ -121,10 +121,14 @@ func (a *app) hints() []hint {
 	switch {
 	case a.switching:
 		return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel workspace change")}
-	case len(a.lang.popup.items) > 0:
-		return []hint{keyHint(tcell.KeyEnter, "Enter", "Accept"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "↑↓", label: "Select"}}
 	case a.lang.popup.doc != "":
-		return []hint{back, {key: "↑↓", label: "Scroll"}}
+		h := []hint{back, {key: "↑↓", label: "Scroll"}, {key: "PgUp/Dn", label: "Page"}}
+		if len(a.lang.popup.items) > 0 {
+			h = append(h, keyHint(tcell.KeyEnter, "Enter", "Accept"))
+		}
+		return h
+	case len(a.lang.popup.items) > 0:
+		return []hint{commandHint("help"), keyHint(tcell.KeyEnter, "Enter", "Accept"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "↑↓", label: "Select"}}
 	case a.draft != nil:
 		if a.tiled && !canTile(a.desktop(), len(a.windows)) {
 			return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "", label: "Enlarge terminal to adjust"}}

@@ -74,8 +74,14 @@ func TestLiveScratch(t *testing.T) {
 	}
 	f.Text = "package main\nimport \"fmt\"\nfunc main(){ fmt.Pr }\n"
 	f.Version++
-	if e := query(3, "completion", 19); len(e.Suggestions) == 0 {
-		t.Fatalf("completion: %+v", e)
+	printlnDoc := ""
+	for _, item := range query(3, "completion", 19).Suggestions {
+		if item.Label == "Println" {
+			printlnDoc = item.Documentation
+		}
+	}
+	if !strings.Contains(printlnDoc, "Println formats") || !strings.Contains(printlnDoc, "newline") {
+		t.Fatalf("expected full Println documentation, got %q", printlnDoc)
 	}
 	f.Text = "package main\n\nfunc main(){ strings.ToU }\n"
 	f.Version++

@@ -51,6 +51,15 @@ check_language() {
   sleep 0.15
   keys Home Right Right Right Right DC DC DC DC DC DC DC DC .
   expect ' Complete ' 150
+  expect 'F1 Help'
+  keys Down
+  expect '›Appendf'
+  keys F1
+  expect 'func Appendf('
+  expect 'Appendf formats according'
+  terminal capture-pane -p
+  keys Escape
+  expect '›Appendf'
   keys P r i n t l
   expect '›Println' 150
   terminal capture-pane -p

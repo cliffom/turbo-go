@@ -13,13 +13,26 @@ import (
 )
 
 type popup struct {
-	items        []lsp.Suggestion
-	doc          string
-	index, limit int
-	cursor       image.Point
+	items         []lsp.Suggestion
+	doc           string
+	index         int // Selected completion, preserved while reading its documentation.
+	scroll, limit int
+	cursor        image.Point
 }
 
 func (p popup) visible() bool { return len(p.items) > 0 || p.doc != "" }
+
+func completionHelp(item lsp.Suggestion) string {
+	signature := strings.TrimSpace(item.Label + " " + item.Detail)
+	if strings.HasPrefix(item.Detail, "func(") {
+		signature = "func " + item.Label + strings.TrimPrefix(item.Detail, "func")
+	}
+	doc := strings.TrimSpace(item.Documentation)
+	if doc == "" {
+		doc = "No documentation available."
+	}
+	return signature + "\n\n" + doc
+}
 
 // Handle the popup before ordinary navigation but leave global shortcuts,
 // paste, and editing commands with their normal owners.
@@ -30,7 +43,15 @@ func (a *app) languageKey(k *tcell.EventKey) bool {
 		return false
 	}
 	if k.Key() == tcell.KeyEsc {
-		a.dismissLanguage()
+		if p.doc != "" && len(p.items) > 0 {
+			p.doc, p.scroll, p.limit = "", 0, 0
+		} else {
+			a.dismissLanguage()
+		}
+		return true
+	}
+	if len(p.items) > 0 && a.shortcut(k) == "help" {
+		p.doc = completionHelp(p.items[p.index])
 		return true
 	}
 	if p.visible() && k.Modifiers() == 0 {
@@ -43,7 +64,11 @@ func (a *app) languageKey(k *tcell.EventKey) bool {
 			if k.Key() == tcell.KeyPgUp || k.Key() == tcell.KeyUp {
 				delta = -delta
 			}
-			p.index = max(0, min(p.limit, p.index+delta))
+			if p.doc != "" {
+				p.scroll = max(0, min(p.limit, p.scroll+delta))
+			} else {
+				p.index = max(0, min(len(p.items)-1, p.index+delta))
+			}
 			return true
 		case tcell.KeyEnter:
 			if len(p.items) > 0 {
@@ -118,14 +143,11 @@ func (a *app) drawPopup(w, h int) {
 		y = p.cursor.Y - n - 2
 	}
 	x := min(p.cursor.X, w-width-2)
-	p.limit = len(rows) - 1
-	if p.doc != "" {
-		p.limit = len(rows) - n
-	}
-	p.index = min(p.index, p.limit)
 	first := max(0, p.index-n+1)
 	if p.doc != "" {
-		first = p.index
+		p.limit = len(rows) - n
+		p.scroll = min(p.scroll, p.limit)
+		first = p.scroll
 	}
 	a.box(x, y, width, n+2, title, a.palette[dialogText], raisedFrame)
 	for i, row := range rows[first : first+n] {

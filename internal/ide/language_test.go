@@ -128,6 +128,55 @@ func TestLanguagePopup(t *testing.T) {
 	}
 }
 
+func TestCompletionHelp(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.lang.inbox = make(chan lsp.State, 1)
+	d := a.current()
+	d.Move(7, 5)
+	before := d.Text()
+	press(a, tcell.KeyCtrlSpace)
+	edit := lsp.Edit{Range: lsp.Range{Start: lsp.Position{Line: 7, Character: 5}, End: lsp.Position{Line: 7, Character: 12}}, NewText: "Appendf"}
+	items := []lsp.Suggestion{
+		{Label: "Append", Detail: "func(b []byte, a ...any) []byte"},
+		{Label: "Appendf", Detail: "func(b []byte, format string, a ...any) []byte", TextEdit: &edit,
+			Documentation: "Appendf formats the result.\n" + strings.Repeat("More details.\n", 20)},
+	}
+	a.languageEvent(lsp.Event{ID: a.lang.query.ID, Suggestions: items})
+	click(a, 1, 24) // F1 Help
+	if s := screenText(a); !strings.Contains(s, "func Append(") || !strings.Contains(s, "No documentation available") {
+		t.Fatal(s)
+	}
+	click(a, 1, 24) // Esc Back
+	press(a, tcell.KeyDown)
+	list := screenText(a)
+	press(a, tcell.KeyF1)
+	if s := screenText(a); !strings.Contains(s, "func Appendf(") || !strings.Contains(s, "Appendf formats") || !strings.Contains(s, "Esc Back") {
+		t.Fatal(s)
+	}
+	press(a, tcell.KeyPgDn, tcell.KeyDown)
+	if s := screenText(a); strings.Contains(s, "func Appendf(") || !strings.Contains(s, "More details.") {
+		t.Fatal(s)
+	}
+	press(a, tcell.KeyEsc)
+	if screenText(a) != list || !strings.Contains(list, "F1 Help") || !strings.Contains(list, "›Appendf") {
+		t.Fatal("lost completion selection or help hint", screenText(a))
+	}
+	if d.Text() != before || d.CanUndo() || d.Col() != 5 || d.Row() != 7 {
+		t.Fatal("browsing help edited or moved the source")
+	}
+	press(a, tcell.KeyEnter)
+	if !strings.Contains(d.Line(7), "fmt.Appendf(") {
+		t.Fatal(d.Text())
+	}
+	press(a, tcell.KeyCtrlZ, tcell.KeyCtrlSpace)
+	a.languageEvent(lsp.Event{ID: a.lang.query.ID, Suggestions: items})
+	press(a, tcell.KeyF1, tcell.KeyEsc, tcell.KeyEsc, tcell.KeyF1)
+	if a.lang.popup.visible() || a.view != "Help" || d.Text() != before {
+		t.Fatal(screenText(a))
+	}
+}
+
 func TestLanguageChangedUnderPopup(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)
@@ -152,14 +201,19 @@ func TestLanguageChangedUnderPopup(t *testing.T) {
 	if a.lang.popup.visible() {
 		t.Fatal("accepted a reply for the previous version at an unchanged cursor")
 	}
-	suggest()
-	reply(a.lang.query.ID)
-	if !a.lang.popup.visible() {
-		t.Fatal("missing suggestion")
-	}
-	change()
-	if a.lang.popup.visible() {
-		t.Fatal("suggestion survived a document version change")
+	for _, help := range []bool{false, true} {
+		suggest()
+		reply(a.lang.query.ID)
+		if !a.lang.popup.visible() {
+			t.Fatal("missing suggestion")
+		}
+		if help {
+			press(a, tcell.KeyF1)
+		}
+		change()
+		if a.lang.popup.visible() {
+			t.Fatal("suggestion survived a document version change")
+		}
 	}
 }
 
@@ -268,7 +322,7 @@ func TestLiveLanguageWorkspace(t *testing.T) {
 	if !found {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyEnter)
+	press(a, tcell.KeyF1, tcell.KeyEnter)
 	if !strings.Contains(scratch.Text(), "\"strings\"") || !strings.Contains(scratch.Text(), "strings.ToUpper") {
 		t.Fatal(scratch.Text())
 	}
