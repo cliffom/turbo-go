@@ -359,6 +359,19 @@ func (s *session) sync() error {
 	}
 	s.pending = q
 	s.deadline = time.After(15 * time.Second)
+	if q.Method == "resolve" {
+		id := s.fileURI(q.Path)
+		target := completionSymbol(s.files[id], q.Position, q.Target.Symbol)
+		arg := object{"textDocument": object{"uri": id}, "target": target}
+		return s.send(object{"id": q.ID, "method": "workspace/executeCommand", "params": object{
+			"command": "gopls.resolve_target", "arguments": []object{arg},
+		}})
+	}
+	if q.Target.Label != "" {
+		q.Path, q.Position = q.Target.Path, q.Target.Position
+	} else if q.Method == "hover" {
+		q.Position = hoverPosition(s.files[s.fileURI(q.Path)], q.Position)
+	}
 	return s.send(object{"id": q.ID, "method": "textDocument/" + q.Method, "params": object{
 		"textDocument": object{"uri": s.fileURI(q.Path)},
 		"position":     object{"line": q.Position.Line, "character": q.Position.Character},

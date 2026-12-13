@@ -122,11 +122,22 @@ func (a *app) hints() []hint {
 	case a.switching:
 		return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel workspace change")}
 	case a.lang.popup.doc != "":
-		h := []hint{back, {key: "↑↓", label: "Scroll"}, {key: "PgUp/Dn", label: "Page"}}
-		if len(a.lang.popup.items) > 0 {
+		p := a.lang.popup
+		if a.lang.query.Target.Label != "" {
+			return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel"), {label: "Loading documentation…"}}
+		}
+		h := []hint{back}
+		if len(p.links) > 0 {
+			h = append(h, keyHint(tcell.KeyTab, "Tab", "Link"))
+		}
+		if p.notice != "" {
+			h = append(h, hint{label: p.notice})
+		} else if p.selected > 0 {
+			h = append(h, keyHint(tcell.KeyEnter, "Enter", "Follow"))
+		} else if len(p.items) > 0 && len(p.history) == 0 {
 			h = append(h, keyHint(tcell.KeyEnter, "Enter", "Accept"))
 		}
-		return h
+		return append(h, hint{key: "↑↓", label: "Scroll"}, hint{key: "PgUp/Dn", label: "Page"})
 	case len(a.lang.popup.items) > 0:
 		return []hint{commandHint("help"), keyHint(tcell.KeyEnter, "Enter", "Accept"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "↑↓", label: "Select"}}
 	case a.lang.popup.message != "":

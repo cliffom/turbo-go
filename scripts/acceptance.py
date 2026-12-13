@@ -298,6 +298,36 @@ class Terminal:
         self.exit()
         print("PASS packaged gopls crash, unsaved edits, undo and build", flush=True)
 
+    def documentation(self):
+        self.repo = self.tmp / "documentation"
+        self.repo.mkdir()
+        (self.repo / "go.mod").write_text("module example.org/documentation\ngo 1.22\n")
+        src = 'package main\nimport "log"\nfunc main() { log.Fatal("example") }\n'
+        main = self.repo / "main.go"
+        main.write_text(src)
+        self.start("Target . (documentation)")
+        self.keys("C-f", "log.Fatal(", "Enter", *(["Right"] * len("log.Fatal(")), "S-F1")
+        page = self.expect("func log.Fatal", "equivalent to Print", "os.Exit(1).", "See also", timeout=45)
+        check("file:" not in page and "[Print]" not in page, "Raw gopls reference in help")
+        self.keys("Tab")
+        capture("documentation", self.expect("›Print", "Enter Follow"))
+        self.keys("Enter")
+        self.expect("func Print(", "Print calls Output")
+        self.keys("Escape")
+        self.expect("func log.Fatal", "›Print")
+        # The Tab hint routes a real mouse click through the keyboard binding.
+        self.keys("-l", "\033[<0;12;25M\033[<0;12;25m")
+        self.expect("›os.Exit", "Enter Follow")
+        self.keys("Enter")
+        self.expect("func Exit(")
+        self.keys("Escape")
+        self.expect("func log.Fatal", "›os.Exit")
+        self.keys("Escape")
+        self.expect("F9 Build")
+        check(main.read_text() == src, "Documentation modified the source")
+        self.exit()
+        print("PASS packaged documentation links and history", flush=True)
+
     def interactive(self):
         self.repo = self.tmp / "input"
         self.repo.mkdir()
@@ -457,6 +487,7 @@ if __name__ == "__main__":
         try:
             terminal.workflow()
             terminal.language()
+            terminal.documentation()
             terminal.interactive()
         finally:
             terminal.cleanup()

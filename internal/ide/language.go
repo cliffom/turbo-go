@@ -170,6 +170,19 @@ func (a *app) languageEvent(e lsp.Event) {
 			return
 		}
 		switch {
+		case q.Method == "resolve" && e.Err == nil && e.Definition != nil:
+			a.followDoc(lsp.DocLink{Label: q.Target.Label, Path: e.Path, Position: *e.Definition})
+		case q.Target.Label != "":
+			if e.Err != nil || e.Documentation == "" {
+				l.popup.notice = "Link unavailable"
+				return
+			}
+			l.popup.history = append(l.popup.history, l.popup.docPage)
+			if len(l.popup.history) > 32 {
+				// Keep the original completion or symbol page when cycling through links.
+				l.popup.history = slices.Delete(l.popup.history, 1, 2)
+			}
+			l.popup.docPage = newDocPage(e.Documentation, false)
 		case e.Err != nil:
 			if !l.automatic {
 				a.status = "gopls: " + e.Err.Error()
@@ -179,7 +192,7 @@ func (a *app) languageEvent(e lsp.Event) {
 		case refreshing:
 			l.popup.message = "No matches"
 		case e.Documentation != "":
-			l.popup = popup{doc: e.Documentation}
+			l.popup = popup{docPage: newDocPage(e.Documentation, false)}
 		case e.Definition != nil:
 			a.definition(e)
 		case !l.automatic:

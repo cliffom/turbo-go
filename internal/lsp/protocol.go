@@ -80,6 +80,7 @@ type Request struct {
 	ID           int
 	Method, Path string
 	Position     Position
+	Target       DocLink // Optional hover destination. Path and Position remain the editor origin.
 }
 
 // State replaces the previous desired server state in its entirety.
@@ -113,6 +114,11 @@ func filePath(raw string) (string, error) {
 		return "", errors.New("invalid gopls file location")
 	}
 	return filepath.Clean(u.Path), nil
+}
+
+type location struct {
+	URI   string
+	Range Range
 }
 
 type message struct {
@@ -185,11 +191,16 @@ func (s *session) reply(m message) Event {
 		var result struct{ Contents struct{ Value string } }
 		e.Err = json.Unmarshal(m.Result, &result)
 		e.Documentation = strings.TrimSpace(result.Contents.Value)
-	case "definition":
-		var locs []struct {
-			URI   string
-			Range Range
+	case "resolve":
+		var result struct{ Matches []struct{ Location location } }
+		e.Err = json.Unmarshal(m.Result, &result)
+		if e.Err == nil && len(result.Matches) == 1 {
+			loc := result.Matches[0].Location
+			e.Path, e.Err = filePath(loc.URI)
+			e.Definition = &loc.Range.Start
 		}
+	case "definition":
+		var locs []location
 		e.Err = json.Unmarshal(m.Result, &locs)
 		if len(locs) > 0 && e.Err == nil {
 			e.Path, e.Err = filePath(locs[0].URI)

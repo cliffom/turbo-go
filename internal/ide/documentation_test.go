@@ -1,0 +1,138 @@
+package ide
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/cliffom/turbo-go/internal/lsp"
+)
+
+func checkDocumentationLinks(t *testing.T, a *app) {
+	t.Helper()
+	d := a.current()
+	const unfinished = "package main\nimport \"log\"\nfunc main(){ log.Fatal("
+	d.ReplaceText(unfinished)
+	d.Move(2, len(d.Line(2)))
+	press(a, tcell.KeyF13)
+	waitLanguageQuery(t, a)
+	if s := screenText(a); !strings.Contains(s, "func log.Fatal") || !strings.Contains(s, "See also") {
+		t.Fatal(s)
+	}
+	press(a, tcell.KeyEsc)
+	if d.Text() != unfinished || d.Col() != len(d.Line(2)) {
+		t.Fatal("documentation changed unfinished call")
+	}
+	const src = "package main\nimport \"log\"\nfunc main(){ log.Fatal(\"x\") }\n"
+	d.ReplaceText(src)
+	d.Move(2, 20)
+	for _, completion := range []bool{false, true} {
+		var list string
+		if completion {
+			press(a, tcell.KeyCtrlSpace)
+			waitLanguageQuery(t, a)
+			for i, item := range a.lang.popup.items {
+				if item.Label == "Fatal" {
+					a.lang.popup.index = i
+					break
+				}
+			}
+			list = screenText(a)
+			if !strings.Contains(list, "›Fatal ") {
+				t.Fatal(list)
+			}
+			press(a, tcell.KeyF1)
+		} else {
+			press(a, tcell.KeyF13)
+			waitLanguageQuery(t, a)
+		}
+		if s := screenText(a); !strings.Contains(s, "See also") || !strings.Contains(s, "Fatal is equivalent to Print") || !strings.Contains(s, "os.Exit(1).") || strings.Contains(s, "file:") || strings.Contains(s, "[Print]") {
+			t.Fatal(s)
+		}
+		for _, name := range []string{"Print", "os.Exit"} {
+			press(a, tcell.KeyTab)
+			parent := screenText(a)
+			if !strings.Contains(parent, "›"+name) || !strings.Contains(parent, "Enter Follow") {
+				t.Fatal(parent)
+			}
+			press(a, tcell.KeyEnter)
+			waitLanguageQuery(t, a)
+			if s := screenText(a); !strings.Contains(s, "func "+strings.TrimPrefix(name, "os.")+"(") || strings.Contains(s, "file:") {
+				t.Fatal(s)
+			}
+			press(a, tcell.KeyEsc)
+			if s := screenText(a); s != parent {
+				t.Fatal("lost parent selection", s)
+			}
+		}
+		press(a, tcell.KeyEsc)
+		if completion {
+			if s := screenText(a); s != list {
+				t.Fatal("lost completion selection", s)
+			}
+			press(a, tcell.KeyEsc)
+		}
+		if a.lang.popup.visible() || a.active() != d || d.Text() != src || d.Row() != 2 || d.Col() != 20 || len(a.lang.back) != 0 || a.lang.preview != nil {
+			t.Fatal(screenText(a))
+		}
+	}
+}
+
+func TestDocumentationHistory(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.lang.inbox = make(chan lsp.State, 1)
+	press(a, tcell.KeyF13)
+	doc := "func Read[T any](v []T)\n" + strings.Repeat("Wide 🙂 text\n", 18) + "See [First] and [Last].\n\n[Last]: file:///lib/go.go#9,6\n[First]: file:///lib/go.go#1,6"
+	a.languageEvent(lsp.Event{ID: a.lang.query.ID, Documentation: doc})
+	for _, size := range [][2]int{{80, 25}, {40, 14}, {132, 43}} {
+		a.screen.(tcell.SimulationScreen).SetSize(size[0], size[1])
+		if size[0] == 40 {
+			a.palette = limitedPalette()
+		}
+		press(a, tcell.KeyBacktab)
+		if s := screenText(a); !strings.Contains(s, "›Last") || !strings.Contains(s, "Enter Follow") {
+			t.Fatal(s)
+		}
+		press(a, tcell.KeyTab)
+		parent := screenText(a)
+		scroll := a.lang.popup.scroll
+		if !strings.Contains(parent, "›First") || a.lang.popup.scroll == 0 {
+			t.Fatal(parent)
+		}
+		press(a, tcell.KeyEnter)
+		q := a.lang.query
+		if q.Target.Path != "/lib/go.go" || q.Target.Position != (lsp.Position{Line: 0, Character: 5}) {
+			t.Fatal(q)
+		}
+		press(a, tcell.KeyEsc)
+		a.languageEvent(lsp.Event{ID: q.ID, Documentation: "Canceled"})
+		if s := screenText(a); !strings.Contains(s, "›First") || a.lang.popup.scroll != scroll {
+			t.Fatal(s)
+		}
+		press(a, tcell.KeyEnter)
+		a.languageEvent(lsp.Event{ID: a.lang.query.ID, Err: errors.New("unavailable file:///private")})
+		if s := screenText(a); !strings.Contains(s, "unavailable") || strings.Contains(s, "file:") {
+			t.Fatal(s)
+		}
+		press(a, tcell.KeyEnter)
+		a.languageEvent(lsp.Event{ID: a.lang.query.ID, Documentation: "func First()\nFirst reads."})
+		if s := screenText(a); !strings.Contains(s, "First reads.") {
+			t.Fatal(s)
+		}
+		press(a, tcell.KeyEsc)
+		if s := screenText(a); !strings.Contains(s, "›First") || a.lang.popup.scroll != scroll {
+			t.Fatal(s)
+		}
+		press(a, tcell.KeyPgUp)
+	}
+	press(a, tcell.KeyTab, tcell.KeyEnter)
+	id := a.lang.query.ID
+	typeText(a, "x")
+	a.languageEvent(lsp.Event{ID: id, Documentation: "late"})
+	if a.lang.popup.visible() {
+		t.Fatal(screenText(a))
+	}
+}

@@ -13,12 +13,25 @@ import (
 )
 
 type popup struct {
-	items         []lsp.Suggestion
-	message       string // Completion status with no selectable edits.
+	items   []lsp.Suggestion
+	message string // Completion status with no selectable edits.
+	docPage
+	history []docPage
+	index   int // Selected completion, preserved while reading its documentation.
+	cursor  image.Point
+}
+
+type docPage struct {
 	doc           string
-	index         int // Selected completion, preserved while reading its documentation.
+	links         []lsp.DocLink
+	selected      int // One-based. Zero keeps Enter available to accept a completion.
 	scroll, limit int
-	cursor        image.Point
+	notice        string
+}
+
+func newDocPage(text string, completion bool) docPage {
+	doc, links := lsp.Documentation(text, completion)
+	return docPage{doc: doc, links: links}
 }
 
 func (p popup) visible() bool { return len(p.items) > 0 || p.doc != "" || p.message != "" }
@@ -54,6 +67,49 @@ func completionHelp(item lsp.Suggestion) string {
 	return signature + "\n\n" + doc
 }
 
+func (a *app) followDoc(link lsp.DocLink) {
+	d, l := a.active(), &a.lang
+	method := "hover"
+	if link.Symbol != "" {
+		method = "resolve"
+	}
+	l.serial++
+	l.query = lsp.Request{ID: l.serial, Method: method, Path: d.path, Position: lsp.At(d.Row(), d.Col(), d.Line(d.Row())), Target: link}
+}
+
+func (a *app) docBack() {
+	l := &a.lang
+	p := &l.popup
+	switch {
+	case l.query.Target.Label != "":
+		l.query = lsp.Request{}
+	case len(p.history) > 0:
+		last := len(p.history) - 1
+		p.docPage = p.history[last]
+		p.history = p.history[:last]
+	case p.doc != "" && len(p.items) > 0:
+		p.docPage = docPage{}
+	default:
+		a.dismissLanguage()
+	}
+}
+
+func (p *docPage) selectLink(reverse bool) {
+	p.notice = ""
+	n := len(p.links)
+	if n == 0 {
+		return
+	}
+	if reverse {
+		p.selected--
+		if p.selected < 1 {
+			p.selected = n
+		}
+	} else {
+		p.selected = p.selected%n + 1
+	}
+}
+
 // Handle the popup before ordinary navigation but leave global shortcuts,
 // paste, and editing commands with their normal owners.
 func (a *app) languageKey(k *tcell.EventKey) bool {
@@ -63,15 +119,18 @@ func (a *app) languageKey(k *tcell.EventKey) bool {
 		return false
 	}
 	if k.Key() == tcell.KeyEsc {
-		if p.doc != "" && len(p.items) > 0 {
-			p.doc, p.scroll, p.limit = "", 0, 0
-		} else {
-			a.dismissLanguage()
-		}
+		a.docBack()
 		return true
 	}
 	if len(p.items) > 0 && a.shortcut(k) == "help" {
-		p.doc = completionHelp(p.items[p.index])
+		if p.doc == "" {
+			p.docPage = newDocPage(completionHelp(p.items[p.index]), true)
+		}
+		return true
+	}
+	if p.doc != "" && (k.Key() == tcell.KeyTab || k.Key() == tcell.KeyBacktab) {
+		l.query = lsp.Request{}
+		p.selectLink(k.Key() == tcell.KeyBacktab || k.Modifiers()&tcell.ModShift != 0)
 		return true
 	}
 	if p.visible() && p.message == "" && k.Modifiers() == 0 {
@@ -85,13 +144,25 @@ func (a *app) languageKey(k *tcell.EventKey) bool {
 				delta = -delta
 			}
 			if p.doc != "" {
-				p.scroll = max(0, min(p.limit, p.scroll+delta))
+				l.query = lsp.Request{}
+				if next := max(0, min(p.limit, p.scroll+delta)); next != p.scroll {
+					p.selected, p.notice = 0, ""
+					p.scroll = next
+				}
 			} else {
 				p.index = max(0, min(len(p.items)-1, p.index+delta))
 			}
 			return true
 		case tcell.KeyEnter:
-			if len(p.items) > 0 {
+			if l.query.Target.Label != "" {
+				return true
+			}
+			if p.selected > 0 {
+				a.followDoc(p.links[p.selected-1])
+				p.notice = ""
+			} else if len(p.history) > 0 {
+				return true
+			} else if len(p.items) > 0 {
 				a.acceptSuggestion()
 			} else {
 				a.dismissLanguage()
@@ -144,8 +215,25 @@ func (a *app) drawPopup(w, h int) {
 	width := min(60, w-4)
 	title := " Go Documentation "
 	var rows []string
+	signatureRows, linkStart, selected := 0, -1, -1
 	if p.doc != "" {
-		rows = wrapDoc(p.doc, width-4)
+		signature, body, _ := strings.Cut(p.doc, "\n")
+		rows = wrapDoc(signature, width-4)
+		signatureRows = len(rows)
+		if body = strings.Trim(body, "\n"); body != "" {
+			rows = append(rows, "")
+			rows = append(rows, wrapDoc(body, width-4)...)
+		}
+		if len(p.links) > 0 {
+			rows = append(rows, "", "See also")
+			linkStart = len(rows)
+			for _, link := range p.links {
+				rows = append(rows, link.Label)
+			}
+			if p.selected > 0 {
+				selected = linkStart + p.selected - 1
+			}
+		}
 	} else {
 		width = min(46, w-4)
 		title = " Complete "
@@ -170,15 +258,25 @@ func (a *app) drawPopup(w, h int) {
 	if p.doc != "" {
 		p.limit = len(rows) - n
 		p.scroll = min(p.scroll, p.limit)
+		if selected >= 0 {
+			p.scroll = max(selected-n+1, min(p.scroll, selected))
+		}
 		first = p.scroll
+	} else if len(p.items) > 0 {
+		selected = p.index
 	}
 	a.box(x, y, width, n+2, title, a.palette[dialogText], raisedFrame)
 	for i, row := range rows[first : first+n] {
 		st := a.palette[dialogText]
-		if len(p.items) > 0 && p.doc == "" && first+i == p.index {
+		switch {
+		case first+i < signatureRows || first+i == linkStart-1:
+			st = a.palette[mnemonicText].Bold(true)
+		case first+i == selected:
 			st = a.palette[selection]
 			a.fill(x+1, y+1+i, width-2, st)
 			a.put(x+1, y+1+i, 1, "›", st)
+		case linkStart >= 0 && first+i >= linkStart:
+			st = st.Underline(true)
 		}
 		a.put(x+2, y+1+i, width-4, row, st)
 	}

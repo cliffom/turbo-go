@@ -387,6 +387,7 @@ func TestLiveLanguageWorkspace(t *testing.T) {
 			}
 		}
 	}
+	checkDocumentationLinks(t, a)
 	scratch := a.current()
 	scratch.ReplaceText("package main\n\nfunc main(){ strings.ToU }\n")
 	scratch.Move(2, 24)
@@ -501,6 +502,7 @@ func waitLanguageQuery(t *testing.T, a *app) {
 				t.Fatal(event.Err)
 			}
 			a.languageEvent(event)
+			a.syncLanguage()
 		case <-timeout:
 			t.Fatal(a.lang.query.Method, "request timed out")
 		}
