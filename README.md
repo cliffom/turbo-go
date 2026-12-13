@@ -66,6 +66,8 @@ Hold **Shift** with the arrows, Home, End or Page Up/Down to select text. Esc cl
 
 If macOS clipboard access fails, Turbo Go reports it and uses its internal copy. After a failed Cut or Copy, Paste keeps using that copy until a successful Cut or Copy updates macOS. Terminal paste still works.
 
+If you type while **Ctrl+V** waits for the clipboard, Turbo Go inserts the paste before your edits. Moving the cursor, clicking or switching windows cancels a pending editor paste. Your edits still apply in order in the original window, including line breaks, tabs and deletions.
+
 **Ctrl+F** finds literal, case-sensitive text. Tab switches between Current file and All open files, including unsaved text. Enter highlights the match without selecting it. **Ctrl+F7** repeats the search in opening order and wraps. Opening Find or Replace again starts in Current file.
 
 **Ctrl+F6** opens Replace. Enter the search text, press Enter and type the replacement, leaving it empty to delete. Press Enter to replace one match from the cursor or **Ctrl+A** to replace all. With All open files, review filenames and counts first. Press Enter to apply or Esc to cancel. Changes stay in memory until saved. Ctrl+Z undoes the whole replacement in the current file. Undo separately in other files.
@@ -173,6 +175,8 @@ A pause expands the source above Locals. **●** marks a breakpoint, **▶** mar
 ### Entering program input
 
 **Ctrl+F9** opens the User Screen when a program starts or continues, even before it prints. Edit the bottom line with arrows, Home, End, Backspace and Delete. Ctrl+U clears it. Paste inserts text without submitting it and drops control characters, including newlines. **Enter** sends a line and echoes it into the output. **Ctrl+D** on an empty line closes input while the program keeps running. **Ctrl+C** stops it.
+
+If a clipboard read fails, is interrupted or yields no usable input, the User Screen keeps your draft and adds only the characters you typed while waiting. Queued Enter and Ctrl+D have no effect. Check the draft before pressing Enter again, especially if Turbo Go used an internal copy.
 
 A breakpoint returns you to source and Locals. When F7 or F8 waits for input, press **Alt+F5** to type. The draft survives a pause in the same run. After Stop, or after leaving the finished User Screen with Esc, you return to the original editor position.
 
