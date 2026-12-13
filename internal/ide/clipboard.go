@@ -67,16 +67,24 @@ func (a *app) queueAfterPaste(k *tcell.EventKey) bool {
 	return false
 }
 
-// Preserve typing that followed a pending paste when the user changes
-// focus before the clipboard replies. Never replay it into another job.
+// Apply edits before the interrupting key or mouse event changes focus.
 func (a *app) interruptPaste() {
 	follow, dest := a.clip.follow, a.clip.dest
 	a.cancelRead()
 	if len(follow) > 0 && dest == a.destination() {
-		for _, k := range follow {
-			if k.Key() == tcell.KeyRune {
-				a.key(k)
-			}
+		a.replayEdits(follow)
+	}
+}
+
+// Bypass command dispatch after a canceled or failed paste. Enter edits
+// source. On the User Screen keep only typing, since keys after a skipped
+// Enter (such as Ctrl+U) could otherwise erase the unsent line.
+func (a *app) replayEdits(keys []*tcell.EventKey) {
+	for _, k := range keys {
+		if a.editable() {
+			a.editorKey(k)
+		} else if a.acceptingInput() && k.Key() == tcell.KeyRune && k.Modifiers()&tcell.ModCtrl == 0 {
+			a.job.line.edit(k)
 		}
 	}
 }
@@ -149,34 +157,44 @@ func (a *app) pasted(result clipResult) {
 	if a.destination() != dest || a.menu >= 0 || a.pasting || a.switching {
 		return
 	}
-	if result.err != nil || result.text == "" || !utf8.ValidString(result.text) || strings.ContainsRune(result.text, 0) {
-		status := "No clipboard text"
-		if result.err != nil {
-			status = "Clipboard unavailable"
-			if a.clip.text != "" {
-				a.insertPaste(a.clip.text)
-				status = "Pasted internal copy"
-			}
+	status := "No clipboard text"
+	resume := false
+	if result.err != nil {
+		status = "Clipboard unavailable"
+		if a.insertPaste(a.clip.text) {
+			status = "Pasted internal copy"
+			// A stale copy is safe to edit, but never submit it automatically.
+			resume = !dest.input
 		}
-		// Never submit an empty or stale line on a failed Paste.
-		for _, k := range follow {
-			if k.Key() == tcell.KeyRune {
-				a.key(k)
-			}
-		}
-		a.status = status
-		return
+	} else if utf8.ValidString(result.text) && !strings.ContainsRune(result.text, 0) {
+		resume = a.insertPaste(strings.ReplaceAll(result.text, "\r\n", "\n"))
 	}
-	a.insertPaste(strings.ReplaceAll(result.text, "\r\n", "\n"))
-	for _, k := range follow {
-		a.key(k)
+	if resume {
+		// Another Ctrl+V starts its own read and queues the remaining keys.
+		for _, k := range follow {
+			a.key(k)
+		}
+	} else {
+		a.replayEdits(follow)
+	}
+	if !resume || result.err != nil {
+		a.status = status
 	}
 }
 
-func (a *app) insertPaste(text string) {
-	if a.acceptingInput() {
-		a.job.line.typeInput(text)
-	} else if a.editable() {
-		a.current().Insert(text)
+// Report whether any text survived the destination's input filtering.
+func (a *app) insertPaste(text string) bool {
+	if text == "" {
+		return false
 	}
+	if a.acceptingInput() {
+		before := a.job.line.caret
+		a.job.line.typeInput(text)
+		return a.job.line.caret != before
+	}
+	if a.editable() {
+		a.current().Insert(text)
+		return true
+	}
+	return false
 }
