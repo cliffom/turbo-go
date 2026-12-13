@@ -204,6 +204,9 @@ func (a *app) docReply(q lsp.Request, e lsp.Event) {
 		link.Path = e.Path
 		link.Owner = e.Receiver + "." + link.Owner
 		a.requestDoc("resolve", link)
+	case q.Method == "resolve" && e.ImportPath != "":
+		link.ImportPath = e.ImportPath
+		a.requestDoc("resolve", link)
 	case q.Method == "resolve" && e.Definition != nil:
 		link.Path, link.Position = e.Path, *e.Definition
 		a.requestDoc("hover", link)

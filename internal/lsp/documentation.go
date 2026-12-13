@@ -4,7 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"path"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -20,6 +19,7 @@ import (
 type DocLink struct {
 	Label, Path string
 	Owner       string // Completion declaration to look up before following Label.
+	ImportPath  string // Package scope for an imported declaration.
 	Position    Position
 }
 
@@ -114,54 +114,56 @@ func symbolReference(label string) bool {
 
 // Parse through the cursor, adding a placeholder for a bare dot. The selector
 // may span lines or include comments, and the rest of the file may be incomplete.
-func completionSelector(f File, pos Position) (*ast.File, *ast.SelectorExpr, *token.FileSet) {
+func completionSelector(f File, pos Position) (*ast.SelectorExpr, *token.FileSet) {
 	src := sourcePrefix(f.Text, pos) + "_"
 	fs := token.NewFileSet()
 	file, _ := parser.ParseFile(fs, "", src, parser.SkipObjectResolution|parser.AllErrors)
 	if file != nil {
 		for n := range ast.Preorder(file) {
 			if sel, ok := n.(*ast.SelectorExpr); ok && fs.PositionFor(sel.Sel.End(), false).Offset == len(src) {
-				return file, sel, fs
+				return sel, fs
 			}
 		}
 	}
-	return file, nil, fs
+	return nil, fs
 }
 
-// Resolve the selected declaration (e.g. log.Fatal) in the unsaved source,
-// including import aliases, without inserting the completion.
-func completionSymbol(f File, pos Position, symbol string) string {
-	if strings.Contains(symbol, ".") {
-		return symbol
-	}
-	file, sel, _ := completionSelector(f, pos)
+// Ask gopls where the qualifier is defined. A package's declared name
+// need not match any part of its import path.
+func completionQualifier(f File, pos Position) (Position, bool) {
+	sel, fs := completionSelector(f, pos)
 	if sel == nil {
-		return symbol
+		return Position{}, false
 	}
 	pkg, ok := sel.X.(*ast.Ident)
 	if !ok {
-		return symbol
+		return Position{}, false
 	}
+	return sourcePosition(f.Text, fs.PositionFor(pkg.Pos(), false)), true
+}
+
+// The definition starts at the alias, or at the quoted path for an
+// unaliased import. Match that position against the same unsaved snapshot.
+func importPathAt(f File, pos Position) string {
+	fs := token.NewFileSet()
+	file, _ := parser.ParseFile(fs, "", f.Text, parser.ImportsOnly)
+	if file == nil {
+		return ""
+	}
+	offset := len(sourcePrefix(f.Text, pos))
 	for _, imp := range file.Imports {
-		importPath, err := strconv.Unquote(imp.Path.Value)
-		if err != nil {
-			continue
-		}
-		name := path.Base(importPath)
-		if imp.Name != nil {
-			name = imp.Name.Name
-		}
-		if name == pkg.Name {
-			return importPath + "." + symbol
+		if fs.PositionFor(imp.Pos(), false).Offset == offset {
+			importPath, _ := strconv.Unquote(imp.Path.Value)
+			return importPath
 		}
 	}
-	return pkg.Name + "." + symbol
+	return ""
 }
 
 // Query the end of the whole receiver. On ')' or ']' gopls may instead
 // report the type of the last argument or index.
 func receiverPosition(f File, pos Position) Position {
-	_, sel, fs := completionSelector(f, pos)
+	sel, fs := completionSelector(f, pos)
 	if sel == nil {
 		return pos
 	}

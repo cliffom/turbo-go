@@ -40,8 +40,26 @@ func TestCompletionReferences(t *testing.T) {
 		prefix := "package p\nimport lg \"log\"\nfunc f(){ " + expr
 		f := File{Text: prefix + " }"}
 		cursor := sourceEnd(prefix)
-		if target := completionSymbol(f, cursor, "Fatal"); target != "log.Fatal" {
-			t.Errorf("%q: got %q", expr, target)
+		if pos, ok := completionQualifier(f, cursor); !ok || pos != (Position{2, 10}) {
+			t.Errorf("%q: got qualifier at %v, ok=%t", expr, pos, ok)
+		}
+	}
+}
+
+func TestImportPathAt(t *testing.T) {
+	const prefix = "package main\nimport (\n\t\"example.com/widget/v2\"\n\t/* 🙂 */ "
+	f := File{Text: prefix + "alias \"example.com/other/v3\"\n)\nfunc main(){ alias.Fet }"}
+	for _, tt := range []struct {
+		pos  Position
+		want string
+	}{
+		{Position{2, 1}, "example.com/widget/v2"},
+		{sourceEnd(prefix), "example.com/other/v3"},
+		{Position{5, 13}, ""},
+		{Position{99, 0}, ""},
+	} {
+		if got := importPathAt(f, tt.pos); got != tt.want {
+			t.Errorf("import at %v: got %q, want %q", tt.pos, got, tt.want)
 		}
 	}
 }

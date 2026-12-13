@@ -366,13 +366,15 @@ func (s *session) sync() error {
 	s.deadline = time.After(15 * time.Second)
 	if q.Method == "resolve" {
 		id := s.fileURI(q.Path)
-		target := q.Target.Owner
 		if q.Target.Path != "" {
 			id = s.fileURI(q.Target.Path)
-		} else {
-			target = completionSymbol(s.files[id], q.Position, target)
+		} else if q.Target.ImportPath == "" && !strings.Contains(q.Target.Owner, ".") {
+			if pos, ok := completionQualifier(s.files[id], q.Position); ok {
+				s.pending.Method = "importDefinition"
+				return s.sendPosition(q.ID, "definition", id, pos)
+			}
 		}
-		arg := object{"textDocument": object{"uri": id}, "target": target}
+		arg := object{"textDocument": object{"uri": id}, "target": q.Target.Owner, "pkgScope": q.Target.ImportPath}
 		return s.send(object{"id": q.ID, "method": "workspace/executeCommand", "params": object{
 			"command": "gopls.resolve_target", "arguments": []object{arg},
 		}})
@@ -384,8 +386,12 @@ func (s *session) sync() error {
 	} else if q.Method == "hover" {
 		q.Position = hoverPosition(s.files[s.fileURI(q.Path)], q.Position)
 	}
-	return s.send(object{"id": q.ID, "method": "textDocument/" + q.Method, "params": object{
-		"textDocument": object{"uri": s.fileURI(q.Path)},
-		"position":     object{"line": q.Position.Line, "character": q.Position.Character},
+	return s.sendPosition(q.ID, q.Method, s.fileURI(q.Path), q.Position)
+}
+
+func (s *session) sendPosition(id int, method, uri string, pos Position) error {
+	return s.send(object{"id": id, "method": "textDocument/" + method, "params": object{
+		"textDocument": object{"uri": uri},
+		"position":     object{"line": pos.Line, "character": pos.Character},
 	}})
 }

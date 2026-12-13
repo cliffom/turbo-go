@@ -104,6 +104,7 @@ type Event struct {
 	Suggestions   []Suggestion
 	Documentation string
 	Receiver      string
+	ImportPath    string
 	Definition    *Position
 	Library       bool
 	Err           error
@@ -203,6 +204,12 @@ func (s *session) reply(m message) Event {
 			loc := result.Matches[0].Location
 			e.Path, e.Err = filePath(loc.URI)
 			e.Definition = &loc.Range.Start
+		}
+	case "importDefinition":
+		var locs []location
+		e.Err = json.Unmarshal(m.Result, &locs)
+		if e.Err == nil && len(locs) == 1 && locs[0].URI == s.fileURI(q.Path) {
+			e.ImportPath = importPathAt(s.files[locs[0].URI], locs[0].Range.Start)
 		}
 	case "typeDefinition":
 		var locs []location

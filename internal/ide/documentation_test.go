@@ -2,6 +2,8 @@ package ide
 
 import (
 	"errors"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -197,27 +199,104 @@ func main(){
 	}
 }
 
-func TestCancelMethodDocumentation(t *testing.T) {
+func TestLiveVersionedCompletionLinks(t *testing.T) {
+	exe, err := exec.LookPath("gopls")
+	if err != nil {
+		t.Skip("make integration installs gopls")
+	}
 	isolateState(t)
+	t.Setenv("GOPROXY", "off")
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFixture(t, root, "go.mod", "module example.com/app\ngo 1.22\n")
+	main := writeFixture(t, root, "main.go", "package main\n")
+	const api = `// Target is the linked result.
+type Target int
+// Fetch returns a [Target].
+func Fetch() Target { return 0 }
+`
+	writeFixture(t, root, "versioned/v2/api.go", "package versioned\n"+api)
+	writeFixture(t, root, "other/v3/api.go", "package custom\n"+api)
 	a := setup(t, 80, 25)
-	a.lang.inbox = make(chan lsp.State, 1)
-	press(a, tcell.KeyCtrlSpace)
-	a.languageEvent(lsp.Event{ID: a.lang.query.ID, Suggestions: []lsp.Suggestion{{Label: "Size", Kind: 2, Documentation: "See [Reader.ReadAt]."}}})
-	press(a, tcell.KeyF1, tcell.KeyTab)
-	page := screenText(a)
-	press(a, tcell.KeyEnter)
-	q := a.lang.query
-	if q.Method != "typeDefinition" {
-		t.Fatal(q)
+	if err := a.workspace.open(main); err != nil {
+		t.Fatal(err)
 	}
-	a.languageEvent(lsp.Event{ID: q.ID, Path: "/stdlib/reader.go", Receiver: "Reader"})
-	pending := a.lang.query
-	if pending.Method != "resolve" || pending.Target.Owner != "Reader.Size" || pending.ID == q.ID {
-		t.Fatal(pending)
+	a.startLanguage(exe)
+	for _, tt := range []struct{ spec, qualifier string }{
+		{`"example.com/app/versioned/v2"`, "versioned"},
+		{`"example.com/app/other/v3"`, "custom"},
+		{`alias "example.com/app/versioned/v2"`, "alias"},
+	} {
+		t.Run(tt.qualifier, func(t *testing.T) {
+			defer a.dismissLanguage()
+			d := a.current()
+			line := "func main(){ " + tt.qualifier + ".Fet"
+			src := "package main\nimport " + tt.spec + "\n" + line + " }\n"
+			d.ReplaceText(src)
+			d.Move(2, len(line))
+			press(a, tcell.KeyCtrlSpace)
+			waitLanguageQuery(t, a)
+			if !strings.Contains(screenText(a), "›Fetch ") {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyF1, tcell.KeyTab, tcell.KeyEnter)
+			waitLanguageQuery(t, a)
+			if !strings.Contains(a.lang.popup.doc, "Target is the linked result") {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyEsc, tcell.KeyEsc)
+			if d.Text() != src || d.Col() != len(line) || !strings.Contains(screenText(a), "›Fetch ") {
+				t.Fatal(screenText(a))
+			}
+		})
 	}
-	press(a, tcell.KeyEsc)
-	a.languageEvent(lsp.Event{ID: pending.ID, Path: "/stdlib/reader.go", Definition: &lsp.Position{}})
-	if a.lang.query.ID != 0 || screenText(a) != page {
-		t.Fatal(screenText(a))
+}
+
+func TestCancelCompletionDocumentation(t *testing.T) {
+	isolateState(t)
+	const path = "example.com/widget/v2"
+	for _, tt := range []struct {
+		item   lsp.Suggestion
+		method string
+		reply  lsp.Event
+		want   lsp.DocLink
+	}{
+		{
+			lsp.Suggestion{Label: "Fetch", Documentation: "See [Target]."},
+			"resolve", lsp.Event{ImportPath: path},
+			lsp.DocLink{Label: "Target", Owner: "Fetch", ImportPath: path},
+		},
+		{
+			lsp.Suggestion{Label: "Size", Kind: 2, Documentation: "See [Reader.ReadAt]."},
+			"typeDefinition", lsp.Event{Path: "/stdlib/reader.go", Receiver: "Reader"},
+			lsp.DocLink{Label: "Reader.ReadAt", Owner: "Reader.Size", Path: "/stdlib/reader.go"},
+		},
+	} {
+		t.Run(tt.item.Label, func(t *testing.T) {
+			a := setup(t, 80, 25)
+			a.lang.inbox = make(chan lsp.State, 1)
+			press(a, tcell.KeyCtrlSpace)
+			a.languageEvent(lsp.Event{ID: a.lang.query.ID, Suggestions: []lsp.Suggestion{tt.item}})
+			press(a, tcell.KeyF1, tcell.KeyTab)
+			page := screenText(a)
+			press(a, tcell.KeyEnter)
+			q := a.lang.query
+			if q.Method != tt.method {
+				t.Fatal(q)
+			}
+			tt.reply.ID = q.ID
+			a.languageEvent(tt.reply)
+			pending := a.lang.query
+			if pending.Method != "resolve" || pending.Target != tt.want || pending.ID == q.ID {
+				t.Fatal(pending)
+			}
+			press(a, tcell.KeyEsc)
+			a.languageEvent(lsp.Event{ID: pending.ID, Path: "/lib/api.go", Definition: &lsp.Position{}})
+			if a.lang.query.ID != 0 || screenText(a) != page {
+				t.Fatal(screenText(a))
+			}
+		})
 	}
 }
