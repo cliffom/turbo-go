@@ -94,3 +94,78 @@ func TestRedirectedTestPackage(t *testing.T) {
 		t.Fatal("ran a different package", a.tests.result)
 	}
 }
+
+func TestLaunchTestOrigin(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	writeFixture(t, root, "go.mod", "module example.org/lib\ngo 1.22\n")
+	writeFixture(t, root, "lib.go", "package lib\n")
+	dir := filepath.Dir(writeFixture(t, root, "demo.go/value.go", "package value\n"))
+	body := "package value\nimport \"testing\"\nfunc TestLink(t *testing.T) {}\n"
+	src := writeFixture(t, root, "sources/test.go", body)
+	alias := filepath.Join(dir, "linked_test.go")
+	if err := os.Symlink(src, alias); err != nil {
+		t.Fatal(err)
+	}
+	a := launch(t, dir, true, 80, 25)
+	runMenu(a, "t")
+	wait(t, a)
+	if r := a.tests.result; r.Package != "example.org/lib/demo.go" || r.Passed != 1 {
+		t.Errorf("directory: %+v", r)
+	}
+	a = launch(t, alias, true, 80, 25)
+	for _, path := range []string{"", root, alias} {
+		if path != "" {
+			a = launch(t, path, false, 80, 25)
+		}
+		a.current().Move(2, 0)
+		runMenu(a, "c")
+		wait(t, a)
+		if r := a.tests.result; r.Package != "example.org/lib/demo.go" || r.Passed != 1 {
+			t.Errorf("linked test: %+v (%s)", r, a.status)
+		}
+		exitSession(t, a)
+	}
+}
+
+func TestTestConflictRetainsCompiler(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	writeFixture(t, root, "go.mod", "module example.org/lib\ngo 1.22\n")
+	src := writeFixture(t, root, "lib.go", "package lib\n")
+	a := setup(t, 80, 25)
+	d := openPath(t, a, src)
+	d.Insert("// dirty\n")
+	a.items, a.messageDir, a.selected = []string{"old", "lib.go:1:1: compiler"}, root, 1
+	writeFixture(t, root, "lib.go", "package lib // conflict\n")
+	runMenu(a, "t")
+	wait(t, a)
+	if a.view != testResults || a.tests.result.Problem == "" || !d.dirty() || a.messageDir != root || a.selected != 1 || a.items[0] != "old" {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestUniqueRunnableTest(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	writeFixture(t, root, "go.mod", "module example.org/lib\ngo 1.22\n")
+	writeFixture(t, root, "lib.go", "package lib\n")
+	writeFixture(t, root, "lib_test.go", "package lib\nimport \"testing\"\nfunc TestMain(m *testing.M) {m.Run()}\nfunc Example(){}\n")
+	src := writeFixture(t, root, "other_test.go", "package lib_test\nimport \"testing\"\nfunc TestMain(t *testing.T) {}\nfunc Example(){\n// Output:\n}\n")
+	a := setup(t, 80, 25)
+	openPath(t, a, src)
+	for _, name := range []string{"TestMain", "Example"} {
+		runMenu(a, "t")
+		wait(t, a)
+		for i, c := range a.tests.result.Cases {
+			if c.Name == name {
+				a.tests.selected = i
+			}
+		}
+		runMenu(a, "c")
+		wait(t, a)
+		if a.tests.result.Passed != 1 || a.tests.current().Name != name {
+			t.Errorf("%s: %+v", name, a.tests.result)
+		}
+	}
+}

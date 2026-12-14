@@ -97,12 +97,12 @@ func (p *testPlan) prepare(ctx context.Context) (preparation, error) {
 		if err != nil || dir != p.physical {
 			return preparation{}, errors.New("test package changed, select it again")
 		}
-	} else if project.SourceCandidate(p.origin) && p.origin != path {
-		src, err := project.SourcePath(p.origin)
-		if err != nil || !project.SamePath(src, path) {
-			return preparation{}, errors.New("test source changed, reopen it")
+	} else {
+		var err error
+		path, err = project.TestSource(p.path, p.origin)
+		if err != nil {
+			return preparation{}, err
 		}
-		path = p.origin
 	}
 	if p.line > 0 {
 		name, err := project.TestAt(path, p.text, p.line)
@@ -221,8 +221,8 @@ func (a *app) testUpdate(u update) {
 		a.beginBatch("exit", "")
 		return
 	}
-	if u.err != nil && u.prepared != nil && u.prepared.Conflict != "" && w.result.Outcome != runner.Canceled && a.view == testResults && a.prompt == "" && a.menu < 0 {
-		a.saveFailed(a.exactPath(u.prepared.Conflict), u.err)
+	if p := u.prepared; p != nil && p.Conflict != "" && w.result.Outcome != runner.Canceled {
+		w.result.Problem = fmt.Sprintf("Cannot save %s\n%s\nUse File to reload, save a copy or Save As.", filepath.Base(p.Conflict), w.result.Problem)
 	}
 }
 

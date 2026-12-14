@@ -113,6 +113,9 @@ func (a *app) showLocation(n navigation) {
 		return
 	}
 	if n.fromTest {
+		if !existing {
+			d.openedFrom = n.path
+		}
 		a.lang.back = pushVisit(a.lang.back, origin)
 		a.lang.forward = nil
 	}

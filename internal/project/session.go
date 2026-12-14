@@ -134,7 +134,7 @@ func (s Session) RestoreSources(ctx context.Context, path string) ([]RestoredWin
 			if explicit {
 				windows[i].Depth = len(s.Windows)
 				windows[i].Opened = true
-				windows[i].OpenedFrom = ""
+				windows[i].OpenedFrom = w.OpenedFrom
 			}
 			return nil
 		}
@@ -148,7 +148,7 @@ func (s Session) RestoreSources(ctx context.Context, path string) ([]RestoredWin
 			return nil, err
 		}
 		if filepath.IsAbs(w.Path) {
-			if !filepath.IsAbs(w.OpenedFrom) || !under(w.OpenedFrom, w.Path) {
+			if !filepath.IsAbs(w.OpenedFrom) || (!under(w.OpenedFrom, w.Path) && !sameSource(w.OpenedFrom, w.Path)) {
 				w.OpenedFrom = ""
 			}
 			w.Depth = max(0, min(w.Depth, len(s.Windows)-1))
@@ -164,7 +164,7 @@ func (s Session) RestoreSources(ctx context.Context, path string) ([]RestoredWin
 		return nil, err
 	}
 	if !info.IsDir() {
-		if err := add(Window{Path: path, Depth: len(s.Windows)}, true); err != nil {
+		if err := add(Window{Path: path, OpenedFrom: path, Depth: len(s.Windows)}, true); err != nil {
 			return nil, err
 		}
 	} else if len(windows) == 0 {
