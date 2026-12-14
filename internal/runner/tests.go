@@ -85,6 +85,7 @@ type TestResult struct {
 	Passed, Failed, Skipped          int
 	Cases                            []TestCase
 	Truncated, CasesOmitted          bool
+	unfinished                       bool
 	parents                          map[string]string
 }
 
@@ -94,7 +95,7 @@ func (r TestResult) SelectionProblem(name string) string {
 	if !strings.Contains(name, "/") {
 		return ""
 	}
-	if r.CasesOmitted || r.Outcome == Canceled || r.Outcome == RunnerFailed || r.Outcome == TimedOut || r.Outcome == Panicked {
+	if r.CasesOmitted || r.unfinished || r.Outcome == Canceled || r.Outcome == RunnerFailed || r.Outcome == TimedOut || r.Outcome == Panicked {
 		return "Incomplete results, run the parent from source"
 	}
 	return r.RerunProblem(name)
@@ -516,6 +517,9 @@ func (s *testStream) keep(c TestCase) int {
 
 func (s *testStream) finish(ctx context.Context, err error, stderr *logTail) TestResult {
 	r := &s.result
+	// os.Exit can produce an ordinary package failure without completing
+	// the enclosing test or discovering the rest of its subtests.
+	r.unfinished = len(s.active) != 0
 	r.Output, r.Stderr = s.log.String(), stderr.String()
 	r.Truncated = r.Truncated || s.log.truncated || stderr.truncated
 	var exit *exec.ExitError

@@ -940,3 +940,16 @@ func TestP(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+func TestExitBeforePrefix(t *testing.T) {
+	req := fixture(t, `import ("testing"; "os")
+func TestP(t *testing.T) {
+	t.Run("a/b",func(t *testing.T){})
+	t.Run("quit",func(t *testing.T){os.Exit(1)})
+	t.Run("a",func(t *testing.T){})
+}`)
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != Failed || r.SelectionProblem("TestP/a/b") == "" || r.RerunProblem("TestP/a/b") != "" {
+		t.Fatal(r)
+	}
+}
