@@ -412,3 +412,31 @@ func TestRunnerLogTail(t *testing.T) {
 		t.Fatal(len(r.Output))
 	}
 }
+
+func TestRunnerParentTimeout(t *testing.T) {
+	req := fixture(t, `import("testing";"time")
+func TestParent(t *testing.T) {
+	t.Run("child",func(t *testing.T){})
+	time.Sleep(10*time.Second)
+}`)
+	req.Env = append(req.Env, "GOFLAGS=-timeout=200ms", "GOTRACEBACK=none")
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != TimedOut || r.Failed != 1 || r.Passed != 1 || len(r.Cases) != 2 || r.Cases[1].Name != "TestParent" {
+		t.Error(r.Outcome, r.Cases)
+	}
+}
+
+func TestRunnerSurvivedPanic(t *testing.T) {
+	req := fixture(t, `import("testing";"runtime/debug";"fmt")
+func TestRecovered(t *testing.T){
+	fmt.Println("panic: example")
+	debug.PrintStack()
+	t.Fail()
+}
+func TestAfter(t *testing.T){}
+`)
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != Failed || r.Passed != 1 || r.Failed != 1 {
+		t.Error(r.Outcome, r.Cases)
+	}
+}

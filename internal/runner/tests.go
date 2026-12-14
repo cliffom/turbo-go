@@ -158,6 +158,7 @@ type testStream struct {
 type testState struct {
 	TestCase
 	owner                                                *testState
+	activeChildren                                       int
 	parent, childFailed, assertion, paused, failureFrame bool
 }
 
@@ -230,6 +231,7 @@ func (s *testStream) consume(e TestEvent) {
 	item := s.active[e.Test]
 	switch e.Action {
 	case "run":
+		s.resetCrash()
 		if item != nil || e.Test == "" || len(s.active) >= caseLimit {
 			s.invalid("invalid test start or too many simultaneous tests")
 			return
@@ -239,6 +241,7 @@ func (s *testStream) consume(e TestEvent) {
 		s.active[e.Test] = &testState{TestCase: TestCase{Name: e.Test}, owner: parent}
 		if parent != nil {
 			parent.parent = true
+			parent.activeChildren++
 		}
 	case "attr", "artifacts":
 		// Metadata is already delivered to emit in stream order.
@@ -261,6 +264,9 @@ func (s *testStream) consume(e TestEvent) {
 		if item == nil {
 			s.invalid("test completed without a start")
 			return
+		}
+		if item.owner != nil {
+			item.owner.activeChildren--
 		}
 		delete(s.active, e.Test)
 		s.complete(e, item)
@@ -287,7 +293,7 @@ func (s *testStream) complete(e TestEvent, item *testState) {
 	if s.crashTest == e.Test {
 		s.pending = ""
 		if e.Action != "fail" {
-			s.crash, s.crashFrame = "", TestCase{}
+			s.resetCrash()
 		}
 	}
 	if e.Action != "fail" && strings.HasPrefix(s.want, e.Test+"/") {
@@ -393,13 +399,13 @@ func (s *testStream) finish(ctx context.Context, err error, stderr *logTail) Tes
 	// Only competing leaves make the active test ambiguous.
 	leaves := 0
 	for _, item := range s.active {
-		if !item.paused && !item.parent {
+		if !item.paused && item.activeChildren == 0 {
 			leaves++
 		}
 	}
 	for _, item := range s.active {
 		if !item.assertion {
-			if item.Name != s.crashTest || (r.Outcome != TimedOut && r.Outcome != Panicked) || leaves != 1 || item.parent || item.paused {
+			if item.Name != s.crashTest || (r.Outcome != TimedOut && r.Outcome != Panicked) || leaves != 1 || item.activeChildren != 0 || item.paused {
 				continue
 			}
 			s.applyFrame(&item.TestCase)

@@ -10,6 +10,11 @@ var testLocation = regexp.MustCompile(`(?m)^\s*(.+?\.go):([0-9]+)(?::([0-9]+))?(
 
 func (s *testStream) output(e TestEvent, item *testState) {
 	if item != nil && e.OutputType == "frame" && strings.HasPrefix(strings.TrimSpace(e.Output), "--- FAIL:") {
+		// A normal test summary follows recovered panic logging. A
+		// fatal testing panic emits its stack after this summary.
+		if s.crashTest == e.Test {
+			s.resetCrash()
+		}
 		item.failureFrame = true
 	}
 	if e.OutputType == "" {
@@ -29,7 +34,7 @@ func (s *testStream) output(e TestEvent, item *testState) {
 		// A later testing assertion proves execution continued after
 		// any panic-like output printed by this test.
 		if e.Test == s.crashTest {
-			s.pending, s.crash, s.crashFrame = "", "", TestCase{}
+			s.resetCrash()
 		}
 	}
 	if e.OutputType == "error" || e.OutputType == "error-continue" || e.OutputType == "skip" || e.OutputType == "" {
@@ -111,4 +116,10 @@ func (s *testStream) observeCrash(e TestEvent, item *testState) {
 func (s *testStream) applyFrame(c *TestCase) {
 	f := s.crashFrame
 	c.File, c.Line, c.Column, c.Detail, c.priority = f.File, f.Line, f.Column, f.Detail, f.priority
+}
+
+func (s *testStream) resetCrash() {
+	s.pending, s.crash, s.crashTest, s.header = "", "", "", ""
+	s.crashFrame = TestCase{}
+	s.childFrame, s.waiting = false, false
 }
