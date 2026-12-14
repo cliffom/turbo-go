@@ -136,7 +136,7 @@ func (a *app) helpTopic() (string, string) {
 func (a *app) contextKey(k *tcell.EventKey) bool {
 	h := a.topic
 	if h == nil {
-		if (a.menu < 0 && a.prompt == "" && a.draft == nil) || a.shortcut(k) != "help" {
+		if k.Key() != tcell.KeyF1 || (a.menu < 0 && a.prompt == "" && a.draft == nil) || a.shortcut(k) != "help" {
 			return false
 		}
 		a.topic = &contextHelp{}

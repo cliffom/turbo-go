@@ -288,13 +288,16 @@ func (a *app) disabled(id string) string {
 			return "Select source text first"
 		}
 	case "indent", "unindent":
+		if a.job != nil {
+			return "Stop the current job first"
+		}
 		if a.view != "" {
 			return "Focus a source window first"
 		}
 		if !a.current().Selected() {
 			return "Select lines first"
 		}
-	case "deleteLeft", "deleteRight", "deleteLine", "duplicate":
+	case "deleteLeft", "deleteRight", "deleteLine", "duplicate", "prevError", "nextError", "matchBracket":
 		if a.view != "" {
 			return "Focus a source window first"
 		}
@@ -315,10 +318,6 @@ func (a *app) disabled(id string) string {
 		}
 		if a.active().currentProblem() < 0 {
 			return "No problems on this line"
-		}
-	case "prevError", "nextError", "matchBracket":
-		if a.view != "" {
-			return "Focus a source window first"
 		}
 	case "goToLine":
 		if a.view != "" {
@@ -547,14 +546,19 @@ func (a *app) execute(id string) {
 	}
 	switch id {
 	case "indent", "unindent":
+		a.status = ""
 		a.current().Indent(id == "unindent")
 	case "deleteLeft":
+		a.status = ""
 		a.current().DeleteWord(-1)
 	case "deleteRight":
+		a.status = ""
 		a.current().DeleteWord(1)
 	case "deleteLine":
+		a.status = ""
 		a.current().DeleteLines()
 	case "duplicate":
+		a.status = ""
 		a.current().Duplicate()
 	case "selectAll":
 		d := a.current()

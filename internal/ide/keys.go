@@ -137,13 +137,17 @@ func (a *app) key(k *tcell.EventKey) {
 		return
 	}
 	if id := a.shortcut(k); id != "" {
-		// Modified arrows still belong to the focused view or program input.
-		if (id == "indent" || id == "unindent") && (!a.editable() || !a.current().Selected()) {
-			if id == "indent" && a.editable() {
-				a.editorKey(k)
+		// Without a selection Tab is literal input, including after completion.
+		if id == "indent" || id == "unindent" {
+			if !a.editable() {
+				return
 			}
-			return
+			if !a.current().Selected() {
+				a.editorKey(k)
+				return
+			}
 		}
+		// Modified arrows still belong to the focused view or program input.
 		if dir, _ := wordMotion(id); dir == 0 || a.view == "" {
 			a.execute(id)
 			return
@@ -257,6 +261,7 @@ func (a *app) editorKey(k *tcell.EventKey) {
 			b.Newline()
 		case tcell.KeyTab, tcell.KeyBacktab:
 			if b.Selected() {
+				// Queued clipboard edits replay here without dispatching commands.
 				b.Indent(key == tcell.KeyBacktab)
 			} else if key == tcell.KeyTab {
 				b.Insert("\t")

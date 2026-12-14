@@ -88,7 +88,7 @@ func (a *app) stopStartup() {
 // Buffer input for an explicit launch until the destination is known.
 // Scratch launches accept edits immediately, even before history arrives.
 func (a *app) inputEvent(ev tcell.Event) {
-	// Ignore the entire paste if it began during a switch, including
+	// Ignore a paste that began during a switch or contextual help, including
 	// any keys still in flight when the new workspace becomes active.
 	if a.skippingPaste || a.switching || a.topic != nil {
 		if paste, ok := ev.(*tcell.EventPaste); ok {

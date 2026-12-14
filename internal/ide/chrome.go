@@ -294,7 +294,7 @@ func (a *app) footer(w, y int) {
 }
 
 func (a *app) helpRows(w int) []string {
-	rows := []string{"F10 or Ctrl+P opens the menus. Alt + letter opens one directly.", "Use the underlined letter to choose an action."}
+	rows := []string{"F10 or Ctrl+P opens the menus. Alt + letter opens one directly.", "Use the underlined letter to choose an action.", "F1 explains a menu item or dialog. F1 again lists shortcuts."}
 	// Keep Run and Stop on the first Help page even on short terminals.
 	groups := slices.Clone(menus)
 	run := slices.IndexFunc(groups, func(m menu) bool { return m.name == "Run" })
@@ -322,6 +322,11 @@ func (a *app) helpRows(w int) []string {
 	}
 	rows = append(rows, "", "Edit (Ctrl+P, Right): Ctrl+Option+Left/Right move by word.",
 		"Add Shift to select. Words contain letters, digits and _.",
+		"Tab shifts selected lines. Shift+Tab removes one level.",
+		"A selection ending at column 1 skips that line for block edits.",
+		"Duplicate keeps breakpoints on the original. Undo once per edit.",
+		"Matching Bracket checks under the cursor, then just before it.",
+		"Reopen Closed restores positions, never discarded edits.",
 		"Shift+arrows select text. Ctrl+C copies or stops an active job.",
 		"Enter sends a line. Ctrl+D ends input. Alt+F5 shows output.",
 		"Open accepts paths. Tab browses a folder. Backspace goes up.",
@@ -333,6 +338,8 @@ func (a *app) helpRows(w int) []string {
 		"Size / Move uses arrows. Tab switches move and resize.",
 		"Shift+arrows resize. Enter accepts. Esc cancels.",
 		"Select Target chooses a command for every source window.",
+		"Previous and Next Error wrap through Messages or Problems.",
+		"Open either list to choose it. Failed builds choose Messages.",
 		"Messages recalls errors. Enter jumps to the selected line.",
 		"Run uses breakpoints in all open files built into the target.",
 		"● Breakpoint   ▶ Execution line   ▶● Both",
