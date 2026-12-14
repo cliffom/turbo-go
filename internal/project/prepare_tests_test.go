@@ -208,3 +208,24 @@ func TestPrepareLinkedWorkspaceMember(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPrepareUnavailablePackage(t *testing.T) {
+	t.Setenv("CGO_ENABLED", "0")
+	root := t.TempDir()
+	file := source(t, root, "lib.go", "package lib\nimport \"C\"\n")
+	if _, _, err := project.PrepareTests(t.Context(), file, project.Target{}, nil, runner.Go); err == nil {
+		t.Error("accepted a cgo-only package without cgo")
+	}
+	root = t.TempDir()
+	test := testEdit(t, root, "lib_test.go", "package lib\n", "package lib\n")
+	if _, _, err := project.PrepareTests(t.Context(), test.Path, project.Target{}, []project.Source{test}, runner.Go); err != nil {
+		t.Fatal("test-only package", err)
+	}
+	if err := os.Remove(test.Path); err != nil {
+		t.Fatal(err)
+	}
+	_, p, err := project.PrepareTests(t.Context(), test.Path, project.Target{}, []project.Source{test}, runner.Go)
+	if err == nil || p.Conflict != test.Path || len(p.Saved) != 0 {
+		t.Fatal("missing conflict", p, err)
+	}
+}

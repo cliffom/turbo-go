@@ -50,7 +50,10 @@ func PrepareTests(ctx context.Context, path string, previous Target, sources []S
 		return Target{}, Preparation{}, err
 	}
 	if err = t.identifyTests(pkgs); err != nil {
-		return Target{}, Preparation{}, err
+		// The last visible source may have disappeared on disk. Surface
+		// its conflict first, without saving anything on a failed query.
+		result, problem := t.savePrepared(ctx, files, nil, cache, err)
+		return t, result, problem
 	}
 	if previous.Dir != "" && !t.Matches(previous) {
 		return Target{}, Preparation{}, errors.New("test package changed, select it again")
@@ -138,7 +141,7 @@ func (t *Target) identifyTests(pkgs []goPackage) error {
 		if p.DepOnly || p.ForTest != "" || !SamePath(p.Dir, t.Dir) {
 			continue
 		}
-		if p.Name == "" {
+		if p.Name == "" || len(p.GoFiles)+len(p.CgoFiles) == 0 {
 			if p.Error != nil {
 				return fmt.Errorf("test package: %s", p.Error.Err)
 			}
