@@ -1,6 +1,10 @@
 package project
 
-import "testing"
+import (
+	"go/parser"
+	"go/token"
+	"testing"
+)
 
 func TestCursorSelection(t *testing.T) {
 	src := `package demo_test
@@ -26,5 +30,27 @@ func Test(*check.T) {}
 	}
 	if _, err := TestAt("demo_test.go", src+"func", 4); err == nil {
 		t.Fatal("invalid syntax")
+	}
+}
+
+func TestNamedRunPaths(t *testing.T) {
+	file, err := parser.ParseFile(token.NewFileSet(), "demo_test.go", `package p
+func TestA(t *testing.T){
+ t.Run("a",func(t *testing.T){
+  t.Run("b c",func(t *testing.T){t.Run("d",leaf)})
+  t.Run("b c/e",leaf)
+ })
+ t.Run("a/x",leaf)
+ t.Run("literal/slash",leaf)
+}
+func TestB(t *testing.T){t.Run(name,leaf)}
+`, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]bool{"a/b_c/d": true, "a/b_c/e": false, "a/x": false, "literal/slash": true} {
+		if uniqueTestPath(file, "TestA", path) != want || uniqueTestPath(file, "TestB", path) {
+			t.Error(path)
+		}
 	}
 }

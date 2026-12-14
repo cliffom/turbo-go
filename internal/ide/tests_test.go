@@ -651,3 +651,37 @@ func TestScrollAssertion(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 }
+
+func TestConcurrentSlashSelection(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	writeFixture(t, root, "go.mod", "module example.org/demo\ngo 1.22\n")
+	src := writeFixture(t, root, "demo_test.go", `package demo
+import ("testing"; "os")
+func TestP(t *testing.T) {
+	start, done, exit := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	go func(){
+		t.Run("a",func(t *testing.T){os.WriteFile("marker",nil,0600);close(start);<-done})
+		close(exit)
+	}()
+	<-start
+	t.Run("a/b",func(t *testing.T){})
+	close(done)
+	<-exit
+}`)
+	a := launch(t, src, true, 80, 25)
+	runMenu(a, "t")
+	wait(t, a)
+	if a.tests.current().Name != "TestP/a/b" {
+		t.Fatal(a.tests.result)
+	}
+	marker := filepath.Join(root, "marker")
+	if err := os.Remove(marker); err != nil {
+		t.Fatal(err)
+	}
+	runMenu(a, "c")
+	wait(t, a)
+	if _, err := os.Stat(marker); !os.IsNotExist(err) || !strings.Contains(a.tests.result.Problem, "ambiguous") {
+		t.Fatal(a.tests.result)
+	}
+}

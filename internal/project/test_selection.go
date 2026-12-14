@@ -9,6 +9,7 @@ import (
 	"go/parser"
 	"go/token"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -107,7 +108,7 @@ func declaresTest(file *ast.File, top string) bool {
 // CheckTestName rejects filters that would run two distinct declarations.
 // Go combines the package and its external tests into one name space.
 func (p Preparation) CheckTestName(ctx context.Context, name string) error {
-	top, _, _ := strings.Cut(name, "/")
+	top, pathName, _ := strings.Cut(name, "/")
 	found := false
 	for _, path := range p.TestFiles {
 		if err := ctx.Err(); err != nil {
@@ -128,7 +129,66 @@ func (p Preparation) CheckTestName(ctx context.Context, name string) error {
 				return fmt.Errorf("ambiguous test %s in multiple declarations", top)
 			}
 			found = true
+			if strings.Contains(pathName, "/") && !uniqueTestPath(file, top, pathName) {
+				return errors.New("ambiguous subtest path, run the parent from source")
+			}
 		}
 	}
 	return nil
+}
+
+// A concurrent sibling named "a/b" can emit exactly the same events as
+// a child of "a". Require one identifiable route through each ambiguous
+// prefix before launching Go, which runs partial matches as well.
+func uniqueTestPath(file *ast.File, top, path string) bool {
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if ok && fn.Recv == nil && fn.Name.Name == top && fn.Body != nil {
+			return uniqueRun(fn.Body, path)
+		}
+	}
+	return false
+}
+
+func uniqueRun(body *ast.BlockStmt, path string) bool {
+	matches := 0
+	known := true
+	ast.Inspect(body, func(node ast.Node) bool {
+		call, ok := node.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		sel, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok || sel.Sel.Name != "Run" || len(call.Args) != 2 {
+			return true
+		}
+		lit, ok := call.Args[0].(*ast.BasicLit)
+		if !ok || lit.Kind != token.STRING {
+			known = false
+			return false
+		}
+		name, err := strconv.Unquote(lit.Value)
+		if err != nil {
+			known = false
+			return false
+		}
+		name = strings.Map(func(r rune) rune {
+			if unicode.IsSpace(r) {
+				return '_'
+			}
+			return r
+		}, name)
+		if name == path {
+			matches++
+		} else if rest, prefix := strings.CutPrefix(path, name+"/"); prefix {
+			matches++
+			if strings.Contains(rest, "/") {
+				cb, ok := call.Args[1].(*ast.FuncLit)
+				known = known && ok && uniqueRun(cb.Body, rest)
+			}
+		}
+		// The callback runs in its own test context.
+		return false
+	})
+	return known && matches == 1
 }
