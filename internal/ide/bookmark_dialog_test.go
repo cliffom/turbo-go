@@ -8,6 +8,7 @@ import (
 
 	"github.com/cliffom/turbo-go/internal/debug"
 	"github.com/cliffom/turbo-go/internal/editor"
+	"github.com/cliffom/turbo-go/internal/lsp"
 )
 
 func TestBookmarkDialog(t *testing.T) {
@@ -179,6 +180,53 @@ func TestBookmarkClippedLineNumber(t *testing.T) {
 		a.screen.SetSize(size[0], size[1])
 		if s := screenText(a); !strings.Contains(s, "9  #2 …") || !strings.Contains(s, " tail.go:123") {
 			t.Errorf("%dx%d clipped bookmark location\n%s", size[0], size[1], s)
+		}
+	}
+}
+
+func TestBookmarkMarkers(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.setBookmark(4)
+	d := newDocument("helper.go", "abc\ndef")
+	a.add(d)
+	a.execute("tile")
+	a.setBookmark(0)
+	press(a, tcell.KeyDown)
+	a.setBookmark(9)
+	press(a, tcell.KeyHome, tcell.KeyBackspace2)
+	for _, digit := range []int{0, 9} {
+		press(a, tcell.KeyCtrlD)
+		typeText(a, string('0'+rune(digit)))
+		if a.current() != d || d.Row() != 0 || d.Col() != 0 || a.prompt != "" {
+			t.Fatal(screenText(a))
+		}
+	}
+	for _, size := range [][2]int{{80, 25}, {40, 14}, {132, 43}, {80, 25}} {
+		a.screen.SetSize(size[0], size[1])
+		if s := screenText(a); !strings.Contains(s, "│+abcdef") {
+			t.Fatal(s)
+		}
+	}
+	click(a, 49, 2)
+	x, y, shown := a.screen.(tcell.SimulationScreen).GetCursor()
+	if d.Col() != 2 || !shown || x != 49 || y != 2 {
+		t.Fatal(x, y, shown, screenText(a))
+	}
+	click(a, 46, 2)
+	if d.Col() != 0 {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyF32)
+	press(a, tcell.KeyCtrlD)
+	typeText(a, "c9")
+	press(a, tcell.KeyEnter)
+	d.problems = []lsp.Diagnostic{{Message: "diagnostic"}}
+	a.paused = &debug.Stop{Path: d.path, Line: 1}
+	for _, p := range []palette{classicPalette(), limitedPalette()} {
+		a.palette = p
+		if s := screenText(a); !strings.Contains(s, "▶● 1!0abcdef") {
+			t.Fatal(s)
 		}
 	}
 }
