@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/cliffom/turbo-go/internal/editor"
 	"github.com/cliffom/turbo-go/internal/project"
 )
 
@@ -13,8 +14,10 @@ import (
 // Keep opening order for cycling and a separate back-to-front stack for focus.
 type workspace struct {
 	layout
-	windows []*document
-	stack   []*document
+	windows      []*document
+	stack        []*document
+	bookmarks    [10]bookmarkSlot
+	nextBookmark editor.BookmarkID
 }
 
 func (w *workspace) current() *document { return w.stack[len(w.stack)-1] }
@@ -31,14 +34,17 @@ func (w *workspace) raise(d *document) {
 }
 
 func (w *workspace) reset() {
-	w.layout = layout{maximized: true}
-	w.windows = nil
-	w.stack = nil
+	*w = workspace{layout: layout{maximized: true}}
 	w.add(newDocument("", project.Starter()))
 }
 
 func (w *workspace) closeCurrent() {
 	d := w.current()
+	for digit, slot := range w.bookmarks {
+		if slot.doc == d {
+			w.clearBookmark(digit)
+		}
+	}
 	delete(w.custom, d)
 	i := slices.Index(w.windows, d)
 	w.windows = slices.Delete(w.windows, i, i+1)
@@ -82,7 +88,7 @@ func (w *workspace) open(path string) error {
 	// Replace only the untouched welcome buffer. Preserve an undone edit's redo history.
 	if len(w.windows) == 1 {
 		d := w.current()
-		if d.path == "" && !d.dirty() && !d.CanUndo() && !d.CanRedo() && len(d.Breakpoints()) == 0 {
+		if d.path == "" && !d.dirty() && !d.CanUndo() && !d.CanRedo() && len(d.Breakpoints()) == 0 && !w.hasBookmark(d) {
 			delete(w.custom, d)
 			w.windows = nil
 			w.stack = nil
@@ -193,6 +199,9 @@ func (a *app) advanceBatch() {
 	case "openWorkspace", "closeWorkspace":
 		a.switchWorkspace(b.destination)
 	case "exit":
+		for digit := range a.bookmarks {
+			a.clearBookmark(digit)
+		}
 		a.exiting = true
 	}
 }
