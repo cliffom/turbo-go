@@ -49,9 +49,22 @@ func (a *app) testDisabled(id string) string {
 			if a.tests.log || a.tests.current().Name == "" {
 				return "Select a named test result"
 			}
+			// A slash can be part of a single t.Run name. Go will
+			// also execute rows matching a shorter path prefix.
+			name := a.tests.current().Name
+			if strings.Contains(name, "/") {
+				for i, c := range a.tests.result.Cases {
+					if i == a.tests.selected || !strings.Contains(c.Name, "/") {
+						continue
+					}
+					if name == c.Name || strings.HasPrefix(c.Name, name+"/") || strings.HasPrefix(name, c.Name+"/") {
+						return "ambiguous subtest path, run the parent"
+					}
+				}
+			}
 			return ""
 		}
-		if !project.SourceCandidate(a.current().path) {
+		if !project.SourceCandidate(a.current().path) && !project.SourceCandidate(a.current().openedFrom) {
 			return "Open a named Go file first"
 		}
 		if id == "testCurrent" && !strings.HasSuffix(strings.ToLower(a.current().path), "_test.go") && !strings.HasSuffix(strings.ToLower(a.current().openedFrom), "_test.go") {
@@ -72,7 +85,7 @@ type testPlan struct {
 
 func (a *app) planTests(id string) testPlan {
 	d := a.current()
-	p := testPlan{sources: a.buildSources()}
+	p := testPlan{sources: a.sourceSnapshots(true)}
 	switch {
 	case id == "rerun":
 		p.testSelection = a.tests.last

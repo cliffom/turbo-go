@@ -85,7 +85,7 @@ func PrepareTests(ctx context.Context, path string, previous Target, sources []S
 			if p.linksTo(src.diskPath) {
 				return true
 			}
-			return SamePath(p.physical, filepath.Dir(src.diskPath)) && (!p.DepOnly || !strings.HasSuffix(src.diskPath, "_test.go"))
+			return SourceCandidate(src.diskPath) && SamePath(p.physical, filepath.Dir(src.diskPath)) && (!p.DepOnly || !strings.HasSuffix(src.diskPath, "_test.go"))
 		}) {
 			continue
 		}

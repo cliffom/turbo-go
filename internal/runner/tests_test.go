@@ -870,3 +870,13 @@ func TestParent(t *testing.T) {
 		t.Error(r.Failed, r.Cases)
 	}
 }
+
+func TestRunnerKeepsSourcePaths(t *testing.T) {
+	req := fixture(t, `import "testing"
+func TestFailure(t *testing.T) {t.Error("failure")}`)
+	req.Env = append(req.Env, "GOFLAGS=-trimpath")
+	r := req.Run(t.Context(), nil)
+	if r.Failed != 1 || len(r.Cases) != 1 || !filepath.IsAbs(r.Cases[0].File) {
+		t.Fatal(r)
+	}
+}

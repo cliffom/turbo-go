@@ -169,3 +169,49 @@ func TestUniqueRunnableTest(t *testing.T) {
 		}
 	}
 }
+
+func TestLinkedFailureRepair(t *testing.T) {
+	isolateState(t)
+	for _, name := range []string{"_check.go", "check.txt"} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			writeFixture(t, root, "go.mod", "module example.org/lib\ngo 1.22\n")
+			lib := writeFixture(t, root, "lib/lib.go", "package lib\n")
+			src := writeFixture(t, root, "source/"+name, "package lib\nimport \"testing\"\nfunc TestLink(t *testing.T) {\nt.Error()\n}\n")
+			link := filepath.Join(root, "lib", "check_test.go")
+			if err := os.Symlink(src, link); err != nil {
+				t.Fatal(err)
+			}
+			a := launch(t, lib, true, 80, 25)
+			runMenu(a, "t")
+			wait(t, a)
+			press(a, tcell.KeyEnter)
+			waitSource(t, a)
+			if a.current().name() != name || a.current().Row() != 3 {
+				t.Fatal(screenText(a))
+			}
+			typeText(a, "//")
+			if a.disabled("testCurrent") != "" {
+				t.Error(a.disabled("testCurrent"))
+			}
+			runMenu(a, "u")
+			wait(t, a)
+			if a.current().dirty() || a.tests.result.Passed != 1 {
+				t.Fatal(a.tests.result)
+			}
+		})
+	}
+}
+
+func TestAmbiguousResultPath(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.view = testResults
+	a.tests.result.Cases = []runner.TestCase{{Name: "TestP/a"}, {Name: "TestP/a/b"}, {Name: "TestP/ab"}}
+	for i := range a.tests.result.Cases {
+		a.tests.selected = i
+		if reason := a.disabled("testCurrent"); strings.Contains(reason, "ambiguous") != (i < 2) {
+			t.Errorf("row %d: %s", i, reason)
+		}
+	}
+}

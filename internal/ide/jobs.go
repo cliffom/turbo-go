@@ -52,9 +52,15 @@ func prepare(ctx context.Context, target, saved project.Target, path string, sou
 }
 
 func (a *app) buildSources() []project.Source {
+	return a.sourceSnapshots(false)
+}
+
+// A test dependency may compile a linked file whose destination has
+// another suffix. Let the worker match those names against Go metadata.
+func (a *app) sourceSnapshots(tests bool) []project.Source {
 	var sources []project.Source
 	for _, d := range a.windows {
-		if project.SourceCandidate(d.path) {
+		if project.SourceCandidate(d.path) || (tests && d.path != "") {
 			sources = append(sources, project.Source{Path: d.path, Text: d.Text(), Saved: d.saved})
 		}
 	}

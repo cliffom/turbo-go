@@ -96,7 +96,8 @@ func (r TestRequest) Run(ctx context.Context, emit func(TestEvent)) TestResult {
 		return TestResult{Outcome: RunnerFailed, Problem: "invalid test request"}
 	}
 	// A package run must not inherit a narrower selection from GOFLAGS.
-	args := []string{"test", "-json", "-count=1", "-fullpath", "-skip=", "-list=", "-bench=", "-fuzz=", "-failfast=false"}
+	// Keep -fullpath locations navigable even with GOFLAGS=-trimpath.
+	args := []string{"test", "-json", "-trimpath=false", "-count=1", "-fullpath", "-skip=", "-list=", "-bench=", "-fuzz=", "-failfast=false"}
 	filter := ""
 	if r.Single {
 		var err error

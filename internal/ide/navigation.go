@@ -113,7 +113,7 @@ func (a *app) showLocation(n navigation) {
 		return
 	}
 	if n.fromTest {
-		if !existing {
+		if !existing || (!project.SourceCandidate(d.path) && project.SourceCandidate(n.path)) {
 			d.openedFrom = n.path
 		}
 		a.lang.back = pushVisit(a.lang.back, origin)

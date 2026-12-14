@@ -38,7 +38,7 @@ func (t Target) buildSources(ctx context.Context, sources []Source, tests bool) 
 		if err != nil {
 			return nil, err
 		}
-		if strings.HasSuffix(path, ".go") && (tests || !strings.HasSuffix(path, "_test.go")) {
+		if tests || (strings.HasSuffix(path, ".go") && !strings.HasSuffix(path, "_test.go")) {
 			files = append(files, buildSource{Source: src, diskPath: path})
 		}
 	}
@@ -308,7 +308,16 @@ func writeOverlay(ctx context.Context, temp, cache string, sources []buildSource
 }
 
 func (o overlay) write(path string) error {
-	data, err := json.Marshal(map[string]overlay{"Replace": o})
+	// A linked Go file may point to a document with any name. Keep such
+	// snapshots for resolveDirs, but never overlay unrelated files (such
+	// as go.mod) under their own names.
+	files := make(overlay)
+	for path, file := range o {
+		if SourceCandidate(path) && strings.HasSuffix(path, ".go") {
+			files[path] = file
+		}
+	}
+	data, err := json.Marshal(map[string]overlay{"Replace": files})
 	if err != nil {
 		return err
 	}
