@@ -1,0 +1,121 @@
+package editor
+
+import (
+	"go/scanner"
+	"go/token"
+	"iter"
+	"strings"
+	"unicode/utf8"
+)
+
+// codeTokens yields physical byte offsets, ignoring comments, //line
+// directives and implicit semicolons. Incomplete Go need not parse.
+func codeTokens(src string) iter.Seq2[int, token.Token] {
+	return func(yield func(int, token.Token) bool) {
+		file := token.NewFileSet().AddFile("", -1, len(src))
+		var s scanner.Scanner
+		s.Init(file, []byte(src), nil, 0)
+		for {
+			pos, tok, lit := s.Scan()
+			if tok == token.EOF {
+				return
+			}
+			if tok == token.SEMICOLON && lit == "\n" {
+				continue
+			}
+			if !yield(file.Offset(pos), tok) {
+				return
+			}
+		}
+	}
+}
+
+func (b *Buffer) lineStart(row int) int {
+	offset := 0
+	for _, line := range b.lines[:row] {
+		offset += len(line) + 1
+	}
+	return offset
+}
+
+func (b *Buffer) opensBlock(row int, prefix string) bool {
+	start := b.lineStart(row)
+	last := token.ILLEGAL
+	for offset, tok := range codeTokens(b.Text()[:start+len(prefix)]) {
+		if offset >= start {
+			last = tok
+		}
+	}
+	return last == token.LBRACE
+}
+
+// TypeBrace aligns a typed closing brace with the opener on a blank
+// line. Paste and other bulk insertions always use Insert verbatim.
+func (b *Buffer) TypeBrace() {
+	if !b.Selected() && strings.Trim(b.lines[b.row], " \t") == "" {
+		prefix := b.Text()[:b.lineStart(b.row)]
+		open := pairOffset(prefix+"}", len(prefix))
+		if open >= 0 {
+			line := prefix[strings.LastIndexByte(prefix[:open], '\n')+1 : open]
+			indent := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
+			b.record()
+			b.lines[b.row] = indent + "}"
+			b.Move(b.row, len(indent)+1)
+			return
+		}
+	}
+	b.Insert("}")
+}
+
+func unindent(line string) string {
+	if strings.HasPrefix(line, "\t") {
+		return line[1:]
+	}
+	return line[min(4, len(line)-len(strings.TrimLeft(line, " "))):]
+}
+
+// Indent shifts touched lines by one level. A selection stays on the block
+// with its original direction so the same key can be repeated.
+func (b *Buffer) Indent(out bool) {
+	first, last := b.touchedLines()
+	selected := b.Selected()
+	reverse := comparePosition(b.Anchor(), Position{b.row, b.col}) > 0
+	col := b.col
+	changed := false
+	for i := first; i <= last; i++ {
+		old := b.lines[i]
+		var next string
+		if out {
+			next = unindent(old)
+		} else {
+			next = "\t" + old
+		}
+		if next == old {
+			continue
+		}
+		if !changed {
+			b.record()
+			changed = true
+		}
+		b.lines[i] = next
+		if i == b.row {
+			col += len(next) - len(old)
+		}
+	}
+	if !changed {
+		return
+	}
+	if !selected {
+		b.Move(b.row, col)
+		return
+	}
+	a, z := Position{first, 0}, Position{last + 1, 0}
+	if z.Row == b.Len() {
+		z = Position{last, utf8.RuneCountInString(b.lines[last])}
+	}
+	if reverse {
+		a, z = z, a
+	}
+	b.Move(z.Row, z.Col)
+	b.SelectFrom(a)
+}

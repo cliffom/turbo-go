@@ -59,6 +59,8 @@ var menus = []menu{
 		{"deleteRight", "Delete Word Right", 'g', tcell.KeyF12, tcell.ModCtrl, 0},
 		{"deleteLine", "Delete Line", 'e', tcell.KeyF10, tcell.ModCtrl, 0},
 		{"duplicate", "Duplicate Line or Sel.", 'o', tcell.KeyF10, tcell.ModShift, 0},
+		{"indent", "Indent", 'i', tcell.KeyTab, 0, 0},
+		{"unindent", "Unindent", 'd', tcell.KeyBacktab, 0, 0},
 	}},
 	{"Search", []command{
 		{"find", "Find", 'f', tcell.KeyCtrlF, 0, 0},
@@ -116,6 +118,9 @@ func (c command) bookmarkChoice() bool {
 }
 
 func (c command) shortcut() string {
+	if c.key == tcell.KeyBacktab {
+		return "Shift+Tab"
+	}
 	if c.bookmarkChoice() {
 		return commandByID("jumpBookmark").shortcut() + ", " + string(unicode.ToUpper(c.mnemonic))
 	}
@@ -270,6 +275,13 @@ func (a *app) disabled(id string) string {
 		}
 		if a.view != "" || !a.current().Selected() {
 			return "Select source text first"
+		}
+	case "indent", "unindent":
+		if a.view != "" {
+			return "Focus a source window first"
+		}
+		if !a.current().Selected() {
+			return "Select lines first"
 		}
 	case "deleteLeft", "deleteRight", "deleteLine", "duplicate":
 		if a.view != "" {
@@ -506,6 +518,8 @@ func (a *app) execute(id string) {
 		return
 	}
 	switch id {
+	case "indent", "unindent":
+		a.current().Indent(id == "unindent")
 	case "deleteLeft":
 		a.current().DeleteWord(-1)
 	case "deleteRight":

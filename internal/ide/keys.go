@@ -135,6 +135,12 @@ func (a *app) key(k *tcell.EventKey) {
 	}
 	if id := a.shortcut(k); id != "" {
 		// Modified arrows still belong to the focused view or program input.
+		if (id == "indent" || id == "unindent") && (!a.editable() || !a.current().Selected()) {
+			if id == "indent" && a.editable() {
+				a.editorKey(k)
+			}
+			return
+		}
 		if dir, _ := wordMotion(id); dir == 0 || a.view == "" {
 			a.execute(id)
 			return
@@ -246,11 +252,19 @@ func (a *app) editorKey(k *tcell.EventKey) {
 			b.Erase(false)
 		case tcell.KeyEnter:
 			b.Newline()
-		case tcell.KeyTab:
-			b.Insert("\t")
+		case tcell.KeyTab, tcell.KeyBacktab:
+			if b.Selected() {
+				b.Indent(key == tcell.KeyBacktab)
+			} else if key == tcell.KeyTab {
+				b.Insert("\t")
+			}
 		case tcell.KeyRune:
 			if k.Modifiers()&(tcell.ModCtrl|tcell.ModAlt) == 0 {
-				b.Insert(string(k.Rune()))
+				if k.Rune() == '}' {
+					b.TypeBrace()
+				} else {
+					b.Insert(string(k.Rune()))
+				}
 				if k.Rune() == '.' {
 					a.askLanguage("completion", true)
 				}
