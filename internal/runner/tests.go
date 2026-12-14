@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // TestRequest runs one prepared package, optionally restricted to a test path.
@@ -25,6 +27,11 @@ type TestRequest struct {
 func TestFilter(name string) (string, error) {
 	if name == "" || strings.HasPrefix(name, "/") || strings.ContainsAny(name, "\x00\n\r") {
 		return "", errors.New("select a named test first")
+	}
+	// Go rewrites whitespace and non-printing runes in filters. Only
+	// accept exact names as reported by the test event stream.
+	if !utf8.ValidString(name) || strings.IndexFunc(name, func(r rune) bool { return unicode.IsSpace(r) || !unicode.IsPrint(r) }) >= 0 {
+		return "", errors.New("select the exact name from Test Results")
 	}
 	parts := strings.Split(name, "/")
 	for i, part := range parts {
@@ -149,6 +156,7 @@ func (l *logTail) String() string {
 }
 
 type testStream struct {
+	selectedSkip                                  bool
 	buildNotes                                    map[string]*TestCase
 	stackCandidate                                TestCase
 	cleanup                                       bool
@@ -330,7 +338,7 @@ func (s *testStream) complete(e TestEvent, item *testState) {
 		s.attributeCrash(item.lastFailure)
 	}
 	ownCrash := e.Action == "fail" && e.Test == s.crashTest && s.crash == Panicked && !s.childFrame
-	if item.parent && (e.Action != "fail" || item.childFailed && !item.assertion && !ownCrash) {
+	if item.parent && (e.Action == "pass" || e.Action == "fail" && item.childFailed && !item.assertion && !ownCrash) {
 		return
 	}
 	if ownCrash && !item.assertion {
@@ -342,6 +350,9 @@ func (s *testStream) complete(e TestEvent, item *testState) {
 		item.Outcome = Failed
 		s.result.Failed++
 	case "skip":
+		if e.Test == s.want {
+			s.selectedSkip = true
+		}
 		item.Outcome = Skipped
 		s.result.Skipped++
 	default:
@@ -421,7 +432,7 @@ func (s *testStream) finish(ctx context.Context, err error, stderr *logTail) Tes
 		r.Outcome = NoMatch
 	case r.Passed+r.Skipped == 0:
 		r.Outcome = NoTests
-	case r.Passed == 0:
+	case s.selectedSkip || r.Passed == 0:
 		r.Outcome = Skipped
 	default:
 		r.Outcome = Passed

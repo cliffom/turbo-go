@@ -780,3 +780,31 @@ func TestRunnerVetAfterCompiler(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+func TestRunnerNoncanonicalSelection(t *testing.T) {
+	req := fixture(t, `import "testing"
+func TestParent(t *testing.T){ t.Run("one two",func(t *testing.T){}) }`)
+	req.Name, req.Single = "TestParent/one two", true
+	started := false
+	r := req.Run(t.Context(), func(TestEvent) { started = true })
+	if r.Outcome != RunnerFailed || started {
+		t.Error(r)
+	}
+	req.Name = "TestParent/one_two"
+	if r := req.Run(t.Context(), nil); r.Outcome != Passed {
+		t.Error(r)
+	}
+}
+
+func TestRunnerSelectedParentSkip(t *testing.T) {
+	req := fixture(t, `import "testing"
+func TestParent(t *testing.T){
+	t.Run("child",func(t *testing.T){})
+	t.Skip("no fixture")
+}`)
+	req.Name, req.Single = "TestParent", true
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != Skipped || r.Skipped != 1 || r.Passed != 1 || len(r.Cases) != 2 || r.Cases[1].Name != "TestParent" {
+		t.Error(r)
+	}
+}
