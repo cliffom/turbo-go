@@ -54,7 +54,7 @@ The `tgo`, `dlv` and `gopls` binaries are ad-hoc signed. The SDK’s `go` and `g
 | Delete Word Left / Right | Ctrl+F11 / Ctrl+F12 | Edit → Delete Word Left / Right |
 | Delete Line | Ctrl+F10 | Alt+E, E |
 | Duplicate line or selection | Shift+F10 | Alt+E, O |
-| Indent / Unindent selected lines | Tab / Shift+Tab | Edit → Indent / Unindent |
+| Indent / Unindent | Tab / Shift+Tab | Edit → Indent / Unindent |
 | Select all | Ctrl+A | Edit → Select All |
 | Cut / copy / paste | Ctrl+X / Ctrl+C / Ctrl+V | Edit menu |
 | Complete | Ctrl+Space | Edit → Complete |
@@ -105,7 +105,7 @@ Press **Ctrl+P**, then **Right** for Edit. The letters below work even when macO
 - **L** or **G** deletes to the previous or next word boundary, following the same rules as word movement. With a selection, either command deletes exactly that text.
 - **E** deletes the current line or every line touched by a selection, including partially selected lines. Deleting the only line leaves an empty editor.
 - **O** duplicates the current line below it, keeping breakpoints and bookmarks on the original. Duplicating a last line without a final newline adds a separator between the lines and leaves the copy unterminated. With a selection, the command inserts an exact copy immediately after it and selects the copy.
-- **I** or **D** shifts the selected lines in or out, just like **Tab** or **Shift+Tab**. Indent adds a tab to each line, including blank lines. Unindent removes one initial tab or up to four leading spaces. The block stays selected for another shift. Without a selection, **Tab** inserts a tab.
+- **I** or **D** shifts the selected lines in or out, just like **Tab** or **Shift+Tab**. Indent adds a tab to each line, including blank lines. Unindent removes one initial tab or up to four leading spaces. The block stays selected for another shift. Without a selection, **Tab** inserts a tab at the cursor. **Shift+Tab** removes a tab immediately before the cursor, even in the middle of a line. Otherwise it unindents the current line by one level. If there’s no indentation to remove, nothing changes.
 
 Delete Line, Indent and Unindent leave the last line alone if the selection ends at its first column. These editing commands leave the clipboard untouched. Each change takes one **Ctrl+Z** to undo. **Ctrl+Y** redoes it.
 

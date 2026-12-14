@@ -46,10 +46,56 @@ func TestLineCommandRoutes(t *testing.T) {
 	if d.Text() != "α β\nlast" {
 		t.Fatal(d.Text())
 	}
-	a.lang.preview = newDocument("preview.go", "read only")
-	press(a, tcell.KeyF34, tcell.KeyF22, tcell.KeyF35, tcell.KeyF36)
+	a.lang.preview = newDocument("preview.go", "\tread only")
+	press(a, tcell.KeyF34, tcell.KeyF22, tcell.KeyF35, tcell.KeyF36, tcell.KeyTab, tcell.KeyBacktab)
 	if a.lang.preview.dirty() || d.Text() != "α β\nlast" || a.clip.text != "keep" || a.target.Dir != "selected" {
 		t.Fatal(d.Text())
+	}
+}
+
+func TestTabWithoutSelection(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("main.go", "\tπx\n    next")
+	a.add(d)
+	d.Move(0, 2)
+	d.ToggleBreakpoint()
+	press(a, tcell.KeyTab, tcell.KeyBacktab)
+	if d.dirty() || d.Col() != 2 || d.Selected() {
+		t.Fatalf("Tab then Shift+Tab: %q at %d", d.Text(), d.Col())
+	}
+	press(a, tcell.KeyEnd, tcell.KeyBacktab)
+	if d.Text() != "πx\n    next" || d.Col() != 2 || !d.Marked(1) {
+		t.Fatalf("unindent: %q at %d", d.Text(), d.Col())
+	}
+	press(a, tcell.KeyCtrlZ)
+	if d.dirty() || d.Col() != 3 {
+		t.Fatal("undo", d.Text())
+	}
+	press(a, tcell.KeyCtrlY, tcell.KeyDown, tcell.KeyHome, tcell.KeyCtrlP, tcell.KeyRight)
+	typeText(a, "d")
+	if a.menu >= 0 || d.Text() != "πx\nnext" || d.Col() != 0 {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyBacktab, tcell.KeyCtrlZ)
+	if d.Line(1) != "    next" {
+		t.Fatal("no-op recorded an edit")
+	}
+	press(a, tcell.KeyCtrlF, tcell.KeyBacktab, tcell.KeyEsc, tcell.KeyF1, tcell.KeyBacktab, tcell.KeyEsc)
+	if d.Line(1) != "    next" {
+		t.Fatal("Shift+Tab escaped modal input")
+	}
+}
+
+func TestUnindentWithCursorInSpaces(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("main.go", "    text")
+	a.add(d)
+	d.Move(0, 2)
+	a.key(tcell.NewEventKey(tcell.KeyTab, 0, tcell.ModShift))
+	if d.Text() != "text" || d.Col() != 0 || d.Selected() {
+		t.Fatal(d.Text(), d.Col())
 	}
 }
 
@@ -77,7 +123,12 @@ func TestIndentRouting(t *testing.T) {
 	if d.Text() != "a\n\tb" || a.lang.popup.visible() {
 		t.Fatal(d.Text())
 	}
-	press(a, tcell.KeyCtrlZ, tcell.KeyCtrlA, tcell.KeyCtrlF, tcell.KeyTab, tcell.KeyEsc, tcell.KeyF1, tcell.KeyTab, tcell.KeyEsc)
+	a.lang.popup = popup{items: []lsp.Suggestion{{Label: "abc"}}}
+	press(a, tcell.KeyBacktab)
+	if d.dirty() || a.lang.popup.visible() || d.Col() != 0 {
+		t.Fatal("Shift+Tab with completion", d.Text())
+	}
+	press(a, tcell.KeyCtrlA, tcell.KeyCtrlF, tcell.KeyTab, tcell.KeyEsc, tcell.KeyF1, tcell.KeyTab, tcell.KeyEsc)
 	if d.dirty() || d.Selection() != "a\nb" {
 		t.Fatal(d.Text())
 	}

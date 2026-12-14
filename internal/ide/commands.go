@@ -287,17 +287,7 @@ func (a *app) disabled(id string) string {
 		if a.view != "" || !a.current().Selected() {
 			return "Select source text first"
 		}
-	case "indent", "unindent":
-		if a.job != nil {
-			return "Stop the current job first"
-		}
-		if a.view != "" {
-			return "Focus a source window first"
-		}
-		if !a.current().Selected() {
-			return "Select lines first"
-		}
-	case "deleteLeft", "deleteRight", "deleteLine", "duplicate", "prevError", "nextError", "matchBracket":
+	case "indent", "unindent", "deleteLeft", "deleteRight", "deleteLine", "duplicate", "prevError", "nextError", "matchBracket":
 		if a.view != "" {
 			return "Focus a source window first"
 		}

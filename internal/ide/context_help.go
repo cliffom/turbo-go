@@ -39,7 +39,7 @@ var effects = map[string]string{
 	"deleteLine":      "Remove the current line or all lines touched by the selection.",
 	"duplicate":       "Copy selected text after itself or duplicate this line below. The clipboard stays unchanged.",
 	"indent":          "Add a tab to each selected line. With no selection Tab inserts a tab.",
-	"unindent":        "Remove one leading tab or up to four spaces from each selected line.",
+	"unindent":        "Remove one leading tab or up to four spaces from each selected line. With no selection, remove a tab just before the cursor or unindent the current line.",
 	"find":            "Find literal text. Tab switches between the current file and all open files.",
 	"findNext":        "Repeat the last search, wrapping at the end.",
 	"replace":         "Enter the search text, then its replacement. Tab changes the search scope.",

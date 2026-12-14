@@ -322,7 +322,8 @@ func (a *app) helpRows(w int) []string {
 	}
 	rows = append(rows, "", "Edit (Ctrl+P, Right): Ctrl+Option+Left/Right move by word.",
 		"Add Shift to select. Words contain letters, digits and _.",
-		"Tab shifts selected lines. Shift+Tab removes one level.",
+		"Tab inserts a tab or indents a selection.",
+		"Shift+Tab removes a preceding tab or unindents lines.",
 		"A selection ending at column 1 skips that line for block edits.",
 		"Duplicate keeps breakpoints on the original. Undo once per edit.",
 		"Matching Bracket checks under the cursor, then just before it.",

@@ -74,11 +74,22 @@ func unindent(line string) string {
 	return line[min(4, len(line)-len(strings.TrimLeft(line, " "))):]
 }
 
-// Indent shifts touched lines by one level. A selection stays on the block
-// with its original direction so the same key can be repeated.
+// Indent shifts selected lines in or out, preserving selection direction.
+// Without a selection, Tab inserts at the cursor. Shift+Tab reverses a
+// tab there or removes one level of indentation from the current line.
 func (b *Buffer) Indent(out bool) {
-	first, last := b.touchedLines()
 	selected := b.Selected()
+	if !selected {
+		if !out {
+			b.Insert("\t")
+			return
+		}
+		if b.col > 0 && []rune(b.lines[b.row])[b.col-1] == '\t' {
+			b.Erase(true)
+			return
+		}
+	}
+	first, last := b.touchedLines()
 	reverse := comparePosition(b.Anchor(), Position{b.row, b.col}) > 0
 	col := b.col
 	changed := false
