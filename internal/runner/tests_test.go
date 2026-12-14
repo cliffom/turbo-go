@@ -621,7 +621,7 @@ func TestTop(t *testing.T){
 	})
 }`)
 	r := req.Run(t.Context(), nil)
-	if r.Outcome != Panicked || r.Failed != 2 || len(r.Cases) != 2 || r.Cases[1].Name != "TestTop/middle" || r.Cases[1].Line != 6 {
+	if r.Outcome != Panicked || r.Failed != 1 || len(r.Cases) != 2 || r.Cases[0].Name != "TestTop/middle/leaf" || r.Cases[0].Line != 0 || r.Cases[1].Name != "" || r.Cases[1].Outcome != Panicked || r.Cases[1].Line != 6 {
 		t.Error(r.Failed, r.Cases)
 	}
 }
@@ -689,5 +689,30 @@ func TestRunnerBuildDiagnosticPackage(t *testing.T) {
 	r := s.finish(t.Context(), nil, &logTail{})
 	if r.Outcome != BuildFailed || len(r.Cases) != 1 || r.Cases[0].File != "./demo.go" {
 		t.Fatal(r)
+	}
+}
+
+func TestRunnerParallelHarness(t *testing.T) {
+	req := fixture(t, `import("testing";"time")
+func TestWait(t *testing.T){
+	t.Parallel()
+	time.Sleep(10*time.Second)
+}`)
+	req.Env = append(req.Env, "GOFLAGS=-timeout=300ms")
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != TimedOut || len(r.Cases) != 1 || r.Cases[0].Line != 5 || !strings.HasSuffix(r.Cases[0].File, "demo_test.go") {
+		t.Error(r.Outcome, r.Cases)
+	}
+}
+
+func TestRunnerReusedClosure(t *testing.T) {
+	req := fixture(t, `import "testing"
+func TestTop(t *testing.T){
+	leaf:=func(t *testing.T){ panic("leaf") }
+	t.Run("middle",func(t *testing.T){t.Run("leaf",leaf)})
+}`)
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != Panicked || r.Failed != 1 || len(r.Cases) != 2 || r.Cases[1].Name != "" || r.Cases[1].Line != 4 {
+		t.Error(r.Failed, r.Cases)
 	}
 }

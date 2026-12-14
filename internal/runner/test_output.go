@@ -161,7 +161,7 @@ func (s *testStream) timeoutFrame(line string) {
 	case s.waiting:
 		return
 	case strings.HasPrefix(line, "testing.tRunner("):
-		if s.stackCandidate.File != "" {
+		if s.stackCandidate.priority {
 			s.crashFrame = s.stackCandidate
 			s.stackDone = true
 		}

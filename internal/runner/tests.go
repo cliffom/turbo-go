@@ -171,9 +171,9 @@ type testStream struct {
 
 // Preserve the failing ancestry even when a summary adds no result row.
 type failure struct {
-	name  string
-	index int
-	child *failure
+	name   string
+	index  int
+	nested bool
 }
 
 type testState struct {
@@ -323,7 +323,7 @@ func (s *testStream) complete(e TestEvent, item *testState) {
 	}
 	if e.Action == "fail" && item.owner != nil {
 		item.owner.childFailed = true
-		item.owner.lastFailure = &failure{name: e.Test, index: -1, child: item.lastFailure}
+		item.owner.lastFailure = &failure{name: e.Test, index: -1, nested: item.childFailed}
 	}
 	if e.Action == "fail" && e.Test == s.crashTest && s.crash == Panicked && item.childFailed && s.childFrame {
 		s.attributeCrash(item.lastFailure)
@@ -353,34 +353,16 @@ func (s *testStream) complete(e TestEvent, item *testState) {
 	}
 }
 
-// Go can emit the traceback after all the child summaries. Follow the
-// failed branch to the callback identified by the stack. A named cleanup
-// has no lexical owner, so keep its location as a package diagnostic.
+// A traceback can arrive after every subtest has completed. A callback
+// may be defined at any lexical depth and then passed to a different
+// t.Run, so never infer a path through several failed levels from its name.
 func (s *testStream) attributeCrash(f *failure) {
-	depth := s.closureDepth
-	if s.cleanup {
-		depth--
-		if depth < 0 {
-			s.crashTest = ""
-			return
-		}
-		if depth == 0 {
-			s.childFrame = false
-			return
-		}
-	}
-	// A named callback does not encode nesting depth. With more than
-	// one possible owner, show the location without a rerun target.
-	if depth == 0 && f != nil && f.child != nil {
+	if f == nil || f.nested || s.cleanup && s.closureDepth == 0 {
 		s.crashTest = ""
 		return
 	}
-	for f != nil && f.child != nil && depth > 1 {
-		f = f.child
-		depth--
-	}
-	if f == nil {
-		s.crashTest = ""
+	if s.cleanup && s.closureDepth == 1 {
+		s.childFrame = false
 		return
 	}
 	s.crashTest = f.name
@@ -389,11 +371,6 @@ func (s *testStream) attributeCrash(f *failure) {
 		if !c.priority {
 			s.applyFrame(c)
 		}
-	} else if f.child != nil {
-		c := TestCase{Name: f.name, Outcome: Failed}
-		s.applyFrame(&c)
-		s.keep(c)
-		s.result.Failed++
 	}
 }
 
