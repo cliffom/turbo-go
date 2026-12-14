@@ -147,7 +147,7 @@ go test -run '^$' -bench . -benchmem -count=5 ./internal/editor ./internal/ide
 TGO_MEASURE_HISTORY=1 go test -run '^TestRetainedHeap$' -count=5 -v ./internal/editor
 ```
 
-The [fixtures](../internal/benchdata/source.go) contain 100, 10,000 or 50,000
+The [fixtures](https://github.com/cliffom/turbo-go/blob/main/internal/benchdata/source.go) contain 100, 10,000 or 50,000
 lines of Go with tabs, Unicode, strings and multiline comments, or one line
 with an 80 KiB string. Setup and initial draws precede `b.Loop`.
 

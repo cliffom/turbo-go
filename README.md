@@ -4,7 +4,17 @@ A keyboard-driven terminal IDE for Go on Apple Silicon Macs.
 
 ## Start
 
-Unpack the release and run `./turbo-go/tgo` from Terminal. Keep the directory together. The archive includes Go 1.27.5, Delve 1.27.2 and gopls v0.25.0. It uses the SDK for this process only. Debugging requires Apple's debugserver from Xcode or Command Line Tools. If macOS requests developer tools access, allow the terminal you use for debugging. The local build is ad-hoc signed and has not been notarized.
+Download `turbo-go-darwin-arm64.tar.gz` and `SHA256SUMS` from the same [release](https://github.com/cliffom/turbo-go/releases). In Terminal, use a fresh directory containing both files. Check that the first command reports `OK` before unpacking.
+
+```sh
+shasum -a 256 -c SHA256SUMS
+tar -xzf turbo-go-darwin-arm64.tar.gz
+./turbo-go/tgo
+```
+
+Keep the extracted directory together. The archive includes Go 1.27.5, Delve 1.27.2 and gopls v0.25.0. Turbo Go uses the SDK only for itself and its child processes. Debugging requires Apple's debugserver from Xcode or Command Line Tools. If macOS requests developer tools access, allow the terminal you use for debugging.
+
+The `tgo`, `dlv` and `gopls` binaries are ad-hoc signed. The SDK’s `go` and `gofmt` retain Google’s Developer ID signatures. The Turbo Go distribution has not been notarized.
 
 ## First program
 
@@ -67,7 +77,7 @@ Unpack the release and run `./turbo-go/tgo` from Terminal. Keep the directory to
 
 If the terminal intercepts a shortcut or Option types a character, use **Ctrl+P** or **F10** and the menu listed above. For Go to Line, press **Ctrl+P**, **Right** twice, then **L**.
 
-Use Ctrl+F to find, Ctrl+G to format Go, Ctrl+Z/Y to undo and redo, and F4 to switch syntax colors. Formatting that changes source clears line breakpoints. In file dialogs, use the arrows, Home, End and Delete to edit a path or Ctrl+U to clear it. Build and Run save changes first. Open only projects you trust.
+Use Ctrl+F to find, Ctrl+G to format Go, Ctrl+Z/Y to undo and redo, and F4 to switch syntax colors. Formatting that changes source clears line breakpoints. In file dialogs, use the arrows, Home, End and Delete to edit a path or Ctrl+U to clear it. Build and Run [save changes in the selected command and its dependencies](#choosing-what-to-build). Open only projects you trust.
 
 ## Editing and searching
 
