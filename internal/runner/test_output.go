@@ -93,16 +93,26 @@ func (s *testStream) observeCrash(e TestEvent, item *testState) {
 		if s.pending != "" && (strings.HasPrefix(line, "goroutine ") && strings.Contains(line, "[") ||
 			item != nil && item.summary && strings.Contains(line, "[recovered, repanicked]")) {
 			s.crash = s.pending
+			s.childFrame = item != nil && item.childFailed
 		}
 	}
-	if s.crashFrame.priority && strings.HasPrefix(line, "testing.(*common).Cleanup.") {
-		s.childFrame = false
-	}
-	if s.crash == "" || s.crashFrame.priority {
+	if s.crash == "" || s.stackDone {
 		return
 	}
-	// Skip ancestors blocked in t.Run. A panic in the enclosing test's
-	// own frame (for example in teardown) is a separate diagnostic.
+	// An ordinary callback need not be a closure. Inspect the enclosing
+	// calls back to tRunner, keeping a parent or cleanup panic separate.
+	if s.crash == Panicked && s.childFrame {
+		top, _, _ := strings.Cut(s.crashTest, "/")
+		if strings.Contains(line, "."+top+"(") || strings.HasPrefix(line, "testing.(*common).Cleanup.") {
+			s.childFrame = false
+		}
+	}
+	if s.crashFrame.priority {
+		if strings.HasPrefix(line, "testing.tRunner(") || strings.HasPrefix(line, "goroutine ") {
+			s.stackDone = true
+		}
+		return
+	}
 	switch {
 	case strings.HasPrefix(line, "goroutine "):
 		s.waiting = false
@@ -110,9 +120,7 @@ func (s *testStream) observeCrash(e TestEvent, item *testState) {
 		s.waiting = true
 	case !s.waiting && strings.HasPrefix(line, "\t") && strings.Contains(line, " +0x"):
 		s.crashFrame.locate(TestEvent{Output: line})
-	case !s.waiting && !strings.HasPrefix(line, "\t"):
-		top, _, _ := strings.Cut(s.crashTest, "/")
-		s.childFrame = strings.Contains(line, "."+top+".func")
+
 	}
 }
 
@@ -124,5 +132,5 @@ func (s *testStream) applyFrame(c *TestCase) {
 func (s *testStream) resetCrash() {
 	s.pending, s.crash, s.crashTest, s.header = "", "", "", ""
 	s.crashFrame = TestCase{}
-	s.childFrame, s.waiting = false, false
+	s.childFrame, s.waiting, s.stackDone, s.crashReported = false, false, false, false
 }

@@ -139,20 +139,20 @@ func (l *logTail) String() string {
 }
 
 type testStream struct {
-	result                  TestResult
-	want                    string
-	emit                    func(TestEvent)
-	cancel                  context.CancelFunc
-	line                    []byte
-	log                     logTail
-	active                  map[string]*testState
-	started, matched, build bool
-	terminal                string
-	crash, pending          TestOutcome
-	crashTest, header       string
-	crashFrame              TestCase
-	childFrame, waiting     bool
-	diagnostic              TestCase
+	result                                        TestResult
+	want                                          string
+	emit                                          func(TestEvent)
+	cancel                                        context.CancelFunc
+	line                                          []byte
+	log                                           logTail
+	active                                        map[string]*testState
+	started, matched, build                       bool
+	terminal                                      string
+	crash, pending                                TestOutcome
+	crashTest, header                             string
+	crashFrame                                    TestCase
+	childFrame, waiting, stackDone, crashReported bool
+	diagnostic                                    TestCase
 }
 
 type testState struct {
@@ -285,6 +285,9 @@ func (s *testStream) parent(name string) *testState {
 }
 
 func (s *testStream) complete(e TestEvent, item *testState) {
+	if e.Test == s.crashTest && e.Action == "fail" && s.crash != "" {
+		s.crashReported = true
+	}
 	if s.crashTest == e.Test && !item.summary {
 		s.pending = ""
 		if e.Action != "fail" {
@@ -372,7 +375,7 @@ func (s *testStream) finish(ctx context.Context, err error, stderr *logTail) Tes
 		r.Outcome = Failed
 		if s.crash != "" {
 			r.Outcome = s.crash
-		} else if s.pending != "" && len(s.active) > 0 {
+		} else if s.pending != "" && (len(s.active) > 0 || s.crashTest == "") {
 			r.Outcome = s.pending
 		}
 	case err != nil:
@@ -406,7 +409,10 @@ func (s *testStream) finish(ctx context.Context, err error, stderr *logTail) Tes
 			leaf = item
 		}
 	}
-	if leaves == 1 && (r.Outcome == TimedOut || r.Outcome == Panicked) {
+	if s.crashReported {
+		leaf = nil
+	}
+	if leaves == 1 && leaf != nil && (r.Outcome == TimedOut || r.Outcome == Panicked) {
 		s.crashTest = leaf.Name
 	}
 	for _, item := range s.active {

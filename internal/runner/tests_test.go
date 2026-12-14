@@ -480,3 +480,34 @@ func TestAsync(t *testing.T) {
 		t.Error(r.Outcome, r.Cases)
 	}
 }
+
+func TestRunnerParallelPanic(t *testing.T) {
+	req := fixture(t, `import("testing";"time")
+var ready=make(chan struct{})
+func TestWaiting(t *testing.T){t.Parallel();close(ready);time.Sleep(5*time.Second)}
+func TestCrash(t *testing.T){t.Parallel();<-ready;panic("bad")}
+`)
+	req.Env = append(req.Env, "GOFLAGS=-parallel=2")
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != Panicked || r.Failed != 1 || len(r.Cases) != 1 || r.Cases[0].Name != "TestCrash" {
+		t.Error(r.Outcome, r.Cases)
+	}
+}
+
+func TestRunnerNamedCallback(t *testing.T) {
+	req := fixture(t, `import "testing"
+func child(t *testing.T){ panic("inside") }
+func TestParent(t *testing.T){ t.Run("child",child) }`)
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != Panicked || len(r.Cases) != 1 || r.Cases[0].Line != 3 || r.Cases[0].Name != "TestParent/child" {
+		t.Error(r.Outcome, r.Cases)
+	}
+}
+
+func TestRunnerInitCrash(t *testing.T) {
+	req := fixture(t, `func init(){panic("init")}`)
+	req.Env = append(req.Env, "GOTRACEBACK=none")
+	if r := req.Run(t.Context(), nil); r.Outcome != Panicked {
+		t.Error(r)
+	}
+}
