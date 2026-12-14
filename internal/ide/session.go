@@ -90,7 +90,7 @@ func (a *app) stopStartup() {
 func (a *app) inputEvent(ev tcell.Event) {
 	// Ignore the entire paste if it began during a switch, including
 	// any keys still in flight when the new workspace becomes active.
-	if a.skippingPaste || a.switching {
+	if a.skippingPaste || a.switching || a.topic != nil {
 		if paste, ok := ev.(*tcell.EventPaste); ok {
 			a.skippingPaste = paste.Start()
 			return

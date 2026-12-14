@@ -122,6 +122,18 @@ func commandHint(id string) hint {
 func (a *app) hints() []hint {
 	back := keyHint(tcell.KeyEsc, "Esc", "Back")
 	menuKey := keyHint(tcell.KeyF10, "F10", "Menu")
+	if a.topic != nil {
+		h := []hint{back}
+		if a.disabled("stop") == "" {
+			h = append(h, commandHint("stop"))
+		}
+		if !a.topic.shortcuts {
+			all := commandHint("help")
+			all.label = "Shortcuts"
+			h = append(h, all)
+		}
+		return append(h, hint{key: "↑↓", label: "Scroll"}, hint{key: "PgUp/Dn", label: "Page"})
+	}
 	switch {
 	case a.switching:
 		return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel workspace change")}
@@ -264,7 +276,11 @@ func (a *app) hints() []hint {
 func (a *app) footer(w, y int) {
 	a.fill(0, y, w, a.palette[menuText])
 	x := 1
-	for _, item := range a.hints() {
+	items := a.hints()
+	if a.topic == nil && (a.menu >= 0 || a.prompt != "" || a.draft != nil) {
+		items = append(items, commandHint("help"))
+	}
+	for _, item := range items {
 		n := uniseg.StringWidth(item.key)
 		size := n + 1 + uniseg.StringWidth(item.label)
 		if x+size > w && n != 0 {

@@ -21,6 +21,7 @@ type app struct {
 	clip        clipboard
 	pasteOwner  pasteDestination
 	lastFind    search
+	topic       *contextHelp
 	priorView   string
 	priorScroll int
 	screen      tcell.Screen
@@ -152,7 +153,7 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, 
 }
 
 func (a *app) sourceFocused() bool {
-	return !a.switching && a.prompt == "" && a.view == "" && a.menu < 0
+	return a.topic == nil && !a.switching && a.prompt == "" && a.view == "" && a.menu < 0
 }
 
 func (a *app) sourceReadOnly() bool {

@@ -25,6 +25,9 @@ func TestCommandCatalog(t *testing.T) {
 			if c.key == tcell.KeyRune && c.mod&tcell.ModAlt != 0 && c.alternate == 0 && c.id != "restart" {
 				t.Errorf("%s needs a direct shortcut without Alt", c.label)
 			}
+			if effects[c.id] == "" {
+				t.Errorf("no help for %s", c.id)
+			}
 			binding := c.shortcut()
 			if c.id == "stop" {
 				if binding != "Ctrl+C" || !keys[binding] {

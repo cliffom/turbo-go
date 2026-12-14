@@ -195,7 +195,7 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 	cx := widthOf(string([]rune(b.Line(b.Row()))[:b.Col()]))
 	left := max(0, min(cx, max(b.left, cx-cols+1)))
 	// A resize under a navigation dialog must not change the starting viewport.
-	if active && a.draft == nil && a.prompt != "goToLine" && a.prompt != "bookmarks" {
+	if active && a.topic == nil && a.draft == nil && a.prompt != "goToLine" && a.prompt != "bookmarks" {
 		b.top, b.left = first, left
 	}
 	v := viewport{doc: b, rect: rect, first: first, left: left, start: start}
@@ -397,16 +397,22 @@ func (a *app) overlay(w, h int) {
 	if a.view == "Help" {
 		rows = a.helpRows(w)
 	}
+	if !list {
+		a.scroll = min(a.scroll, max(0, len(rows)-(h-6)))
+	}
+	a.drawRows(w, h, a.view, rows, list, selected, offset, a.scroll)
+}
+
+func (a *app) drawRows(w, h int, title string, rows []string, list bool, selected, offset, scroll int) {
 	n := min(h-6, len(rows))
 	width := overlayWidth(w)
 	x, y := (w-width)/2, (h-n-2)/2
-	a.box(x, y, width, n+2, " "+a.view+" ", a.palette[dialogText], raisedFrame)
+	a.box(x, y, width, n+2, " "+title+" ", a.palette[dialogText], raisedFrame)
 	start := 0
 	if list {
 		start = max(0, selected-n+1)
 	} else {
-		a.scroll = min(a.scroll, len(rows)-n)
-		start = a.scroll
+		start = scroll
 	}
 	if len(rows) > n {
 		info := fmt.Sprintf(" %d–%d / %d ", start+1, start+n, len(rows))
@@ -457,6 +463,9 @@ func (a *app) draw() {
 	a.menuBar(w)
 	if a.prompt != "" {
 		a.dialog(w, h)
+	}
+	if a.topic != nil {
+		a.drawContext(w, h)
 	}
 	a.footer(w, h-1)
 	s.Show()

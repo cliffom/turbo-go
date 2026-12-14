@@ -122,6 +122,9 @@ func (a *app) mousePress(p image.Point) {
 	if !p.In(image.Rectangle{Max: m.size}) || m.size.X < 40 || m.size.Y < 14 {
 		return
 	}
+	if a.topic != nil && p.Y != m.size.Y-1 {
+		return
+	}
 	if (a.prompt != "" || a.draft != nil || (a.view != "" && a.menu < 0)) && p.Y != m.size.Y-1 {
 		return
 	}
@@ -138,6 +141,9 @@ func (a *app) mousePress(p image.Point) {
 			c.invoke()
 			return
 		}
+	}
+	if a.topic != nil {
+		return
 	}
 	if a.menu >= 0 {
 		a.menu = -1
