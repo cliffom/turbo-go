@@ -113,6 +113,14 @@ func PrepareTests(ctx context.Context, path string, previous Target, sources []S
 		if err := ctx.Err(); err != nil {
 			return Target{}, Preparation{}, err
 		}
+		// A redirected link can make an open edit disappear from the
+		// physical dependency graph. Check its Go filename as well.
+		if src.Logical != "" && src.Logical != src.Path && !sameSource(src.Logical, src.Path) {
+			entry := filepath.Join(physicalDir(filepath.Dir(src.Logical)), filepath.Base(src.Logical))
+			if neededBy(pkgs, entry) {
+				return t, Preparation{Conflict: src.Path}, fmt.Errorf("source link changed, reopen %s", src.Logical)
+			}
+		}
 		if neededBy(pkgs, src.diskPath) {
 			selected = append(selected, src)
 			continue

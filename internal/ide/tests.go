@@ -46,29 +46,17 @@ func (a *app) testDisabled(id string) string {
 		if a.tests.last.target.Dir == "" {
 			return "Run tests first"
 		}
+		// A stopped or failed attempt does not erase an earlier valid
+		// request. Still honor new evidence of conflicting test names.
+		if len(a.tests.result.Cases) > 0 {
+			return a.tests.result.SelectionProblem(a.tests.last.name)
+		}
 	case "testCurrent", "testPackage":
 		if id == "testCurrent" && a.view == testResults {
 			if a.tests.log || a.tests.current().Name == "" {
 				return "Select a named test result"
 			}
-			// A slash can be part of a single t.Run name. Go will
-			// also execute rows matching a shorter path prefix.
-			name := a.tests.current().Name
-			if strings.Contains(name, "/") {
-				if a.tests.result.CasesOmitted {
-					return "Incomplete results, run the parent from source"
-				}
-				for i, c := range a.tests.result.Cases {
-					if i == a.tests.selected || !strings.Contains(c.Name, "/") {
-						continue
-					}
-					// One execution can have both assertion and panic rows.
-					if strings.HasPrefix(c.Name, name+"/") || strings.HasPrefix(name, c.Name+"/") {
-						return "ambiguous subtest path, run the parent"
-					}
-				}
-			}
-			return ""
+			return a.tests.result.SelectionProblem(a.tests.current().Name)
 		}
 		path := a.current().sourcePath()
 		if !project.SourceCandidate(path) {

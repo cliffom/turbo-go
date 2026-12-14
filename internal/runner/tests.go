@@ -85,6 +85,54 @@ type TestResult struct {
 	Passed, Failed, Skipped          int
 	Cases                            []TestCase
 	Truncated, CasesOmitted          bool
+	parents                          map[string]string
+}
+
+// SelectionProblem checks the observed run tree, including successful
+// parents omitted from the rows. A slash may be part of a sibling name.
+func (r TestResult) SelectionProblem(name string) string {
+	if !strings.Contains(name, "/") {
+		return ""
+	}
+	if r.CasesOmitted || r.Outcome == Canceled || r.Outcome == RunnerFailed || r.Outcome == TimedOut {
+		return "Incomplete results, run the parent from source"
+	}
+	const overlap = "ambiguous subtest path, run the parent"
+	// Only leaf results can be isolated by matching exactly this many
+	// slash components. Multiple locations for one leaf are harmless.
+	for other := range r.parents {
+		if strings.HasPrefix(other, name+"/") {
+			return overlap
+		}
+	}
+	if r.parents == nil {
+		for _, c := range r.Cases {
+			if strings.Contains(c.Name, "/") && (strings.HasPrefix(c.Name, name+"/") || strings.HasPrefix(name, c.Name+"/")) {
+				return overlap
+			}
+		}
+	}
+	owner := r.parents[name]
+	for i := strings.LastIndexByte(name, '/'); i > 0; i = strings.LastIndexByte(name[:i], '/') {
+		prefix := name[:i]
+		if prefix == owner {
+			owner = r.parents[owner]
+			continue
+		}
+		if _, seen := r.parents[prefix]; seen {
+			return overlap
+		}
+	}
+	return ""
+}
+
+// testSkip excludes deeper slash paths for a selected leaf. Go otherwise
+// runs newly added siblings such as "a/b" when the user reruns "a".
+func testSkip(name, filter string) string {
+	if strings.Contains(name, "/") {
+		return filter + "/.*"
+	}
+	return ""
 }
 
 // Run streams events synchronously. Call from a worker and keep emit cancellable.
@@ -97,7 +145,7 @@ func (r TestRequest) Run(ctx context.Context, emit func(TestEvent)) TestResult {
 	}
 	// A package run must not inherit a narrower selection from GOFLAGS.
 	// Keep -fullpath locations navigable even with GOFLAGS=-trimpath.
-	args := []string{"test", "-json", "-trimpath=false", "-count=1", "-fullpath", "-skip=", "-list=", "-bench=", "-fuzz=", "-failfast=false"}
+	args := []string{"test", "-json", "-trimpath=false", "-count=1", "-fullpath", "-list=", "-bench=", "-fuzz=", "-failfast=false"}
 	filter := ""
 	if r.Single {
 		var err error
@@ -106,7 +154,7 @@ func (r TestRequest) Run(ctx context.Context, emit func(TestEvent)) TestResult {
 			return TestResult{Outcome: RunnerFailed, Problem: err.Error()}
 		}
 	}
-	args = append(args, "-run="+filter)
+	args = append(args, "-run="+filter, "-skip="+testSkip(r.Name, filter))
 	child, cancel := context.WithCancel(ctx)
 	defer cancel()
 	cmd := goCommand(child, r.Dir, r.Env, append(args, ".")...)
@@ -331,6 +379,20 @@ func (s *testStream) reconcile(item *testState) {
 }
 
 func (s *testStream) complete(e TestEvent, item *testState) {
+	if strings.Contains(e.Test, "/") {
+		if s.result.parents == nil {
+			s.result.parents = make(map[string]string)
+		}
+		if len(s.result.parents) < 2*caseLimit {
+			parent := ""
+			if item.owner != nil {
+				parent = item.owner.Name
+			}
+			s.result.parents[e.Test] = parent
+		} else {
+			s.result.Truncated, s.result.CasesOmitted = true, true
+		}
+	}
 	// Timeout output can be tagged with a sibling whose terminal
 	// action was delayed. Attribute it only after all summaries.
 	if e.Test == s.crashTest && e.Action == "fail" && s.crash == Panicked {

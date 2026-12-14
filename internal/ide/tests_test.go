@@ -551,3 +551,59 @@ func TestP(t *testing.T) {
 		t.Fatal(a.disabled("testCurrent"), a.tests.result.Problem)
 	}
 }
+
+func TestOtherLinkedEdit(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	writeFixture(t, root, "go.mod", "module example.org/demo\ngo 1.22\n")
+	lib := writeFixture(t, root, "lib/lib.go", "package lib\n")
+	from := writeFixture(t, root, "shared/from.txt", "package lib\n")
+	to := writeFixture(t, root, "shared/to.txt", "package lib\n")
+	link := filepath.Join(root, "lib", "alias_test.go")
+	if err := os.Symlink(from, link); err != nil {
+		t.Fatal(err)
+	}
+	a := launch(t, link, true, 80, 25)
+	d := a.current()
+	d.Insert("// edit\n")
+	openPath(t, a, lib)
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(to, link); err != nil {
+		t.Fatal(err)
+	}
+	runMenu(a, "t")
+	wait(t, a)
+	if !d.dirty() || !strings.Contains(a.tests.result.Problem, "changed") {
+		t.Fatal(a.tests.result)
+	}
+}
+
+func TestHiddenSubtestParent(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	writeFixture(t, root, "go.mod", "module example.org/demo\ngo 1.22\n")
+	src := writeFixture(t, root, "demo_test.go", `package demo
+import "testing"
+func TestP(t *testing.T) {
+	t.Run("a",func(t *testing.T){ t.Run("x", func(t *testing.T){}) })
+	t.Run("a/b",func(t *testing.T){})
+}`)
+	a := launch(t, src, true, 80, 25)
+	runMenu(a, "t")
+	wait(t, a)
+	if a.tests.current().Name != "TestP/a/x" || a.disabled("testCurrent") != "" {
+		t.Fatal(a.tests.result)
+	}
+	press(a, tcell.KeyDown)
+	a.tests.last.name = "TestP/a"
+	if a.tests.current().Name != "TestP/a/b" || a.disabled("testCurrent") == "" || a.disabled("rerun") == "" {
+		t.Fatal("hidden prefix", a.tests.result)
+	}
+	a.tests.result.Outcome = runner.Canceled
+	press(a, tcell.KeyUp)
+	if a.disabled("testCurrent") == "" {
+		t.Error("trusted a partial result")
+	}
+}

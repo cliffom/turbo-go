@@ -880,3 +880,15 @@ func TestFailure(t *testing.T) {t.Error("failure")}`)
 		t.Fatal(r)
 	}
 }
+
+func TestRerunLeafAfterSlashSiblingAdded(t *testing.T) {
+	req := fixture(t, `import "testing"
+func TestP(t *testing.T) {
+	t.Run("a",func(t *testing.T){})
+	t.Run("a/b",func(t *testing.T){t.Fatal("unrelated")})
+}`)
+	req.Single, req.Name = true, "TestP/a"
+	if r := req.Run(t.Context(), nil); r.Outcome != Passed || r.Passed != 1 {
+		t.Fatal(r)
+	}
+}

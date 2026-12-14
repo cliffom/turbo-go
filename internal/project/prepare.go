@@ -16,7 +16,8 @@ import (
 type Source struct {
 	Path, Text string
 	Saved      Revision
-	Canonical  bool // The editor already resolved this path when opening the document.
+	Logical    string // Original package entry before resolving source links.
+	Canonical  bool   // The editor already resolved this path when opening the document.
 }
 
 // SourceCandidate is a cheap prefilter for the UI. Only the worker knows

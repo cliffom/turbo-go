@@ -61,7 +61,7 @@ func (a *app) sourceSnapshots(tests bool) []project.Source {
 	var sources []project.Source
 	for _, d := range a.windows {
 		if project.SourceCandidate(d.path) || (tests && d.path != "") {
-			sources = append(sources, project.Source{Path: d.path, Text: d.Text(), Saved: d.saved, Canonical: tests})
+			sources = append(sources, project.Source{Path: d.path, Text: d.Text(), Saved: d.saved, Logical: d.logical, Canonical: tests})
 		}
 	}
 	return sources
