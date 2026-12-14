@@ -858,3 +858,15 @@ func TestRunnerLaunchFailure(t *testing.T) {
 		}
 	}
 }
+
+func TestRunnerMultilinePanic(t *testing.T) {
+	req := fixture(t, `import "testing"
+func TestParent(t *testing.T) {
+	t.Run("child",func(t *testing.T){t.Error("child")})
+	panic("teardown\nfailed")
+}`)
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != Panicked || r.Failed != 2 || len(r.Cases) != 2 || r.Cases[1].Name != "TestParent" || r.Cases[1].Line != 5 {
+		t.Error(r.Failed, r.Cases)
+	}
+}

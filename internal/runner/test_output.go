@@ -88,9 +88,6 @@ func (c *TestCase) locate(e TestEvent) {
 func (s *testStream) observeCrash(e TestEvent, item *testState) {
 	line := s.header + e.Output
 	s.header = ""
-	if !strings.HasSuffix(line, "\n") {
-		s.header = strings.Clone(line[max(0, len(line)-64):])
-	}
 	// A previous traceback may be a recovered panic printed by the
 	// program. A fresh alarm starts a new dump even without a summary.
 	if strings.Contains(line, "panic: test timed out after ") {
@@ -99,19 +96,23 @@ func (s *testStream) observeCrash(e TestEvent, item *testState) {
 	} else if s.pending != TimedOut && (strings.Contains(line, "panic: ") || strings.Contains(line, "fatal error: ")) {
 		s.resetCrash()
 		s.pending, s.crashTest = Panicked, e.Test
-		// test2json can leave a completed sibling's label on output
-		// from an unrelated goroutine. Only testing's own re-panic
-		// marker connects a traceback to that pending summary.
-		if item != nil && item.summary && !strings.Contains(line, "[recovered, repanicked]") {
-			s.crashTest = ""
-			s.crashReported = true
-		}
 	}
-	if s.crash == "" {
-		if s.pending != "" && (strings.HasPrefix(line, "goroutine ") && strings.Contains(line, "[") ||
-			item != nil && item.summary && strings.Contains(line, "[recovered, repanicked]")) {
+	if !strings.HasSuffix(line, "\n") {
+		s.header = strings.Clone(line[max(0, len(line)-64):])
+	}
+	if s.pending != "" && s.crash == "" {
+		// test2json may leave a sibling's name on a worker panic.
+		// Keep the candidate until the testing re-panic marker (which
+		// may span records) or a bare goroutine dump disambiguates it.
+		marker := item != nil && item.summary && strings.Contains(line, "[recovered, repanicked]")
+		stack := strings.HasPrefix(line, "goroutine ") && strings.Contains(line, "[")
+		if marker || stack {
 			s.crash = s.pending
 			s.childFrame = item != nil && item.childFailed
+			if s.crash == Panicked && item != nil && item.summary && !marker {
+				s.crashTest = ""
+				s.crashReported = true
+			}
 		}
 	}
 	if s.crash == "" || s.stackDone {
