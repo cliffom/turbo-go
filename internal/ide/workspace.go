@@ -251,12 +251,13 @@ func (a *app) reload() {
 		return
 	}
 	a.view, a.status = "", "Reloaded "+d.name()
-	if d.Text() != saved.Text && len(d.Breakpoints()) > 0 {
-		a.status = "Reloaded • breakpoints cleared"
-	}
+	digits, points := a.bookmarkDigits(d), len(d.Breakpoints()) > 0
 	if saved != d.saved {
 		a.lang.diskChanged(d.path)
 	}
 	d.ReplaceText(saved.Text)
+	if cleared := a.clearedMarkers(d, digits, points); cleared != "" {
+		a.status = "Reloaded" + cleared
+	}
 	d.saved = saved
 }

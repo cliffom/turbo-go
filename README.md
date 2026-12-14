@@ -94,6 +94,8 @@ In editable source, press **Ctrl+D** to list bookmarks **0–9** across open win
 
 The list shows the window number, filename and line. Jumps use unsaved text and work with Back and Forward. Closing a window removes its bookmarks. Bookmarks stay in the current session and leave breakpoints and the selected command alone. On the User Screen, **Ctrl+D** still ends program input.
 
+**Ctrl+G** keeps bookmarks on lines it can identify by their Go tokens, including reordered imports. For repeated lines it also checks the surrounding code. If formatting changes the file, blank lines and lines without a unique match lose their bookmarks. **Ctrl+F4** clears bookmarks in the reloaded window only when the text changes. The status line lists the cleared numbers. **Ctrl+Z** restores the previous text and bookmarks unless you cleared or reassigned those numbers yourself. **Ctrl+Y** reapplies the change.
+
 **Ctrl+F** finds literal, case-sensitive text. Tab switches between Current file and All open files, including unsaved text. Enter highlights the match without selecting it. **Ctrl+F7** repeats the search in opening order and wraps. Opening Find or Replace again starts in Current file.
 
 **Ctrl+F6** opens Replace. Enter the search text, press Enter and type the replacement, leaving it empty to delete. Press Enter to replace one match from the cursor or **Ctrl+A** to replace all. With All open files, review filenames and counts first. Press Enter to apply or Esc to cancel. Changes stay in memory until saved. Ctrl+Z undoes the whole replacement in the current file. Undo separately in other files.

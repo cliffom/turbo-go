@@ -104,7 +104,11 @@ func TestRecoverConflict(t *testing.T) {
 			waitDiscovery(t, a)
 			d, target := a.current(), a.target
 			other := openPath(t, a, fixture(t, root, "other.go"))
+			a.setBookmark(2)
 			press(a, tcell.KeyF6, tcell.KeyDown, tcell.KeyF32, tcell.KeyEnd)
+			a.setBookmark(7)
+			press(a, tcell.KeyF28)
+			checkSlot(t, a, 7, d, 2)
 			typeText(a, " // draft")
 			draft := d.Text()
 			const external = "package main"
@@ -118,6 +122,7 @@ func TestRecoverConflict(t *testing.T) {
 				t.Fatal(screenText(a), a.items)
 			}
 			press(a, tcell.KeyF28, tcell.KeyEsc)
+			checkSlot(t, a, 7, d, 2)
 			if a.view != "Messages" || d.Text() != draft || !d.dirty() {
 				t.Fatal(screenText(a))
 			}
@@ -140,6 +145,7 @@ func TestRecoverConflict(t *testing.T) {
 			if !strings.Contains(screenText(a), "Cannot reload") || d.Text() != draft || !d.dirty() || !d.Marked(2) {
 				t.Fatal(screenText(a))
 			}
+			checkSlot(t, a, 7, d, 2)
 			if err := os.Symlink(other.path, path); err != nil {
 				t.Fatal(err)
 			}
@@ -154,14 +160,22 @@ func TestRecoverConflict(t *testing.T) {
 			writeFixture(t, root, "main.go", external)
 			press(a, tcell.KeyF28)
 			typeText(a, "r")
+			checkSlot(t, a, 7, nil, 0)
+			checkSlot(t, a, 2, other, 1)
+			if !strings.Contains(screenText(a), "Reloaded • bookmark 7 cleared • breakpoints cleared") {
+				t.Fatal(screenText(a))
+			}
 			if d.Text() != external || d.dirty() || d.Row() != 0 || len(d.Breakpoints()) != 0 || a.current() != d || a.windows[1] != other || other.dirty() || a.target != target || a.job != nil || a.batch != nil || a.output != "" {
 				t.Fatal(screenText(a))
 			}
 			press(a, tcell.KeyCtrlZ)
+			checkSlot(t, a, 7, d, 2)
 			if d.Text() != draft || !d.dirty() || !d.Marked(2) {
 				t.Fatal(screenText(a))
 			}
 			press(a, tcell.KeyCtrlY)
+			checkSlot(t, a, 7, nil, 0)
+			checkSlot(t, a, 2, other, 1)
 			writeFixture(t, root, "main.go", draft)
 			press(a, tcell.KeyF28)
 			if d.Text() != draft || d.dirty() || a.prompt != "" {

@@ -511,14 +511,12 @@ func (a *app) execute(id string) {
 	case "redo":
 		a.current().Redo()
 	case "format":
-		before := len(a.current().Breakpoints())
-		if err := a.current().Format(); err != nil {
+		d := a.current()
+		digits, points := a.bookmarkDigits(d), len(d.Breakpoints()) > 0
+		if err := d.Format(); err != nil {
 			a.messages(err.Error())
 		} else {
-			a.status = "Formatted"
-			if before > 0 && len(a.current().Breakpoints()) == 0 {
-				a.status += " • breakpoints cleared"
-			}
+			a.status = "Formatted" + a.clearedMarkers(d, digits, points)
 		}
 	case "break":
 		a.current().ToggleBreakpoint()

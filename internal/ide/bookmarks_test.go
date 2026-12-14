@@ -182,3 +182,36 @@ func TestBookmarkWorkspaceLifetime(t *testing.T) {
 	b := launch(t, other, false, 80, 25)
 	checkSlot(t, b, 6, nil, 0)
 }
+
+func TestBookmarkFormatStatus(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("main.go", "package p\n\n\nvar x=1\n")
+	a.add(d)
+	d.Move(2, 0)
+	a.setBookmark(9)
+	a.setBookmark(0)
+	d.Move(3, 0)
+	a.setBookmark(5)
+	d.ToggleBreakpoint()
+	press(a, tcell.KeyCtrlG)
+	checkSlot(t, a, 5, d, 3)
+	checkSlot(t, a, 9, nil, 0)
+	checkSlot(t, a, 0, nil, 0)
+	if !strings.Contains(screenText(a), "Formatted • bookmarks 0,9 cleared • breakpoints cleared") {
+		t.Fatal(screenText(a))
+	}
+	d.Move(2, 0)
+	a.setBookmark(9)
+	a.clearBookmark(5)
+	press(a, tcell.KeyCtrlZ)
+	checkSlot(t, a, 9, d, 4)
+	checkSlot(t, a, 0, d, 3)
+	checkSlot(t, a, 5, nil, 0)
+	press(a, tcell.KeyCtrlY, tcell.KeyCtrlG)
+	checkSlot(t, a, 9, d, 3)
+	checkSlot(t, a, 0, nil, 0)
+	if a.status != "Formatted" {
+		t.Fatal(a.status)
+	}
+}

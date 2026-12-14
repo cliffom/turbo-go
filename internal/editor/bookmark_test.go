@@ -235,3 +235,71 @@ func TestBookmarkTypeIntoEmptyBuffer(t *testing.T) {
 	b.Undo()
 	checkBookmarks(t, b, 1, 0)
 }
+
+func TestBookmarkFormat(t *testing.T) {
+	for _, tc := range []struct {
+		name, src                            string
+		first, second, wantFirst, wantSecond int
+	}{
+		{"multiline", "package p\nvar x=`one\n two\nthree`\n", 3, 4, 4, 5},
+		{"imports", "package p\nimport (\n \"os\"\n f \"fmt\"\n)\n", 3, 4, 5, 4},
+		{"spacing", "package p\nvar x=1+2\n\n\nvar y=3\n", 2, 4, 3, 0},
+		{"context", "package p\nfunc f() error {\nload()\nreturn err\nsave()\nreturn err\n}\n", 4, 6, 5, 7},
+		{"ambiguous", "package p\nfunc f(){\na()\nb()\nc()\na()\nb()\nc()\n}\n", 4, 7, 0, 0},
+		{"literals", "package p\nfunc f(){\na()\nf(\"a b\")\nc()\na()\nf(\"ab\")\nc()\n}\n", 4, 7, 5, 8},
+		{"comments", "package p\nfunc f(){\na()\n// a b\nc()\na()\n// ab\nc()\n}\n", 4, 7, 5, 8},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := New(tc.src)
+			b.Move(tc.first-1, 0)
+			b.SetBookmark(101)
+			b.Move(tc.second-1, 0)
+			b.SetBookmark(202)
+			b.ToggleBreakpoint()
+			if err := b.Format(); err != nil {
+				t.Fatal(err)
+			}
+			checkBookmarks(t, b, tc.wantFirst, tc.wantSecond)
+			if len(b.Breakpoints()) != 0 {
+				t.Fatal("breakpoint survived formatting")
+			}
+			b.Undo()
+			checkBookmarks(t, b, tc.first, tc.second)
+			if b.Text() != tc.src || b.CanUndo() || !b.Marked(tc.second) {
+				t.Fatal("format was not one undoable edit")
+			}
+			b.ClearBookmark(101)
+			b.Redo()
+			checkBookmarks(t, b, 0, tc.wantSecond)
+		})
+	}
+}
+
+func TestBookmarkAcrossFormatHistory(t *testing.T) {
+	b := New("package p\nvar x=1\n")
+	if err := b.Format(); err != nil {
+		t.Fatal(err)
+	}
+	b.Move(2, 0)
+	b.SetBookmark(101)
+	b.Undo()
+	checkBookmarks(t, b, 2, 0)
+	b.Move(1, 0)
+	b.SetBookmark(202)
+	b.Redo()
+	checkBookmarks(t, b, 3, 3)
+}
+
+func TestBookmarkFormatNoChange(t *testing.T) {
+	for src, wantErr := range map[string]bool{"package p\n\nvar x = 1\n": false, "package p\n\nvar x =\n": true} {
+		b := New(src)
+		b.Move(1, 0)
+		b.SetBookmark(101)
+		b.ToggleBreakpoint()
+		err := b.Format()
+		if (err != nil) != wantErr || b.Text() != src || b.CanUndo() || !b.Marked(2) {
+			t.Fatal(src, err)
+		}
+		checkBookmarks(t, b, 2, 0)
+	}
+}
