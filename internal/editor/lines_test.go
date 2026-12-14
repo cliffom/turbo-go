@@ -80,3 +80,18 @@ func TestLineMarkers(t *testing.T) {
 		t.Fatal(b.snapshot)
 	}
 }
+
+func TestDeleteAllMarkerHistory(t *testing.T) {
+	b := New("only")
+	b.DeleteLines()
+	b.ToggleBreakpoint()
+	b.SetBookmark(1)
+	b.Undo()
+	if len(b.Breakpoints()) != 0 || b.BookmarkLine(1) != 0 {
+		t.Fatal("empty line marks escaped into original document", b.snapshot)
+	}
+	b.Redo()
+	if !b.Marked(1) || b.BookmarkLine(1) != 1 {
+		t.Fatal("lost empty line markers on redo")
+	}
+}

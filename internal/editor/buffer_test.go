@@ -66,7 +66,7 @@ func FuzzBuffer(f *testing.F) {
 		}
 		b := New(src)
 		for _, op := range ops {
-			switch op % 9 {
+			switch op % 18 {
 			case 0:
 				b.Insert("λ\n字")
 			case 1:
@@ -85,6 +85,27 @@ func FuzzBuffer(f *testing.F) {
 				b.Redo()
 			case 8:
 				b.Move(int(op), int(op))
+			case 9:
+				b.DeleteWord(-1)
+			case 10:
+				b.DeleteWord(1)
+			case 11:
+				b.DeleteLines()
+			case 12:
+				// Bound repeated doubling of a selected range.
+				if len(b.Text()) < 8192 {
+					b.Duplicate()
+				}
+			case 13:
+				b.Indent(op < 128)
+			case 14:
+				b.SelectFrom(Position{int(op) / 16, int(op) % 16})
+			case 15:
+				b.MatchBracket()
+			case 16:
+				b.Newline()
+			case 17:
+				b.TypeBrace()
 			}
 			if b.Row() < 0 || b.Row() >= b.Len() || b.Col() < 0 || b.Col() > b.Length() {
 				t.Fatal("cursor left document")

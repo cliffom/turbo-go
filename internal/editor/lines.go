@@ -33,11 +33,15 @@ func (b *Buffer) DeleteLines() {
 		return
 	}
 	b.record()
-	b.spliceLines(lineShift{shiftAfter: first, removed: last - first + 1})
-	b.lines = slices.Delete(b.lines, first, last+1)
-	if len(b.lines) == 0 {
+	shift := lineShift{shiftAfter: first, removed: last - first + 1}
+	if shift.removed == b.Len() {
+		// The replacement empty line has no predecessor for undo.
+		shift.added = 1
 		b.lines = []string{""}
+	} else {
+		b.lines = slices.Delete(b.lines, first, last+1)
 	}
+	b.spliceLines(shift)
 	b.Move(first, 0)
 }
 
