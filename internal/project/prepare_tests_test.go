@@ -277,3 +277,29 @@ func TestPrepareMissingLinkedDependency(t *testing.T) {
 		t.Fatal(p, err)
 	}
 }
+
+func TestPrepareMissingLinkedModule(t *testing.T) {
+	for _, workspace := range []bool{true, false} {
+		root := t.TempDir()
+		mod := "module example.org/app\ngo 1.22\n"
+		if workspace {
+			source(t, root, "ws/go.work", "go 1.22\nuse (\n ./app\n ./dep\n)\n")
+		} else {
+			mod += "require example.org/dep v1.0.0\nreplace example.org/dep => ../dep\n"
+		}
+		source(t, root, "ws/app/go.mod", mod)
+		source(t, root, "actual/go.mod", "module example.org/dep\ngo 1.22\n")
+		file := testEdit(t, root, "ws/app/lib_test.go", "package lib\n", "package lib\nimport _ \"example.org/dep\"\n")
+		dep := testEdit(t, root, "actual/value.go", "package dep\n", "package dep\n")
+		if err := os.Symlink("../actual", filepath.Join(root, "ws/dep")); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(dep.Path); err != nil {
+			t.Fatal(err)
+		}
+		_, p, err := project.PrepareTests(t.Context(), file.Path, project.Target{}, []project.Source{file, dep}, runner.Go)
+		if err == nil || p.Conflict != dep.Path || len(p.Saved) != 0 {
+			t.Error(workspace, p, err)
+		}
+	}
+}

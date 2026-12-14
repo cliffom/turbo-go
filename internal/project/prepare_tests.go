@@ -155,26 +155,58 @@ func (t *Target) identifyTests(pkgs []goPackage) error {
 	return fmt.Errorf("no Go package to test in %s", t.Dir)
 }
 
-// With no remaining Go files in a linked directory, go list can report
-// just the failed import. Reconstruct the logical directory from the
-// enclosing module so resolveDirs can retry with matching open snapshots.
-// Never infer a location outside a module from an arbitrary import.
-func resolveMissingDirs(pkgs []goPackage) {
-	for i, p := range pkgs {
-		if p.Dir != "" || p.Error == nil {
+// With no remaining Go files in a linked directory, go list may report
+// only a failed import. Ask for the matching modules, including workspace
+// roots and local replacements absent from the package list, so resolveDirs
+// can retry with the logical names. Do not request versions or wildcards.
+func (t Target) resolveMissingDirs(ctx context.Context, run GoCommand, pkgs []goPackage) error {
+	if t.Work == "" && t.Mod == "" {
+		return nil
+	}
+	var names []string
+	seen := make(map[string]bool)
+	for _, p := range pkgs {
+		if p.Dir != "" || p.Error == nil || !filepath.IsLocal(p.ImportPath) ||
+			filepath.Clean(p.ImportPath) != p.ImportPath || strings.ContainsAny(p.ImportPath, "@ \\") ||
+			strings.Contains(p.ImportPath, "...") {
 			continue
 		}
-		var longest int
-		for _, known := range pkgs {
-			m := known.Module
-			if m == nil || m.Dir == "" || len(m.Path) <= longest {
+		for name := p.ImportPath; name != "." && !seen[name]; name = filepath.Dir(name) {
+			seen[name] = true
+			switch name {
+			case "all", "std", "cmd":
 				continue
 			}
-			rel, ok := strings.CutPrefix(p.ImportPath, m.Path+"/")
-			if ok && filepath.IsLocal(rel) && filepath.Clean(rel) == rel {
-				pkgs[i].Dir = filepath.Join(m.Dir, rel)
-				longest = len(m.Path)
+			names = append(names, name)
+		}
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	data, err := run(ctx, t.Dir, t.Env(), append([]string{"list", "-m", "-e", "-json", "--"}, names...)...)
+	if err != nil {
+		return err
+	}
+	modules, err := decodeList[module](ctx, data)
+	if err != nil {
+		return err
+	}
+	dirs := make(map[string]string)
+	for _, m := range modules {
+		if m.Dir != "" {
+			dirs[m.Path] = m.Dir
+		}
+	}
+	for i, p := range pkgs {
+		if p.Dir != "" || !seen[p.ImportPath] {
+			continue
+		}
+		for name := p.ImportPath; name != "."; name = filepath.Dir(name) {
+			if dir := dirs[name]; dir != "" {
+				pkgs[i].Dir = filepath.Join(dir, strings.TrimPrefix(p.ImportPath, name))
+				break
 			}
 		}
 	}
+	return nil
 }

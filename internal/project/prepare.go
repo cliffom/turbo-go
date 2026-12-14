@@ -218,7 +218,9 @@ func (t Target) listPackages(ctx context.Context, run GoCommand, sources []build
 			}
 		}
 		if mode == "-test" && len(replacements) > 0 {
-			resolveMissingDirs(pkgs)
+			if err := t.resolveMissingDirs(ctx, run, pkgs); err != nil {
+				return nil, cache, err
+			}
 		}
 		if !replacements.resolveDirs(ctx, pkgs, mode == "-test") {
 			return pkgs, cache, ctx.Err()
