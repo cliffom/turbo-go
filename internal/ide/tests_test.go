@@ -172,7 +172,7 @@ func TestUniqueRunnableTest(t *testing.T) {
 
 func TestLinkedFailureRepair(t *testing.T) {
 	isolateState(t)
-	for _, name := range []string{"_check.go", "check.txt"} {
+	for _, name := range []string{"_check.go", "check.txt", "test.go"} {
 		t.Run(name, func(t *testing.T) {
 			root := t.TempDir()
 			writeFixture(t, root, "go.mod", "module example.org/lib\ngo 1.22\n")
@@ -183,6 +183,10 @@ func TestLinkedFailureRepair(t *testing.T) {
 				t.Fatal(err)
 			}
 			a := launch(t, lib, true, 80, 25)
+			if name == "test.go" {
+				openPath(t, a, src)
+				openPath(t, a, lib)
+			}
 			runMenu(a, "t")
 			wait(t, a)
 			press(a, tcell.KeyEnter)
@@ -207,7 +211,7 @@ func TestAmbiguousResultPath(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)
 	a.view = testResults
-	a.tests.result.Cases = []runner.TestCase{{Name: "TestP/a"}, {Name: "TestP/a/b"}, {Name: "TestP/ab"}}
+	a.tests.result.Cases = []runner.TestCase{{Name: "TestP/a"}, {Name: "TestP/a/b"}, {Name: "TestP/ab", Outcome: runner.Failed}, {Name: "TestP/ab", Outcome: runner.Panicked}}
 	for i := range a.tests.result.Cases {
 		a.tests.selected = i
 		if reason := a.disabled("testCurrent"); strings.Contains(reason, "ambiguous") != (i < 2) {

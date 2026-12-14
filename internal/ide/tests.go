@@ -57,7 +57,8 @@ func (a *app) testDisabled(id string) string {
 					if i == a.tests.selected || !strings.Contains(c.Name, "/") {
 						continue
 					}
-					if name == c.Name || strings.HasPrefix(c.Name, name+"/") || strings.HasPrefix(name, c.Name+"/") {
+					// One execution can have both assertion and panic rows.
+					if strings.HasPrefix(c.Name, name+"/") || strings.HasPrefix(name, c.Name+"/") {
 						return "ambiguous subtest path, run the parent"
 					}
 				}
