@@ -235,7 +235,9 @@ func (a *app) testUpdate(u update) {
 		return
 	}
 	if p := u.prepared; p != nil && p.Conflict != "" && w.result.Outcome != runner.Canceled {
-		w.result.Problem = fmt.Sprintf("Cannot save %s\n%s\nUse File to reload, save a copy or Save As.", filepath.Base(p.Conflict), w.result.Problem)
+		if d := a.exactPath(p.Conflict); d != nil {
+			w.result.Problem = fmt.Sprintf("Cannot save %s\nSwitch to window %d before using File to recover edits.\n%s", a.windowName(d), slices.Index(a.windows, d)+1, w.result.Problem)
+		}
 	}
 }
 

@@ -554,29 +554,53 @@ func TestP(t *testing.T) {
 
 func TestOtherLinkedEdit(t *testing.T) {
 	isolateState(t)
-	root := t.TempDir()
-	writeFixture(t, root, "go.mod", "module example.org/demo\ngo 1.22\n")
-	lib := writeFixture(t, root, "lib/lib.go", "package lib\n")
-	from := writeFixture(t, root, "shared/from.txt", "package lib\n")
-	to := writeFixture(t, root, "shared/to.txt", "package lib\n")
-	link := filepath.Join(root, "lib", "alias_test.go")
-	if err := os.Symlink(from, link); err != nil {
-		t.Fatal(err)
-	}
-	a := launch(t, link, true, 80, 25)
-	d := a.current()
-	d.Insert("// edit\n")
-	openPath(t, a, lib)
-	if err := os.Remove(link); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(to, link); err != nil {
-		t.Fatal(err)
-	}
-	runMenu(a, "t")
-	wait(t, a)
-	if !d.dirty() || !strings.Contains(a.tests.result.Problem, "changed") {
-		t.Fatal(a.tests.result)
+	for _, change := range []string{"redirect", "removed", "excluded", "ignored"} {
+		t.Run(change, func(t *testing.T) {
+			root := t.TempDir()
+			writeFixture(t, root, "go.mod", "module example.org/demo\ngo 1.22\n")
+			lib := writeFixture(t, root, "lib/lib.go", "package lib\n")
+			writeFixture(t, root, "lib/keep_test.go", "package lib\nimport \"testing\"\nfunc TestPass(t *testing.T){}\n")
+			body := "package lib\n"
+			ignored := "//go:build ignore\n\n" + body
+			from := writeFixture(t, root, "shared/from.txt", body)
+			if change == "ignored" {
+				writeFixture(t, root, "shared/from.txt", ignored)
+			}
+			if change == "excluded" || change == "ignored" {
+				body = ignored
+			}
+			to := writeFixture(t, root, "shared/to.txt", body)
+			link := filepath.Join(root, "lib", "alias_test.go")
+			if err := os.Symlink(from, link); err != nil {
+				t.Fatal(err)
+			}
+			a := launch(t, link, true, 80, 25)
+			d := a.current()
+			d.Insert("// edit\n")
+			openPath(t, a, writeFixture(t, root, "other/from.txt", "other"))
+			active := openPath(t, a, lib)
+			if err := os.Remove(link); err != nil {
+				t.Fatal(err)
+			}
+			if change != "removed" {
+				if err := os.Symlink(to, link); err != nil {
+					t.Fatal(err)
+				}
+			}
+			runMenu(a, "t")
+			wait(t, a)
+			if !d.dirty() || a.current() != active {
+				t.Fatal("edit or focus lost")
+			}
+			r := a.tests.result
+			if change == "ignored" {
+				if r.Passed != 1 {
+					t.Fatal(r)
+				}
+			} else if !strings.Contains(r.Problem, "changed") || !strings.Contains(r.Problem, "shared/from.txt") || !strings.Contains(r.Problem, "Switch to window 1") {
+				t.Fatal(r)
+			}
+		})
 	}
 }
 

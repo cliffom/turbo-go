@@ -113,12 +113,9 @@ func PrepareTests(ctx context.Context, path string, previous Target, sources []S
 		if err := ctx.Err(); err != nil {
 			return Target{}, Preparation{}, err
 		}
-		// A redirected link can make an open edit disappear from the
-		// physical dependency graph. Check its Go filename as well.
 		if src.Logical != "" && src.Logical != src.Path && !sameSource(src.Logical, src.Path) {
-			entry := filepath.Join(physicalDir(filepath.Dir(src.Logical)), filepath.Base(src.Logical))
-			if neededBy(pkgs, entry) {
-				return t, Preparation{Conflict: src.Path}, fmt.Errorf("source link changed, reopen %s", src.Logical)
+			if err := t.checkTestLink(ctx, src, active, pkgs, run); err != nil {
+				return t, Preparation{Conflict: src.Path}, err
 			}
 		}
 		if neededBy(pkgs, src.diskPath) {
@@ -210,6 +207,40 @@ func PrepareTests(ctx context.Context, path string, previous Target, sources []S
 		}
 	}
 	return t, result, err
+}
+
+// A removed or redirected link may disappear from Go's file list.
+// Query the old entry with the current and saved build constraints before
+// deciding whether it is safe to leave that document out of the run.
+func (t Target) checkTestLink(ctx context.Context, src buildSource, active []buildSource, pkgs []goPackage, run GoCommand) error {
+	if !SourceCandidate(src.Logical) {
+		return nil
+	}
+	dir := physicalDir(filepath.Dir(src.Logical))
+	if !slices.ContainsFunc(pkgs, func(p goPackage) bool {
+		return SamePath(p.physical, dir) && (!p.DepOnly || !strings.HasSuffix(src.Logical, "_test.go"))
+	}) {
+		return nil
+	}
+	entry := filepath.Join(dir, filepath.Base(src.Logical))
+	conflict := fmt.Errorf("source link changed, reopen %s", src.Logical)
+	if neededBy(pkgs, entry) {
+		return conflict
+	}
+	src.diskPath = entry
+	for {
+		before, _, err := t.listPackages(ctx, run, append(active, src), "-test", ".")
+		if err != nil {
+			return err
+		}
+		if neededBy(before, entry) {
+			return conflict
+		}
+		if src.Text == src.Saved.Text {
+			return nil
+		}
+		src.Text = src.Saved.Text
+	}
 }
 
 func neededBy(pkgs []goPackage, path string) bool {
