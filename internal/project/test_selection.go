@@ -144,32 +144,37 @@ func uniqueTestPath(file *ast.File, top, path string) bool {
 	for _, decl := range file.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
 		if ok && fn.Recv == nil && fn.Name.Name == top && fn.Body != nil {
-			return uniqueRun(fn.Body, path)
+			return uniqueRun(fn.Type, fn.Body, path)
 		}
 	}
 	return false
 }
 
-func uniqueRun(body *ast.BlockStmt, path string) bool {
-	matches := 0
-	known := true
-	ast.Inspect(body, func(node ast.Node) bool {
-		call, ok := node.(*ast.CallExpr)
-		if !ok {
-			return true
-		}
-		sel, ok := call.Fun.(*ast.SelectorExpr)
-		if !ok || sel.Sel.Name != "Run" || len(call.Args) != 2 {
-			return true
+// At each ambiguous level accept only direct, literal t.Run statements.
+// Don't try to trace aliases, helpers or control flow. A single remaining
+// component is already isolated by Go's anchored run and skip filters.
+func uniqueRun(fn *ast.FuncType, body *ast.BlockStmt, path string) bool {
+	if fn.Params.NumFields() != 1 || len(fn.Params.List[0].Names) != 1 {
+		return false
+	}
+	receiver := fn.Params.List[0].Names[0].Name
+	matched := false
+	for _, stmt := range body.List {
+		call := directRun(stmt, receiver)
+		if call == nil {
+			for node := range ast.Preorder(stmt) {
+				if id, ok := node.(*ast.Ident); ok && id.Name == receiver {
+					return false
+				}
+			}
+			continue
 		}
 		lit, ok := call.Args[0].(*ast.BasicLit)
 		if !ok || lit.Kind != token.STRING {
-			known = false
 			return false
 		}
 		name, err := strconv.Unquote(lit.Value)
 		if err != nil {
-			known = false
 			return false
 		}
 		name = strings.Map(func(r rune) rune {
@@ -178,17 +183,40 @@ func uniqueRun(body *ast.BlockStmt, path string) bool {
 			}
 			return r
 		}, name)
-		if name == path {
-			matches++
-		} else if rest, prefix := strings.CutPrefix(path, name+"/"); prefix {
-			matches++
-			if strings.Contains(rest, "/") {
-				cb, ok := call.Args[1].(*ast.FuncLit)
-				known = known && ok && uniqueRun(cb.Body, rest)
+		rest, prefix := strings.CutPrefix(path, name+"/")
+		if name != path && !prefix {
+			continue
+		}
+		if matched {
+			return false
+		}
+		matched = true
+		if prefix && strings.Contains(rest, "/") {
+			cb, ok := call.Args[1].(*ast.FuncLit)
+			if !ok || !uniqueRun(cb.Type, cb.Body, rest) {
+				return false
 			}
 		}
-		// The callback runs in its own test context.
-		return false
-	})
-	return known && matches == 1
+	}
+	return matched
+}
+
+func directRun(stmt ast.Stmt, receiver string) *ast.CallExpr {
+	expr, ok := stmt.(*ast.ExprStmt)
+	if !ok {
+		return nil
+	}
+	call, ok := expr.X.(*ast.CallExpr)
+	if !ok || len(call.Args) != 2 {
+		return nil
+	}
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != "Run" {
+		return nil
+	}
+	id, ok := sel.X.(*ast.Ident)
+	if !ok || id.Name != receiver {
+		return nil
+	}
+	return call
 }

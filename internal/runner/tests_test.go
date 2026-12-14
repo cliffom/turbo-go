@@ -953,3 +953,15 @@ func TestP(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+func TestLeafBecomesParent(t *testing.T) {
+	req := fixture(t, `import "testing"
+func TestP(t *testing.T) {
+ t.Run("a",func(t *testing.T){t.Run("child",func(t *testing.T){t.Fatal("unseen")})})
+}`)
+	req.Single, req.Name = true, "TestP/a"
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != NoMatch || r.Passed != 0 || len(r.Cases) != 0 {
+		t.Fatal(r)
+	}
+}

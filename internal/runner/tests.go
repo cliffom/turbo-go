@@ -115,7 +115,7 @@ func (r TestResult) RerunProblem(name string) string {
 			return overlap
 		}
 	}
-	if r.parents == nil {
+	if r.parents == nil && !r.unfinished {
 		for _, c := range r.Cases {
 			if strings.Contains(c.Name, "/") && (strings.HasPrefix(c.Name, name+"/") || strings.HasPrefix(name, c.Name+"/")) {
 				return overlap
@@ -124,8 +124,8 @@ func (r TestResult) RerunProblem(name string) string {
 	}
 	// If setup stopped before the selected leaf ran, observing only a
 	// prefix is consistent with the previously validated request.
-	owner, started := r.parents[name]
-	if !started {
+	owner, completed := r.parents[name]
+	if !completed {
 		return ""
 	}
 	for i := strings.LastIndexByte(name, '/'); i > 0; i = strings.LastIndexByte(name[:i], '/') {
@@ -222,7 +222,7 @@ func (l *logTail) String() string {
 type testStream struct {
 	launchError                                   string
 	ran                                           bool
-	selectedSkip                                  bool
+	selectedSkip, noTests                         bool
 	buildNotes                                    map[string]*TestCase
 	stackCandidate                                TestCase
 	cleanup                                       bool
@@ -332,20 +332,6 @@ func (s *testStream) consume(e TestEvent) {
 		}
 		s.matched = s.matched || s.want == e.Test
 		parent := s.parent(e.Test)
-		if strings.Contains(e.Test, "/") {
-			if s.result.parents == nil {
-				s.result.parents = make(map[string]string)
-			}
-			if len(s.result.parents) < 2*caseLimit {
-				owner := ""
-				if parent != nil {
-					owner = parent.Name
-				}
-				s.result.parents[e.Test] = owner
-			} else {
-				s.result.Truncated, s.result.CasesOmitted = true, true
-			}
-		}
 		s.active[e.Test] = &testState{TestCase: TestCase{Name: e.Test}, owner: parent}
 	case "attr", "artifacts":
 		// Metadata is already delivered to emit in stream order.
@@ -357,6 +343,11 @@ func (s *testStream) consume(e TestEvent) {
 		}
 		item.paused = e.Action == "pause"
 	case "output":
+		// A former leaf can now have children excluded by -skip. Go
+		// reports PASS for the parent even when no test body ran.
+		if e.Test == "" && strings.HasPrefix(e.Output, "ok  \t"+e.Package+"\t") {
+			s.noTests = strings.HasSuffix(e.Output, " [no tests to run]\n")
+		}
 		if !s.ran && e.Test == "" && (strings.HasPrefix(e.Output, "fork/exec ") || strings.HasPrefix(e.Output, "exec: ")) {
 			s.launchError = strings.TrimSpace(e.Output)
 		}
@@ -408,12 +399,20 @@ func (s *testStream) reconcile(item *testState) {
 }
 
 func (s *testStream) complete(e TestEvent, item *testState) {
-	if _, started := s.result.parents[e.Test]; started {
-		parent := ""
-		if item.owner != nil {
-			parent = item.owner.Name
+	// Keep only completed relationships, including hidden parents.
+	// An interrupted tree cannot validate a new selection.
+	if strings.Contains(e.Test, "/") {
+		if s.result.parents == nil {
+			s.result.parents = make(map[string]string)
 		}
-		s.result.parents[e.Test] = parent
+		switch {
+		case len(s.result.parents) >= 2*caseLimit:
+			s.result.Truncated, s.result.CasesOmitted = true, true
+		case item.owner != nil:
+			s.result.parents[e.Test] = item.owner.Name
+		default:
+			s.result.parents[e.Test] = ""
+		}
 	}
 	// Timeout output can be tagged with a sibling whose terminal
 	// action was delayed. Attribute it only after all summaries.
@@ -549,6 +548,9 @@ func (s *testStream) finish(ctx context.Context, err error, stderr *logTail) Tes
 		r.Outcome, r.Problem = RunnerFailed, fmt.Sprintf("go test: %v", err)
 	case s.terminal == "" || len(s.active) > 0 || r.Failed != 0:
 		r.Outcome, r.Problem = RunnerFailed, "incomplete or inconsistent go test results"
+	case s.noTests && strings.Contains(s.want, "/") && r.Passed > 0:
+		r.Outcome, r.Problem = NoMatch, "No tests ran, select the parent from source"
+		r.Passed, r.Cases = 0, nil
 	case s.want != "" && !s.matched:
 		r.Outcome = NoMatch
 	case r.Passed+r.Skipped == 0:

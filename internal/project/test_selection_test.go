@@ -54,3 +54,21 @@ func TestB(t *testing.T){t.Run(name,leaf)}
 		}
 	}
 }
+
+func TestIndirectRunPaths(t *testing.T) {
+	for _, source := range []string{
+		`run := t.Run; run("a", leaf); t.Run("a/b", leaf)`,
+		`helper(t); t.Run("a/b",leaf)`,
+		`t.Run("a",leaf); helper(t)`,
+		`go func(){run := t.Run; run("a", leaf)}(); t.Run("a/b", leaf)`,
+		`t.Run("a",func(t *testing.T){}); t.Run("a/b",leaf)`,
+	} {
+		file, err := parser.ParseFile(token.NewFileSet(), "demo_test.go", "package p; func TestA(t *testing.T){"+source+"}", parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if uniqueTestPath(file, "TestA", "a/b") {
+			t.Error(source)
+		}
+	}
+}
