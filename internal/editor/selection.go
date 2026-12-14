@@ -108,30 +108,46 @@ func (b *Buffer) replace(text string, record bool) {
 			added--
 		}
 		if removed > 0 || added > 0 {
-			b.spliceLines(after, removed, added, keepBoth && n == 0)
+			b.spliceLines(lineShift{
+				shiftAfter: after, removed: removed, added: added, joined: keepBoth && n == 0,
+				suffix: a.Col > 0 && z.Col > 0 && z.Col < utf8.RuneCountInString(b.lines[z.Row]) && z.Row > a.Row,
+			})
 		}
 		b.lines = slices.Replace(b.lines, a.Row, z.Row+1, parts...)
 	}
 	b.Move(a.Row+n, col)
 }
 
-func (b *Buffer) spliceLines(after, removed, added int, joined bool) {
-	b.shifts = append(b.shifts, lineShift{removed, added, joined, after})
+func (b *Buffer) spliceLines(edit lineShift) {
+	b.shifts = append(b.shifts, edit)
 	points := map[int]bool{}
 	for line := range b.points {
-		if joined && line == after+removed {
-			points[after] = true
-			continue
+		if dest := edit.forward(line); dest != 0 {
+			points[dest] = true
 		}
-		if line > after && line <= after+removed {
-			continue
-		}
-		if line > after {
-			line += added - removed
-		}
-		points[line] = true
 	}
 	b.points = points
+	for id, line := range b.bookmarks {
+		if dest := edit.bookmarkLine(line, false); dest != 0 {
+			b.bookmarks[id] = dest
+		} else {
+			delete(b.bookmarks, id)
+		}
+	}
+}
+
+// forward returns zero for a removed line.
+func (e lineShift) forward(line int) int {
+	switch {
+	case line <= e.shiftAfter:
+		return line
+	case line > e.shiftAfter+e.removed:
+		return line + e.added - e.removed
+	case e.joined && line == e.shiftAfter+e.removed:
+		return e.shiftAfter
+	default:
+		return 0
+	}
 }
 
 // Search returns the next match at or after start without wrapping or moving.

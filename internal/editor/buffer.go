@@ -1,5 +1,5 @@
 // Package editor provides terminal-independent editing of a UTF-8 document.
-// Cursor positions use zero-based rune indexes. Breakpoints use one-based lines.
+// Cursor positions use zero-based rune indexes. Breakpoints and bookmarks use one-based lines.
 package editor
 
 import (
@@ -12,19 +12,21 @@ import (
 )
 
 type snapshot struct {
-	lines    []string
-	row, col int
-	points   map[int]bool
-	shifts   []lineShift
+	lines     []string
+	row, col  int
+	points    map[int]bool
+	bookmarks map[BookmarkID]int
+	shifts    []lineShift
 }
 
 type lineShift struct {
 	removed, added int
 	joined         bool // Both boundary lines survive on one line.
+	suffix         bool // A partially selected last line retains a bookmarked suffix.
 	shiftAfter     int  // Last line before this edit shifted lines. Negative after gofmt.
 }
 
-// Buffer owns source text, the insertion point, history and breakpoint positions.
+// Buffer owns source text, the insertion point, history and line markers.
 // Use New to create a buffer with at least one editable line.
 type Buffer struct {
 	snapshot
@@ -201,9 +203,10 @@ func (b *Buffer) record() {
 	b.redo = nil
 	b.shifts = nil
 	b.anchor, b.match = nil, 0
-	// Text lines are immutable. Only the slice and breakpoint map need a copy.
+	// Text lines are immutable. Copy the slice and both marker maps.
 	b.lines = slices.Clone(b.lines)
 	b.points = maps.Clone(b.points)
+	b.bookmarks = maps.Clone(b.bookmarks)
 }
 
 func (b *Buffer) history(back bool) {
@@ -245,7 +248,7 @@ func (b *Buffer) Erase(back bool) {
 	if b.col == len(line) {
 		b.lines[b.row] += b.lines[b.row+1]
 		b.lines = append(b.lines[:b.row+1], b.lines[b.row+2:]...)
-		b.spliceLines(b.row+1, 1, 0, true)
+		b.spliceLines(lineShift{shiftAfter: b.row + 1, removed: 1, joined: true})
 	} else {
 		b.lines[b.row] = string(append(line[:b.col], line[b.col+1:]...))
 	}
@@ -285,4 +288,5 @@ func (b *Buffer) ReplaceText(src string) {
 	b.Move(b.row, b.col)
 	b.shifts = []lineShift{{shiftAfter: -1}}
 	b.points = map[int]bool{}
+	b.bookmarks = nil
 }
