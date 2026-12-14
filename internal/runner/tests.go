@@ -99,6 +99,13 @@ func (r TestRequest) Run(ctx context.Context, emit func(TestEvent)) TestResult {
 	child, cancel := context.WithCancel(ctx)
 	defer cancel()
 	cmd := goCommand(child, r.Dir, r.Env, append(args, ".")...)
+	// Ask for JSON build diagnostics even when the parent Go command
+	// uses the legacy text mode. Preserve other per-process settings.
+	for i, entry := range cmd.Env {
+		if strings.HasPrefix(entry, "GODEBUG=") {
+			cmd.Env[i] = entry + ",gotestjsonbuildtext=0"
+		}
+	}
 	s := newTestStream(r.Name, emit, cancel)
 	var stderr logTail
 	cmd.Stdout, cmd.Stderr = s, &stderr
@@ -356,7 +363,13 @@ func (s *testStream) attributeCrash(f *failure) {
 			return
 		}
 	}
-	for f != nil && f.child != nil && depth != 1 {
+	// A named callback does not encode nesting depth. With more than
+	// one possible owner, show the location without a rerun target.
+	if depth == 0 && f != nil && f.child != nil {
+		s.crashTest = ""
+		return
+	}
+	for f != nil && f.child != nil && depth > 1 {
 		f = f.child
 		depth--
 	}

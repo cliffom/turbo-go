@@ -625,3 +625,24 @@ func TestTop(t *testing.T){
 		t.Error(r.Failed, r.Cases)
 	}
 }
+
+func TestRunnerNamedIntermediate(t *testing.T) {
+	req := fixture(t, `import "testing"
+func middle(t *testing.T){
+	t.Run("leaf",func(t *testing.T){t.Fail()})
+	panic("middle")
+}
+func TestTop(t *testing.T){t.Run("middle",middle)}`)
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != Panicked || len(r.Cases) != 2 || r.Cases[0].Line != 0 || r.Cases[1].Name != "" || r.Cases[1].Line != 5 {
+		t.Error(r.Failed, r.Cases)
+	}
+}
+
+func TestRunnerBuildText(t *testing.T) {
+	t.Setenv("GODEBUG", "gotestjsonbuildtext=1")
+	r := fixture(t, "var x=missing").Run(t.Context(), nil)
+	if r.Outcome != BuildFailed || len(r.Cases) != 1 || r.Cases[0].Line != 2 {
+		t.Error(r)
+	}
+}
