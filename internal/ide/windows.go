@@ -96,13 +96,18 @@ func (a *app) windowList(start, y, width, rows int) {
 
 // Trim directories before the filename, preserving complete display cells.
 func shortName(name string, limit int) string {
-	width := uniseg.StringWidth(name)
+	// put renders zero-width clusters (including tabs) as one space.
+	g := uniseg.NewGraphemes(name)
+	width := 0
+	for g.Next() {
+		width += max(1, g.Width())
+	}
 	if width <= limit {
 		return name
 	}
-	g := uniseg.NewGraphemes(name)
+	g.Reset()
 	for width >= limit && g.Next() {
-		width -= g.Width()
+		width -= max(1, g.Width())
 		name = name[len(g.Str()):]
 	}
 	return "…" + name

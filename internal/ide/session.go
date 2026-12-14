@@ -141,7 +141,7 @@ func (a *app) inputEvent(ev tcell.Event) {
 			defer func() { a.pasteOwner = pasteDestination{} }()
 		}
 		if e.End() {
-			if a.pasteOwner != a.destination() || a.prompt == "endings" || a.prompt == "confirmReplace" || a.menu >= 0 {
+			if a.pasteOwner != a.destination() || a.prompt == "bookmarks" || a.prompt == "endings" || a.prompt == "confirmReplace" || a.menu >= 0 {
 				a.paste.Reset()
 				return
 			}

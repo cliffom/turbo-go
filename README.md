@@ -44,6 +44,9 @@ Unpack the release and run `./turbo-go/tgo` from Terminal. Keep the directory to
 | Cut / copy / paste | Ctrl+X / Ctrl+C / Ctrl+V | Edit menu |
 | Complete | Ctrl+Space | Edit → Complete |
 | Go to Line | Ctrl+J | Search → Go to Line |
+| Jump to Bookmark | Ctrl+D | Search → Jump to Bookmark |
+| Set Bookmark | Ctrl+D, S | Search → Set Bookmark |
+| Clear Bookmark | Ctrl+D, C | Search → Clear Bookmark |
 | Go to Definition | F12 | Search → Go to Definition |
 | Back / Forward | Alt+Left / Alt+Right | Search menu |
 | Go Documentation | Shift+F1 | Help → Go Documentation |
@@ -86,6 +89,10 @@ If you type while **Ctrl+V** waits for the clipboard, Turbo Go inserts the paste
 **Enter** moves to the first column, clears the selection and scrolls the line into view. Correct invalid numbers in the prompt or press **Esc** to leave your position and selection unchanged.
 
 **Alt+Left** restores your previous position and selection. **Alt+Right** revisits the destination. A jump that moves the cursor or clears a selection replaces the previous Forward history. Repeating a jump without changing either keeps that history.
+
+In editable source, press **Ctrl+D** to list bookmarks **0–9** across open windows. Press a digit to jump, **S** then a digit to set it on the current line, or **C** then a digit to clear it. You can also select a row with ↑/↓ and press **Enter**. Moving an occupied number or clearing it requires **Enter** to confirm. **Esc** cancels. From **Ctrl+P**, press **Right** twice for Search, then **J**, **S** or **C**.
+
+The list shows the window number, filename and line. Jumps use unsaved text and work with Back and Forward. Closing a window removes its bookmarks. Bookmarks stay in the current session and leave breakpoints and the selected command alone. On the User Screen, **Ctrl+D** still ends program input.
 
 **Ctrl+F** finds literal, case-sensitive text. Tab switches between Current file and All open files, including unsaved text. Enter highlights the match without selecting it. **Ctrl+F7** repeats the search in opening order and wraps. Opening Find or Replace again starts in Current file.
 

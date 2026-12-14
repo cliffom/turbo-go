@@ -159,6 +159,8 @@ func (a *app) hints() []hint {
 			action, other = other, action
 		}
 		return []hint{{key: "↔↕", label: action}, keyHint(tcell.KeyTab, "Tab", other), keyHint(tcell.KeyEnter, "Enter", "OK"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "Shift+arrows", label: "Resize"}}
+	case a.prompt == "bookmarks":
+		return a.bookmarkHints()
 	case a.prompt == "confirmReplace":
 		return []hint{keyHint(tcell.KeyEnter, "Enter", "Apply"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "↑↓", label: "Scroll"}}
 	case a.prompt == "with":

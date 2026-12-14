@@ -39,8 +39,17 @@ func TestCommandCatalog(t *testing.T) {
 			ids[c.id] = true
 			letters[c.mnemonic] = true
 			keys[binding] = true
+			if c.bookmarkChoice() {
+				if a.shortcut(tcell.NewEventKey(c.key, c.mnemonic, c.mod)) != "" {
+					t.Fatal("bookmark shortcut intercepted normal typing")
+				}
+				press(a, tcell.KeyCtrlD)
+			}
 			if !strings.Contains(help, c.shortcut()) || a.shortcut(tcell.NewEventKey(c.key, c.mnemonic, c.mod)) != c.id {
 				t.Errorf("help or shortcut mismatch: %v", c)
+			}
+			if c.bookmarkChoice() {
+				press(a, tcell.KeyEsc)
 			}
 			a.job = nil
 			if c.alternate != 0 {

@@ -64,6 +64,9 @@ var menus = []menu{
 		{"definition", "Go to Definition", 'd', tcell.KeyF12, 0, 0},
 		{"back", "Back", 'b', tcell.KeyLeft, tcell.ModAlt, 0},
 		{"forward", "Forward", 'o', tcell.KeyRight, tcell.ModAlt, 0},
+		{"jumpBookmark", "Jump to Bookmark", 'j', tcell.KeyCtrlD, 0, 0},
+		{"setBookmark", "Set Bookmark", 's', tcell.KeyRune, 0, 0},
+		{"clearBookmark", "Clear Bookmark", 'c', tcell.KeyRune, 0, 0},
 	}},
 	{"Run", []command{
 		{"run", "Run", 'r', tcell.KeyF9, tcell.ModCtrl, tcell.KeyCtrlR},
@@ -102,7 +105,15 @@ var menus = []menu{
 
 func (m menu) mnemonic() rune { return unicode.ToLower(rune(m.name[0])) }
 
+// Plain letters are scoped to the bookmark list opened by Ctrl+D.
+func (c command) bookmarkChoice() bool {
+	return c.id == "setBookmark" || c.id == "clearBookmark"
+}
+
 func (c command) shortcut() string {
+	if c.bookmarkChoice() {
+		return commandByID("jumpBookmark").shortcut() + ", " + string(unicode.ToUpper(c.mnemonic))
+	}
 	if c.key == tcell.KeyRune {
 		return "Alt+" + string(unicode.ToUpper(c.mnemonic))
 	}
@@ -160,6 +171,9 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 	case tcell.KeyNUL:
 		key = tcell.KeyCtrlSpace
 	case tcell.KeyRune:
+		if a.prompt == "bookmarks" {
+			mod &^= tcell.ModShift
+		}
 		// CSI-u and modifyOtherKeys can report Ctrl+Space as a modified rune.
 		if k.Rune() == ' ' && mod == tcell.ModCtrl {
 			key = tcell.KeyCtrlSpace
@@ -178,10 +192,16 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 	}
 	for _, m := range menus {
 		for _, c := range m.commands {
+			if c.bookmarkChoice() && a.prompt != "bookmarks" {
+				continue
+			}
 			if key == c.alternate && key != 0 && mod == 0 {
 				return c.id
 			}
 			if key == c.key && mod == c.mod && (key != tcell.KeyRune || unicode.ToLower(k.Rune()) == c.mnemonic) {
+				if c.id == "jumpBookmark" && a.acceptingInput() {
+					return "" // Ctrl+D belongs to the program input draft.
+				}
 				if c.id == "clipCopy" && (a.job != nil || a.discovery != nil) {
 					continue
 				}
@@ -252,6 +272,10 @@ func (a *app) disabled(id string) string {
 		}
 		if a.view != "" {
 			return "Return to the editor to paste"
+		}
+	case "jumpBookmark", "setBookmark", "clearBookmark":
+		if a.view != "" {
+			return "Return to the editor to use bookmarks"
 		}
 	case "goToLine":
 		if a.view != "" {
@@ -389,6 +413,10 @@ func (a *app) execute(id string) {
 		} else {
 			a.reload()
 		}
+		return
+	case "jumpBookmark", "setBookmark", "clearBookmark":
+		a.prompt = "bookmarks"
+		a.bookmarkAction = id
 		return
 	case "saveAs":
 		a.prompt = "save"
