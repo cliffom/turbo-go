@@ -9,6 +9,11 @@ import (
 var testLocation = regexp.MustCompile(`(?m)^\s*(.+?\.go):([0-9]+)(?::([0-9]+))?(?::|\s+\+0x|$)`)
 
 func (s *testStream) output(e TestEvent, item *testState) {
+	// A normal testing summary ends any provisional crash text, such
+	// as a literal panic message in an example's expected output.
+	if e.OutputType == "frame" && e.Test == "" && (e.Output == "FAIL\n" || e.Output == "PASS\n") {
+		s.resetCrash()
+	}
 	if item != nil && e.OutputType == "frame" && strings.HasPrefix(strings.TrimSpace(e.Output), "--- ") {
 		// A normal test summary follows recovered panic logging. A
 		// fatal testing panic emits its stack after this summary.

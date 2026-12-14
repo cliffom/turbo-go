@@ -808,3 +808,15 @@ func TestParent(t *testing.T){
 		t.Error(r)
 	}
 }
+
+func TestRunnerExampleWithPanicText(t *testing.T) {
+	req := fixture(t, `import "fmt"
+func Example() {
+	fmt.Println("actual")
+	// Output: panic: expected
+}`)
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != Failed || r.Failed != 1 {
+		t.Error(r)
+	}
+}
