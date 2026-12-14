@@ -139,7 +139,7 @@ func (l *logTail) String() string {
 }
 
 type testStream struct {
-	directClosure                                 bool
+	nestedClosure                                 bool
 	result                                        TestResult
 	want                                          string
 	emit                                          func(TestEvent)

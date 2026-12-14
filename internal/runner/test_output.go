@@ -106,14 +106,14 @@ func (s *testStream) observeCrash(e TestEvent, item *testState) {
 	// calls back to tRunner, keeping a parent or cleanup panic separate.
 	if s.crash == Panicked && s.childFrame {
 		top, _, _ := strings.Cut(s.crashTest, "/")
-		// The Cleanup wrapper is shared. Only a direct closure of
-		// the top-level test identifies a parent cleanup. A nested
-		// callback such as TestX.func1.1 belongs to its subtest.
+		// The Cleanup wrapper alone does not identify its owner.
+		// Keep a separate diagnostic unless a nested callback like
+		// TestX.func1.1 links this cleanup to the failed child.
 		if _, tail, ok := strings.Cut(line, "."+top+".func"); ok {
 			symbol, _, _ := strings.Cut(tail, "(")
-			s.directClosure = !strings.Contains(symbol, ".")
+			s.nestedClosure = strings.Contains(symbol, ".")
 		}
-		if strings.Contains(line, "."+top+"(") || (s.directClosure && strings.HasPrefix(line, "testing.(*common).Cleanup.")) {
+		if strings.Contains(line, "."+top+"(") || (!s.nestedClosure && strings.HasPrefix(line, "testing.(*common).Cleanup.")) {
 			s.childFrame = false
 		}
 	}
@@ -126,7 +126,7 @@ func (s *testStream) observeCrash(e TestEvent, item *testState) {
 	switch {
 	case strings.HasPrefix(line, "goroutine "):
 		s.waiting = false
-	case strings.HasPrefix(line, "testing.(*T).Run("):
+	case strings.HasPrefix(line, "testing.(*T).Run("), strings.HasPrefix(line, "testing.(*T).Parallel("):
 		s.waiting = true
 	case !s.waiting && strings.HasPrefix(line, "\t") && strings.Contains(line, " +0x"):
 		s.crashFrame.locate(TestEvent{Output: line})
@@ -141,6 +141,6 @@ func (s *testStream) applyFrame(c *TestCase) {
 func (s *testStream) resetCrash() {
 	s.pending, s.crash, s.crashTest, s.header = "", "", "", ""
 	s.crashFrame = TestCase{}
-	s.directClosure = false
+	s.nestedClosure = false
 	s.childFrame, s.waiting, s.stackDone, s.crashReported = false, false, false, false
 }

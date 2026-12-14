@@ -575,3 +575,27 @@ func TestParent(t *testing.T) {
 		t.Error(r.Outcome, r.Failed, r.Cases)
 	}
 }
+
+func TestRunnerPausedStack(t *testing.T) {
+	req := fixture(t, `import ("testing";"time")
+func TestA(t *testing.T){t.Parallel()}
+func TestB(t *testing.T){time.Sleep(10*time.Second)}`)
+	req.Env = append(req.Env, "GOFLAGS=-timeout=300ms")
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != TimedOut || len(r.Cases) != 1 || r.Cases[0].Name != "TestB" || r.Cases[0].Line != 4 {
+		t.Error(r.Outcome, r.Cases)
+	}
+}
+
+func TestRunnerNamedCleanup(t *testing.T) {
+	req := fixture(t, `import "testing"
+func cleanup(){panic("teardown")}
+func TestParent(t *testing.T){
+	t.Cleanup(cleanup)
+	t.Run("child",func(t *testing.T){t.Fail()})
+}`)
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != Panicked || len(r.Cases) != 2 || r.Cases[0].Line != 0 || r.Cases[1].Line != 3 || r.Cases[1].Name == "TestParent/child" {
+		t.Error(r.Outcome, r.Cases)
+	}
+}
