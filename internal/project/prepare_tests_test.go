@@ -49,6 +49,11 @@ func TestPreparePackageTests(t *testing.T) {
 	if len(prepared.Saved) != 4 || len(prepared.Compiled) != 3 {
 		t.Fatal(prepared)
 	}
+	for path := range prepared.TestPaths {
+		if strings.HasPrefix(path, target.Dir+string(filepath.Separator)) && filepath.Dir(path) != target.Dir {
+			t.Fatalf("unexpected synthetic test source %s", path)
+		}
+	}
 	for i, f := range files {
 		want := f.Saved.Text
 		if i < 4 {

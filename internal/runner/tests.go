@@ -84,7 +84,7 @@ type TestResult struct {
 	Elapsed                          float64
 	Passed, Failed, Skipped          int
 	Cases                            []TestCase
-	Truncated                        bool
+	Truncated, CasesOmitted          bool
 }
 
 // Run streams events synchronously. Call from a worker and keep emit cancellable.
@@ -412,7 +412,7 @@ func (s *testStream) keep(c TestCase) int {
 		s.result.Cases = append(s.result.Cases, c)
 		return len(s.result.Cases) - 1
 	}
-	s.result.Truncated = true
+	s.result.Truncated, s.result.CasesOmitted = true, true
 	if c.Outcome != Passed && c.Outcome != Skipped {
 		for i := len(s.result.Cases) - 1; i >= 0; i-- {
 			if s.result.Cases[i].Outcome == Passed || s.result.Cases[i].Outcome == Skipped {

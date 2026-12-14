@@ -501,3 +501,53 @@ func TestRecheckLinkedRequest(t *testing.T) {
 		})
 	}
 }
+
+func TestRerunAfterUnrelatedRemoval(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	writeFixture(t, root, "app/go.mod", "module example.org/app\ngo 1.22\n")
+	unrelated := writeFixture(t, root, "shared/unused.go", "package lib\n")
+	writeFixture(t, root, "shared/link_test.go", "package lib\nimport \"testing\"\nfunc TestLink(t *testing.T){}\n")
+	link := filepath.Join(root, "app", "pkg")
+	if err := os.Symlink("../shared", link); err != nil {
+		t.Fatal(err)
+	}
+	a := launch(t, filepath.Join(link, "link_test.go"), true, 80, 25)
+	runMenu(a, "t")
+	wait(t, a)
+	if err := os.Remove(unrelated); err != nil {
+		t.Fatal(err)
+	}
+	runMenu(a, "u")
+	wait(t, a)
+	if a.tests.result.Passed != 1 {
+		t.Fatal(a.tests.result)
+	}
+}
+
+func TestTruncatedSubtestSelection(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	writeFixture(t, root, "go.mod", "module example.org/demo\ngo 1.22\n")
+	src := writeFixture(t, root, "name_test.go", `package demo
+import ("testing"; "strings")
+func TestP(t *testing.T) {
+	t.Run("a",func(t *testing.T){t.Error(strings.Repeat("x",70000))})
+	for range 2047 { t.Run("next",func(t *testing.T){}) }
+	t.Run("a/b",func(t *testing.T){})
+}`)
+	a := launch(t, src, true, 80, 25)
+	runMenu(a, "t")
+	wait(t, a)
+	if a.tests.current().Name != "TestP/a" || a.disabled("testCurrent") == "" {
+		t.Fatal(a.tests.current().Name, a.tests.result.Problem)
+	}
+	press(a, tcell.KeyEsc)
+	d := a.current()
+	d.ReplaceText(strings.Replace(strings.Replace(d.Text(), "2047", "1", 1), "a/b", "other", 1))
+	runMenu(a, "t")
+	wait(t, a)
+	if !a.tests.result.Truncated || a.disabled("testCurrent") != "" {
+		t.Fatal(a.disabled("testCurrent"), a.tests.result.Problem)
+	}
+}

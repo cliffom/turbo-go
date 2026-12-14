@@ -23,7 +23,9 @@ func (paths TestPaths) Check(ctx context.Context) error {
 			return err
 		}
 		got, err := filepath.EvalSymlinks(path)
-		if os.IsNotExist(err) && path == want {
+		// A regular file may have disappeared beneath a directory
+		// alias. Its parent has a separate identity check.
+		if os.IsNotExist(err) && paths.resolveDir(path) == want {
 			continue
 		}
 		if err != nil || !SamePath(got, want) {
@@ -35,9 +37,13 @@ func (paths TestPaths) Check(ctx context.Context) error {
 
 // Destination returns the original resolved path for a reported position.
 func (paths TestPaths) Destination(path string) string {
-	dir := cmp.Or(paths[filepath.Dir(path)], filepath.Dir(path))
-	file := filepath.Join(dir, filepath.Base(path))
+	file := paths.resolveDir(path)
 	return cmp.Or(paths[path], paths[file], file)
+}
+
+func (paths TestPaths) resolveDir(path string) string {
+	dir := cmp.Or(paths[filepath.Dir(path)], filepath.Dir(path))
+	return filepath.Join(dir, filepath.Base(path))
 }
 
 // PrepareTests resolves the active file separately from the application command.
@@ -180,6 +186,11 @@ func PrepareTests(ctx context.Context, path string, previous Target, sources []S
 		if !pkg.DepOnly && pkg.ForTest == "" && SamePath(pkg.Dir, t.Dir) {
 			for _, files := range [][]string{pkg.GoFiles, pkg.CgoFiles} {
 				for _, name := range files {
+					// Go also reports the generated test main as an
+					// absolute build-cache path in the test directory.
+					if filepath.Base(name) != name || !SourceCandidate(name) {
+						continue
+					}
 					result.TestPaths[filepath.Join(pkg.Dir, name)] = cmp.Or(pkg.links[name], filepath.Join(pkg.physical, name))
 				}
 			}

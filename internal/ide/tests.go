@@ -55,6 +55,9 @@ func (a *app) testDisabled(id string) string {
 			// also execute rows matching a shorter path prefix.
 			name := a.tests.current().Name
 			if strings.Contains(name, "/") {
+				if a.tests.result.CasesOmitted {
+					return "Incomplete results, run the parent from source"
+				}
 				for i, c := range a.tests.result.Cases {
 					if i == a.tests.selected || !strings.Contains(c.Name, "/") {
 						continue
