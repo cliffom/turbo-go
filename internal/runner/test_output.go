@@ -86,13 +86,16 @@ func (s *testStream) observeCrash(e TestEvent, item *testState) {
 	if !strings.HasSuffix(line, "\n") {
 		s.header = strings.Clone(line[max(0, len(line)-64):])
 	}
+	// A previous traceback may be a recovered panic printed by the
+	// program. A fresh alarm starts a new dump even without a summary.
+	if strings.Contains(line, "panic: test timed out after ") {
+		s.resetCrash()
+		s.pending, s.crashTest = TimedOut, e.Test
+	} else if s.pending != TimedOut && (strings.Contains(line, "panic: ") || strings.Contains(line, "fatal error: ")) {
+		s.resetCrash()
+		s.pending, s.crashTest = Panicked, e.Test
+	}
 	if s.crash == "" {
-		switch {
-		case strings.Contains(line, "panic: test timed out after "):
-			s.pending, s.crashTest = TimedOut, e.Test
-		case strings.Contains(line, "panic: "), strings.Contains(line, "fatal error: "):
-			s.pending, s.crashTest = Panicked, e.Test
-		}
 		if s.pending != "" && (strings.HasPrefix(line, "goroutine ") && strings.Contains(line, "[") ||
 			item != nil && item.summary && strings.Contains(line, "[recovered, repanicked]")) {
 			s.crash = s.pending

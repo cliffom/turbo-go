@@ -741,3 +741,17 @@ func TestFail(t *testing.T){t.Parallel();<-ready;t.Error("failure")}
 		t.Error(r.Outcome, r.Failed, r.Cases)
 	}
 }
+
+func TestRunnerRecoveredBeforeTimeout(t *testing.T) {
+	req := fixture(t, `import ("testing";"time";"fmt";"runtime/debug")
+func TestWait(t *testing.T){
+	fmt.Println("panic: recovered")
+	debug.PrintStack()
+	time.Sleep(10*time.Second)
+}`)
+	req.Env = append(req.Env, "GOFLAGS=-timeout=300ms")
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != TimedOut || len(r.Cases) != 1 || r.Cases[0].Name != "TestWait" || r.Cases[0].Line != 6 {
+		t.Error(r.Outcome, r.Cases)
+	}
+}
