@@ -3,6 +3,7 @@ package ide
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/gdamore/tcell/v2"
@@ -79,5 +80,28 @@ func TestIndentRouting(t *testing.T) {
 	press(a, tcell.KeyCtrlZ, tcell.KeyCtrlA, tcell.KeyCtrlF, tcell.KeyTab, tcell.KeyEsc, tcell.KeyF1, tcell.KeyTab, tcell.KeyEsc)
 	if d.dirty() || d.Selection() != "a\nb" {
 		t.Fatal(d.Text())
+	}
+}
+
+func TestBracketRoutes(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("main.go", "{\n"+strings.Repeat("// }\n", 5000)+"}")
+	a.add(d)
+	press(a, tcell.KeyF19, tcell.KeyEnd, tcell.KeyGS)
+	a.draw()
+	if d.Row() != 5001 || d.top == 0 || d.dirty() {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyRight)
+	typeText(a, "m")
+	a.draw()
+	if d.Row() != 0 || d.top != 0 || d.CanUndo() {
+		t.Fatal(screenText(a))
+	}
+	d.Move(1, 0)
+	press(a, tcell.KeyCtrlRightSq)
+	if d.Row() != 1 || d.top != 0 || !strings.Contains(a.status, "No matching") {
+		t.Fatal(a.status)
 	}
 }

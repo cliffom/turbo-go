@@ -73,6 +73,7 @@ var menus = []menu{
 		{"jumpBookmark", "Jump to Bookmark", 'j', tcell.KeyCtrlD, 0, 0},
 		{"setBookmark", "Set Bookmark", 's', tcell.KeyRune, 0, 0},
 		{"clearBookmark", "Clear Bookmark", 'c', tcell.KeyRune, 0, 0},
+		{"matchBracket", "Matching Bracket", 'm', tcell.KeyCtrlRightSq, 0, 0},
 	}},
 	{"Run", []command{
 		{"run", "Run", 'r', tcell.KeyF9, tcell.ModCtrl, tcell.KeyCtrlR},
@@ -178,11 +179,16 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 		if mod == tcell.ModCtrl|tcell.ModAlt|tcell.ModShift && a.sourceReadOnly() {
 			mod &^= tcell.ModShift
 		}
+	case tcell.KeyGS, tcell.KeyCtrlRightSq:
+		key, mod = tcell.KeyCtrlRightSq, mod&^tcell.ModCtrl
 	case tcell.KeyNUL:
 		key = tcell.KeyCtrlSpace
 	case tcell.KeyRune:
 		if a.prompt == "bookmarks" {
 			mod &^= tcell.ModShift
+		}
+		if k.Rune() == ']' && mod == tcell.ModCtrl {
+			key, mod = tcell.KeyCtrlRightSq, 0
 		}
 		// CSI-u and modifyOtherKeys can report Ctrl+Space as a modified rune.
 		if k.Rune() == ' ' && mod == tcell.ModCtrl {
@@ -304,6 +310,10 @@ func (a *app) disabled(id string) string {
 		}
 		if a.active().currentProblem() < 0 {
 			return "No problems on this line"
+		}
+	case "matchBracket":
+		if a.view != "" {
+			return "Focus a source window first"
 		}
 	case "goToLine":
 		if a.view != "" {
@@ -534,6 +544,15 @@ func (a *app) execute(id string) {
 		d.SelectFrom(editor.Position{})
 	case "cut", "clipCopy":
 		a.copySelection(id == "cut")
+	case "matchBracket":
+		d := a.current()
+		origin := a.bookmark()
+		if d.MatchBracket() {
+			a.lang.recordJump(origin)
+			a.status = ""
+		} else {
+			a.status = "No matching Go bracket"
+		}
 	case "findNext":
 		if err := a.findText(a.lastFind, false); err != nil {
 			a.status = err.Error()
