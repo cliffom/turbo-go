@@ -43,7 +43,7 @@ func (a *app) startPicker(id string) {
 		p.total = len(p.rows)
 		return
 	}
-	dir := filepath.Dir(a.current().path)
+	dir := filepath.Dir(a.current().sourcePath())
 	if a.current().path == "" {
 		var err error
 		dir, err = os.Getwd()

@@ -369,3 +369,76 @@ func TestLinkedCompilerJump(t *testing.T) {
 		t.Fatal(a.tests.result)
 	}
 }
+
+func TestLinkedTestAndDependency(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	writeFixture(t, root, "go.mod", "module example.org/app\ngo 1.22\n")
+	writeFixture(t, root, "lib/lib.go", "package lib\nimport _ \"example.org/app/shared\"\n")
+	src := writeFixture(t, root, "shared/check.go", "package lib\nimport \"testing\"\nfunc TestBoth(t *testing.T){}\n")
+	link := filepath.Join(root, "lib", "alias_test.go")
+	if err := os.Symlink(src, link); err != nil {
+		t.Fatal(err)
+	}
+	a := launch(t, link, true, 80, 25)
+	a.current().Move(2, 0)
+	runMenu(a, "c")
+	wait(t, a)
+	if a.tests.result.Passed != 1 {
+		t.Fatal(a.tests.result)
+	}
+}
+
+func TestOpenLinkedSibling(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	writeFixture(t, root, "app/go.mod", "module example.org/app\ngo 1.22\n")
+	writeFixture(t, root, "shared/lib.go", "package lib\n")
+	writeFixture(t, root, "shared/check_test.go", "package lib\nimport \"testing\"\nfunc TestLink(t *testing.T){}\n")
+	link := filepath.Join(root, "app", "pkg")
+	if err := os.Symlink("../shared", link); err != nil {
+		t.Fatal(err)
+	}
+	a := launch(t, filepath.Join(link, "lib.go"), true, 80, 25)
+	openPath(t, a, "check_test.go")
+	for i := range 2 {
+		if i > 0 {
+			press(a, tcell.KeyEsc, tcell.KeyCtrlE, tcell.KeyEnter)
+		}
+		runMenu(a, "t")
+		wait(t, a)
+		if r := a.tests.result; r.Package != "example.org/app/pkg" {
+			t.Errorf("%d: %s %s", i, r.Package, r.Problem)
+		}
+	}
+}
+
+func TestLinkedResultHistory(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	writeFixture(t, root, "go.mod", "module example.org/app\ngo 1.22\n")
+	src := writeFixture(t, root, "shared/test.go", "package lib\nimport \"testing\"\nfunc TestLink(t *testing.T){t.Error()}\n")
+	for _, dir := range []string{"a", "b"} {
+		writeFixture(t, root, dir+"/lib.go", "package lib\n")
+		if err := os.Symlink(src, filepath.Join(root, dir, "alias_test.go")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a := launch(t, filepath.Join(root, "a", "alias_test.go"), true, 80, 25)
+	runMenu(a, "t")
+	wait(t, a)
+	press(a, tcell.KeyEsc)
+	openPath(t, a, filepath.Join(root, "b", "alias_test.go"))
+	runMenu(a, "l")
+	press(a, tcell.KeyEnter)
+	waitSource(t, a)
+	for _, check := range []struct{ cmd, pkg string }{{"back", "b"}, {"forward", "a"}} {
+		a.execute(check.cmd)
+		runMenu(a, "t")
+		wait(t, a)
+		if r := a.tests.result; r.Package != "example.org/app/"+check.pkg {
+			t.Errorf("%s: %s %s", check.cmd, r.Package, r.Problem)
+		}
+		press(a, tcell.KeyEsc)
+	}
+}

@@ -60,7 +60,7 @@ func (a *app) open(path string) error {
 		return err
 	}
 	a.pruneHistory() // Opening a file can replace the untouched welcome buffer.
-	a.recent.Remember(a.current().path)
+	a.recent.Remember(a.current().sourcePath())
 	a.current().openedFrom = path
 	a.autoTarget(path)
 	return nil

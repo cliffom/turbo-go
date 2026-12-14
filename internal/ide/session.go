@@ -57,8 +57,8 @@ func (r *startup) loadHistory() {
 	r.recent = slices.Clone(r.previous)
 	for _, w := range r.windows {
 		if w.Opened {
-			r.recent.Remember(w.Path)
-			r.local.Remember(w.Path)
+			r.recent.Remember(cmp.Or(w.Logical, w.Path))
+			r.local.Remember(cmp.Or(w.Logical, w.Path))
 		}
 	}
 }

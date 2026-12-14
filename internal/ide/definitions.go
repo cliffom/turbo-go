@@ -10,12 +10,12 @@ import (
 // retain only its location, so browsing the SDK doesn't retain file contents.
 type visit struct {
 	cursorState
-	path string
+	path, logical string
 }
 
 func (a *app) bookmark() visit {
 	d := a.active()
-	v := visit{cursorState{d, d.Row(), d.Col(), d.top, d.left, d.Anchor()}, d.path}
+	v := visit{cursorState{d, d.Row(), d.Col(), d.top, d.left, d.Anchor()}, d.path, d.logical}
 	if d == a.lang.preview {
 		v.doc = nil
 	}
@@ -95,6 +95,9 @@ func pushVisit(history []visit, v visit) []visit {
 func (a *app) land(d *document, j *jump) bool {
 	l := &a.lang
 	if v := j.target; v != nil {
+		if d.path == v.path && v.doc != nil {
+			d.logical = v.logical
+		}
 		d.Move(v.row, v.col)
 		if v.anchor.Row != v.row || v.anchor.Col != v.col {
 			d.SelectFrom(v.anchor)

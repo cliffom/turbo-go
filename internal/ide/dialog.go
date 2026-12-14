@@ -268,7 +268,7 @@ func (a *app) submitPath(path string) error {
 		// Keep the window's cursor, undo history and breakpoints.
 		d.path, d.openedFrom, d.logical = path, "", logical
 		d.saved = project.Revision{Text: d.Text()}
-		a.recent.Remember(d.path)
+		a.recent.Remember(d.sourcePath())
 		a.autoTarget(d.path)
 		a.status = "Saved " + filepath.Base(path)
 		return nil

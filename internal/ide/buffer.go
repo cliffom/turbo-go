@@ -1,6 +1,8 @@
 package ide
 
 import (
+	"cmp"
+
 	"github.com/cliffom/turbo-go/internal/editor"
 	"github.com/cliffom/turbo-go/internal/lsp"
 	"github.com/cliffom/turbo-go/internal/project"
@@ -27,6 +29,9 @@ func newDocument(path, src string) *document {
 func loadedDocument(path string, saved project.Revision) *document {
 	return &document{Buffer: editor.New(saved.Text), path: path, saved: saved}
 }
+
+// sourcePath keeps the package spelling separate from the save destination.
+func (b *document) sourcePath() string { return cmp.Or(b.logical, b.path) }
 
 func (b *document) dirty() bool { return b.Text() != b.saved.Text }
 

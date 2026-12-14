@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -67,7 +68,7 @@ func (a *app) testDisabled(id string) string {
 			}
 			return ""
 		}
-		path := cmp.Or(a.current().logical, a.current().path)
+		path := a.current().sourcePath()
 		if !project.SourceCandidate(path) {
 			return "Open a named Go file first"
 		}
@@ -129,7 +130,9 @@ func (p *testPlan) prepare(ctx context.Context) (preparation, error) {
 		p.name = name
 	}
 	t, saved, err := project.PrepareTests(ctx, path, p.target, p.sources, runner.Go)
-	if err == nil && p.line > 0 && !strings.HasSuffix(saved.Compiled[p.path], "_test.go") {
+	// The same document may also be compiled into a dependency under
+	// a non-test filename. Only the selected package determines eligibility.
+	if err == nil && p.line > 0 && !slices.ContainsFunc(saved.TestFiles, func(file string) bool { return project.SamePath(file, path) }) {
 		err = errors.New("test file excluded from this package or build")
 	}
 	if err == nil && p.name != "" {
