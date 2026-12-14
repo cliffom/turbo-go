@@ -21,8 +21,16 @@ func (s *testStream) output(e TestEvent, item *testState) {
 		return
 	}
 	if e.OutputType == "error" {
+		if !item.assertion {
+			item.TestCase = TestCase{Name: item.Name}
+			item.assertion = true
+		}
 		item.partial = ""
-		item.assertion = true
+		// A later testing assertion proves execution continued after
+		// any panic-like output printed by this test.
+		if e.Test == s.crashTest {
+			s.pending, s.crash, s.crashFrame = "", "", TestCase{}
+		}
 	}
 	if e.OutputType == "error" || e.OutputType == "error-continue" || e.OutputType == "skip" || e.OutputType == "" {
 		item.locate(e)

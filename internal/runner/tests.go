@@ -333,9 +333,9 @@ func (s *testStream) keep(c TestCase) {
 		return
 	}
 	s.result.Truncated = true
-	if c.Outcome == Failed || c.Outcome == BuildFailed {
+	if c.Outcome != Passed && c.Outcome != Skipped {
 		for i := len(s.result.Cases) - 1; i >= 0; i-- {
-			if s.result.Cases[i].Outcome != Failed {
+			if s.result.Cases[i].Outcome == Passed || s.result.Cases[i].Outcome == Skipped {
 				s.result.Cases[i] = c
 				return
 			}
@@ -394,9 +394,24 @@ func (s *testStream) finish(ctx context.Context, err error, stderr *logTail) Tes
 		r.Failed++
 		s.keep(item.TestCase)
 	}
-	if (r.Outcome == TimedOut || r.Outcome == Panicked) && len(s.active) != 1 && s.crashFrame.File != "" && (len(s.active) > 1 || s.crashTest == "") {
-		s.crashFrame.Outcome = r.Outcome
-		s.keep(s.crashFrame)
+	if (r.Outcome == TimedOut || r.Outcome == Panicked) && s.crashFrame.File != "" {
+		s.keepCrash()
 	}
 	return *r
+}
+
+// Preserve an independent diagnostic when an earlier assertion already
+// occupies the case, or the interrupted test cannot be identified.
+func (s *testStream) keepCrash() {
+	frame := s.crashFrame
+	for _, c := range s.result.Cases {
+		if c.Outcome == Failed && c.File == frame.File && c.Line == frame.Line {
+			return
+		}
+	}
+	frame.Outcome = s.result.Outcome
+	if len(s.active) <= 1 {
+		frame.Name = s.crashTest
+	}
+	s.keep(frame)
 }

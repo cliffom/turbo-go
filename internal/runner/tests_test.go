@@ -339,3 +339,40 @@ func TestParent(t *testing.T) {
 		t.Error(r.Outcome, r.Cases)
 	}
 }
+
+func TestRunnerPrintThenError(t *testing.T) {
+	req := fixture(t, `import("testing";"runtime/debug";"fmt")
+func TestPrint(t *testing.T){
+	fmt.Println("panic: example")
+	debug.PrintStack()
+	t.Error("assertion")
+}`)
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != Failed || len(r.Cases) != 1 || r.Cases[0].Line != 6 {
+		t.Error(r.Outcome, r.Cases)
+	}
+}
+
+func TestRunnerParentPanic(t *testing.T) {
+	req := fixture(t, `import "testing"
+func TestParent(t *testing.T) {
+	t.Run("child",func(t *testing.T){t.Error("child")})
+	panic("teardown")
+}`)
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != Panicked || len(r.Cases) != 2 || r.Cases[0].Line != 4 || r.Cases[1].Line != 5 {
+		t.Error(r.Outcome, r.Cases)
+	}
+}
+
+func TestRunnerRetainsCrash(t *testing.T) {
+	s := newTestStream("", nil, func() {})
+	for range caseLimit {
+		s.keep(TestCase{Outcome: Passed})
+	}
+	s.keep(TestCase{Outcome: TimedOut, Line: 12})
+	s.keep(TestCase{Outcome: Panicked, Line: 14})
+	if s.result.Cases[caseLimit-1].Line != 12 || s.result.Cases[caseLimit-2].Line != 14 {
+		t.Fatal("lost crash evidence")
+	}
+}
