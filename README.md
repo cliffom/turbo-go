@@ -92,7 +92,11 @@ If you type while **Ctrl+V** waits for the clipboard, Turbo Go inserts the paste
 
 In editable source, press **Ctrl+D** to list bookmarks **0–9** across open windows. Press a digit to jump, **S** then a digit to set it on the current line, or **C** then a digit to clear it. You can also select a row with ↑/↓ and press **Enter**. Moving an occupied number or clearing it requires **Enter** to confirm. **Esc** cancels. From **Ctrl+P**, press **Right** twice for Search, then **J**, **S** or **C**.
 
-The list shows the window number, filename and line. Jumps use unsaved text and work with Back and Forward. Closing a window removes its bookmarks. Bookmarks stay in the current session and leave breakpoints and the selected command alone. On the User Screen, **Ctrl+D** still ends program input.
+The list shows the window number, filename and line. **Jump to Bookmark** uses unsaved text. Press **Alt+Left** to go back or **Alt+Right** to go forward. On the User Screen, **Ctrl+D** still ends program input.
+
+Look just after the line number separator **│** or diagnostic **!** for the bookmark digit. **+** means several bookmarks share the line. You can still jump to or clear each number separately. For example, joining lines marked 2 and 7 shows **+**. Clearing 2 reveals **7**. Breakpoints **●** and the execution arrow **▶** stay to the left of the line number. **Ctrl+F8** changes only the breakpoint. Bookmark commands leave breakpoints and the selected command alone.
+
+Bookmarks follow their lines as you edit. Deleting a whole line removes its marks. Save and Save As keep them with the open window. Save a Copy leaves them in the original window. Closing a window removes its bookmarks. Switching or closing the workspace or exiting Turbo Go clears all bookmarks.
 
 **Ctrl+G** keeps bookmarks on lines it can identify by their Go tokens, including reordered imports. For repeated lines it also checks the surrounding code. A single blank line keeps its bookmarks between two matched lines. If formatting changes the file, collapsed blank lines and lines without a unique match lose their bookmarks. **Ctrl+F4** clears bookmarks in the reloaded window only when the text changes. The status line lists the cleared numbers. **Ctrl+Z** restores the previous text and bookmarks unless you cleared or reassigned those numbers yourself. **Ctrl+Y** reapplies the change.
 

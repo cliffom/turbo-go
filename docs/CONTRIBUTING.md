@@ -215,6 +215,10 @@ metadata, rebuilds and exercises compact layout recovery. Sibling modules named
 requested folder. A separate fixture checks the manifest fallback.
 The recovery fixture blocks Run on a read-only file and Build on mixed line
 endings, saves an LF copy, then chooses CRLF with F2 and retries Run.
+The bookmark fixture jumps between tiled files at both sizes and after compact
+recovery. It uses a deliberate Printf format mismatch so gopls can flag an
+executable line during a real Delve stop. Check the digit next to the diagnostic
+and the arrow and breakpoint before the line number in the 80×25 capture.
 Another disposable module exercises Unicode selection and replacement review, then reads input under Delve and during a normal run. At a breakpoint it checks why Copy is disabled and steps over a silent read using the clickable F8 hint. After Stop and restart it repeats the step by keyboard and checks EOF and cursor restoration. Use an injected clipboard in automated tests because a private HOME still shares the host pasteboard. Inspect
 `dist/acceptance-*.txt` after a successful run for the terminal captures.
 
