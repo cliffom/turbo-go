@@ -488,6 +488,36 @@ func main() {
         self.exit()
         print("PASS Unicode selection, replacement review, Run, Delve input, Stop and EOF")
 
+    def word_navigation(self):
+        # Start on "// Command tgo ...". Exercise the terminal decoder and
+        # the menu fallback independently, restoring the source after each edit.
+        for width, height in [(80, 25), (132, 43)]:
+            self.resize(width, height)
+            for route in ("option", "ctrl", "menu"):
+                self.keys("Home")
+                for letter, arrow, column in [
+                    ("n", "C", 11), ("v", "D", 4), ("x", "C", 11), ("s", "D", 4)
+                ]:
+                    select = letter in ("x", "s")
+                    if route == "menu":
+                        self.keys("C-p", "Right")
+                        screen = self.expect("Select Next Word Ctrl+Opt+Shift+→")
+                        if letter == "n":
+                            capture(f"word-menu-{width}", screen)
+                        self.keys(letter)
+                    else:
+                        # CSI modifier 5 is Ctrl, 7 is Ctrl+Option. Shift adds one.
+                        modifier = (7 if route == "option" else 5) + int(select)
+                        self.keys("-l", f"\033[1;{modifier}{arrow}")
+                    self.expect(f"1:{column}", row=height - 2)
+                    if select:
+                        self.keys("Z")
+                        self.expect("// Z tgo")
+                        self.keys("C-z")
+                        self.expect("// Command tgo", TARGET)
+        self.resize(80, 25)
+        self.keys("Home")
+
     def workflow(self):
         main = self.repo / "cmd/tgo/main.go"
         app = self.repo / "internal/ide/app.go"
@@ -504,6 +534,7 @@ func main() {
             "Review pre-terminal breakpoint",
         )
         self.start()
+        self.word_navigation()
         self.keys("C-f", "clean :=", "Enter", "C-F8")
         self.expect(f"●{line}", "Breakpoint set")
         self.debug(line, "main.go")

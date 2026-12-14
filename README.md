@@ -38,6 +38,8 @@ Unpack the release and run `./turbo-go/tgo` from Terminal. Keep the directory to
 | Close all | Shift+F3 | File → Close All |
 | Open workspace | Ctrl+F3 | Alt+F, W |
 | Close workspace | Shift+F4 | Alt+F, P |
+| Previous / next word | Ctrl+Option+Left / Ctrl+Option+Right | Edit → Previous Word / Next Word |
+| Select by word | Ctrl+Option+Shift+Left / Ctrl+Option+Shift+Right | Edit → Select Prev Word / Select Next Word |
 | Select all | Ctrl+A | Edit → Select All |
 | Cut / copy / paste | Ctrl+X / Ctrl+C / Ctrl+V | Edit menu |
 | Complete | Ctrl+Space | Edit → Complete |
@@ -64,6 +66,12 @@ If the terminal intercepts a shortcut or Option types a character, use **Ctrl+P*
 Use Ctrl+F to find, Ctrl+G to format Go, Ctrl+Z/Y to undo and redo, and F4 to switch syntax colors. Formatting that changes source clears line breakpoints. In file dialogs, use the arrows, Home, End and Delete to edit a path or Ctrl+U to clear it. Build and Run save changes first. Open only projects you trust.
 
 ## Editing and searching
+
+In source windows, **Ctrl+Option+Right** moves to the end of a word and **Ctrl+Option+Left** moves to its start. Words contain Unicode letters, decimal digits and underscores. Each move skips any punctuation, spaces, tabs and blank lines in its path before crossing one word. If no word remains, it stops at the start or end of the file.
+
+Add **Shift** to keep the original selection anchor, even when reversing past it. In `pkg.π_2(x)`, press **Ctrl+Option+Shift+Right** just before `π` to select only `π_2`.
+
+The Edit menu abbreviates Option as **Opt**. The same shortcuts also work without Option if your terminal forwards them. If macOS or your terminal intercepts these keys, press **Ctrl+P**, then **Right** for Edit. Press **V** or **N** to move left or right, or **S** or **X** to select left or right.
 
 Hold **Shift** with the arrows, Home, End or Page Up/Down to select text. Esc clears a selection. Typing, pasting or deleting replaces the selection in one undoable edit. Use **Ctrl+X**, **Ctrl+C** and **Ctrl+V** across windows and macOS apps. During discovery, Build, Run or debugging, **Ctrl+C** takes priority as Stop. While a job is stopping, pressing **Ctrl+C** again leaves the current view and clipboard unchanged.
 

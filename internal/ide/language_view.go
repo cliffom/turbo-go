@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"image"
 	"strings"
-	"unicode"
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/uniseg"
 
+	"github.com/cliffom/turbo-go/internal/editor"
 	"github.com/cliffom/turbo-go/internal/lsp"
 )
 
@@ -36,10 +36,6 @@ func newDocPage(text string, completion bool) docPage {
 
 func (p popup) visible() bool { return len(p.items) > 0 || p.doc != "" || p.message != "" }
 
-func identifierRune(r rune) bool {
-	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_'
-}
-
 // Backspace extends the search only while deleting part of the name.
 // Removing the dot or crossing a line ends the completion session.
 func completionEdit(d *document, k *tcell.EventKey) bool {
@@ -48,9 +44,9 @@ func completionEdit(d *document, k *tcell.EventKey) bool {
 	}
 	switch k.Key() {
 	case tcell.KeyRune:
-		return identifierRune(k.Rune())
+		return editor.WordRune(k.Rune())
 	case tcell.KeyBackspace, tcell.KeyBackspace2:
-		return !d.Selected() && d.Col() > 0 && identifierRune([]rune(d.Line(d.Row()))[d.Col()-1])
+		return !d.Selected() && d.Col() > 0 && editor.WordRune([]rune(d.Line(d.Row()))[d.Col()-1])
 	}
 	return false
 }

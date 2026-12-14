@@ -477,3 +477,46 @@ func TestCompactOwnership(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 }
+
+func TestWordFocus(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := a.current()
+	right := tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModCtrl|tcell.ModAlt|tcell.ModShift)
+	press(a, tcell.KeyF3)
+	a.key(right)
+	if d.Col() != 0 || a.prompt == "" {
+		t.Fatal("open dialog lost focus")
+	}
+	press(a, tcell.KeyEsc)
+	a.lang.popup.items = []lsp.Suggestion{{Label: "example"}}
+	a.key(right)
+	if a.lang.popup.visible() || d.Selection() != "package" {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyHome)
+	a.lang.preview = newDocument("preview.go", "preview text")
+	a.key(right)
+	if a.lang.preview == nil || a.active().Col() != 7 || a.active().Selected() || d.Col() != 0 {
+		t.Fatal("preview lost focus")
+	}
+	a.lang.preview = nil
+	j := simulatedJob(t, a)
+	a.view = "User Screen"
+	typeText(a, "abc")
+	a.key(tcell.NewEventKey(tcell.KeyLeft, 0, tcell.ModCtrl|tcell.ModAlt))
+	if j.line.caret != 2 || d.Col() != 0 {
+		t.Fatal("program input lost focus")
+	}
+	a.view = ""
+	a.paused = &debug.Stop{Line: 1}
+	a.key(right)
+	if d.Col() != 0 {
+		t.Fatal("moved behind unavailable frame")
+	}
+	a.source = newDocument("frame.go", "frame text")
+	a.key(right)
+	if a.source.Col() != 5 || a.source.Selected() || d.Col() != 0 {
+		t.Fatal("paused source lost focus")
+	}
+}

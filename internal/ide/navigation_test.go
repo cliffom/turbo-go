@@ -185,3 +185,50 @@ func TestPasteNeverDispatchesCommands(t *testing.T) {
 		t.Fatal("paste reached the command handler")
 	}
 }
+
+func TestWordCommands(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("", "pkg.π_2(x)\n"+strings.Repeat("\n", 50)+"\t"+strings.Repeat("東", 80))
+	a.add(d)
+	a.target.Dir = t.TempDir()
+	target := a.target
+	screen := a.screen.(tcell.SimulationScreen)
+	for _, size := range [][2]int{{80, 25}, {40, 14}, {132, 43}} {
+		screen.SetSize(size[0], size[1])
+		d.Move(0, 4)
+		press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyEnd)
+		if s := screenText(a); !strings.Contains(s, "Select Next Word Ctrl+Opt+Shift+→") {
+			t.Fatal(s)
+		}
+		press(a, tcell.KeyEnter)
+		if d.Selection() != "π_2" {
+			t.Fatal(d.Selection())
+		}
+		a.key(tcell.NewEventKey(tcell.KeyLeft, 0, tcell.ModShift))
+		if d.Selection() != "π_" {
+			t.Fatal(d.Selection())
+		}
+		press(a, tcell.KeyCtrlP, tcell.KeyRight)
+		typeText(a, "s")
+		if d.Selected() || d.Col() != 4 {
+			t.Fatal(d.Selection(), d.Col())
+		}
+		d.Move(0, 10)
+		a.key(tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModCtrl|tcell.ModAlt))
+		a.draw()
+		x, y, on := screen.GetCursor()
+		if !on || x >= size[0]-1 || y >= size[1]-2 || d.top == 0 || d.left == 0 || d.Col() != 81 || d.Row() != 51 {
+			t.Fatal(x, y, screenText(a))
+		}
+		if d.dirty() || d.CanUndo() || a.target != target {
+			t.Fatal("navigation changed document or target")
+		}
+	}
+	d.Move(0, 4)
+	press(a, tcell.KeyCtrlP, tcell.KeyRight)
+	click(a, 42, 13)
+	if d.Selection() != "π_2" {
+		t.Fatal(screenText(a))
+	}
+}
