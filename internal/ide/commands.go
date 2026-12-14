@@ -56,6 +56,7 @@ var menus = []menu{
 		{"find", "Find", 'f', tcell.KeyCtrlF, 0, 0},
 		{"findNext", "Find Next", 'n', tcell.KeyF7, tcell.ModCtrl, 0},
 		{"replace", "Replace", 'r', tcell.KeyF6, tcell.ModCtrl, 0},
+		{"goToLine", "Go to Line", 'l', tcell.KeyCtrlJ, 0, 0},
 		{"definition", "Go to Definition", 'd', tcell.KeyF12, 0, 0},
 		{"back", "Back", 'b', tcell.KeyLeft, tcell.ModAlt, 0},
 		{"forward", "Forward", 'o', tcell.KeyRight, tcell.ModAlt, 0},
@@ -202,6 +203,10 @@ func (a *app) disabled(id string) string {
 		if a.view != "" {
 			return "Return to the editor to paste"
 		}
+	case "goToLine":
+		if a.view != "" {
+			return "Return to the editor to go to a line"
+		}
 	case "findNext":
 		if a.lastFind.query == "" {
 			return "Use Find first"
@@ -331,7 +336,7 @@ func (a *app) execute(id string) {
 	case "saveAs":
 		a.prompt = "save"
 		return
-	case "new", "find", "replace", "newFile", "copy", "openWorkspace":
+	case "new", "goToLine", "find", "replace", "newFile", "copy", "openWorkspace":
 		a.prompt = id
 		return
 	case "exit", "saveAll", "closeAll", "close", "closeWorkspace":

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -38,6 +39,7 @@ var prompts = map[string]struct{ title, hint string }{
 	"project":       {"Save Program", "Enter a new directory for main.go and go.mod"},
 	"save":          {"Save As", "Enter a new file path, e.g. ~/main.go"},
 	"find":          {"Find", ""},
+	"goToLine":      {"Go to Line", ""},
 	"replace":       {"Replace", ""},
 	"with":          {"Replace with", ""},
 	"discard":       {"Unsaved changes", "Save changes before closing?"},
@@ -156,10 +158,29 @@ func (a *app) confirm(choice rune) {
 	}
 }
 
+func (a *app) goToLine(input string) {
+	d := a.current()
+	line, err := strconv.ParseUint(input, 10, strconv.IntSize-1)
+	origin := a.bookmark()
+	if err != nil || !d.Jump(int(line), 1) {
+		a.problem = fmt.Sprintf("Enter a line number from 1 to %d", d.Len())
+		return
+	}
+	if a.bookmark() != origin {
+		a.lang.recordJump(origin)
+	}
+	a.dialogState = dialogState{}
+	a.status = ""
+}
+
 func (a *app) submit() {
 	input := string(a.input)
 	if a.prompt != "find" {
 		input = strings.TrimSpace(input)
+	}
+	if a.prompt == "goToLine" {
+		a.goToLine(input)
+		return
 	}
 	if input == "" {
 		a.problem = "Enter a value or press Esc to cancel"
@@ -288,6 +309,9 @@ func (a *app) dialog(w, h int) {
 	width := min(w-6, 62)
 	x, y := (w-width)/2, h/2-3
 	spec := prompts[a.prompt]
+	if a.prompt == "goToLine" {
+		spec.hint = fmt.Sprintf("Line number (1 to %d)", a.current().Len())
+	}
 	if a.searchPrompt() {
 		spec.hint = "Current file"
 		if a.searchOptions.all {

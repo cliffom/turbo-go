@@ -194,7 +194,8 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 	first := max(0, min(b.Row(), b.Len()-rows, max(b.top, b.Row()-rows+1)))
 	cx := widthOf(string([]rune(b.Line(b.Row()))[:b.Col()]))
 	left := max(0, min(cx, max(b.left, cx-cols+1)))
-	if active && a.draft == nil {
+	// A resize under Go to Line must not change the starting viewport.
+	if active && a.draft == nil && a.prompt != "goToLine" {
 		b.top, b.left = first, left
 	}
 	v := viewport{doc: b, rect: rect, first: first, left: left, start: start}

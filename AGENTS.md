@@ -27,6 +27,9 @@ These instructions apply throughout the repository. Start with the
 - Keep the keyboard path from New Program through Build, Run, diagnostic
   navigation and real Delve stepping usable at 80×25. Share command bindings
   across menus, shortcuts, help and mouse controls.
+- Choose primary shortcuts that work with default macOS terminal settings.
+  Keep Alt menu mnemonics as an extra route. Follow the
+  [terminal review](docs/CONTRIBUTING.md#terminal-review) for binding tests.
 - Keep editor state and drawing on the UI goroutine. Give workers snapshots,
   cancellation and a shutdown path. Ignore results from superseded work.
 - Test language changes with the pinned gopls from `make integration`.

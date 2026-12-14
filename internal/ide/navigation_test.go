@@ -20,6 +20,11 @@ func TestCommandCatalog(t *testing.T) {
 		access[m.mnemonic()] = true
 		letters := map[rune]bool{}
 		for _, c := range m.commands {
+			// macOS terminals can turn Option+letter into text. Restart gopls
+			// predates the requirement for a direct shortcut without Alt.
+			if c.key == tcell.KeyRune && c.mod&tcell.ModAlt != 0 && c.alternate == 0 && c.id != "restart" {
+				t.Errorf("%s needs a direct shortcut without Alt", c.label)
+			}
 			binding := c.shortcut()
 			if c.id == "stop" {
 				if binding != "Ctrl+C" || !keys[binding] {
