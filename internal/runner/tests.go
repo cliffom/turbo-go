@@ -156,6 +156,8 @@ func (l *logTail) String() string {
 }
 
 type testStream struct {
+	launchError                                   string
+	ran                                           bool
 	selectedSkip                                  bool
 	buildNotes                                    map[string]*TestCase
 	stackCandidate                                TestCase
@@ -258,6 +260,7 @@ func (s *testStream) consume(e TestEvent) {
 	item := s.active[e.Test]
 	switch e.Action {
 	case "run":
+		s.ran = true
 		s.resetCrash()
 		if item != nil || e.Test == "" || len(s.active) >= caseLimit {
 			s.invalid("invalid test start or too many simultaneous tests")
@@ -276,6 +279,9 @@ func (s *testStream) consume(e TestEvent) {
 		}
 		item.paused = e.Action == "pause"
 	case "output":
+		if !s.ran && e.Test == "" && strings.HasPrefix(e.Output, "fork/exec ") {
+			s.launchError = strings.TrimSpace(e.Output)
+		}
 		s.output(e, item)
 	case "pass", "skip", "fail":
 		if e.Test == "" {
@@ -338,6 +344,15 @@ func (s *testStream) complete(e TestEvent, item *testState) {
 	if e.Action != "fail" && strings.HasPrefix(s.want, e.Test+"/") {
 		// Testing runs ancestors even when the selected child disappeared.
 		return
+	}
+	// A real ancestor cannot pass or skip after a child failure.
+	// Reparent the failure when concurrent siblings share a prefix.
+	if item.childFailed && e.Action != "fail" {
+		if item.owner != nil {
+			item.owner.childFailed = true
+			item.owner.lastFailure = item.lastFailure
+		}
+		item.parent, item.childFailed = false, false
 	}
 	if e.Action == "fail" && item.owner != nil {
 		item.owner.childFailed = true
@@ -426,6 +441,8 @@ func (s *testStream) finish(ctx context.Context, err error, stderr *logTail) Tes
 		r.Outcome = BuildFailed
 		s.diagnostic.Outcome = BuildFailed
 		s.keep(s.diagnostic)
+	case s.terminal == "fail" && !s.ran && s.launchError != "":
+		r.Outcome, r.Problem = RunnerFailed, s.launchError
 	case s.terminal == "fail":
 		r.Outcome = Failed
 		if s.crash != "" {
