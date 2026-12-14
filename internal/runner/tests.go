@@ -121,7 +121,12 @@ func (r TestResult) RerunProblem(name string) string {
 			}
 		}
 	}
-	owner := r.parents[name]
+	// If setup stopped before the selected leaf ran, observing only a
+	// prefix is consistent with the previously validated request.
+	owner, started := r.parents[name]
+	if !started {
+		return ""
+	}
 	for i := strings.LastIndexByte(name, '/'); i > 0; i = strings.LastIndexByte(name[:i], '/') {
 		prefix := name[:i]
 		if prefix == owner {
@@ -326,6 +331,20 @@ func (s *testStream) consume(e TestEvent) {
 		}
 		s.matched = s.matched || s.want == e.Test
 		parent := s.parent(e.Test)
+		if strings.Contains(e.Test, "/") {
+			if s.result.parents == nil {
+				s.result.parents = make(map[string]string)
+			}
+			if len(s.result.parents) < 2*caseLimit {
+				owner := ""
+				if parent != nil {
+					owner = parent.Name
+				}
+				s.result.parents[e.Test] = owner
+			} else {
+				s.result.Truncated, s.result.CasesOmitted = true, true
+			}
+		}
 		s.active[e.Test] = &testState{TestCase: TestCase{Name: e.Test}, owner: parent}
 	case "attr", "artifacts":
 		// Metadata is already delivered to emit in stream order.
@@ -388,19 +407,12 @@ func (s *testStream) reconcile(item *testState) {
 }
 
 func (s *testStream) complete(e TestEvent, item *testState) {
-	if strings.Contains(e.Test, "/") {
-		if s.result.parents == nil {
-			s.result.parents = make(map[string]string)
+	if _, started := s.result.parents[e.Test]; started {
+		parent := ""
+		if item.owner != nil {
+			parent = item.owner.Name
 		}
-		if len(s.result.parents) < 2*caseLimit {
-			parent := ""
-			if item.owner != nil {
-				parent = item.owner.Name
-			}
-			s.result.parents[e.Test] = parent
-		} else {
-			s.result.Truncated, s.result.CasesOmitted = true, true
-		}
+		s.result.parents[e.Test] = parent
 	}
 	// Timeout output can be tagged with a sibling whose terminal
 	// action was delayed. Attribute it only after all summaries.

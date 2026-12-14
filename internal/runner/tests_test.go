@@ -895,3 +895,24 @@ func TestP(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+func TestRerunAfterParentSetupFailure(t *testing.T) {
+	for _, action := range []string{"fail", "skip"} {
+		s := newTestStream("TestP/group/leaf", nil, func() {})
+		send := func(action, name string) { s.consume(TestEvent{Action: action, Package: "p", Test: name}) }
+		send("start", "")
+		send("run", "TestP")
+		send("run", "TestP/group")
+		send(action, "TestP/group")
+		outcome := "pass"
+		if action == "fail" {
+			outcome = "fail"
+		}
+		send(outcome, "TestP")
+		send(outcome, "")
+		r := s.finish(t.Context(), nil, &logTail{})
+		if reason := r.RerunProblem("TestP/group/leaf"); reason != "" {
+			t.Errorf("%s: %s", action, reason)
+		}
+	}
+}
