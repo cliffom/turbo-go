@@ -307,7 +307,9 @@ func (s *testStream) parent(name string) *testState {
 }
 
 func (s *testStream) complete(e TestEvent, item *testState) {
-	if e.Test == s.crashTest && e.Action == "fail" && s.crash != "" {
+	// Timeout output can be tagged with a sibling whose terminal
+	// action was delayed. Attribute it only after all summaries.
+	if e.Test == s.crashTest && e.Action == "fail" && s.crash == Panicked {
 		s.crashReported = true
 	}
 	if s.crashTest == e.Test && !item.summary {
@@ -327,7 +329,7 @@ func (s *testStream) complete(e TestEvent, item *testState) {
 	if e.Action == "fail" && e.Test == s.crashTest && s.crash == Panicked && item.childFailed && s.childFrame {
 		s.attributeCrash(item.lastFailure)
 	}
-	ownCrash := e.Action == "fail" && e.Test == s.crashTest && s.crash != "" && !s.childFrame
+	ownCrash := e.Action == "fail" && e.Test == s.crashTest && s.crash == Panicked && !s.childFrame
 	if item.parent && (e.Action != "fail" || item.childFailed && !item.assertion && !ownCrash) {
 		return
 	}
@@ -441,6 +443,9 @@ func (s *testStream) finish(ctx context.Context, err error, stderr *logTail) Tes
 			leaves++
 			leaf = item
 		}
+	}
+	if r.Outcome == TimedOut {
+		s.crashTest = ""
 	}
 	if s.crashReported {
 		leaf = nil

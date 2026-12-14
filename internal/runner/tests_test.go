@@ -728,3 +728,16 @@ func TestParent(t *testing.T){
 		t.Error(r.Failed, r.Cases)
 	}
 }
+
+func TestRunnerDeferredFailure(t *testing.T) {
+	req := fixture(t, `import("testing";"time")
+var ready=make(chan struct{})
+func TestWait(t *testing.T){t.Parallel();close(ready);time.Sleep(10*time.Second)}
+func TestFail(t *testing.T){t.Parallel();<-ready;t.Error("failure")}
+`)
+	req.Env = append(req.Env, "GOFLAGS=-timeout=300ms -parallel=2")
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != TimedOut || r.Failed != 2 || len(r.Cases) != 2 || r.Cases[0].Name != "TestFail" || r.Cases[0].Line != 5 || r.Cases[1].Name != "TestWait" || r.Cases[1].Line != 4 {
+		t.Error(r.Outcome, r.Failed, r.Cases)
+	}
+}
