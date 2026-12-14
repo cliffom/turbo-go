@@ -15,8 +15,8 @@ import (
 const testResults = "Test Results"
 
 type testSelection struct {
-	target project.Target
-	name   string
+	target         project.Target
+	name, physical string
 }
 
 type testWindow struct {
@@ -54,7 +54,7 @@ func (a *app) testDisabled(id string) string {
 		if !project.SourceCandidate(a.current().path) {
 			return "Open a named Go file first"
 		}
-		if id == "testCurrent" && !strings.HasSuffix(strings.ToLower(a.current().path), "_test.go") {
+		if id == "testCurrent" && !strings.HasSuffix(strings.ToLower(a.current().path), "_test.go") && !strings.HasSuffix(strings.ToLower(a.current().openedFrom), "_test.go") {
 			return "Select a result or open a _test.go file"
 		}
 	}
@@ -77,7 +77,8 @@ func (a *app) planTests(id string) testPlan {
 	case id == "rerun":
 		p.testSelection = a.tests.last
 	case id == "testCurrent" && a.view == testResults:
-		p.testSelection = testSelection{a.tests.last.target, a.tests.current().Name}
+		p.testSelection = a.tests.last
+		p.name = a.tests.current().Name
 	default:
 		p.path, p.origin = d.path, d.openedFrom
 		if id == "testCurrent" {
@@ -88,24 +89,38 @@ func (a *app) planTests(id string) testPlan {
 }
 
 func (p *testPlan) prepare(ctx context.Context) (preparation, error) {
+	path := p.path
+	// A logical path chooses the package. Guard both the original
+	// document and subsequent selections against redirected links.
+	if p.target.Dir != "" {
+		dir, err := filepath.EvalSymlinks(p.target.Dir)
+		if err != nil || dir != p.physical {
+			return preparation{}, errors.New("test package changed, select it again")
+		}
+	} else if project.SourceCandidate(p.origin) && p.origin != path {
+		src, err := project.SourcePath(p.origin)
+		if err != nil || !project.SamePath(src, path) {
+			return preparation{}, errors.New("test source changed, reopen it")
+		}
+		path = p.origin
+	}
 	if p.line > 0 {
-		name, err := project.TestAt(p.path, p.text, p.line)
+		name, err := project.TestAt(path, p.text, p.line)
 		if err != nil {
 			return preparation{}, err
 		}
 		p.name = name
 	}
-	path := p.path
-	// Keep a workspace's spelling of a linked package if it still
-	// resolves to this document. Never redirect a rerun by focus.
-	if path != "" && project.SourceCandidate(p.origin) {
-		if src, err := project.SourcePath(p.origin); err == nil && project.SamePath(src, path) {
-			path = p.origin
-		}
-	}
 	t, saved, err := project.PrepareTests(ctx, path, p.target, p.sources, runner.Go)
 	if err == nil && p.line > 0 && !strings.HasSuffix(saved.Compiled[p.path], "_test.go") {
 		err = errors.New("test file excluded from this package or build")
+	}
+	if err == nil && p.name != "" {
+		err = saved.CheckTestName(ctx, p.name)
+	}
+	if err == nil {
+		p.target = t
+		p.physical, err = filepath.EvalSymlinks(t.Dir)
 	}
 	return preparation{target: t, Preparation: saved}, err
 }
@@ -138,7 +153,7 @@ func (a *app) startTests(id string) {
 		if ctx.Err() != nil {
 			err = ctx.Err()
 		}
-		selection := testSelection{prep.target, plan.name}
+		selection := plan.testSelection
 		send(update{prepared: &prep, err: err, done: err != nil, tests: &testUpdate{selection: selection}})
 		if err != nil {
 			return

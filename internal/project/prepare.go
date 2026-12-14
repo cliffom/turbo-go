@@ -48,9 +48,10 @@ func (t Target) buildSources(ctx context.Context, sources []Source, tests bool) 
 // Preparation records partial saves and maps open paths to the names Go
 // actually compiled. Delve needs Go's spelling even for linked dependencies.
 type Preparation struct {
-	Saved    []string
-	Conflict string
-	Compiled map[string]string
+	Saved     []string
+	Conflict  string
+	Compiled  map[string]string
+	TestFiles []string // Logical names of participating internal and external test files.
 }
 
 func (p goPackage) compiledPath(path string) string {

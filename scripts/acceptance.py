@@ -294,18 +294,20 @@ class Terminal:
             self.expect("demo_test.go", "func TestGroup", target)
             self.keys("M-r", "t")
             capture("tests-80", self.expect(
-                "Test Results", "TestGroup/a+b", "repair here", "1 skipped", target, timeout=120
+                "Test Results", "TestGroup/a+b", "repair here", "1 skipped", timeout=120
             ))
             self.keys("M-r", "c")
             self.expect("TestGroup/a+b", "0 skipped", "helper_test.go:4", timeout=120)
             self.keys("Enter")
-            self.expect("helper_test.go", "4:1", "F9 Build", target)
+            self.expect("helper_test.go", "4:1", "F9 Build")
             self.keys("/", "/", "M-Left")
-            self.expect("demo_test.go", "func TestGroup", "F9 Build", target)
+            self.expect("demo_test.go", "func TestGroup", "F9 Build")
             self.keys("M-r", "u")
-            self.expect("Test Results", "2 passed", "0 failed", "0 skipped", target, timeout=120)
+            self.expect("Test Results", "1 passed", "0 failed", "0 skipped", timeout=120)
             check("//    t.Error" in helper.read_text(), "Rerun missed the unsaved repair")
             self.keys("Escape")
+            self.expect("demo_test.go", "F9 Build")
+            self.keys("Right")
             self.expect("demo_test.go", "F9 Build", target)
             self.exit()
         finally:
