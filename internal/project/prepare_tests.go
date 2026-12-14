@@ -31,9 +31,9 @@ func PrepareTests(ctx context.Context, path string, previous Target, sources []S
 	// when go.work sits alongside a go.mod it does not include.
 	t, _, err := resolveScope(ctx, dir, "", run)
 	// A workspace can refer to a member through a directory symlink.
-	// Prefer that spelling. For aliases outside a workspace, look for
+	// Prefer that spelling. For aliases without a module or workspace, look for
 	// a workspace at the destination as well.
-	if physical := physicalDir(dir); err == nil && t.Work == "" && physical != dir {
+	if physical := physicalDir(dir); err == nil && t.Work == "" && t.Mod == "" && physical != dir {
 		dir = physical
 		t, _, err = resolveScope(ctx, dir, "", run)
 	}

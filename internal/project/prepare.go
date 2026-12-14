@@ -168,7 +168,10 @@ func (t Target) listPackages(ctx context.Context, run GoCommand, sources []build
 	}
 	var cache, manifest string
 	var replacements overlay
-	if slices.ContainsFunc(sources, func(src buildSource) bool { return src.Text != src.Saved.Text }) {
+	// Test resolution needs clean snapshots too. On disk a deletion can
+	// remove the last file in a dependency and hide its directory from Go.
+	all := mode == "-test"
+	if (all && len(sources) > 0) || slices.ContainsFunc(sources, func(src buildSource) bool { return src.Text != src.Saved.Text }) {
 		out, err := run(ctx, dir, t.Env(), "env", "GOMODCACHE")
 		if err != nil {
 			return nil, "", err
@@ -179,9 +182,18 @@ func (t Target) listPackages(ctx context.Context, run GoCommand, sources []build
 			return nil, "", err
 		}
 		defer func() { _ = os.RemoveAll(temp) }()
-		replacements, err = writeOverlay(ctx, temp, cache, sources)
+		replacements, err = writeOverlay(ctx, temp, cache, sources, all)
 		if err != nil {
 			return nil, "", fmt.Errorf("preparing unsaved sources: %w", err)
+		}
+		// Seed logical root aliases before Go can discover package dirs.
+		// A missing dependency may exist only in the overlay.
+		if root := physicalDir(t.Root); all && root != t.Root {
+			for path, file := range replacements {
+				if rel, err := filepath.Rel(root, path); err == nil && filepath.IsLocal(rel) {
+					replacements[filepath.Join(t.Root, rel)] = file
+				}
+			}
 		}
 		if len(replacements) > 0 {
 			manifest = filepath.Join(temp, "overlay.json")
@@ -280,10 +292,10 @@ func overlayPath(ctx context.Context, root, path string) (string, error) {
 type overlay map[string]string
 
 // Let Go see new imports before deciding which edits belong to the build.
-func writeOverlay(ctx context.Context, temp, cache string, sources []buildSource) (overlay, error) {
+func writeOverlay(ctx context.Context, temp, cache string, sources []buildSource, all bool) (overlay, error) {
 	replace := make(overlay)
 	for i, src := range sources {
-		if src.Text == src.Saved.Text || under(cache, src.Path) {
+		if (!all && src.Text == src.Saved.Text) || under(cache, src.Path) {
 			continue
 		}
 		if err := ctx.Err(); err != nil {

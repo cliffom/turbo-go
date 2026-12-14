@@ -229,3 +229,34 @@ func TestPrepareUnavailablePackage(t *testing.T) {
 		t.Fatal("missing conflict", p, err)
 	}
 }
+
+func TestPrepareLinkedPackage(t *testing.T) {
+	root := t.TempDir()
+	source(t, root, "app/go.mod", "module example.org/app\ngo 1.22\n")
+	file := testEdit(t, root, "shared/lib_test.go", "package lib\n", "package lib\nimport _ \"example.org/app/dep\"\n")
+	dep := testEdit(t, root, "app/dep/value.go", "package dep\n", "package dep\nconst A=5\n")
+	if err := os.Symlink("../shared", filepath.Join(root, "app/pkg")); err != nil {
+		t.Fatal(err)
+	}
+	target, p, err := project.PrepareTests(t.Context(), filepath.Join(root, "app/pkg/lib_test.go"), project.Target{}, []project.Source{file, dep}, runner.Go)
+	if err != nil || target.ModulePath != "example.org/app" || len(p.Saved) != 2 || !strings.HasSuffix(p.Compiled[file.Path], "/app/pkg/lib_test.go") {
+		t.Fatal(target, p, err)
+	}
+}
+
+func TestPrepareMissingDependency(t *testing.T) {
+	root := t.TempDir()
+	source(t, root, "go.mod", "module example.org/app\ngo 1.22\n")
+	file := testEdit(t, root, "lib_test.go", "package lib\n", "package lib\nimport _ \"example.org/app/dep\"\n")
+	dep := testEdit(t, root, "dep/value.go", "package dep\n", "package dep\n")
+	unused := testEdit(t, root, "unused/value.go", "package unused\n", "package unused\n")
+	for _, f := range []project.Source{unused, dep} {
+		if err := os.Remove(f.Path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, p, err := project.PrepareTests(t.Context(), file.Path, project.Target{}, []project.Source{unused, file, dep}, runner.Go)
+	if err == nil || p.Conflict != dep.Path || len(p.Saved) != 0 {
+		t.Fatal(p, err)
+	}
+}
