@@ -599,3 +599,29 @@ func TestParent(t *testing.T){
 		t.Error(r.Outcome, r.Cases)
 	}
 }
+
+func TestRunnerNamedChildCleanup(t *testing.T) {
+	req := fixture(t, `import "testing"
+func cleanup(){panic("teardown")}
+func TestParent(t *testing.T){
+	t.Run("child",func(t *testing.T){t.Cleanup(cleanup)})
+}`)
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != Panicked || r.Failed != 1 || len(r.Cases) != 2 || r.Cases[1].Name != "" || r.Cases[1].Line != 3 {
+		t.Error(r.Failed, r.Cases)
+	}
+}
+
+func TestRunnerIntermediatePanic(t *testing.T) {
+	req := fixture(t, `import "testing"
+func TestTop(t *testing.T){
+	t.Run("middle",func(t *testing.T){
+		t.Run("leaf",func(t *testing.T){t.Fail()})
+		panic("middle")
+	})
+}`)
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != Panicked || r.Failed != 2 || len(r.Cases) != 2 || r.Cases[1].Name != "TestTop/middle" || r.Cases[1].Line != 6 {
+		t.Error(r.Failed, r.Cases)
+	}
+}

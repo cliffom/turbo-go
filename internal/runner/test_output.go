@@ -106,14 +106,14 @@ func (s *testStream) observeCrash(e TestEvent, item *testState) {
 	// calls back to tRunner, keeping a parent or cleanup panic separate.
 	if s.crash == Panicked && s.childFrame {
 		top, _, _ := strings.Cut(s.crashTest, "/")
-		// The Cleanup wrapper alone does not identify its owner.
-		// Keep a separate diagnostic unless a nested callback like
-		// TestX.func1.1 links this cleanup to the failed child.
 		if _, tail, ok := strings.Cut(line, "."+top+".func"); ok {
 			symbol, _, _ := strings.Cut(tail, "(")
-			s.nestedClosure = strings.Contains(symbol, ".")
+			s.closureDepth = 1 + strings.Count(symbol, ".")
 		}
-		if strings.Contains(line, "."+top+"(") || (!s.nestedClosure && strings.HasPrefix(line, "testing.(*common).Cleanup.")) {
+		if strings.HasPrefix(line, "testing.(*common).Cleanup.") {
+			s.cleanup = true
+		}
+		if strings.Contains(line, "."+top+"(") {
 			s.childFrame = false
 		}
 	}
@@ -141,6 +141,6 @@ func (s *testStream) applyFrame(c *TestCase) {
 func (s *testStream) resetCrash() {
 	s.pending, s.crash, s.crashTest, s.header = "", "", "", ""
 	s.crashFrame = TestCase{}
-	s.nestedClosure = false
+	s.closureDepth, s.cleanup = 0, false
 	s.childFrame, s.waiting, s.stackDone, s.crashReported = false, false, false, false
 }

@@ -139,7 +139,8 @@ func (l *logTail) String() string {
 }
 
 type testStream struct {
-	nestedClosure                                 bool
+	closureDepth                                  int
+	cleanup                                       bool
 	result                                        TestResult
 	want                                          string
 	emit                                          func(TestEvent)
@@ -156,8 +157,15 @@ type testStream struct {
 	diagnostic                                    TestCase
 }
 
+// Preserve the failing ancestry even when a summary adds no result row.
+type failure struct {
+	name  string
+	index int
+	child *failure
+}
+
 type testState struct {
-	lastFailure int // index of the latest retained failing descendant
+	lastFailure *failure
 	TestCase
 	owner                                           *testState
 	parent, childFailed, assertion, paused, summary bool
@@ -239,7 +247,7 @@ func (s *testStream) consume(e TestEvent) {
 		}
 		s.matched = s.matched || s.want == e.Test
 		parent := s.parent(e.Test)
-		s.active[e.Test] = &testState{lastFailure: -1, TestCase: TestCase{Name: e.Test}, owner: parent}
+		s.active[e.Test] = &testState{TestCase: TestCase{Name: e.Test}, owner: parent}
 		if parent != nil {
 			parent.parent = true
 		}
@@ -302,17 +310,10 @@ func (s *testStream) complete(e TestEvent, item *testState) {
 	}
 	if e.Action == "fail" && item.owner != nil {
 		item.owner.childFailed = true
-		item.owner.lastFailure = item.lastFailure
+		item.owner.lastFailure = &failure{name: e.Test, index: -1, child: item.lastFailure}
 	}
-	if e.Action == "fail" && e.Test == s.crashTest && s.crash == Panicked && item.childFailed && s.childFrame && item.lastFailure >= 0 {
-		// A child's panic stack can arrive under a parent summary.
-		// The bounded case list can replace earlier passing entries,
-		// so its order cannot establish which child failed last.
-		c := &s.result.Cases[item.lastFailure]
-		s.crashTest = c.Name
-		if !c.priority {
-			s.applyFrame(c)
-		}
+	if e.Action == "fail" && e.Test == s.crashTest && s.crash == Panicked && item.childFailed && s.childFrame {
+		s.attributeCrash(item.lastFailure)
 	}
 	ownCrash := e.Action == "fail" && e.Test == s.crashTest && s.crash != "" && !s.childFrame
 	if item.parent && (e.Action != "fail" || item.childFailed && !item.assertion && !ownCrash) {
@@ -334,8 +335,46 @@ func (s *testStream) complete(e TestEvent, item *testState) {
 		s.result.Passed++
 	}
 	idx := s.keep(item.TestCase)
-	if item.owner != nil && e.Action == "fail" && !item.childFailed {
-		item.owner.lastFailure = idx
+	if item.owner != nil && e.Action == "fail" {
+		item.owner.lastFailure.index = idx
+	}
+}
+
+// Go can emit the traceback after all the child summaries. Follow the
+// failed branch to the callback identified by the stack. A named cleanup
+// has no lexical owner, so keep its location as a package diagnostic.
+func (s *testStream) attributeCrash(f *failure) {
+	depth := s.closureDepth
+	if s.cleanup {
+		depth--
+		if depth < 0 {
+			s.crashTest = ""
+			return
+		}
+		if depth == 0 {
+			s.childFrame = false
+			return
+		}
+	}
+	for f != nil && f.child != nil && depth != 1 {
+		f = f.child
+		depth--
+	}
+	if f == nil {
+		s.crashTest = ""
+		return
+	}
+	s.crashTest = f.name
+	if f.index >= 0 {
+		c := &s.result.Cases[f.index]
+		if !c.priority {
+			s.applyFrame(c)
+		}
+	} else if f.child != nil {
+		c := TestCase{Name: f.name, Outcome: Failed}
+		s.applyFrame(&c)
+		s.keep(c)
+		s.result.Failed++
 	}
 }
 
