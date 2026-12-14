@@ -1,0 +1,345 @@
+package runner
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os/exec"
+	"regexp"
+	"strings"
+	"time"
+)
+
+// TestRequest runs one prepared package, optionally restricted to a test path.
+// Single is explicit so a missing selection can never turn into a package run.
+type TestRequest struct {
+	Dir    string
+	Env    []string
+	Single bool
+	Name   string
+}
+
+// TestFilter quotes each component separately for testing's slash matcher.
+func TestFilter(name string) (string, error) {
+	if name == "" || strings.HasPrefix(name, "/") || strings.ContainsAny(name, "\x00\n\r") {
+		return "", errors.New("select a named test first")
+	}
+	parts := strings.Split(name, "/")
+	for i, part := range parts {
+		parts[i] = "^" + regexp.QuoteMeta(part) + "$"
+	}
+	return strings.Join(parts, "/"), nil
+}
+
+// TestEvent is a single ordered go test -json record. Elapsed is in seconds.
+type TestEvent struct {
+	Action, Package, Test, Output, OutputType, ImportPath, FailedBuild string
+	Time                                                               time.Time
+	Elapsed                                                            float64
+}
+
+// TestOutcome describes a completed request or test case.
+type TestOutcome string
+
+// Distinct outcomes keep selection and infrastructure errors separate from assertions.
+const (
+	Passed       TestOutcome = "Passed"
+	Failed       TestOutcome = "Failed"
+	Skipped      TestOutcome = "Skipped"
+	Canceled     TestOutcome = "Canceled"
+	NoTests      TestOutcome = "No tests"
+	NoMatch      TestOutcome = "No matching test"
+	BuildFailed  TestOutcome = "Build failed"
+	Panicked     TestOutcome = "Panic"
+	TimedOut     TestOutcome = "Timeout"
+	RunnerFailed TestOutcome = "Runner failed"
+)
+
+// TestCase retains the first actionable location independently of the log tail.
+type TestCase struct {
+	Name, File, Detail string
+	partial            string
+	priority           bool
+	Line, Column       int
+	Outcome            TestOutcome
+	Elapsed            float64
+}
+
+// TestResult is transferred once, after the process and both streams finish.
+type TestResult struct {
+	Outcome                          TestOutcome
+	Package, Output, Stderr, Problem string
+	Elapsed                          float64
+	Passed, Failed, Skipped          int
+	Cases                            []TestCase
+	Truncated                        bool
+}
+
+// Run streams events synchronously. Call from a worker and keep emit cancellable.
+func (r TestRequest) Run(ctx context.Context, emit func(TestEvent)) TestResult {
+	if ctx.Err() != nil {
+		return TestResult{Outcome: Canceled}
+	}
+	if r.Dir == "" || (!r.Single && r.Name != "") {
+		return TestResult{Outcome: RunnerFailed, Problem: "invalid test request"}
+	}
+	args := []string{"test", "-json", "-count=1", "-fullpath"}
+	if r.Single {
+		filter, err := TestFilter(r.Name)
+		if err != nil {
+			return TestResult{Outcome: RunnerFailed, Problem: err.Error()}
+		}
+		args = append(args, "-run", filter)
+	}
+	child, cancel := context.WithCancel(ctx)
+	defer cancel()
+	cmd := goCommand(child, r.Dir, r.Env, append(args, ".")...)
+	s := newTestStream(r.Name, emit, cancel)
+	var stderr logTail
+	cmd.Stdout, cmd.Stderr = s, &stderr
+	err := cmd.Run()
+	return s.finish(ctx, err, &stderr)
+}
+
+const (
+	recordLimit = 1 << 20
+	logLimit    = 64 << 10
+	caseLimit   = 2048
+	nameLimit   = 4096
+)
+
+type logTail struct {
+	bytes     []byte
+	truncated bool
+}
+
+func (l *logTail) Write(p []byte) (int, error) {
+	n := len(p)
+	if n >= logLimit {
+		l.truncated = l.truncated || n > logLimit || len(l.bytes) > 0
+		l.bytes = append(l.bytes[:0], p[n-logLimit:]...)
+		return n, nil
+	}
+	if len(l.bytes)+n > logLimit {
+		l.bytes = append(l.bytes[:0], l.bytes[max(len(l.bytes)/2, len(l.bytes)+n-logLimit):]...)
+		l.truncated = true
+	}
+	l.bytes = append(l.bytes, p...)
+	return n, nil
+}
+
+type testStream struct {
+	result                  TestResult
+	want                    string
+	emit                    func(TestEvent)
+	cancel                  context.CancelFunc
+	line                    []byte
+	log                     logTail
+	active                  map[string]*testState
+	started, matched, build bool
+	terminal                string
+	crash                   TestOutcome
+	diagnostic              TestCase
+}
+
+type testState struct {
+	TestCase
+	parent, childFailed bool
+}
+
+func newTestStream(name string, emit func(TestEvent), cancel context.CancelFunc) *testStream {
+	return &testStream{want: name, emit: emit, cancel: cancel, active: make(map[string]*testState)}
+}
+
+// Keep draining on a decoding error while cancellation tears down the group.
+func (s *testStream) Write(p []byte) (int, error) {
+	n := len(p)
+	for len(p) > 0 && s.result.Problem == "" {
+		line, rest, complete := bytes.Cut(p, []byte{'\n'})
+		if len(s.line)+len(line) > recordLimit {
+			s.invalid("go test JSON record exceeds 1 MiB")
+			break
+		}
+		s.line = append(s.line, line...)
+		p = rest
+		if !complete {
+			break
+		}
+		var event TestEvent
+		if err := json.Unmarshal(s.line, &event); err != nil {
+			s.invalid("malformed go test JSON: " + err.Error())
+			break
+		}
+		s.line = s.line[:0]
+		s.consume(event)
+	}
+	return n, nil
+}
+
+func (s *testStream) invalid(problem string) {
+	s.result.Problem = problem
+	s.cancel()
+}
+
+func (s *testStream) consume(e TestEvent) {
+	if len(e.Test) > nameLimit || s.terminal != "" {
+		s.invalid("invalid test name or event after package completion")
+		return
+	}
+	if e.Package == "" {
+		e.Package = e.ImportPath
+	}
+	if s.emit != nil {
+		s.emit(e)
+	}
+	if e.Output != "" {
+		_, _ = s.log.Write([]byte(e.Output))
+	}
+	switch e.Action {
+	case "build-output", "build-fail":
+		s.build = s.build || e.Action == "build-fail"
+		s.diagnostic.locate(e)
+		return
+	case "start":
+		if s.started || e.Package == "" || e.Test != "" {
+			s.invalid("invalid package start")
+			return
+		}
+		s.started = true
+		s.result.Package = e.Package
+		return
+	}
+	if !s.started || e.Package != s.result.Package {
+		s.invalid("missing or inconsistent package start")
+		return
+	}
+	item := s.active[e.Test]
+	switch e.Action {
+	case "run":
+		if item != nil || e.Test == "" || len(s.active) >= caseLimit {
+			s.invalid("invalid test start or too many simultaneous tests")
+			return
+		}
+		s.matched = s.matched || s.want == e.Test
+		s.active[e.Test] = &testState{TestCase: TestCase{Name: e.Test}}
+		if parent := s.parent(e.Test); parent != nil {
+			parent.parent = true
+		}
+	case "pause", "cont":
+		if item == nil {
+			s.invalid("unexpected parallel test event")
+		}
+	case "output":
+		s.output(e, item)
+	case "pass", "skip", "fail":
+		if e.Test == "" {
+			s.terminal = e.Action
+			s.build = s.build || e.FailedBuild != ""
+			s.result.Elapsed = e.Elapsed
+			return
+		}
+		if item == nil {
+			s.invalid("test completed without a start")
+			return
+		}
+		delete(s.active, e.Test)
+		s.complete(e, item)
+	default:
+		s.invalid("unknown go test action: " + e.Action)
+	}
+}
+
+// A slash can occur inside the name passed to t.Run.
+func (s *testStream) parent(name string) *testState {
+	for {
+		i := strings.LastIndexByte(name, '/')
+		if i < 0 {
+			return nil
+		}
+		name = name[:i]
+		if p := s.active[name]; p != nil {
+			return p
+		}
+	}
+}
+
+func (s *testStream) complete(e TestEvent, item *testState) {
+	if e.Action == "fail" {
+		if p := s.parent(e.Test); p != nil {
+			p.childFailed = true
+		}
+	}
+	if item.parent && (e.Action != "fail" || item.childFailed && item.File == "") {
+		return
+	}
+	item.Elapsed = e.Elapsed
+	switch e.Action {
+	case "fail":
+		item.Outcome = Failed
+		s.result.Failed++
+	case "skip":
+		item.Outcome = Skipped
+		s.result.Skipped++
+	default:
+		item.Outcome = Passed
+		s.result.Passed++
+	}
+	s.keep(item.TestCase)
+}
+
+func (s *testStream) keep(c TestCase) {
+	if len(s.result.Cases) < caseLimit {
+		s.result.Cases = append(s.result.Cases, c)
+		return
+	}
+	s.result.Truncated = true
+	if c.Outcome == Failed || c.Outcome == BuildFailed {
+		for i := len(s.result.Cases) - 1; i >= 0; i-- {
+			if s.result.Cases[i].Outcome != Failed {
+				s.result.Cases[i] = c
+				return
+			}
+		}
+	}
+}
+
+func (s *testStream) finish(ctx context.Context, err error, stderr *logTail) TestResult {
+	r := &s.result
+	r.Output, r.Stderr = string(s.log.bytes), string(stderr.bytes)
+	r.Truncated = r.Truncated || s.log.truncated || stderr.truncated
+	var exit *exec.ExitError
+	switch {
+	case ctx.Err() != nil:
+		r.Outcome = Canceled
+	case r.Problem != "":
+		r.Outcome = RunnerFailed
+	case len(s.line) != 0:
+		r.Outcome, r.Problem = RunnerFailed, "truncated go test JSON record"
+	case err != nil && !errors.As(err, &exit):
+		r.Outcome, r.Problem = RunnerFailed, err.Error()
+	case s.build:
+		r.Outcome = BuildFailed
+		s.diagnostic.Outcome = BuildFailed
+		s.keep(s.diagnostic)
+	case s.terminal == "fail":
+		r.Outcome = Failed
+		if s.crash != "" {
+			r.Outcome = s.crash
+		}
+	case err != nil:
+		r.Outcome, r.Problem = RunnerFailed, fmt.Sprintf("go test: %v", err)
+	case s.terminal == "" || len(s.active) > 0 || r.Failed != 0:
+		r.Outcome, r.Problem = RunnerFailed, "incomplete or inconsistent go test results"
+	case s.want != "" && !s.matched:
+		r.Outcome = NoMatch
+	case r.Passed+r.Skipped == 0:
+		r.Outcome = NoTests
+	case r.Passed == 0:
+		r.Outcome = Skipped
+	default:
+		r.Outcome = Passed
+	}
+	return *r
+}

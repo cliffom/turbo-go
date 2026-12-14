@@ -1,0 +1,201 @@
+package runner
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+)
+
+func fixture(t *testing.T, src string) TestRequest {
+	t.Helper()
+	dir := t.TempDir()
+	for name, data := range map[string]string{"go.mod": "module example.org/demo\ngo 1.22\n", "demo_test.go": "package demo\n" + src} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return TestRequest{Dir: dir, Env: []string{"GOWORK=off"}}
+}
+
+func TestRunSelected(t *testing.T) {
+	req := fixture(t, `import("testing";"os";"strings")
+func TestOne(t *testing.T) {
+	t.Run("a.+[x]",func(t *testing.T){
+		f,err:=os.OpenFile("runs",os.O_CREATE|os.O_APPEND|os.O_WRONLY,0600)
+		if err!=nil {t.Fatal(err)}
+		defer f.Close()
+		f.WriteString("x")
+	})
+	t.Run("abx",func(t *testing.T){t.Fatal("broadened")})
+}
+func TestOneExtra(t *testing.T){t.Fatal("wrong")}
+func TestSkip(t *testing.T){t.Skip("skipped")}
+func TestCrash(t *testing.T){panic("bad")}
+func TestParallel(t *testing.T){
+	t.Run("a",func(t *testing.T){t.Parallel(); t.Error("useful");t.Log(strings.Repeat("x",200000))})
+	t.Run("b",func(t *testing.T){t.Parallel()})
+}
+`)
+	req.Single = true
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	for _, tc := range []struct {
+		name    string
+		outcome TestOutcome
+	}{
+		{"", RunnerFailed}, {"TestOne/a.+[x]", Passed}, {"TestOne/a.+[x]", Passed}, {"TestOne/missing", NoMatch},
+		{"TestGone", NoMatch}, {"TestSkip", Skipped}, {"TestCrash", Panicked}, {"TestParallel", Failed},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req.Name = tc.name
+			var run []string
+			result := req.Run(ctx, func(e TestEvent) {
+				if e.Action == "run" {
+					run = append(run, e.Test)
+				}
+			})
+			if result.Outcome != tc.outcome {
+				t.Fatalf("%s %s %s %.400s", result.Outcome, result.Problem, result.Stderr, result.Output)
+			}
+			if tc.outcome == Passed && (result.Passed != 1 || len(run) != 2 || run[1] != req.Name) {
+				t.Fatal(result, run)
+			}
+			if tc.outcome == Failed {
+				if result.Failed != 1 || result.Passed != 1 || !result.Truncated || len(result.Output) > logLimit {
+					t.Fatal(result.Failed, result.Passed, result.Truncated)
+				}
+				for _, c := range result.Cases {
+					if c.Outcome == Failed && (c.Name != "TestParallel/a" || !filepath.IsAbs(c.File) || !strings.Contains(c.Detail, "useful")) {
+						t.Fatal(c)
+					}
+				}
+			}
+		})
+	}
+	if data, err := os.ReadFile(filepath.Join(req.Dir, "runs")); err != nil || string(data) != "xx" {
+		t.Fatal(string(data), err)
+	}
+}
+
+func TestPackageOutcomes(t *testing.T) {
+	for _, tc := range []struct {
+		src  string
+		want TestOutcome
+	}{
+		{"", NoTests},
+		{"var x=missing", BuildFailed},
+		{`import "testing";func TestOK(t *testing.T){}`, Passed},
+		{`import "testing";func TestBad(t *testing.T){t.Error("failure")}`, Failed},
+	} {
+		r := fixture(t, tc.src).Run(t.Context(), nil)
+		if r.Outcome != tc.want || tc.want == BuildFailed && (len(r.Cases) != 1 || r.Cases[0].Line != 2 || !strings.Contains(r.Cases[0].Detail, "missing")) {
+			t.Fatal(r)
+		}
+	}
+}
+
+func TestCancelTestProcessGroup(t *testing.T) {
+	req := fixture(t, `import("testing";"os";"os/exec";"fmt";"time")
+func TestWait(t *testing.T){
+	child:=exec.Command("sleep","90")
+	if err:=child.Start();err!=nil{t.Fatal(err)}
+	fmt.Printf("pids %d %d\n",os.Getpid(),child.Process.Pid)
+	time.Sleep(90*time.Second)
+}`)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	var parent, child int
+	result := req.Run(ctx, func(e TestEvent) {
+		if strings.HasPrefix(e.Output, "pids ") {
+			_, _ = fmt.Sscanf(e.Output, "pids %d %d", &parent, &child)
+			cancel()
+		}
+	})
+	if result.Outcome != Canceled || parent <= 0 || child <= 0 {
+		t.Fatal(result)
+	}
+	for _, pid := range []int{parent, child} {
+		deadline := time.Now().Add(3 * time.Second)
+		for syscall.Kill(pid, 0) == nil {
+			if time.Now().After(deadline) {
+				t.Fatalf("process %d survived cancellation", pid)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+}
+
+func TestRecordedTestStream(t *testing.T) {
+	const start = "{\"Action\":\"start\",\"Package\":\"p\"}\n"
+	const run = "{\"Action\":\"run\",\"Package\":\"p\",\"Test\":\"TestA\"}\n"
+	const pass = "{\"Action\":\"pass\",\"Package\":\"p\"}\n"
+	for _, tc := range []struct {
+		data string
+		want TestOutcome
+	}{
+		{start + run + pass, RunnerFailed}, {start, RunnerFailed}, {start + "{", RunnerFailed},
+		{start + "bad\n", RunnerFailed}, {start + strings.Repeat("x", recordLimit+1), RunnerFailed},
+		{start + run + `{"Action":"output","Test":"TestA","Output":"panic: test timed out after 1s\n","Package":"p"}
+{"Action":"fail","Package":"p"}
+`, TimedOut},
+	} {
+		s := newTestStream("", nil, func() {})
+		for i := 0; i < len(tc.data); i += 13 {
+			_, _ = s.Write([]byte(tc.data[i:min(len(tc.data), i+13)]))
+		}
+		var errlog logTail
+		_, _ = errlog.Write([]byte("diagnostic"))
+		r := s.finish(t.Context(), nil, &errlog)
+		if r.Outcome != tc.want || r.Stderr != "diagnostic" || tc.want == RunnerFailed && r.Problem == "" {
+			t.Fatal(r)
+		}
+	}
+}
+
+func TestTestTimeout(t *testing.T) {
+	req := fixture(t, `import("testing";"time")
+func TestWait(t *testing.T) { time.Sleep(10*time.Second) }`)
+	req.Env = append(req.Env, "GOFLAGS=-timeout=200ms")
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != TimedOut {
+		t.Fatal(r)
+	}
+}
+
+func TestNoTestFiles(t *testing.T) {
+	req := fixture(t, "")
+	if err := os.Rename(filepath.Join(req.Dir, "demo_test.go"), filepath.Join(req.Dir, "demo.go")); err != nil {
+		t.Fatal(err)
+	}
+	if r := req.Run(t.Context(), nil); r.Outcome != NoTests {
+		t.Fatal(r)
+	}
+}
+
+func TestParallelReports(t *testing.T) {
+	s := newTestStream("", nil, func() {})
+	send := func(action, name, text string) {
+		s.consume(TestEvent{Action: action, Package: "example", Test: name, Output: text})
+	}
+	send("start", "", "")
+	send("run", "TestParent", "")
+	send("run", "TestParent/a", "")
+	send("pause", "TestParent/a", "")
+	send("run", "TestParent/b", "")
+	send("cont", "TestParent/a", "")
+	send("output", "TestParent/a", "    /tmp/p/helper.g")
+	send("pass", "TestParent/b", "")
+	send("output", "TestParent/a", "o:38:12: problem\n")
+	send("fail", "TestParent/a", "")
+	send("fail", "TestParent", "")
+	send("fail", "", "")
+	r := s.finish(t.Context(), nil, &logTail{})
+	if r.Outcome != Failed || r.Passed != 1 || r.Failed != 1 || len(r.Cases) != 2 || r.Cases[1].Line != 38 || r.Cases[1].Column != 12 {
+		t.Fatal(r)
+	}
+}
