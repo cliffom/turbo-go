@@ -4,7 +4,6 @@ package editor
 
 import (
 	"fmt"
-	"go/format"
 	"maps"
 	"slices"
 	"strings"
@@ -23,7 +22,8 @@ type lineShift struct {
 	removed, added int
 	joined         bool // Both boundary lines survive on one line.
 	bookmark       bookmarkShift
-	shiftAfter     int // Last line before this edit shifted lines. Negative after gofmt.
+	shiftAfter     int // Last line before this edit shifted lines. Negative for whole-document replacements.
+	format         *formatLines
 }
 
 // Buffer owns source text, the insertion point, history and line markers.
@@ -265,16 +265,6 @@ func (b *Buffer) Find(q string) error {
 		return nil
 	}
 	return fmt.Errorf("cannot find %q", q)
-}
-
-// Format applies gofmt as a single undoable edit.
-func (b *Buffer) Format() error {
-	data, err := format.Source([]byte(b.Text()))
-	if err != nil {
-		return err
-	}
-	b.ReplaceText(string(data))
-	return nil
 }
 
 // ReplaceText records a whole-document change, retaining the closest cursor

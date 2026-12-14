@@ -182,3 +182,78 @@ func TestBookmarkWorkspaceLifetime(t *testing.T) {
 	b := launch(t, other, false, 80, 25)
 	checkSlot(t, b, 6, nil, 0)
 }
+
+func TestBookmarkFormatStatus(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("main.go", "package p\n\n\nvar x=1\n")
+	a.add(d)
+	d.Move(2, 0)
+	a.setBookmark(9)
+	a.setBookmark(0)
+	d.Move(3, 0)
+	a.setBookmark(5)
+	d.ToggleBreakpoint()
+	press(a, tcell.KeyCtrlG)
+	checkSlot(t, a, 5, d, 3)
+	checkSlot(t, a, 9, nil, 0)
+	checkSlot(t, a, 0, nil, 0)
+	if !strings.Contains(screenText(a), "Formatted • bookmarks 0,9 cleared • breakpoints cleared") {
+		t.Fatal(screenText(a))
+	}
+	d.Move(2, 0)
+	a.setBookmark(9)
+	a.clearBookmark(5)
+	press(a, tcell.KeyCtrlZ)
+	checkSlot(t, a, 9, d, 4)
+	checkSlot(t, a, 0, d, 3)
+	checkSlot(t, a, 5, nil, 0)
+	press(a, tcell.KeyCtrlY, tcell.KeyCtrlG)
+	checkSlot(t, a, 9, d, 3)
+	checkSlot(t, a, 0, nil, 0)
+	if a.status != "Formatted" {
+		t.Fatal(a.status)
+	}
+}
+
+func TestBookmarkFormatTiledStatus(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("main.go", "package main\n\n\nfunc main(){}\n")
+	a.add(d)
+	a.execute("tile")
+	d.Move(2, 0)
+	for digit := range a.bookmarks {
+		a.setBookmark(digit)
+	}
+	d.ToggleBreakpoint()
+	press(a, tcell.KeyCtrlG)
+	for _, size := range []struct {
+		w, h int
+		want string
+	}{
+		{80, 25, "Marks cleared 0123456789"},
+		{132, 43, "Marks cleared 0123456789 + breakpoints"},
+		{64, 25, "Cleared 0123456789"},
+	} {
+		a.screen.SetSize(size.w, size.h)
+		if screen := screenText(a); !strings.Contains(screen, size.want) {
+			t.Fatal(screen)
+		}
+	}
+}
+
+func TestBookmarkFormatError(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("main.go", "package main\nfunc main(\n")
+	a.add(d)
+	d.Move(1, 0)
+	a.setBookmark(4)
+	d.ToggleBreakpoint()
+	press(a, tcell.KeyCtrlG)
+	checkSlot(t, a, 4, d, 2)
+	if a.view != "Messages" || d.CanUndo() || !d.Marked(2) {
+		t.Fatal(screenText(a))
+	}
+}

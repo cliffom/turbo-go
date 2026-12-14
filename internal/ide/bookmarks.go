@@ -2,6 +2,7 @@ package ide
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -32,12 +33,7 @@ func (w *workspace) clearBookmark(digit int) {
 }
 
 func (w *workspace) hasBookmark(d *document) bool {
-	for _, slot := range w.bookmarks {
-		if slot.doc == d && d.BookmarkLine(slot.id) != 0 {
-			return true
-		}
-	}
-	return false
+	return len(w.bookmarkDigits(d)) > 0
 }
 
 // Resolve the live document and one-based line, never a saved path or window index.
@@ -64,4 +60,61 @@ func (a *app) jumpBookmark(digit int) bool {
 		a.lang.recordJump(origin)
 	}
 	return true
+}
+
+// Capture only live digits. A deleted line may still have an assignment in undo history.
+func (w *workspace) bookmarkDigits(d *document) []int {
+	var digits []int
+	for digit, slot := range w.bookmarks {
+		if slot.doc == d && d.BookmarkLine(slot.id) != 0 {
+			digits = append(digits, digit)
+		}
+	}
+	return digits
+}
+
+// Keep the digits visible when a tile cannot fit the full status.
+type markerNotice struct {
+	full, digits string
+	breakpoints  bool
+}
+
+func (n markerNotice) fit(status string, width int) string {
+	if n.digits == "" || status != n.full || len([]rune(status)) <= width {
+		return status
+	}
+	short := "Marks cleared " + n.digits
+	if n.breakpoints && len(short+" + breakpoints") <= width {
+		return short + " + breakpoints"
+	}
+	if len(short) <= width {
+		return short
+	}
+	if len("Cleared "+n.digits) <= width {
+		return "Cleared " + n.digits
+	}
+	return n.digits + " cleared"
+}
+
+func (a *app) replacementStatus(action string, d *document, digits []int, hadBreakpoints bool) {
+	var lost []string
+	for _, digit := range digits {
+		if d.BookmarkLine(a.bookmarks[digit].id) == 0 {
+			lost = append(lost, strconv.Itoa(digit))
+		}
+	}
+	status := ""
+	if len(lost) == 1 {
+		status = " • bookmark " + lost[0] + " cleared"
+	} else if len(lost) > 1 {
+		status = " • bookmarks " + strings.Join(lost, ",") + " cleared"
+	}
+	pointsCleared := hadBreakpoints && len(d.Breakpoints()) == 0
+	if pointsCleared {
+		status += " • breakpoints cleared"
+	}
+	if status != "" {
+		a.status = action + status
+		a.markerNotice = markerNotice{a.status, strings.Join(lost, ""), pointsCleared}
+	}
 }
