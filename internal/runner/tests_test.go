@@ -440,3 +440,43 @@ func TestAfter(t *testing.T){}
 		t.Error(r.Outcome, r.Cases)
 	}
 }
+
+func TestRunnerDeferredTimeout(t *testing.T) {
+	for _, tc := range []struct{ src, name string }{
+		{`func TestA(t *testing.T){t.Parallel();time.Sleep(10*time.Second)}
+func TestB(t *testing.T){t.Parallel();time.Sleep(10*time.Millisecond)}`, "TestA"},
+		{`func TestParent(t *testing.T){t.Run("child",func(t *testing.T){t.Parallel()});time.Sleep(10*time.Second)}`, "TestParent"},
+	} {
+		req := fixture(t, "import(\"testing\";\"time\")\n"+tc.src)
+		req.Env = append(req.Env, "GOFLAGS=-timeout=300ms -parallel=2")
+		r := req.Run(t.Context(), nil)
+		if r.Outcome != TimedOut || r.Failed != 1 || len(r.Cases) == 0 || r.Cases[len(r.Cases)-1].Name != tc.name {
+			t.Error(r.Outcome, r.Failed, r.Cases)
+		}
+	}
+}
+
+func TestRunnerCleanupCrash(t *testing.T) {
+	req := fixture(t, `import "testing"
+func TestParent(t *testing.T) {
+	t.Cleanup(func(){panic("cleanup")})
+	t.Run("child",func(t *testing.T){t.Fail()})
+}`)
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != Panicked || len(r.Cases) != 2 || r.Cases[0].Line != 0 || r.Cases[1].Name != "TestParent" || r.Cases[1].Line != 4 {
+		t.Error(r.Outcome, r.Cases)
+	}
+}
+
+func TestRunnerPanicNoTrace(t *testing.T) {
+	req := fixture(t, `import "testing"
+func TestAsync(t *testing.T) {
+	go func(){panic("worker")}()
+	select{}
+}`)
+	req.Env = append(req.Env, "GOTRACEBACK=none")
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != Panicked || r.Failed != 1 {
+		t.Error(r.Outcome, r.Cases)
+	}
+}

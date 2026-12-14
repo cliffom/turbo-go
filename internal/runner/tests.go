@@ -157,9 +157,8 @@ type testStream struct {
 
 type testState struct {
 	TestCase
-	owner                                                *testState
-	activeChildren                                       int
-	parent, childFailed, assertion, paused, failureFrame bool
+	owner                                           *testState
+	parent, childFailed, assertion, paused, summary bool
 }
 
 func newTestStream(name string, emit func(TestEvent), cancel context.CancelFunc) *testStream {
@@ -241,7 +240,6 @@ func (s *testStream) consume(e TestEvent) {
 		s.active[e.Test] = &testState{TestCase: TestCase{Name: e.Test}, owner: parent}
 		if parent != nil {
 			parent.parent = true
-			parent.activeChildren++
 		}
 	case "attr", "artifacts":
 		// Metadata is already delivered to emit in stream order.
@@ -265,9 +263,6 @@ func (s *testStream) consume(e TestEvent) {
 			s.invalid("test completed without a start")
 			return
 		}
-		if item.owner != nil {
-			item.owner.activeChildren--
-		}
 		delete(s.active, e.Test)
 		s.complete(e, item)
 	default:
@@ -290,7 +285,7 @@ func (s *testStream) parent(name string) *testState {
 }
 
 func (s *testStream) complete(e TestEvent, item *testState) {
-	if s.crashTest == e.Test {
+	if s.crashTest == e.Test && !item.summary {
 		s.pending = ""
 		if e.Action != "fail" {
 			s.resetCrash()
@@ -377,8 +372,8 @@ func (s *testStream) finish(ctx context.Context, err error, stderr *logTail) Tes
 		r.Outcome = Failed
 		if s.crash != "" {
 			r.Outcome = s.crash
-		} else if s.pending == TimedOut && s.active[s.crashTest] != nil {
-			r.Outcome = TimedOut
+		} else if s.pending != "" && len(s.active) > 0 {
+			r.Outcome = s.pending
 		}
 	case err != nil:
 		r.Outcome, r.Problem = RunnerFailed, fmt.Sprintf("go test: %v", err)
@@ -397,15 +392,26 @@ func (s *testStream) finish(ctx context.Context, err error, stderr *logTail) Tes
 	// actual assertions without declaring every parallel test a failure.
 	// A sequential subtest leaves the ancestors waiting in t.Run.
 	// Only competing leaves make the active test ambiguous.
+	waiting := make(map[*testState]bool)
+	for _, item := range s.active {
+		if !item.paused {
+			waiting[item.owner] = true
+		}
+	}
+	var leaf *testState
 	leaves := 0
 	for _, item := range s.active {
-		if !item.paused && item.activeChildren == 0 {
+		if !item.paused && !waiting[item] {
 			leaves++
+			leaf = item
 		}
+	}
+	if leaves == 1 && (r.Outcome == TimedOut || r.Outcome == Panicked) {
+		s.crashTest = leaf.Name
 	}
 	for _, item := range s.active {
 		if !item.assertion {
-			if item.Name != s.crashTest || (r.Outcome != TimedOut && r.Outcome != Panicked) || leaves != 1 || item.activeChildren != 0 || item.paused {
+			if item != leaf || leaves != 1 || (r.Outcome != TimedOut && r.Outcome != Panicked) {
 				continue
 			}
 			s.applyFrame(&item.TestCase)

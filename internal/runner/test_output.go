@@ -9,20 +9,20 @@ import (
 var testLocation = regexp.MustCompile(`(?m)^\s*(.+?\.go):([0-9]+)(?::([0-9]+))?(?::|\s+\+0x|$)`)
 
 func (s *testStream) output(e TestEvent, item *testState) {
-	if item != nil && e.OutputType == "frame" && strings.HasPrefix(strings.TrimSpace(e.Output), "--- FAIL:") {
+	if item != nil && e.OutputType == "frame" && strings.HasPrefix(strings.TrimSpace(e.Output), "--- ") {
 		// A normal test summary follows recovered panic logging. A
 		// fatal testing panic emits its stack after this summary.
 		if s.crashTest == e.Test {
 			s.resetCrash()
 		}
-		item.failureFrame = true
+		item.summary = true
 	}
 	if e.OutputType == "" {
 		s.observeCrash(e, item)
 	} else {
 		s.header = ""
 	}
-	if item == nil || e.OutputType == "frame" {
+	if item == nil || item.summary || e.OutputType == "frame" {
 		return
 	}
 	if e.OutputType == "error" {
@@ -91,9 +91,12 @@ func (s *testStream) observeCrash(e TestEvent, item *testState) {
 			s.pending, s.crashTest = Panicked, e.Test
 		}
 		if s.pending != "" && (strings.HasPrefix(line, "goroutine ") && strings.Contains(line, "[") ||
-			item != nil && item.failureFrame && strings.Contains(line, "[recovered, repanicked]")) {
+			item != nil && item.summary && strings.Contains(line, "[recovered, repanicked]")) {
 			s.crash = s.pending
 		}
+	}
+	if s.crashFrame.priority && strings.HasPrefix(line, "testing.(*common).Cleanup.") {
+		s.childFrame = false
 	}
 	if s.crash == "" || s.crashFrame.priority {
 		return
