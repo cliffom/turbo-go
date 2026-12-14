@@ -1,6 +1,7 @@
 package ide
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -60,5 +61,61 @@ func TestProblemsScrollAndResize(t *testing.T) {
 	press(a, tcell.KeyUp)
 	if screen := screenText(a); !strings.Contains(screen, "›Info") || !strings.Contains(screen, "wide 日本語") {
 		t.Fatal(screen)
+	}
+}
+
+func TestProblemsDistinguishLongLocations(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	root := t.TempDir()
+	for _, dir := range []string{"client", "server", "worker"} {
+		d := newDocument(filepath.Join(root, dir, "internal", "handlers", "main.go"), "package main")
+		d.problems = []lsp.Diagnostic{{Severity: 1, Message: "undefined: shared"}}
+		a.add(d)
+	}
+	press(a, tcell.KeyCtrlK)
+	screen := screenText(a)
+	for _, want := range []string{"client/internal/", "handlers/main.go:1:1", "#3 …", "#4 …"} {
+		if !strings.Contains(screen, want) {
+			t.Fatalf("missing %q\n%s", want, screen)
+		}
+	}
+	press(a, tcell.KeyDown)
+	for _, size := range [][2]int{{40, 14}, {80, 25}, {132, 43}} {
+		a.screen.(tcell.SimulationScreen).SetSize(size[0], size[1])
+		screen := screenText(a)
+		if !strings.Contains(screen, "server/") || !strings.Contains(screen, "main.go:1:1") {
+			t.Fatal(screen)
+		}
+	}
+	press(a, tcell.KeyEnter)
+	if a.current() != a.windows[2] {
+		t.Fatal("jumped to the wrong file")
+	}
+}
+
+func TestProblemsScrollLongLocation(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 40, 14)
+	d := a.current()
+	d.path = filepath.Join(t.TempDir(), strings.Repeat("a", 77)+"last.go")
+	d.problems = []lsp.Diagnostic{{Message: "bad name"}}
+	press(a, tcell.KeyCtrlK)
+	if screen := screenText(a); !strings.Contains(screen, "Scroll") || strings.Contains(screen, "last.go:1:1") {
+		t.Fatal(screen)
+	}
+	for range 8 {
+		press(a, tcell.KeyRight)
+	}
+	if screen := screenText(a); !strings.Contains(screen, "last.go:1:1") || !strings.Contains(screen, "bad name") {
+		t.Fatal(screen)
+	}
+}
+
+func TestProblemPathWideBoundary(t *testing.T) {
+	// Moving the text after the slash still leaves one cell too few for 界.
+	lines := wrapText("/1234567890界.go:2:9", 11, "/")
+	if len(lines) != 2 || lines[0] != "/1234567890" || lines[1] != "界.go:2:9" {
+		t.Fatal(lines)
 	}
 }

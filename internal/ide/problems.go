@@ -2,6 +2,7 @@ package ide
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/rivo/uniseg"
@@ -31,7 +32,22 @@ func (a *app) problemLocation(item problem) string {
 	return fmt.Sprintf("%s:%d:%d", a.windowName(item.doc), start.Line+1, col+1)
 }
 
-// Keep location and severity visible while scrolling a long message.
+// Keep clipped locations distinct using the same numbers as the Window menu.
+func (a *app) problemLocationPreview(d *document, location string, width int) string {
+	preview := shortName(location, width)
+	if len(a.windows) == 1 || preview == location {
+		return preview
+	}
+	prefix := fmt.Sprintf("#%d ", slices.Index(a.windows, d)+1)
+	return prefix + shortName(location, width-len(prefix))
+}
+
+// Keep the shorter column visible while the longer one scrolls.
+func problemColumn(lines []string, offset, height int) []string {
+	start := min(offset, max(0, len(lines)-height))
+	return lines[start:min(start+height, len(lines))]
+}
+
 func (a *app) drawProblems(w, h int) {
 	items, l := a.problems(), &a.lang
 	width := max(38, min(w-6, 104))
@@ -59,11 +75,13 @@ func (a *app) drawProblems(w, h int) {
 	msgX := locX + locWidth + 2
 	msgWidth := x + width - 2 - msgX
 	text := strings.ReplaceAll(items[l.problem].diagnostic.Message, "\r\n", "\n")
-	lines := wrapDoc(text, msgWidth)
+	messages := wrapDoc(text, msgWidth)
+	paths := wrapText(locations[l.problem], locWidth, "/")
+	lines := max(len(messages), len(paths))
 	// Keep half the rows for navigation when the list is crowded.
 	room := h - 8
-	extra := min(len(lines)-1, max(room/2, room-len(items)))
-	l.problemLimit = len(lines) - 1 - extra
+	extra := min(lines-1, max(room/2, room-len(items)))
+	l.problemLimit = lines - 1 - extra
 	l.offset = min(l.offset, l.problemLimit)
 	n := min(len(items), room-extra)
 	first := max(0, l.problem-n+1)
@@ -78,7 +96,7 @@ func (a *app) drawProblems(w, h int) {
 	count := fmt.Sprintf(" %d / %d ", l.problem+1, len(items))
 	a.put(x+width-3-len(count), y+height-1, len(count), count, base)
 	if l.problemLimit > 0 {
-		info := fmt.Sprintf(" %d–%d of %d ", l.offset+1, l.offset+extra+1, len(lines))
+		info := fmt.Sprintf(" %d–%d of %d ", l.offset+1, l.offset+extra+1, lines)
 		a.put(x+2, y+height-1, width-len(count)-6, info, base)
 	}
 	row := y + 3
@@ -90,16 +108,21 @@ func (a *app) drawProblems(w, h int) {
 		}
 		if i == l.problem {
 			st, level = a.palette[selectedDiagnostic], a.palette[selectedMnemonic]
-			for j, line := range lines[l.offset : l.offset+extra+1] {
+			for j := range extra + 1 {
 				a.fill(x+1, row+j, width-2, st)
+			}
+			for j, line := range problemColumn(paths, l.offset, extra+1) {
+				a.put(locX, row+j, locWidth, line, st)
+			}
+			for j, line := range problemColumn(messages, l.offset, extra+1) {
 				a.put(msgX, row+j, msgWidth, line, st)
 			}
 			a.put(x+1, row, 1, "›", st)
 		} else {
+			a.put(locX, row, locWidth, a.problemLocationPreview(item.doc, locations[i], locWidth), st)
 			a.put(msgX, row, msgWidth, problemPreview(item.diagnostic.Message, msgWidth), st)
 		}
 		a.put(x+2, row, 7, item.level(), level.Bold(true))
-		a.put(locX, row, locWidth, shortName(locations[i], locWidth), st)
 		row++
 		if i == l.problem {
 			row += extra

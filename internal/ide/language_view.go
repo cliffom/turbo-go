@@ -197,16 +197,20 @@ func (a *app) languageKey(k *tcell.EventKey) bool {
 }
 
 func wrapDoc(text string, width int) []string {
+	return wrapText(text, width, " ")
+}
+
+func wrapText(text string, width int, separator string) []string {
 	var rows []string
 	for _, line := range strings.Split(strings.ReplaceAll(text, "\t", "    "), "\n") {
 		g := uniseg.NewGraphemes(line)
-		start, size, space, tail := 0, 0, 0, 0
+		start, size, split, tail := 0, 0, 0, 0
 		for g.Next() {
 			if size+g.Width() > width {
 				end, _ := g.Positions()
-				if space > start {
-					rows = append(rows, line[start:space])
-					start, size = space, tail
+				if split > start && tail+g.Width() <= width {
+					rows = append(rows, line[start:split])
+					start, size = split, tail
 				} else {
 					rows = append(rows, line[start:end])
 					start, size = end, 0
@@ -214,8 +218,8 @@ func wrapDoc(text string, width int) []string {
 			}
 			size += g.Width()
 			tail += g.Width()
-			if g.Str() == " " {
-				_, space = g.Positions()
+			if g.Str() == separator {
+				_, split = g.Positions()
 				tail = 0
 			}
 		}
