@@ -422,27 +422,29 @@ class Terminal:
         helper = self.repo / "helper/helper.go"
         helper.parent.mkdir()
         # A printf diagnostic that still compiles and can stop in Delve.
-        src = 'package helper\nimport "fmt"\nfunc Call() {\n    fmt.Printf("%d", "x")\n}\n'
+        src = 'package helper\nimport "fmt"\nfunc Call() {\n  fmt.Printf("%d", "x")\n}\n'
         helper.write_text(src)
         target = "Target . (marks)"
         self.start(target)
         self.keys("F1", *(["PageDown"] * 15))
         self.expect("Bookmarks in editable source", "Undo/Redo")
-        self.keys("Escape", "Down", "Down", "F3", str(helper), "Enter", "S-F7")
+        self.keys("Escape")
+        self.expect("F9 Build")
+        self.keys("C-j", "3", "Enter", "F3", str(helper), "Enter", "S-F7")
         self.expect("┐╔", "helper.go", "main.go")
         for attempt, (width, height) in enumerate([(80, 25), (132, 43), (80, 25)]):
             self.resize(width, height)
             self.keys("F6", "C-d", "s1", "C-d", "s2", "F6")
             self.keys("C-j", "4", "Enter", "End", " //x" if attempt == 0 else "x")
-            self.expect("│+func main", "helper.go *", "//x")
+            self.expect("│+func main", "helper.go *", "//" + "x" * (attempt + 1))
             self.keys("C-d", "s2")
             self.expect("Move bookmark 2?")
             self.keys("Enter", "C-d", "1")
             self.expect("╗┌", "│1func main", target)
             self.keys("C-d", "2", "C-d", "c2")
             self.expect("Clear bookmark 2?")
-            self.keys("Escape", "C-d", "2")
-            self.expect("┐╔", "!2    fmt.Printf", "4:5", "helper.go *", timeout=45)
+            self.keys("Escape")
+            self.expect("F9 Build", "┐╔", "!2  fmt.Printf", "4:3", "helper.go *", timeout=45)
             check(helper.read_text() == src, "Bookmark jump saved the helper")
             if width == 132:
                 self.keys("C-d", "1")
@@ -450,14 +452,14 @@ class Terminal:
                 self.resize(40, 14)
                 self.resize(80, 25)
                 self.keys("C-d", "2")
-                self.expect("┐╔", "!2    fmt.Printf")
+                self.expect("┐╔", "!2  fmt.Printf")
             if attempt == 2:
                 break
             self.keys("C-d", "c1", "Enter", "C-d", "c2", "Enter")
             self.expect("Bookmark 2 cleared")
 
         self.keys("C-F8", "C-F8")
-        self.expect("Breakpoint cleared", "!2    fmt.Printf")
+        self.expect("Breakpoint cleared", "!2  fmt.Printf")
         self.keys("C-F8", "C-d", "s3")
         self.expect("● 4 !+")
         self.keys("C-d", "c3", "Enter")
