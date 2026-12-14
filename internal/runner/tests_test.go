@@ -376,3 +376,39 @@ func TestRunnerRetainsCrash(t *testing.T) {
 		t.Fatal("lost crash evidence")
 	}
 }
+
+func TestNestedTimeout(t *testing.T) {
+	req := fixture(t, `import("testing";"time")
+func TestParent(t *testing.T) {
+	t.Run("child",func(t *testing.T){
+		time.Sleep(10*time.Second)
+	})
+}`)
+	req.Env = append(req.Env, "GOFLAGS=-timeout=200ms")
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != TimedOut || len(r.Cases) != 1 || r.Failed != 1 || r.Cases[0].Name != "TestParent/child" || r.Cases[0].Line != 5 {
+		t.Error(r.Outcome, r.Cases)
+	}
+}
+
+func TestTeardownAfterFail(t *testing.T) {
+	req := fixture(t, `import "testing"
+func TestParent(t *testing.T) {
+	t.Run("child",func(t *testing.T){t.Fail()})
+	panic("teardown")
+}`)
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != Panicked || len(r.Cases) != 2 || r.Cases[0].Line != 0 || r.Cases[1].Name != "TestParent" || r.Cases[1].Line != 5 {
+		t.Error(r.Outcome, r.Cases)
+	}
+}
+
+func TestRunnerLogTail(t *testing.T) {
+	s := newTestStream("", nil, func() {})
+	_, _ = s.log.Write([]byte(strings.Repeat("a", logLimit)))
+	_, _ = s.log.Write([]byte("b"))
+	r := s.finish(t.Context(), nil, &logTail{})
+	if r.Output != strings.Repeat("a", logLimit-1)+"b" || !r.Truncated {
+		t.Fatal(len(r.Output))
+	}
+}

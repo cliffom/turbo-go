@@ -90,8 +90,21 @@ func (s *testStream) observeCrash(e TestEvent, item *testState) {
 			s.crash = s.pending
 		}
 	}
-	if s.crash != "" && strings.HasPrefix(line, "\t") && strings.Contains(line, " +0x") {
+	if s.crash == "" || s.crashFrame.priority {
+		return
+	}
+	// Skip ancestors blocked in t.Run. A panic in the enclosing test's
+	// own frame (for example in teardown) is a separate diagnostic.
+	switch {
+	case strings.HasPrefix(line, "goroutine "):
+		s.waiting = false
+	case strings.HasPrefix(line, "testing.(*T).Run("):
+		s.waiting = true
+	case !s.waiting && strings.HasPrefix(line, "\t") && strings.Contains(line, " +0x"):
 		s.crashFrame.locate(TestEvent{Output: line})
+	case !s.waiting && !strings.HasPrefix(line, "\t"):
+		top, _, _ := strings.Cut(s.crashTest, "/")
+		s.childFrame = strings.Contains(line, "."+top+".func")
 	}
 }
 

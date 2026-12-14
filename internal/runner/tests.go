@@ -125,12 +125,17 @@ func (l *logTail) Write(p []byte) (int, error) {
 		l.bytes = append(l.bytes[:0], p[n-logLimit:]...)
 		return n, nil
 	}
-	if len(l.bytes)+n > logLimit {
-		l.bytes = append(l.bytes[:0], l.bytes[max(len(l.bytes)/2, len(l.bytes)+n-logLimit):]...)
-		l.truncated = true
+	// Compact in batches so tiny writes do not copy the entire log.
+	if len(l.bytes)+n > 2*logLimit {
+		l.bytes = append(l.bytes[:0], l.bytes[len(l.bytes)-logLimit:]...)
 	}
 	l.bytes = append(l.bytes, p...)
+	l.truncated = l.truncated || len(l.bytes) > logLimit
 	return n, nil
+}
+
+func (l *logTail) String() string {
+	return string(l.bytes[max(0, len(l.bytes)-logLimit):])
 }
 
 type testStream struct {
@@ -146,6 +151,7 @@ type testStream struct {
 	crash, pending          TestOutcome
 	crashTest, header       string
 	crashFrame              TestCase
+	childFrame, waiting     bool
 	diagnostic              TestCase
 }
 
@@ -293,7 +299,7 @@ func (s *testStream) complete(e TestEvent, item *testState) {
 			p.childFailed = true
 		}
 	}
-	if e.Action == "fail" && e.Test == s.crashTest && s.crash == Panicked && item.childFailed {
+	if e.Action == "fail" && e.Test == s.crashTest && s.crash == Panicked && item.childFailed && s.childFrame {
 		// Go can close the failing child before emitting its stack
 		// under the parent. Attribute the first test frame to that child.
 		for i := len(s.result.Cases) - 1; i >= 0; i-- {
@@ -345,7 +351,7 @@ func (s *testStream) keep(c TestCase) {
 
 func (s *testStream) finish(ctx context.Context, err error, stderr *logTail) TestResult {
 	r := &s.result
-	r.Output, r.Stderr = string(s.log.bytes), string(stderr.bytes)
+	r.Output, r.Stderr = s.log.String(), stderr.String()
 	r.Truncated = r.Truncated || s.log.truncated || stderr.truncated
 	var exit *exec.ExitError
 	switch {
@@ -383,9 +389,17 @@ func (s *testStream) finish(ctx context.Context, err error, stderr *logTail) Tes
 	}
 	// A timeout or kill may omit individual terminal records. Preserve
 	// actual assertions without declaring every parallel test a failure.
+	// A sequential subtest leaves the ancestors waiting in t.Run.
+	// Only competing leaves make the active test ambiguous.
+	leaves := 0
+	for _, item := range s.active {
+		if !item.paused && !item.parent {
+			leaves++
+		}
+	}
 	for _, item := range s.active {
 		if !item.assertion {
-			if item.Name != s.crashTest || (r.Outcome != TimedOut && r.Outcome != Panicked) || len(s.active) != 1 {
+			if item.Name != s.crashTest || (r.Outcome != TimedOut && r.Outcome != Panicked) || leaves != 1 || item.parent || item.paused {
 				continue
 			}
 			s.applyFrame(&item.TestCase)
@@ -395,14 +409,14 @@ func (s *testStream) finish(ctx context.Context, err error, stderr *logTail) Tes
 		s.keep(item.TestCase)
 	}
 	if (r.Outcome == TimedOut || r.Outcome == Panicked) && s.crashFrame.File != "" {
-		s.keepCrash()
+		s.keepCrash(leaves)
 	}
 	return *r
 }
 
 // Preserve an independent diagnostic when an earlier assertion already
 // occupies the case, or the interrupted test cannot be identified.
-func (s *testStream) keepCrash() {
+func (s *testStream) keepCrash(leaves int) {
 	frame := s.crashFrame
 	for _, c := range s.result.Cases {
 		if c.Outcome == Failed && c.File == frame.File && c.Line == frame.Line {
@@ -410,7 +424,7 @@ func (s *testStream) keepCrash() {
 		}
 	}
 	frame.Outcome = s.result.Outcome
-	if len(s.active) <= 1 {
+	if leaves <= 1 {
 		frame.Name = s.crashTest
 	}
 	s.keep(frame)
