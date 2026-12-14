@@ -22,8 +22,8 @@ type snapshot struct {
 type lineShift struct {
 	removed, added int
 	joined         bool // Both boundary lines survive on one line.
-	suffix         bool // A partially selected last line retains a bookmarked suffix.
-	shiftAfter     int  // Last line before this edit shifted lines. Negative after gofmt.
+	bookmark       bookmarkShift
+	shiftAfter     int // Last line before this edit shifted lines. Negative after gofmt.
 }
 
 // Buffer owns source text, the insertion point, history and line markers.

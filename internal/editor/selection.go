@@ -88,7 +88,8 @@ func (b *Buffer) replace(text string, record bool) {
 	parts[0] = string([]rune(b.lines[a.Row])[:a.Col]) + parts[0]
 	n := len(parts) - 1
 	col := utf8.RuneCountInString(parts[n])
-	parts[n] += string([]rune(b.lines[z.Row])[z.Col:])
+	suffix := string([]rune(b.lines[z.Row])[z.Col:])
+	parts[n] += suffix
 	if !slices.Equal(parts, b.lines[a.Row:z.Row+1]) {
 		if record {
 			b.record()
@@ -107,11 +108,18 @@ func (b *Buffer) replace(text string, record bool) {
 			removed--
 			added--
 		}
-		if removed > 0 || added > 0 {
-			b.spliceLines(lineShift{
-				shiftAfter: after, removed: removed, added: added, joined: keepBoth && n == 0,
-				suffix: a.Col > 0 && z.Col > 0 && z.Col < utf8.RuneCountInString(b.lines[z.Row]) && z.Row > a.Row,
-			})
+		edit := lineShift{shiftAfter: after, removed: removed, added: added, joined: keepBoth && n == 0}
+		switch {
+		case a != z && a == (Position{}) && z.Row == b.Len()-1 && suffix == "":
+			// No original line survives a whole-document selection.
+			edit.bookmark = bookmarkReset
+		case text == "" && z.Row == a.Row+1 && z.Col == 0 && b.lines[a.Row] == "":
+			edit.bookmark = bookmarkEmptyJoin
+		case z.Row > a.Row && a.Col > 0 && z.Col > 0 && suffix != "":
+			edit.bookmark = bookmarkSuffix
+		}
+		if removed > 0 || added > 0 || edit.bookmark != bookmarkDefault {
+			b.spliceLines(edit)
 		}
 		b.lines = slices.Replace(b.lines, a.Row, z.Row+1, parts...)
 	}

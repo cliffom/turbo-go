@@ -174,3 +174,64 @@ func TestBookmarkAssignmentIdentity(t *testing.T) {
 		t.Fatal("redo lost the inserted line's bookmark")
 	}
 }
+
+func TestBookmarkDeleteAll(t *testing.T) {
+	for _, src := range []string{"first\nsecond", "first\nsecond\n", "single", "\n"} {
+		t.Run(src, func(t *testing.T) {
+			b := New(src)
+			last := b.Len()
+			b.SetBookmark(101)
+			b.Move(last-1, len(b.Line(last-1)))
+			b.SetBookmark(202)
+			b.SelectFrom(Position{})
+			b.Erase(false)
+			if b.Text() != "" {
+				t.Fatal(b.Text())
+			}
+			checkBookmarks(t, b, 0, 0)
+			b.Undo()
+			checkBookmarks(t, b, 1, last)
+			b.Redo()
+			checkBookmarks(t, b, 0, 0)
+			b.SetBookmark(303)
+			b.Undo()
+			if b.BookmarkLine(303) != 0 {
+				t.Fatal("new bookmark on empty buffer moved into deleted text")
+			}
+			checkBookmarks(t, b, 1, last)
+		})
+	}
+}
+
+func TestBookmarkEmptyLineJoin(t *testing.T) {
+	for _, selected := range []bool{false, true} {
+		b := New("\nsecond")
+		b.SetBookmark(101)
+		b.Move(1, 0)
+		b.SetBookmark(202)
+		if selected {
+			b.SelectFrom(Position{})
+		}
+		b.Erase(true)
+		if b.Text() != "second" {
+			t.Fatal(b.Text())
+		}
+		checkBookmarks(t, b, 1, 1)
+		b.Undo()
+		checkBookmarks(t, b, 1, 2)
+		b.Redo()
+		checkBookmarks(t, b, 1, 1)
+		b.ClearBookmark(202)
+		b.Undo()
+		checkBookmarks(t, b, 1, 0)
+	}
+}
+
+func TestBookmarkTypeIntoEmptyBuffer(t *testing.T) {
+	b := New("")
+	b.SetBookmark(101)
+	b.Insert("x")
+	checkBookmarks(t, b, 1, 0)
+	b.Undo()
+	checkBookmarks(t, b, 1, 0)
+}

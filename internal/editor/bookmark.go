@@ -59,9 +59,25 @@ func (s snapshot) trackBookmark(id BookmarkID, line int, history []snapshot, bac
 	}
 }
 
+// Some selections affect bookmark identity differently from breakpoints.
+type bookmarkShift uint8
+
+const (
+	bookmarkDefault bookmarkShift = iota
+	bookmarkReset
+	bookmarkEmptyJoin
+	bookmarkSuffix
+)
+
 func (e lineShift) bookmarkLine(line int, back bool) int {
-	if e.shiftAfter < 0 {
+	if e.shiftAfter < 0 || e.bookmark == bookmarkReset {
 		return 0
+	}
+	if e.bookmark == bookmarkEmptyJoin {
+		// Selecting only the newline after an empty line joins the same
+		// two lines as pressing Backspace at the start of the next line.
+		e.shiftAfter++
+		e.joined = true
 	}
 	if back {
 		// A new mark on a joined line belongs to its first original line.
@@ -70,7 +86,7 @@ func (e lineShift) bookmarkLine(line int, back bool) int {
 	}
 	// Unlike breakpoints, keep both bookmarks when a selection joins
 	// the first line's prefix to a surviving part of the last line.
-	if e.suffix && line > e.shiftAfter && line == e.shiftAfter+e.removed {
+	if e.bookmark == bookmarkSuffix && line > e.shiftAfter && line == e.shiftAfter+e.removed {
 		return e.shiftAfter + e.added
 	}
 	return e.forward(line)
