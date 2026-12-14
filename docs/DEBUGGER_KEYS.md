@@ -4,12 +4,10 @@
 [#13](https://github.com/cliffom/turbo-go/issues/13) during
 [#34](https://github.com/cliffom/turbo-go/issues/34) planning.
 
-Give Ctrl+F7 to Add Watch only when paused source has focus. Keep all other
-bindings. Put Call Stack and read-only Evaluate in the Debug menu.
-
 The [keyboard guide](../README.md#keyboard-guide) describes what ships.
-In v0.4.1, Ctrl+F7 only means Find Next and is disabled during a job.
-The three new Debug actions are planned for #13.
+In v0.4.0, Ctrl+F7 only means Find Next and is disabled during a job.
+Add Watch, Call Stack and Evaluate are deferred with #13. The decisions
+below apply if work resumes.
 
 ## Which Turbo keys to keep
 
@@ -34,8 +32,8 @@ from Evaluate/Modify. Keep one command catalog for Turbo Go.
 
 ## Who gets the key
 
-Apply these rules to [shortcut and menu dispatch](../internal/ide/commands.go)
-after the [active input layer](../internal/ide/keys.go) has had its turn.
+Apply these rules to [shortcut and menu dispatch](https://github.com/cliffom/turbo-go/blob/main/internal/ide/commands.go)
+after the [active input layer](https://github.com/cliffom/turbo-go/blob/main/internal/ide/keys.go) has had its turn.
 
 | Context | Behavior for #13 |
 | --- | --- |
@@ -55,7 +53,7 @@ Esc preserves edits.
 ## Menus and context help for #13
 
 Keep Debug's existing B (Toggle Breakpoint), I (Step Into) and O (Step Over).
-Add each command to the [catalog](../internal/ide/commands.go) only when
+Add each command to the [catalog](https://github.com/cliffom/turbo-go/blob/main/internal/ide/commands.go) only when
 it works. If Alt or function keys are intercepted, press Ctrl+P or F10,
 use the arrows to reach the menu, then use its mnemonic or select a row
 and press Enter.
@@ -85,7 +83,7 @@ as available together. Show the menu paths for Call Stack and Evaluate.
 Leave their shortcut fields empty. A missing shortcut must never match
 a keystroke.
 
-Keep the [paused footer](../internal/ide/chrome.go) at 80 columns.
+Keep the [paused footer](https://github.com/cliffom/turbo-go/blob/main/internal/ide/chrome.go) at 80 columns.
 
 ```text
  F7 Step Into  F8 Step Over  Ctrl+F9 Continue  Ctrl+C Stop  F10 Menu
@@ -111,8 +109,8 @@ in 80×25 and 132×43 tmux terminals with real Delve. Repeat at both sizes.
 4. F8 leaves `●` on line 7, moves `▶` to line 8 and shows 42.
    Ctrl+F9 finishes. Esc returns to the launch cursor with the breakpoint intact.
 
-Before shipping, extend the [#33 input matrix](../internal/ide/ownership_test.go)
-and [catalog tests](../internal/ide/navigation_test.go) for the single
+Before shipping #13, extend the [#33 input matrix](https://github.com/cliffom/turbo-go/blob/main/internal/ide/ownership_test.go)
+and [catalog tests](https://github.com/cliffom/turbo-go/blob/main/internal/ide/navigation_test.go) for the single
 contextual Ctrl+F7 binding. Check shortcuts, mnemonics, disabled reasons,
 F1, clipped clicks, compact recovery and one action per gesture. Repeat
 with live Delve on a failing Go test. Discard obsolete replies after a
@@ -121,7 +119,8 @@ Update the README and release notes when commands ship. Explain the
 paused-only change and show both menu routes. No workspace data needs
 migration.
 
-**Open for #13.** Decide whether watch expressions survive a rerun,
-which goroutines to show and how to report unavailable or optimized-out
-values. Keep Run to Cursor separate. Before adding it, specify cleanup on
+**Scope for #13.** Start with the stopped goroutine. Keep watch expressions
+in memory across reruns in the same workspace, clear stale values on resume
+and label unavailable values explicitly. Keep Run to Cursor separate.
+Before adding it, specify cleanup on
 Stop, failed launch, an earlier breakpoint and a non-executable line.
