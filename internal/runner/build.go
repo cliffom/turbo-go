@@ -13,7 +13,12 @@ import (
 // Go runs the configured SDK. Keep diagnostics separate from JSON on stdout.
 // Stop the entire process group, including any compilers started by go.
 func Go(ctx context.Context, dir string, env []string, args ...string) ([]byte, error) {
-	cmd := goCommand(ctx, dir, env, args...)
+	cmd := exec.CommandContext(ctx, "go", args...)
+	cmd.Dir = dir
+	cmd.Env = append(cmd.Environ(), env...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	cmd.WaitDelay = time.Second
 	var diagnostics bytes.Buffer
 	cmd.Stderr = &diagnostics
 	out, err := cmd.Output()
@@ -34,14 +39,4 @@ func Build(ctx context.Context, dir, binary string, debug bool, env ...string) e
 	}
 	_, err := Go(ctx, dir, env, append(args, ".")...)
 	return err
-}
-
-func goCommand(ctx context.Context, dir string, env []string, args ...string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, "go", args...)
-	cmd.Dir = dir
-	cmd.Env = append(cmd.Environ(), env...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
-	cmd.WaitDelay = time.Second
-	return cmd
 }
