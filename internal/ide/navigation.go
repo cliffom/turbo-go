@@ -99,6 +99,9 @@ func (a *app) showLocation(n navigation) {
 	if !existing {
 		d = loadedDocument(n.file.Path, n.file.Saved)
 	}
+	if !existing && project.SourceCandidate(n.path) {
+		d.logical = n.path
+	}
 	if n.jump != nil {
 		if a.job != nil || !a.land(d, n.jump) {
 			return
@@ -116,10 +119,10 @@ func (a *app) showLocation(n navigation) {
 		a.status = fmt.Sprintf("Invalid position in %s at %d:%d", d.name(), n.line, n.byteCol)
 		return
 	}
+	if existing && a.paused == nil && project.SourceCandidate(n.path) {
+		d.logical = n.path
+	}
 	if n.expected != "" {
-		if project.SourceCandidate(n.path) {
-			d.logical = n.path
-		}
 		a.lang.back = pushVisit(a.lang.back, origin)
 		a.lang.forward = nil
 	}

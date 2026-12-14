@@ -16,6 +16,7 @@ import (
 type Source struct {
 	Path, Text string
 	Saved      Revision
+	Canonical  bool // The editor already resolved this path when opening the document.
 }
 
 // SourceCandidate is a cheap prefilter for the UI. Only the worker knows
@@ -105,6 +106,10 @@ func (t Target) savePrepared(ctx context.Context, files []buildSource, pkgs []go
 		}
 		if !relevant {
 			continue
+		}
+		if src.Canonical && !sameSource(src.diskPath, src.Path) {
+			result.Conflict = src.Path
+			return result, fmt.Errorf("source path changed, reopen %s", src.Path)
 		}
 		dirty := src.Text != src.Saved.Text
 		if dirty {

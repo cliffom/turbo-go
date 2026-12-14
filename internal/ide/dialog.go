@@ -201,7 +201,11 @@ func (a *app) submit() {
 func (a *app) submitPath(path string) error {
 	d := a.dialogDocument()
 	file := a.prompt == "save" || a.prompt == "newFile" || a.prompt == "copy"
+	var sibling string
 	if file && d.path != "" && !filepath.IsAbs(path) && !strings.HasPrefix(path, "~/") {
+		if d.logical != "" {
+			sibling = filepath.Join(filepath.Dir(d.logical), path)
+		}
 		path = filepath.Join(filepath.Dir(d.path), path)
 	}
 	path, err := project.Resolve(path)
@@ -216,6 +220,11 @@ func (a *app) submitPath(path string) error {
 	parent, err := filepath.EvalSymlinks(filepath.Dir(path))
 	if err != nil {
 		return err
+	}
+	if sibling != "" {
+		if dir, err := filepath.EvalSymlinks(filepath.Dir(sibling)); err == nil && project.SamePath(dir, parent) {
+			logical = sibling
+		}
 	}
 	path = filepath.Join(parent, filepath.Base(path))
 	var reserved []string

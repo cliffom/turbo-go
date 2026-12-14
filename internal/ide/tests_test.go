@@ -289,7 +289,7 @@ func TestRedirectedFailure(t *testing.T) {
 
 func TestCreateInLinkedPackage(t *testing.T) {
 	isolateState(t)
-	for _, action := range []string{"save", "newFile"} {
+	for _, action := range []string{"save", "newFile", "relative"} {
 		t.Run(action, func(t *testing.T) {
 			root := t.TempDir()
 			writeFixture(t, root, "app/go.mod", "module example.org/app\ngo 1.22\n")
@@ -299,12 +299,18 @@ func TestCreateInLinkedPackage(t *testing.T) {
 				t.Fatal(err)
 			}
 			a := setup(t, 80, 25)
+			dst := filepath.Join(link, "new_test.go")
+			if action == "relative" {
+				openPath(t, a, filepath.Join(link, "lib.go"))
+				dst = "new_test.go"
+				action = "newFile"
+			}
 			a.prompt = action
 			body := "package lib\nimport \"testing\"\nfunc TestCreate(t *testing.T){}\n"
 			if action == "save" {
 				a.current().ReplaceText(body)
 			}
-			if err := a.submitPath(filepath.Join(link, "new_test.go")); err != nil {
+			if err := a.submitPath(dst); err != nil {
 				t.Fatal(err)
 			}
 			a.prompt = ""
@@ -318,5 +324,48 @@ func TestCreateInLinkedPackage(t *testing.T) {
 				t.Fatal(r.Package, r.Problem)
 			}
 		})
+	}
+}
+
+func TestReplacedSourceDirectory(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	writeFixture(t, root, "go.mod", "module example.org/app\ngo 1.22\n")
+	const body = "package lib\n"
+	src := writeFixture(t, root, "pkg/lib.go", body)
+	other := writeFixture(t, root, "other/lib.go", body)
+	a := launch(t, src, true, 80, 25)
+	d := a.current()
+	d.Insert("// unsaved\n")
+	if err := os.Rename(filepath.Dir(src), filepath.Join(root, "old")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("other", filepath.Dir(src)); err != nil {
+		t.Fatal(err)
+	}
+	runMenu(a, "t")
+	wait(t, a)
+	if data, err := os.ReadFile(other); err != nil || string(data) != body || !d.dirty() || !strings.Contains(a.tests.result.Problem, "changed") {
+		t.Fatal(string(data), err, a.tests.result)
+	}
+}
+
+func TestLinkedCompilerJump(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	writeFixture(t, root, "go.mod", "module example.org/app\ngo 1.22\n")
+	src := writeFixture(t, root, "lib/lib.go", "package lib\n")
+	helper := writeFixture(t, root, "shared/helper.go", "package lib\n")
+	if err := os.Symlink(helper, filepath.Join(root, "lib", "helper.go")); err != nil {
+		t.Fatal(err)
+	}
+	a := launch(t, src, true, 80, 25)
+	a.messages("helper.go:1:1: compiler")
+	press(a, tcell.KeyEnter)
+	waitSource(t, a)
+	runMenu(a, "t")
+	wait(t, a)
+	if a.tests.result.Package != "example.org/app/lib" || len(a.lang.back) != 0 {
+		t.Fatal(a.tests.result)
 	}
 }
