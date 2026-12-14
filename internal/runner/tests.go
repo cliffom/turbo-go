@@ -279,7 +279,7 @@ func (s *testStream) consume(e TestEvent) {
 		}
 		item.paused = e.Action == "pause"
 	case "output":
-		if !s.ran && e.Test == "" && strings.HasPrefix(e.Output, "fork/exec ") {
+		if !s.ran && e.Test == "" && (strings.HasPrefix(e.Output, "fork/exec ") || strings.HasPrefix(e.Output, "exec: ")) {
 			s.launchError = strings.TrimSpace(e.Output)
 		}
 		s.output(e, item)

@@ -850,9 +850,11 @@ func TestRunnerSlashFailureFirst(t *testing.T) {
 
 func TestRunnerLaunchFailure(t *testing.T) {
 	req := fixture(t, `import "testing";func TestReady(t *testing.T){}`)
-	req.Env = append(req.Env, "GOFLAGS=-exec=/nonexistent-test-launcher")
-	r := req.Run(t.Context(), nil)
-	if r.Outcome != RunnerFailed || !strings.Contains(r.Problem, "nonexistent-test-launcher") {
-		t.Fatal(r)
+	for _, launcher := range []string{"nonexistent-test-launcher", "/nonexistent-test-launcher"} {
+		req.Env = []string{"GOWORK=off", "GOFLAGS=-exec=" + launcher}
+		r := req.Run(t.Context(), nil)
+		if r.Outcome != RunnerFailed || !strings.Contains(r.Problem, launcher) {
+			t.Fatal(r)
+		}
 	}
 }
