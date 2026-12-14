@@ -286,3 +286,37 @@ func TestRedirectedFailure(t *testing.T) {
 		t.Fatal(a.current().name(), a.status)
 	}
 }
+
+func TestCreateInLinkedPackage(t *testing.T) {
+	isolateState(t)
+	for _, action := range []string{"save", "newFile"} {
+		t.Run(action, func(t *testing.T) {
+			root := t.TempDir()
+			writeFixture(t, root, "app/go.mod", "module example.org/app\ngo 1.22\n")
+			writeFixture(t, root, "shared/lib.go", "package lib\n")
+			link := filepath.Join(root, "app", "pkg")
+			if err := os.Symlink("../shared", link); err != nil {
+				t.Fatal(err)
+			}
+			a := setup(t, 80, 25)
+			a.prompt = action
+			body := "package lib\nimport \"testing\"\nfunc TestCreate(t *testing.T){}\n"
+			if action == "save" {
+				a.current().ReplaceText(body)
+			}
+			if err := a.submitPath(filepath.Join(link, "new_test.go")); err != nil {
+				t.Fatal(err)
+			}
+			a.prompt = ""
+			if action == "newFile" {
+				a.current().ReplaceText(body)
+			}
+			a.current().Move(2, 0)
+			runMenu(a, "c")
+			wait(t, a)
+			if r := a.tests.result; r.Package != "example.org/app/pkg" || r.Passed != 1 {
+				t.Fatal(r.Package, r.Problem)
+			}
+		})
+	}
+}

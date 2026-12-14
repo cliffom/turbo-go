@@ -208,6 +208,9 @@ func (a *app) submitPath(path string) error {
 	if err != nil {
 		return err
 	}
+	// Write through the resolved parent, but keep the requested package
+	// spelling for tests launched from a newly created file.
+	logical := path
 	// A missing destination can still be owned by an open buffer if a
 	// file or its directory was removed outside the editor.
 	parent, err := filepath.EvalSymlinks(filepath.Dir(path))
@@ -249,11 +252,12 @@ func (a *app) submitPath(path string) error {
 		return nil
 	}
 	if a.prompt == "project" || a.prompt == "new" {
+		logical = filepath.Join(logical, filepath.Base(path))
 		a.setTarget(project.NewProgramTarget(path))
 	}
 	if a.prompt == "save" || a.prompt == "project" {
 		// Keep the window's cursor, undo history and breakpoints.
-		d.path, d.openedFrom, d.logical = path, "", ""
+		d.path, d.openedFrom, d.logical = path, "", logical
 		d.saved = project.Revision{Text: d.Text()}
 		a.recent.Remember(d.path)
 		a.autoTarget(d.path)
@@ -263,6 +267,7 @@ func (a *app) submitPath(path string) error {
 	if err := a.open(path); err != nil {
 		return err
 	}
+	a.current().logical = logical
 	a.view, a.status = "", ""
 	return nil
 }
