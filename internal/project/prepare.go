@@ -164,7 +164,7 @@ func (t Target) listPackages(ctx context.Context, run GoCommand, sources []build
 	}
 	args := []string{"list", mode, "-e", "-json=Dir,Name,Module,GoFiles,CgoFiles,DepOnly,Error"}
 	if mode == "-test" {
-		args = []string{"list", "-deps", "-test", "-e", "-json=Dir,Name,Module,GoFiles,CgoFiles,TestGoFiles,XTestGoFiles,InvalidGoFiles,ForTest,DepOnly,Error"}
+		args = []string{"list", "-deps", "-test", "-e", "-json=Dir,Name,Module,GoFiles,CgoFiles,TestGoFiles,XTestGoFiles,InvalidGoFiles,ImportPath,ForTest,DepOnly,Error"}
 	}
 	var cache, manifest string
 	var replacements overlay
@@ -185,15 +185,6 @@ func (t Target) listPackages(ctx context.Context, run GoCommand, sources []build
 		replacements, err = writeOverlay(ctx, temp, cache, sources, all)
 		if err != nil {
 			return nil, "", fmt.Errorf("preparing unsaved sources: %w", err)
-		}
-		// Seed logical root aliases before Go can discover package dirs.
-		// A missing dependency may exist only in the overlay.
-		if root := physicalDir(t.Root); all && root != t.Root {
-			for path, file := range replacements {
-				if rel, err := filepath.Rel(root, path); err == nil && filepath.IsLocal(rel) {
-					replacements[filepath.Join(t.Root, rel)] = file
-				}
-			}
 		}
 		if len(replacements) > 0 {
 			manifest = filepath.Join(temp, "overlay.json")
@@ -225,6 +216,9 @@ func (t Target) listPackages(ctx context.Context, run GoCommand, sources []build
 					p.GoFiles = append(p.GoFiles, p.XTestGoFiles...)
 				}
 			}
+		}
+		if mode == "-test" && len(replacements) > 0 {
+			resolveMissingDirs(pkgs)
 		}
 		if !replacements.resolveDirs(ctx, pkgs, mode == "-test") {
 			return pkgs, cache, ctx.Err()

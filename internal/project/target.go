@@ -67,6 +67,7 @@ type goPackage struct {
 	GoFiles, CgoFiles         []string
 	TestGoFiles, XTestGoFiles []string
 	InvalidGoFiles            []string
+	ImportPath                string
 	ForTest                   string
 	Module                    *module
 	DepOnly                   bool

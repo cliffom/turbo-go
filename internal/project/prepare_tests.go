@@ -154,3 +154,27 @@ func (t *Target) identifyTests(pkgs []goPackage) error {
 	}
 	return fmt.Errorf("no Go package to test in %s", t.Dir)
 }
+
+// With no remaining Go files in a linked directory, go list can report
+// just the failed import. Reconstruct the logical directory from the
+// enclosing module so resolveDirs can retry with matching open snapshots.
+// Never infer a location outside a module from an arbitrary import.
+func resolveMissingDirs(pkgs []goPackage) {
+	for i, p := range pkgs {
+		if p.Dir != "" || p.Error == nil {
+			continue
+		}
+		var longest int
+		for _, known := range pkgs {
+			m := known.Module
+			if m == nil || m.Dir == "" || len(m.Path) <= longest {
+				continue
+			}
+			rel, ok := strings.CutPrefix(p.ImportPath, m.Path+"/")
+			if ok && filepath.IsLocal(rel) && filepath.Clean(rel) == rel {
+				pkgs[i].Dir = filepath.Join(m.Dir, rel)
+				longest = len(m.Path)
+			}
+		}
+	}
+}
