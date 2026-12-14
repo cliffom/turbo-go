@@ -325,7 +325,7 @@ func (o overlay) resolveDirs(ctx context.Context, pkgs []goPackage, tests bool) 
 		}
 		dir := physicalDir(pkg.Dir)
 		pkgs[i].physical = dir
-		pkgs[i].findLinks(ctx, tests && !pkg.DepOnly)
+		pkgs[i].findLinks(ctx, tests, tests && !pkg.DepOnly)
 		for path, file := range o {
 			if SamePath(dir, filepath.Dir(path)) {
 				o[filepath.Join(pkg.Dir, filepath.Base(path))] = file
@@ -343,7 +343,7 @@ func (o overlay) resolveDirs(ctx context.Context, pkgs []goPackage, tests bool) 
 // Go compiles individual file links under the link name. Editors open their
 // destinations. Include ignored files here because an overlay can change a
 // build constraint, then filter on GoFiles and CgoFiles for the actual build.
-func (p *goPackage) findLinks(ctx context.Context, tests bool) {
+func (p *goPackage) findLinks(ctx context.Context, preparingTests, includeTests bool) {
 	if p.physical == "" {
 		return
 	}
@@ -351,10 +351,14 @@ func (p *goPackage) findLinks(ctx context.Context, tests bool) {
 	_ = readDir(ctx, p.physical, func(entry os.DirEntry) {
 		name := entry.Name()
 		if entry.Type()&os.ModeSymlink == 0 || !SourceCandidate(name) ||
-			!strings.HasSuffix(name, ".go") || (!tests && strings.HasSuffix(name, "_test.go")) {
+			!strings.HasSuffix(name, ".go") || (!includeTests && strings.HasSuffix(name, "_test.go")) {
 			return
 		}
-		dest, err := filepath.EvalSymlinks(filepath.Join(p.physical, name))
+		link := filepath.Join(p.physical, name)
+		dest, err := filepath.EvalSymlinks(link)
+		if preparingTests && os.IsNotExist(err) {
+			dest, err = missingLinkTarget(link)
+		}
 		if err != nil {
 			return
 		}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -209,4 +210,23 @@ func (t Target) resolveMissingDirs(ctx context.Context, run GoCommand, pkgs []go
 		}
 	}
 	return nil
+}
+
+// A broken link can still refer to an editor snapshot. Follow the file
+// links to the missing destination so preflight can report that conflict.
+func missingLinkTarget(path string) (string, error) {
+	for range 40 {
+		next, err := os.Readlink(path)
+		if os.IsNotExist(err) {
+			return filepath.Join(physicalDir(filepath.Dir(path)), filepath.Base(path)), nil
+		}
+		if err != nil {
+			return "", err
+		}
+		if !filepath.IsAbs(next) {
+			next = filepath.Join(filepath.Dir(path), next)
+		}
+		path = next
+	}
+	return "", errors.New("too many source links")
 }

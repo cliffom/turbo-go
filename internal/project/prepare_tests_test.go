@@ -303,3 +303,20 @@ func TestPrepareMissingLinkedModule(t *testing.T) {
 		}
 	}
 }
+
+func TestPrepareBrokenFileLink(t *testing.T) {
+	root := t.TempDir()
+	source(t, root, "go.mod", "module example.org/app\ngo 1.22\n")
+	file := testEdit(t, root, "lib/lib.go", "package lib\n", "package lib\n// dirty\n")
+	test := testEdit(t, root, "sources/test.go", "package lib\n", "package lib\n")
+	if err := os.Symlink("../sources/test.go", filepath.Join(root, "lib/alias_test.go")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(test.Path); err != nil {
+		t.Fatal(err)
+	}
+	_, p, err := project.PrepareTests(t.Context(), file.Path, project.Target{}, []project.Source{file, test}, runner.Go)
+	if err == nil || p.Conflict != test.Path || len(p.Saved) != 0 {
+		t.Fatal(p, err)
+	}
+}
