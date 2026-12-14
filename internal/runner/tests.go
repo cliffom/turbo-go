@@ -156,6 +156,7 @@ type testStream struct {
 }
 
 type testState struct {
+	lastFailure int // index of the latest retained failing descendant
 	TestCase
 	owner                                           *testState
 	parent, childFailed, assertion, paused, summary bool
@@ -237,7 +238,7 @@ func (s *testStream) consume(e TestEvent) {
 		}
 		s.matched = s.matched || s.want == e.Test
 		parent := s.parent(e.Test)
-		s.active[e.Test] = &testState{TestCase: TestCase{Name: e.Test}, owner: parent}
+		s.active[e.Test] = &testState{lastFailure: -1, TestCase: TestCase{Name: e.Test}, owner: parent}
 		if parent != nil {
 			parent.parent = true
 		}
@@ -298,22 +299,18 @@ func (s *testStream) complete(e TestEvent, item *testState) {
 		// Testing runs ancestors even when the selected child disappeared.
 		return
 	}
-	if e.Action == "fail" {
-		if p := item.owner; p != nil {
-			p.childFailed = true
-		}
+	if e.Action == "fail" && item.owner != nil {
+		item.owner.childFailed = true
+		item.owner.lastFailure = item.lastFailure
 	}
-	if e.Action == "fail" && e.Test == s.crashTest && s.crash == Panicked && item.childFailed && s.childFrame {
-		// Go can close the failing child before emitting its stack
-		// under the parent. Attribute the first test frame to that child.
-		for i := len(s.result.Cases) - 1; i >= 0; i-- {
-			c := &s.result.Cases[i]
-			if c.Outcome == Failed && strings.HasPrefix(c.Name, e.Test+"/") {
-				if !c.priority {
-					s.applyFrame(c)
-				}
-				break
-			}
+	if e.Action == "fail" && e.Test == s.crashTest && s.crash == Panicked && item.childFailed && s.childFrame && item.lastFailure >= 0 {
+		// A child's panic stack can arrive under a parent summary.
+		// The bounded case list can replace earlier passing entries,
+		// so its order cannot establish which child failed last.
+		c := &s.result.Cases[item.lastFailure]
+		s.crashTest = c.Name
+		if !c.priority {
+			s.applyFrame(c)
 		}
 	}
 	if item.parent && (e.Action != "fail" || item.childFailed && !item.assertion) {
@@ -334,23 +331,27 @@ func (s *testStream) complete(e TestEvent, item *testState) {
 		item.Outcome = Passed
 		s.result.Passed++
 	}
-	s.keep(item.TestCase)
+	idx := s.keep(item.TestCase)
+	if item.owner != nil && e.Action == "fail" && !item.childFailed {
+		item.owner.lastFailure = idx
+	}
 }
 
-func (s *testStream) keep(c TestCase) {
+func (s *testStream) keep(c TestCase) int {
 	if len(s.result.Cases) < caseLimit {
 		s.result.Cases = append(s.result.Cases, c)
-		return
+		return len(s.result.Cases) - 1
 	}
 	s.result.Truncated = true
 	if c.Outcome != Passed && c.Outcome != Skipped {
 		for i := len(s.result.Cases) - 1; i >= 0; i-- {
 			if s.result.Cases[i].Outcome == Passed || s.result.Cases[i].Outcome == Skipped {
 				s.result.Cases[i] = c
-				return
+				return i
 			}
 		}
 	}
+	return -1
 }
 
 func (s *testStream) finish(ctx context.Context, err error, stderr *logTail) TestResult {

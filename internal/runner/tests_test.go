@@ -511,3 +511,54 @@ func TestRunnerInitCrash(t *testing.T) {
 		t.Error(r)
 	}
 }
+
+func TestRunnerChildAssertionAndPanic(t *testing.T) {
+	req := fixture(t, `import "testing"
+func TestParent(t *testing.T){
+	t.Run("child",func(t *testing.T) {
+		t.Error("error")
+		panic("panic")
+	})
+}`)
+	r := req.Run(t.Context(), nil)
+	if len(r.Cases) != 2 || r.Cases[1].Name != "TestParent/child" || r.Cases[1].Line != 6 {
+		t.Error(r.Outcome, r.Cases)
+	}
+}
+
+func TestRunnerOverflowOrder(t *testing.T) {
+	s := newTestStream("", nil, func() {})
+	for range caseLimit {
+		s.keep(TestCase{Outcome: Passed})
+	}
+	send := func(action, name string) { s.consume(TestEvent{Action: action, Package: "p", Test: name}) }
+	send("start", "")
+	send("run", "TestParent")
+	for _, name := range []string{"TestParent/first", "TestParent/last"} {
+		send("run", name)
+		send("fail", name)
+	}
+	s.crash, s.crashTest, s.childFrame = Panicked, "TestParent", true
+	s.crashFrame = TestCase{File: "file.go", Line: 6}
+	send("fail", "TestParent")
+	send("fail", "")
+	r := s.finish(t.Context(), nil, &logTail{})
+	for _, c := range r.Cases {
+		if c.Name == "TestParent/last" && c.Line == 6 {
+			return
+		}
+	}
+	t.Fatal("lost last child location")
+}
+
+func TestRunnerGoTimeout(t *testing.T) {
+	for _, line := range []string{"*** Test killed: ran too long (1m0s)\n", "*** Test killed with quit: ran too long (1m0s)\n"} {
+		s := newTestStream("", nil, func() {})
+		s.consume(TestEvent{Action: "start", Package: "p"})
+		s.consume(TestEvent{Action: "output", Package: "p", Output: line})
+		s.consume(TestEvent{Action: "fail", Package: "p"})
+		if r := s.finish(t.Context(), nil, &logTail{}); r.Outcome != TimedOut {
+			t.Error(r)
+		}
+	}
+}

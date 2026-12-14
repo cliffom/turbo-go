@@ -17,7 +17,10 @@ func (s *testStream) output(e TestEvent, item *testState) {
 		}
 		item.summary = true
 	}
-	if e.OutputType == "" {
+	if strings.HasPrefix(e.Output, "*** Test killed") && strings.Contains(e.Output, ": ran too long (") {
+		// cmd/go can kill a test binary before testing starts its alarm.
+		s.crash, s.crashTest = TimedOut, e.Test
+	} else if e.OutputType == "" {
 		s.observeCrash(e, item)
 	} else {
 		s.header = ""
@@ -120,7 +123,6 @@ func (s *testStream) observeCrash(e TestEvent, item *testState) {
 		s.waiting = true
 	case !s.waiting && strings.HasPrefix(line, "\t") && strings.Contains(line, " +0x"):
 		s.crashFrame.locate(TestEvent{Output: line})
-
 	}
 }
 
