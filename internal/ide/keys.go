@@ -87,10 +87,16 @@ func (a *app) key(k *tcell.EventKey) {
 		switch key {
 		case tcell.KeyRune:
 			a.paste.WriteRune(k.Rune())
-		case tcell.KeyEnter, tcell.KeyCtrlJ:
-			a.paste.WriteRune('\n')
-		case tcell.KeyTab:
-			a.paste.WriteRune('\t')
+		case tcell.KeyEnter, tcell.KeyCtrlJ, tcell.KeyTab:
+			switch {
+			case a.prompt == "goToLine":
+				// Keep digits separate when the field strips control characters.
+				a.paste.WriteByte(' ')
+			case key == tcell.KeyTab:
+				a.paste.WriteByte('\t')
+			default:
+				a.paste.WriteByte('\n')
+			}
 		}
 		return
 	}

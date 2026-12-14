@@ -97,6 +97,14 @@ start_ide() {
 }
 start_ide
 expect 'NONAME.GO'
+keys C-j
+expect 'Go to Line'
+keys 8 Enter
+expect '8:1' 50 23
+keys C-p Right Right l
+expect 'Go to Line'
+keys 1 Enter
+expect '1:1' 50 23
 check_language
 keys M-x
 sleep 0.3

@@ -92,6 +92,11 @@ func pushVisit(history []visit, v visit) []visit {
 	return append(history, v)
 }
 
+func (l *language) recordJump(origin visit) {
+	l.back = pushVisit(l.back, origin)
+	l.forward = nil
+}
+
 func (a *app) land(d *document, j *jump) bool {
 	l := &a.lang
 	if v := j.target; v != nil {
@@ -110,8 +115,7 @@ func (a *app) land(d *document, j *jump) bool {
 			return false
 		}
 		d.Move(p.Row, p.Col)
-		l.back = pushVisit(l.back, j.origin)
-		l.forward = nil
+		l.recordJump(j.origin)
 	}
 	a.view, a.status = "", ""
 	l.preview = nil

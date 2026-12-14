@@ -41,6 +41,7 @@ Unpack the release and run `./turbo-go/tgo` from Terminal. Keep the directory to
 | Select all | Ctrl+A | Edit → Select All |
 | Cut / copy / paste | Ctrl+X / Ctrl+C / Ctrl+V | Edit menu |
 | Complete | Ctrl+Space | Edit → Complete |
+| Go to Line | Ctrl+J | Search → Go to Line |
 | Go to Definition | F12 | Search → Go to Definition |
 | Back / Forward | Alt+Left / Alt+Right | Search menu |
 | Go Documentation | Shift+F1 | Help → Go Documentation |
@@ -58,6 +59,8 @@ Unpack the release and run `./turbo-go/tgo` from Terminal. Keep the directory to
 | Stop | Ctrl+C | Run → Stop |
 | Exit | Alt+X | Ctrl+Q |
 
+If the terminal intercepts a shortcut or Option types a character, use **Ctrl+P** or **F10** and the menu listed above. For Go to Line, press **Ctrl+P**, **Right** twice, then **L**.
+
 Use Ctrl+F to find, Ctrl+G to format Go, Ctrl+Z/Y to undo and redo, and F4 to switch syntax colors. Formatting that changes source clears line breakpoints. In file dialogs, use the arrows, Home, End and Delete to edit a path or Ctrl+U to clear it. Build and Run save changes first. Open only projects you trust.
 
 ## Editing and searching
@@ -67,6 +70,12 @@ Hold **Shift** with the arrows, Home, End or Page Up/Down to select text. Esc cl
 If macOS clipboard access fails, Turbo Go reports it and uses its internal copy. After a failed Cut or Copy, Paste keeps using that copy until a successful Cut or Copy updates macOS. Terminal paste still works.
 
 If you type while **Ctrl+V** waits for the clipboard, Turbo Go inserts the paste before your edits. Moving the cursor, clicking or switching windows cancels a pending editor paste. Your edits still apply in order in the original window, including line breaks, tabs and deletions.
+
+**Ctrl+J** opens **Search → Go to Line** in the active editable window, including scratch programs. Type or paste a single line number in the displayed range, which includes unsaved edits. A trailing newline is fine. Tabs or line breaks between digits keep the prompt open for correction.
+
+**Enter** moves to the first column, clears the selection and scrolls the line into view. Correct invalid numbers in the prompt or press **Esc** to leave your position and selection unchanged.
+
+**Alt+Left** restores your previous position and selection. **Alt+Right** revisits the destination. A jump that moves the cursor or clears a selection replaces the previous Forward history. Repeating a jump without changing either keeps that history.
 
 **Ctrl+F** finds literal, case-sensitive text. Tab switches between Current file and All open files, including unsaved text. Enter highlights the match without selecting it. **Ctrl+F7** repeats the search in opening order and wraps. Opening Find or Replace again starts in Current file.
 
@@ -87,7 +96,7 @@ Turbo Go starts one bundled gopls server for the workspace as soon as a Go file 
 
 When you save changes to `go.mod` or `go.work`, Turbo Go restarts gopls to pick up the new dependencies and resends your open Go files, including unsaved edits. Language tools may take a few seconds to refresh.
 
-If the terminal intercepts a shortcut, use **F10** and the menu listed above. After a crash, Turbo Go retries after 1, 2 and 4 seconds and sends the latest open text. If the server stays unavailable, use **Alt+G** to retry. Editing, saving, building, running and debugging work independently of gopls.
+After a crash, Turbo Go retries after 1, 2 and 4 seconds and sends the latest open text. If the server stays unavailable, use **Alt+G** to retry. Editing, saving, building, running and debugging work independently of gopls.
 
 ## Using a mouse
 
