@@ -48,9 +48,7 @@ func (a *app) testDisabled(id string) string {
 		}
 		// A stopped or failed attempt does not erase an earlier valid
 		// request. Still honor new evidence of conflicting test names.
-		if len(a.tests.result.Cases) > 0 {
-			return a.tests.result.SelectionProblem(a.tests.last.name)
-		}
+		return a.tests.result.RerunProblem(a.tests.last.name)
 	case "testCurrent", "testPackage":
 		if id == "testCurrent" && a.view == testResults {
 			if a.tests.log || a.tests.current().Name == "" {

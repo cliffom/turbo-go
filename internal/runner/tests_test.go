@@ -846,6 +846,9 @@ func TestRunnerSlashFailureFirst(t *testing.T) {
 	if r.Passed != 1 || r.Failed != 1 || len(r.Cases) != 2 || r.Cases[1].Name != "TestP/a" || r.Cases[0].Name != "TestP/a/b" {
 		t.Fatal(r)
 	}
+	if r.SelectionProblem("TestP/a/b") == "" {
+		t.Fatal("accepted unrelated prefix")
+	}
 }
 
 func TestRunnerLaunchFailure(t *testing.T) {

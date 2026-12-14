@@ -97,6 +97,15 @@ func (r TestResult) SelectionProblem(name string) string {
 	if r.CasesOmitted || r.Outcome == Canceled || r.Outcome == RunnerFailed || r.Outcome == TimedOut {
 		return "Incomplete results, run the parent from source"
 	}
+	return r.RerunProblem(name)
+}
+
+// RerunProblem checks for conflicts with a previously validated request
+// without requiring a canceled or timed-out retry to finish.
+func (r TestResult) RerunProblem(name string) string {
+	if !strings.Contains(name, "/") {
+		return ""
+	}
 	const overlap = "ambiguous subtest path, run the parent"
 	// Only leaf results can be isolated by matching exactly this many
 	// slash components. Multiple locations for one leaf are harmless.
@@ -404,18 +413,25 @@ func (s *testStream) complete(e TestEvent, item *testState) {
 			s.resetCrash()
 		}
 	}
-	if e.Action != "fail" && strings.HasPrefix(s.want, e.Test+"/") {
-		// Testing runs ancestors even when the selected child disappeared.
-		return
-	}
 	// A real ancestor cannot pass or skip after a child failure.
 	// Reparent the failure when concurrent siblings share a prefix.
 	if item.childFailed && e.Action != "fail" {
+		// This apparent parent cannot establish which of its observed
+		// descendants really belonged to it. Reject overlapping paths.
+		for child, parent := range s.result.parents {
+			if parent == e.Test {
+				s.result.parents[child] = ""
+			}
+		}
 		if item.owner != nil {
 			item.owner.childFailed = true
 			item.owner.lastFailure = item.lastFailure
 		}
 		item.parent, item.childFailed = false, false
+	}
+	if e.Action != "fail" && strings.HasPrefix(s.want, e.Test+"/") {
+		// Testing runs ancestors even when the selected child disappeared.
+		return
 	}
 	if e.Action == "fail" && item.owner != nil {
 		item.owner.childFailed = true

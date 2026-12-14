@@ -606,4 +606,11 @@ func TestP(t *testing.T) {
 	if a.disabled("testCurrent") == "" {
 		t.Error("trusted a partial result")
 	}
+	a.tests.last.name = "TestP/a/x"
+	for _, outcome := range []runner.TestOutcome{runner.Canceled, runner.TimedOut} {
+		a.tests.result.Outcome = outcome
+		if reason := a.disabled("rerun"); reason != "" {
+			t.Errorf("cannot retry after %s: %s", outcome, reason)
+		}
+	}
 }
