@@ -94,6 +94,13 @@ func (s *testStream) observeCrash(e TestEvent, item *testState) {
 	} else if s.pending != TimedOut && (strings.Contains(line, "panic: ") || strings.Contains(line, "fatal error: ")) {
 		s.resetCrash()
 		s.pending, s.crashTest = Panicked, e.Test
+		// test2json can leave a completed sibling's label on output
+		// from an unrelated goroutine. Only testing's own re-panic
+		// marker connects a traceback to that pending summary.
+		if item != nil && item.summary && !strings.Contains(line, "[recovered, repanicked]") {
+			s.crashTest = ""
+			s.crashReported = true
+		}
 	}
 	if s.crash == "" {
 		if s.pending != "" && (strings.HasPrefix(line, "goroutine ") && strings.Contains(line, "[") ||
@@ -186,7 +193,9 @@ func (s *testStream) buildEvent(e TestEvent) {
 		s.buildNotes = make(map[string]*TestCase)
 	}
 	d := s.buildNotes[e.ImportPath]
-	if d == nil {
+	// A new tool (for example vet after compilation) starts its
+	// own batch under the same import path.
+	if d == nil || strings.HasPrefix(e.Output, "# ") {
 		if len(s.buildNotes) >= 64 {
 			// Compiler output arrives in package batches. Keep recent
 			// batches bounded even under verbose compiler flags.

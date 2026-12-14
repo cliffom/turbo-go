@@ -755,3 +755,28 @@ func TestWait(t *testing.T){
 		t.Error(r.Outcome, r.Cases)
 	}
 }
+
+func TestRunnerDeferredWorkerCrash(t *testing.T) {
+	req := fixture(t, `import("testing";"time")
+var ready=make(chan struct{})
+func TestWait(t *testing.T){t.Parallel();close(ready);go func(){time.Sleep(150*time.Millisecond);panic("worker")}();time.Sleep(10*time.Second)}
+func TestFail(t *testing.T){t.Parallel();<-ready;t.Error("failure")}
+`)
+	req.Env = append(req.Env, "GOFLAGS=-parallel=2")
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != Panicked || len(r.Cases) != 2 || r.Cases[0].Name != "TestFail" || r.Cases[0].Line != 5 || r.Cases[1].Name == "TestFail" || r.Cases[1].Line != 4 {
+		t.Error(r.Outcome, r.Failed, r.Cases)
+	}
+}
+
+func TestRunnerVetAfterCompiler(t *testing.T) {
+	s := newTestStream("", nil, func() {})
+	for _, line := range []string{"# p\n./p.go:2:4: can inline\n", "# p\n", "./p.go:42:4: bad format\n"} {
+		s.consume(TestEvent{Action: "build-output", ImportPath: "p", Output: line})
+	}
+	s.consume(TestEvent{Action: "build-fail", ImportPath: "p"})
+	r := s.finish(t.Context(), nil, &logTail{})
+	if r.Outcome != BuildFailed || len(r.Cases) != 1 || r.Cases[0].Line != 42 {
+		t.Fatal(r)
+	}
+}
