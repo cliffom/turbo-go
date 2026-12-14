@@ -461,3 +461,43 @@ func TestModuleBehindDirectoryAlias(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+func TestRecheckLinkedRequest(t *testing.T) {
+	isolateState(t)
+	for _, command := range []string{"u", "c"} {
+		t.Run(command, func(t *testing.T) {
+			root := t.TempDir()
+			writeFixture(t, root, "go.mod", "module example.org/test\ngo 1.22\n")
+			writeFixture(t, root, "lib/lib.go", "package lib\n")
+			link := filepath.Join(root, "lib", "alias_test.go")
+			body := "package lib\nimport \"testing\"\nfunc TestLink(t *testing.T){ t.Error() }\n"
+			src := writeFixture(t, root, "shared/one.txt", body)
+			dst := writeFixture(t, root, "shared/two.txt", strings.Replace(body, "t.Error()", "", 1))
+			if err := os.Symlink(src, link); err != nil {
+				t.Fatal(err)
+			}
+			a := launch(t, link, true, 80, 25)
+			d := a.current()
+			d.Move(2, 0)
+			runMenu(a, "c")
+			wait(t, a)
+			if a.tests.result.Failed != 1 {
+				t.Fatal(a.tests.result)
+			}
+			press(a, tcell.KeyEsc)
+			typeText(a, "/*pending*/")
+			if err := os.Remove(link); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(dst, link); err != nil {
+				t.Fatal(err)
+			}
+			runMenu(a, "l")
+			runMenu(a, command)
+			wait(t, a)
+			if !d.dirty() || !strings.Contains(a.tests.result.Problem, "changed") {
+				t.Fatal(a.tests.result)
+			}
+		})
+	}
+}

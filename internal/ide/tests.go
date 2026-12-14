@@ -1,7 +1,6 @@
 package ide
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -17,12 +16,12 @@ import (
 const testResults = "Test Results"
 
 type testSelection struct {
+	paths          project.TestPaths
 	target         project.Target
 	name, physical string
 }
 
 type testWindow struct {
-	paths                    map[string]string
 	last                     testSelection
 	result                   runner.TestResult
 	progress                 string
@@ -115,6 +114,9 @@ func (p *testPlan) prepare(ctx context.Context) (preparation, error) {
 		if err != nil || dir != p.physical {
 			return preparation{}, errors.New("test package changed, select it again")
 		}
+		if err := p.paths.Check(ctx); err != nil {
+			return preparation{}, err
+		}
 	} else {
 		var err error
 		path, err = project.VerifySourcePath(p.path, p.origin)
@@ -140,6 +142,7 @@ func (p *testPlan) prepare(ctx context.Context) (preparation, error) {
 		err = saved.CheckTestName(ctx, p.name)
 	}
 	if err == nil {
+		p.paths = saved.TestPaths
 		p.target = t
 		p.physical, err = filepath.EvalSymlinks(t.Dir)
 	}
@@ -203,7 +206,6 @@ func (a *app) testUpdate(u update) {
 	w := &a.tests
 	if p := u.prepared; p != nil {
 		j.preparing = false
-		w.paths = p.TestPaths
 		for _, path := range p.Saved {
 			if d := a.exactPath(path); d != nil {
 				d.saved.Text = d.Text()
@@ -257,10 +259,6 @@ func (a *app) gotoTest() {
 	path := project.LocationPath(a.tests.last.target.Dir, c.File)
 	// A directory or file link may have changed since the run. Refuse
 	// navigation if the same name now leads to a different document.
-	expected := path
-	if dir := a.tests.paths[filepath.Dir(path)]; dir != "" {
-		expected = filepath.Join(dir, filepath.Base(path))
-	}
-	expected = cmp.Or(a.tests.paths[path], a.tests.paths[expected], expected)
+	expected := a.tests.last.paths.Destination(path)
 	a.navigate(location{path: path, expected: expected, line: c.Line, byteCol: max(1, c.Column), status: fmt.Sprintf("%s • %s:%d", c.Name, filepath.Base(path), c.Line)})
 }

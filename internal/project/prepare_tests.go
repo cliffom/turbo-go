@@ -1,6 +1,7 @@
 package project
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -9,6 +10,35 @@ import (
 	"slices"
 	"strings"
 )
+
+// TestPaths remembers source destinations before the test process runs.
+// Only store package sources and aliases, not entire dependency file lists.
+type TestPaths map[string]string
+
+// Check rejects redirected links before preparing a previous request.
+// Ordinary additions and removals still go through fresh package discovery.
+func (paths TestPaths) Check(ctx context.Context) error {
+	for path, want := range paths {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		got, err := filepath.EvalSymlinks(path)
+		if os.IsNotExist(err) && path == want {
+			continue
+		}
+		if err != nil || !SamePath(got, want) {
+			return fmt.Errorf("test source changed, reselect package: %s", path)
+		}
+	}
+	return nil
+}
+
+// Destination returns the original resolved path for a reported position.
+func (paths TestPaths) Destination(path string) string {
+	dir := cmp.Or(paths[filepath.Dir(path)], filepath.Dir(path))
+	file := filepath.Join(dir, filepath.Base(path))
+	return cmp.Or(paths[path], paths[file], file)
+}
 
 // PrepareTests resolves the active file separately from the application command.
 // A rerun supplies the previous target instead and must still resolve to the
@@ -133,18 +163,26 @@ func PrepareTests(ctx context.Context, path string, previous Target, sources []S
 		}
 	}
 	result, err := t.savePrepared(ctx, selected, pkgs, cache, nil)
-	result.TestPaths = make(map[string]string)
+	result.TestPaths = make(TestPaths)
 	for _, pkg := range pkgs {
 		if pkg.Dir != "" && pkg.physical != "" {
 			if pkg.Dir != pkg.physical {
 				result.TestPaths[pkg.Dir] = pkg.physical
 			}
 			for name, dest := range pkg.links {
+				if !slices.Contains(pkg.GoFiles, name) && !slices.Contains(pkg.CgoFiles, name) {
+					continue
+				}
 				result.TestPaths[filepath.Join(pkg.Dir, name)] = dest
 				result.TestPaths[filepath.Join(pkg.physical, name)] = dest
 			}
 		}
 		if !pkg.DepOnly && pkg.ForTest == "" && SamePath(pkg.Dir, t.Dir) {
+			for _, files := range [][]string{pkg.GoFiles, pkg.CgoFiles} {
+				for _, name := range files {
+					result.TestPaths[filepath.Join(pkg.Dir, name)] = cmp.Or(pkg.links[name], filepath.Join(pkg.physical, name))
+				}
+			}
 			for _, files := range [][]string{pkg.TestGoFiles, pkg.XTestGoFiles} {
 				for _, name := range files {
 					result.TestFiles = append(result.TestFiles, filepath.Join(pkg.Dir, name))
