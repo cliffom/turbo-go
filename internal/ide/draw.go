@@ -214,19 +214,6 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 			issues[diag.Range.Start.Line] = diag.Message
 		}
 	}
-	marks := make(map[int]string)
-	for digit, slot := range a.bookmarks {
-		if slot.doc != b {
-			continue
-		}
-		if line := b.BookmarkLine(slot.id); line != 0 {
-			if marks[line] == "" {
-				marks[line] = strconv.Itoa(digit)
-			} else {
-				marks[line] = "+"
-			}
-		}
-	}
 	offset := 0
 	for i := 0; i < b.Len(); i++ {
 		line := b.Line(i)
@@ -268,9 +255,6 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 			a.put(start-2, y, 1, "!", a.palette[diagnosticText])
 		} else {
 			a.put(start-2, y, 1, "│", number)
-		}
-		if glyph := marks[i+1]; glyph != "" {
-			a.screen.Put(start-1, y, glyph, number)
 		}
 		a.sourceLine(b, i, line, start, y, cols, left, offset, spans, bar, mark != "")
 		offset += len(line) + 1

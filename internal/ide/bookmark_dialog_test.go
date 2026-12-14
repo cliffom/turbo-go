@@ -185,7 +185,40 @@ func TestBookmarkClippedLineNumber(t *testing.T) {
 	}
 }
 
-func TestBookmarkMarkers(t *testing.T) {
+func TestBookmarksPreserveSource(t *testing.T) {
+	isolateState(t)
+	for _, size := range [][2]int{{80, 25}, {132, 43}} {
+		a := setup(t, size[0], size[1])
+		d := newDocument("main.go", "func main() {\n    // "+strings.Repeat("x", 160))
+		a.add(d)
+		screen := a.screen.(tcell.SimulationScreen)
+		for _, p := range []palette{classicPalette(), limitedPalette()} {
+			a.palette = p
+			for _, pos := range []editor.Position{{}, {Row: 1, Col: 4}, {Row: 1, Col: 160}} {
+				d.Move(pos.Row, pos.Col)
+				before := screenText(a)
+				x, y, visible := screen.GetCursor()
+				check := func() {
+					t.Helper()
+					after := screenText(a)
+					if cx, cy, shown := screen.GetCursor(); !visible || !shown || cx != x || cy != y || after != before {
+						t.Fatalf("bookmark changed source or cursor at %v\n%s", pos, after)
+					}
+				}
+				a.setBookmark(2)
+				check()
+				a.setBookmark(7)
+				check()
+				a.clearBookmark(2)
+				check()
+				a.clearBookmark(7)
+				check()
+			}
+		}
+	}
+}
+
+func TestJoinedBookmarksInTiles(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)
 	a.setBookmark(4)
@@ -196,6 +229,11 @@ func TestBookmarkMarkers(t *testing.T) {
 	press(a, tcell.KeyDown)
 	a.setBookmark(9)
 	press(a, tcell.KeyHome, tcell.KeyBackspace2)
+	press(a, tcell.KeyCtrlD)
+	if s := screenText(a); !strings.Contains(s, "0  #2 helper.go *:1") || !strings.Contains(s, "9  #2 helper.go *:1") {
+		t.Fatal(s)
+	}
+	press(a, tcell.KeyEsc)
 	for _, digit := range []int{0, 9} {
 		press(a, tcell.KeyCtrlD)
 		typeText(a, string('0'+rune(digit)))
@@ -205,7 +243,7 @@ func TestBookmarkMarkers(t *testing.T) {
 	}
 	for _, size := range [][2]int{{80, 25}, {40, 14}, {132, 43}, {80, 25}} {
 		a.screen.SetSize(size[0], size[1])
-		if s := screenText(a); !strings.Contains(s, "│+abcdef") {
+		if s := screenText(a); !strings.Contains(s, "│ abcdef") {
 			t.Fatal(s)
 		}
 	}
@@ -222,11 +260,17 @@ func TestBookmarkMarkers(t *testing.T) {
 	press(a, tcell.KeyCtrlD)
 	typeText(a, "c9")
 	press(a, tcell.KeyEnter)
+	checkSlot(t, a, 9, nil, 0)
+	press(a, tcell.KeyF6, tcell.KeyCtrlD)
+	typeText(a, "0")
+	if a.current() != d || d.Row() != 0 || a.prompt != "" {
+		t.Fatal(screenText(a))
+	}
 	d.problems = []lsp.Diagnostic{{Message: "diagnostic"}}
 	a.paused = &debug.Stop{Path: d.path, Line: 1}
 	for _, p := range []palette{classicPalette(), limitedPalette()} {
 		a.palette = p
-		if s := screenText(a); !strings.Contains(s, "▶● 1!0abcdef") {
+		if s := screenText(a); !strings.Contains(s, "▶● 1! abcdef") {
 			t.Fatal(s)
 		}
 	}

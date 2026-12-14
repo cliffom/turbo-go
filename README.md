@@ -94,7 +94,7 @@ In editable source, press **Ctrl+D** to list bookmarks **0–9** across open win
 
 The list shows the window number, filename and line. **Jump to Bookmark** uses unsaved text. Press **Alt+Left** to go back or **Alt+Right** to go forward. On the User Screen, **Ctrl+D** still ends program input.
 
-Look just after the line number separator **│** or diagnostic **!** for the bookmark digit. **+** means several bookmarks share the line. You can still jump to or clear each number separately. For example, joining lines marked 2 and 7 shows **+**. Clearing 2 reveals **7**. Breakpoints **●** and the execution arrow **▶** stay to the left of the line number. **Ctrl+F8** changes only the breakpoint. Bookmark commands leave breakpoints and the selected command alone.
+Several bookmarks can share a line. For example, if you join lines bookmarked as 2 and 7, **Ctrl+D** lists both numbers at the same location. Clearing 2 leaves 7 available. **Ctrl+F8** changes only the breakpoint. Bookmark commands leave breakpoints and the selected command alone.
 
 Bookmarks follow their lines as you edit. Deleting a whole line removes its marks. Save and Save As keep them with the open window. Save a Copy leaves them in the original window. Closing a window removes its bookmarks. Switching or closing the workspace or exiting Turbo Go clears all bookmarks.
 
