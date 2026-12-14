@@ -279,7 +279,7 @@ func (a *app) helpRows(w int) []string {
 			}
 		}
 	}
-	return append(rows, "", "Edit (Ctrl+P, Right): Ctrl+Option+Left/Right move by word.",
+	rows = append(rows, "", "Edit (Ctrl+P, Right): Ctrl+Option+Left/Right move by word.",
 		"Add Shift to select. Words contain letters, digits and _.",
 		"Shift+arrows select text. Ctrl+C copies or stops an active job.",
 		"Enter sends a line. Ctrl+D ends input. Alt+F5 shows output.",
@@ -295,8 +295,9 @@ func (a *app) helpRows(w int) []string {
 		"Messages recalls errors. Enter jumps to the selected line.",
 		"Run uses breakpoints in all open files built into the target.",
 		"● Breakpoint   ▶ Execution line   ▶● Both",
-		"Set a breakpoint on line 7 of the starter, then Run.", "Build and Run save your changes first.",
-		"", "Bookmarks in editable source",
+		"Set a breakpoint on line 7 of the starter, then Run.", "Build and Run save your changes first.", "")
+	notes := []string{
+		"Bookmarks in editable source",
 		fmt.Sprintf("%s jumps, %s sets, %s clears. Add a digit (0–9).",
 			commandByID("jumpBookmark").shortcut(), commandByID("setBookmark").shortcut(),
 			commandByID("clearBookmark").shortcut()),
@@ -309,5 +310,7 @@ func (a *app) helpRows(w int) []string {
 		"Format keeps matched lines. Reload clears marks if text changes.",
 		"Undo/Redo restore marks unless you cleared or reassigned them.",
 		"Closing a window drops its marks. Leaving the workspace",
-		"or exiting clears all marks.")
+		"or exiting clears all marks.",
+	}
+	return append(rows, wrapDoc(strings.Join(notes, "\n"), overlayWidth(w)-4)...)
 }

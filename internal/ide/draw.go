@@ -383,6 +383,8 @@ func (a *app) panel(w, h int) {
 	}
 }
 
+func overlayWidth(w int) int { return min(w-6, 74) }
+
 func (a *app) overlay(w, h int) {
 	a.screen.HideCursor()
 	if a.view == "User Screen" {
@@ -412,7 +414,7 @@ func (a *app) overlay(w, h int) {
 		rows = a.helpRows(w)
 	}
 	n := min(h-6, len(rows))
-	width := min(w-6, 74)
+	width := overlayWidth(w)
 	x, y := (w-width)/2, (h-n-2)/2
 	a.box(x, y, width, n+2, " "+a.view+" ", a.palette[dialogText], raisedFrame)
 	start := 0

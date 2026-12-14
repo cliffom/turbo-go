@@ -1,6 +1,7 @@
 package ide
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -227,6 +228,28 @@ func TestBookmarkMarkers(t *testing.T) {
 		a.palette = p
 		if s := screenText(a); !strings.Contains(s, "▶● 1!0abcdef") {
 			t.Fatal(s)
+		}
+	}
+}
+
+func TestBookmarkHelpFits(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 40, 14)
+	press(a, tcell.KeyF1)
+	for _, size := range [][2]int{{40, 14}, {80, 25}, {132, 43}} {
+		w, h := size[0], size[1]
+		a.screen.SetSize(w, h)
+		rows := a.helpRows(w)
+		start := slices.Index(rows, "Bookmarks in editable source")
+		if start < 0 {
+			t.Fatal("missing bookmark help")
+		}
+		for i, row := range rows[start:] {
+			a.scroll = start + i
+			screen := screenText(a)
+			if !strings.Contains(screen, row) {
+				t.Fatalf("%dx%d clips %q\n%s", w, h, row, screen)
+			}
 		}
 	}
 }
