@@ -71,6 +71,8 @@ In source windows, **Ctrl+Option+Right** moves to the end of a word and **Ctrl+O
 
 Add **Shift** to keep the original selection anchor, even when reversing past it. In `pkg.π_2(x)`, press **Ctrl+Option+Shift+Right** just before `π` to select only `π_2`.
 
+In read-only source, the Edit menu disables both word selection commands. The shortcuts still move by word with Shift held down, without selecting text.
+
 The Edit menu abbreviates Option as **Opt**. The same shortcuts also work without Option if your terminal forwards them. If macOS or your terminal intercepts these keys, press **Ctrl+P**, then **Right** for Edit. Press **V** or **N** to move left or right, or **S** or **X** to select left or right.
 
 Hold **Shift** with the arrows, Home, End or Page Up/Down to select text. Esc clears a selection. Typing, pasting or deleting replaces the selection in one undoable edit. Use **Ctrl+X**, **Ctrl+C** and **Ctrl+V** across windows and macOS apps. During discovery, Build, Run or debugging, **Ctrl+C** takes priority as Stop. While a job is stopping, pressing **Ctrl+C** again leaves the current view and clipboard unchanged.

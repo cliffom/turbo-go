@@ -153,6 +153,10 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 		if mod == tcell.ModCtrl || mod == tcell.ModCtrl|tcell.ModShift {
 			mod |= tcell.ModAlt
 		}
+		// Like plain arrows, shifted word shortcuts still move in read-only source.
+		if mod == tcell.ModCtrl|tcell.ModAlt|tcell.ModShift && a.sourceReadOnly() {
+			mod &^= tcell.ModShift
+		}
 	case tcell.KeyNUL:
 		key = tcell.KeyCtrlSpace
 	case tcell.KeyRune:
@@ -205,9 +209,12 @@ func wordMotion(id string) (direction int, extend bool) {
 
 // disabled returns the same explanation for menu and shortcut invocation.
 func (a *app) disabled(id string) string {
-	if dir, _ := wordMotion(id); dir != 0 {
+	if dir, extend := wordMotion(id); dir != 0 {
 		if a.view != "" || (a.paused != nil && a.source == nil) {
 			return "Focus a source window first"
+		}
+		if extend && a.sourceReadOnly() {
+			return "Read only • cannot select text"
 		}
 		return ""
 	}
@@ -319,7 +326,10 @@ func (a *app) execute(id string) {
 	a.menu = -1
 	a.dismissLanguage()
 	if dir, extend := wordMotion(id); dir != 0 {
-		a.active().MoveWord(dir, extend && a.editable())
+		if a.job == nil {
+			a.status = ""
+		}
+		a.active().MoveWord(dir, extend)
 		return
 	}
 	switch id {
