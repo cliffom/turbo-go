@@ -11,6 +11,7 @@ import (
 
 type location struct {
 	jump          *jump
+	walk          *diagnosticWalk
 	path          string
 	line, byteCol int
 	status        string
@@ -80,6 +81,10 @@ func (a *app) interruptNavigation() bool {
 func (a *app) showLocation(n navigation) {
 	a.stopNavigation()
 	if n.err != nil {
+		if n.walk != nil {
+			a.stepMessage(*n.walk)
+			return
+		}
 		if j := n.jump; j != nil && j.target != nil {
 			// A dependency may have disappeared since the last visit.
 			a.lang.popVisit(j.forward)
@@ -104,8 +109,19 @@ func (a *app) showLocation(n navigation) {
 		return
 	}
 	if !d.Jump(n.line, n.byteCol) {
+		if n.walk != nil {
+			a.stepMessage(*n.walk)
+			return
+		}
 		a.status = fmt.Sprintf("Invalid position in %s at %d:%d", d.name(), n.line, n.byteCol)
 		return
+	}
+	a.finishLocation(n, d, existing)
+}
+
+func (a *app) finishLocation(n navigation, d *document, existing bool) {
+	if n.walk != nil {
+		a.selected, a.messageOffset = n.walk.index, 0
 	}
 	a.status = n.status
 	if a.paused != nil {

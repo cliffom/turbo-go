@@ -51,6 +51,7 @@ type app struct {
 	results                         <-chan listing
 	cancelScan                      context.CancelFunc
 	items                           []string
+	useProblems                     bool
 	messageDir, failedPath          string
 	switching, switchCanceled       bool
 	skippingPaste                   bool

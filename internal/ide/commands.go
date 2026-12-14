@@ -85,6 +85,8 @@ var menus = []menu{
 		{"target", "Select Target", 't', tcell.KeyF9, tcell.ModShift, 0},
 		{"problems", "Problems", 'p', tcell.KeyCtrlK, 0, 0},
 		{"problemDetails", "Problem Details", 'd', tcell.KeyCtrlU, 0, 0},
+		{"prevError", "Previous Error", 'v', tcell.KeyF7, tcell.ModAlt, 0},
+		{"nextError", "Next Error", 'n', tcell.KeyF8, tcell.ModAlt, 0},
 	}},
 	{"Debug", []command{
 		{"break", "Toggle Breakpoint", 'b', tcell.KeyF8, tcell.ModCtrl, 0},
@@ -198,10 +200,8 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 		key, mod = key-12, tcell.ModShift
 	case tcell.KeyF25, tcell.KeyF26, tcell.KeyF27, tcell.KeyF28, tcell.KeyF29, tcell.KeyF30, tcell.KeyF31, tcell.KeyF32, tcell.KeyF33, tcell.KeyF34, tcell.KeyF35, tcell.KeyF36:
 		key, mod = key-24, tcell.ModCtrl
-	case tcell.KeyF51:
-		key, mod = tcell.KeyF3, tcell.ModAlt
-	case tcell.KeyF53:
-		key, mod = tcell.KeyF5, tcell.ModAlt
+	case tcell.KeyF51, tcell.KeyF53, tcell.KeyF55, tcell.KeyF56:
+		key, mod = key-48, tcell.ModAlt
 	}
 	if key <= tcell.KeyCtrlZ {
 		mod &^= tcell.ModCtrl
@@ -311,7 +311,7 @@ func (a *app) disabled(id string) string {
 		if a.active().currentProblem() < 0 {
 			return "No problems on this line"
 		}
-	case "matchBracket":
+	case "prevError", "nextError", "matchBracket":
 		if a.view != "" {
 			return "Focus a source window first"
 		}
@@ -439,10 +439,19 @@ func (a *app) execute(id string) {
 			return
 		}
 		a.view = ""
+	case "prevError", "nextError":
+		step := 1
+		if id == "prevError" {
+			step = -1
+		}
+		a.stepDiagnostic(step)
+		return
 	case "problems":
+		a.useProblems = true
 		a.view = "Problems"
 		return
 	case "messages":
+		a.useProblems = false
 		a.view = "Messages"
 		return
 	case "target":
