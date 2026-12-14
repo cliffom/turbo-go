@@ -51,7 +51,8 @@ type Preparation struct {
 	Saved     []string
 	Conflict  string
 	Compiled  map[string]string
-	TestFiles []string // Logical names of participating internal and external test files.
+	TestPaths map[string]string // Resolved directory and file aliases at test preparation.
+	TestFiles []string          // Logical names of participating internal and external test files.
 }
 
 func (p goPackage) compiledPath(path string) string {

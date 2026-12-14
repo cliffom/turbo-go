@@ -2,6 +2,7 @@ package ide
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -10,7 +11,7 @@ import (
 )
 
 type location struct {
-	fromTest      bool
+	expected      string
 	jump          *jump
 	path          string
 	line, byteCol int
@@ -33,7 +34,7 @@ func (a *app) navigate(loc location) {
 		if d.path == "" {
 			continue
 		}
-		if d.path == loc.path {
+		if d.path == loc.path && (loc.expected == "" || loc.expected == loc.path) {
 			a.showLocation(navigation{location: loc, file: project.Source{Path: d.path}})
 			return
 		}
@@ -51,6 +52,9 @@ func (a *app) navigate(loc location) {
 	recent := slices.Clone(a.recent)
 	a.scans.Go(func() {
 		file, err := project.LocateSource(ctx, loc.path, paths)
+		if err == nil && loc.expected != "" && !project.SamePath(file.Path, loc.expected) {
+			err = errors.New("test source changed, rerun tests")
+		}
 		if err == nil && persistent && ctx.Err() == nil {
 			recent.Remember(file.Path)
 		}
@@ -105,14 +109,14 @@ func (a *app) showLocation(n navigation) {
 		return
 	}
 	var origin visit
-	if n.fromTest {
+	if n.expected != "" {
 		origin = a.bookmark()
 	}
 	if !d.Jump(n.line, n.byteCol) {
 		a.status = fmt.Sprintf("Invalid position in %s at %d:%d", d.name(), n.line, n.byteCol)
 		return
 	}
-	if n.fromTest {
+	if n.expected != "" {
 		if project.SourceCandidate(n.path) {
 			d.logical = n.path
 		}

@@ -254,3 +254,35 @@ func TestLinkedDirectoryEntry(t *testing.T) {
 		})
 	}
 }
+
+func TestRedirectedFailure(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	writeFixture(t, root, "go.mod", "module example.org/test\ngo 1.22\n")
+	lib := writeFixture(t, root, "lib/lib.go", "package lib\n")
+	link := filepath.Join(root, "lib", "failure_test.go")
+	body := "package lib\nimport \"testing\"\nfunc TestFailure(t *testing.T){ t.Error(\"failed\") }\n"
+	from := writeFixture(t, root, "one/saved.go", body)
+	to := writeFixture(t, root, "two/other.go", body)
+	if err := os.Symlink(from, link); err != nil {
+		t.Fatal(err)
+	}
+	a := launch(t, lib, true, 80, 25)
+	src := a.current()
+	runMenu(a, "t")
+	wait(t, a)
+	if a.tests.current().File == "" {
+		t.Fatal(a.tests.result)
+	}
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(to, link); err != nil {
+		t.Fatal(err)
+	}
+	press(a, tcell.KeyEnter)
+	waitSource(t, a)
+	if a.current() != src || a.view != testResults || len(a.lang.back) != 0 || !strings.Contains(a.status, "changed") {
+		t.Fatal(a.current().name(), a.status)
+	}
+}

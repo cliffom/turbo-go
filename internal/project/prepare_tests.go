@@ -133,14 +133,23 @@ func PrepareTests(ctx context.Context, path string, previous Target, sources []S
 		}
 	}
 	result, err := t.savePrepared(ctx, selected, pkgs, cache, nil)
+	result.TestPaths = make(map[string]string)
 	for _, pkg := range pkgs {
+		if pkg.Dir != "" && pkg.physical != "" {
+			if pkg.Dir != pkg.physical {
+				result.TestPaths[pkg.Dir] = pkg.physical
+			}
+			for name, dest := range pkg.links {
+				result.TestPaths[filepath.Join(pkg.Dir, name)] = dest
+				result.TestPaths[filepath.Join(pkg.physical, name)] = dest
+			}
+		}
 		if !pkg.DepOnly && pkg.ForTest == "" && SamePath(pkg.Dir, t.Dir) {
 			for _, files := range [][]string{pkg.TestGoFiles, pkg.XTestGoFiles} {
 				for _, name := range files {
 					result.TestFiles = append(result.TestFiles, filepath.Join(pkg.Dir, name))
 				}
 			}
-			break
 		}
 	}
 	return t, result, err
