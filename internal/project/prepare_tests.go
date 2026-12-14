@@ -71,7 +71,7 @@ func PrepareTests(ctx context.Context, path string, previous Target, sources []S
 			active = append(active, src)
 		}
 	}
-	var disk []goPackage
+	var disk, saved []goPackage
 	var selected []buildSource
 	for _, src := range files {
 		if err := ctx.Err(); err != nil {
@@ -89,17 +89,16 @@ func PrepareTests(ctx context.Context, path string, previous Target, sources []S
 		}) {
 			continue
 		}
-		// An external edit can itself remove the file from Go's list.
-		// Check the original snapshot before treating it as excluded.
-		if _, err := checkSource(src.diskPath, src.Saved.diskText(), false); err != nil {
-			return t, Preparation{Conflict: src.Path}, err
-		}
-		if src.Text == src.Saved.Text {
+		// A file excluded by the editor can still be active on disk.
+		// Only re-query clean snapshots if their contents changed.
+		_, conflict := checkSource(src.diskPath, src.Saved.diskText(), false)
+		dirty := src.Text != src.Saved.Text
+		if !dirty && conflict == nil {
 			continue
 		}
 		// Go forbids cache overlays, so the list cannot reflect a
 		// constraint change there. Let savePrepared reject the edit.
-		if under(cache, src.Path) {
+		if dirty && under(cache, src.Path) {
 			selected = append(selected, src)
 			continue
 		}
@@ -111,6 +110,26 @@ func PrepareTests(ctx context.Context, path string, previous Target, sources []S
 		}
 		if neededBy(disk, src.diskPath) {
 			selected = append(selected, src)
+			continue
+		}
+		// Concurrent edits can both remove an originally eligible file.
+		// Distinguish that conflict from a consistently ignored file.
+		if dirty && conflict != nil {
+			if saved == nil {
+				original := slices.Clone(files)
+				for i := range original {
+					if !neededBy(pkgs, original[i].diskPath) {
+						original[i].Text = original[i].Saved.Text
+					}
+				}
+				saved, _, err = t.listPackages(ctx, run, original, "-test", ".")
+				if err != nil {
+					return t, Preparation{}, err
+				}
+			}
+			if neededBy(saved, src.diskPath) {
+				return t, Preparation{Conflict: src.Path}, conflict
+			}
 		}
 	}
 	result, err := t.savePrepared(ctx, selected, pkgs, cache, nil)

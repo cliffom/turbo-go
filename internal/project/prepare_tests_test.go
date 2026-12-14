@@ -335,3 +335,31 @@ func TestPrepareStandaloneUnderWorkspace(t *testing.T) {
 		t.Fatal(commands, err)
 	}
 }
+
+func TestPrepareUnrelatedExternalEdit(t *testing.T) {
+	root := t.TempDir()
+	lib := source(t, root, "lib.go", "package lib\n")
+	const original = "//go:build ignore\n\npackage lib\n"
+	test := testEdit(t, root, "lib_test.go", original, original)
+	source(t, root, "lib_test.go", original+"// external\n")
+	prepare := func() (project.Preparation, error) {
+		_, p, err := project.PrepareTests(t.Context(), lib, project.Target{}, []project.Source{test}, runner.Go)
+		return p, err
+	}
+	if p, err := prepare(); err != nil || len(p.Saved) != 0 {
+		t.Error(p, err)
+	}
+	test.Text += "// editor\n"
+	if p, err := prepare(); err != nil || len(p.Saved) != 0 {
+		t.Error(p, err)
+	}
+	source(t, root, "lib_test.go", "package lib\n")
+	if p, err := prepare(); err == nil || p.Conflict != test.Path {
+		t.Fatal(p, err)
+	}
+	source(t, root, "lib_test.go", original)
+	test.Saved.Text = "package lib\n"
+	if p, err := prepare(); err == nil || p.Conflict != test.Path {
+		t.Fatal(p, err)
+	}
+}
