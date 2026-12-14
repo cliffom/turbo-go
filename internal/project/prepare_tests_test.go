@@ -320,3 +320,18 @@ func TestPrepareBrokenFileLink(t *testing.T) {
 		t.Fatal(p, err)
 	}
 }
+
+func TestPrepareStandaloneUnderWorkspace(t *testing.T) {
+	root := t.TempDir()
+	work := source(t, root, "go.work", "go 1.22\nuse ./app\n")
+	source(t, root, "app/go.mod", "module example.org/app\ngo 1.22\n")
+	source(t, root, "app/main.go", "package main\nfunc main(){}\n")
+	file := source(t, root, "tools/tool_test.go", "package tools\n")
+	target, _, err := project.PrepareTests(t.Context(), file, project.Target{}, nil, runner.Go)
+	if err != nil || target.Work != "" || target.Mod != "" {
+		t.Fatal(target, err)
+	}
+	if commands, err := project.Discover(t.Context(), work, runner.Go); err != nil || len(commands) != 1 || commands[0].Work == "" {
+		t.Fatal(commands, err)
+	}
+}
