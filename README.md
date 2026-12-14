@@ -55,6 +55,7 @@ Unpack the release and run `./turbo-go/tgo` from Terminal. Keep the directory to
 | Replace | Ctrl+F6 | Alt+S, R |
 | Build | F9 | Ctrl+B |
 | Problems | Ctrl+K | Compile → Problems |
+| Problem Details | Ctrl+U | Compile → Problem Details |
 | Messages | Ctrl+L | Alt+C, M |
 | Select Target | Shift+F9 | Alt+C, T |
 | Run or continue | Ctrl+F9 | Ctrl+R |
@@ -108,7 +109,8 @@ Bookmarks follow their lines as you edit. Deleting a whole line removes its mark
 
 Turbo Go starts one bundled gopls server for the workspace as soon as a Go file opens. It sees unsaved edits in every open Go file, including files from other modules. The initial **NONAME.GO** program uses a private temporary module. You can try the following before saving or building. The first analysis may take a few seconds.
 
-- Change `fmt` on line 8 to `fmtt`. A **!** marks the line. Read the message on the current line or press **Ctrl+K** for Problems across all open files. Use the arrows to select a problem and Enter to jump to it. **Ctrl+L** still shows the last build messages. Undo with **Ctrl+Z**.
+- Change `fmt` on line 8 to `fmtt`. A **!** marks the line. Read the message on the current line or press **Ctrl+K** for Problems across all open files. Use ↑/↓ to select a problem. Its message wraps in place. If more lines remain, scroll with ←/→. Press Enter to jump to the source. **Ctrl+L** still shows the last build messages. Undo with **Ctrl+Z**.
+- On a line marked **!**, an ellipsis means the preview is incomplete. Press **Ctrl+U** or click **Details** in the footer to read the full message. If several problems share a line, the one you jumped to appears first. Scroll with ↑/↓ or Page Up/Down and press **Esc** to return to the same spot.
 - Type a dot after a package or value, or press **Ctrl+Space**. Keep typing to narrow the list. **Backspace** broadens it again, even after a typo leaves no matches. For example, erase `app` from `fmt.app` to see all of `fmt.` again. Deleting the dot or pressing **Esc** closes the list. Press **Ctrl+Space** or choose **Edit → Complete** to reopen it.
 - Use ↑/↓ to highlight a suggestion and **Enter** to accept it. **Tab** still indents. When gopls supplies a missing import, Turbo Go applies it with the completion. One undo removes both. Accepting a suggestion neither saves the file nor installs a package.
 - With a suggestion highlighted, press **F1** to read its signature and available documentation before inserting it. Links in completion help follow the imports in your editor, including aliases and versioned paths such as `example.com/widget/v2`. Scroll with ↑/↓ or Page Up/Down. **Esc** returns to the same selection. Press **Enter** to accept it or **Esc** again to dismiss the list.

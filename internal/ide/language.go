@@ -29,6 +29,7 @@ type language struct {
 	preview         *document
 	back, forward   []visit
 	problem, offset int
+	problemLimit    int // Last wrapped line that can start the selected problem.
 }
 
 func (a *app) startLanguage(exe string) {
@@ -159,6 +160,9 @@ func (a *app) languageEvent(e lsp.Event) {
 	case e.Version != 0:
 		if d := a.exactPath(e.Path); d != nil && d.snapshot.Version == e.Version && d.snapshot.Text == d.Text() {
 			d.problems = e.Problems
+			if l.popup.details && d == a.active() && l.popup.doc != d.problemDetails() {
+				a.dismissLanguage()
+			}
 		}
 	case e.ID != 0 && e.ID == l.query.ID:
 		q := l.query

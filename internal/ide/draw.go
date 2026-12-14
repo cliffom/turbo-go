@@ -208,11 +208,9 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 		}
 		spans = b.colors
 	}
-	issues := map[int]string{}
+	issues := map[int]bool{}
 	for _, diag := range b.problems {
-		if _, ok := issues[diag.Range.Start.Line]; !ok {
-			issues[diag.Range.Start.Line] = diag.Message
-		}
+		issues[diag.Range.Start.Line] = true
 	}
 	offset := 0
 	for i := 0; i < b.Len(); i++ {
@@ -251,7 +249,7 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 			number = bar
 		}
 		a.put(numberX, y, digits, fmt.Sprintf("%*d", digits, i+1), number)
-		if issues[i] != "" {
+		if issues[i] {
 			a.put(start-2, y, 1, "!", a.palette[diagnosticText])
 		} else {
 			a.put(start-2, y, 1, "│", number)
@@ -267,7 +265,9 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 	}
 	status = a.markerNotice.fit(status, w-len(loc)-9)
 	if status == "" {
-		status = issues[b.Row()]
+		if i := b.currentProblem(); i >= 0 {
+			status = problemPreview(b.problems[i].Message, w-len(loc)-9)
+		}
 	}
 	notice := a.lang.status
 	if a.lang.restarted {
@@ -387,13 +387,13 @@ func (a *app) overlay(w, h int) {
 		}
 		return
 	}
-	rows := a.items
-	list := a.view == "Messages" || a.view == "Problems"
-	selected, offset := a.selected, a.messageOffset
 	if a.view == "Problems" {
-		rows = a.problemLines()
-		selected, offset = a.lang.problem, a.lang.offset
+		a.drawProblems(w, h)
+		return
 	}
+	rows := a.items
+	list := a.view == "Messages"
+	selected, offset := a.selected, a.messageOffset
 	if a.view == "Help" {
 		rows = a.helpRows(w)
 	}
