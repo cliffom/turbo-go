@@ -61,13 +61,17 @@ type module struct {
 }
 
 type goPackage struct {
-	Name, Dir         string
-	physical          string            // Resolved directory for matching open documents.
-	links             map[string]string // Source filename to resolved symlink destination.
-	GoFiles, CgoFiles []string
-	Module            *module
-	DepOnly           bool
-	Error             *struct{ Err string }
+	Name, Dir                 string
+	physical                  string            // Resolved directory for matching open documents.
+	links                     map[string]string // Source filename to resolved symlink destination.
+	GoFiles, CgoFiles         []string
+	TestGoFiles, XTestGoFiles []string
+	InvalidGoFiles            []string
+	ImportPath                string
+	ForTest                   string
+	Module                    *module
+	DepOnly                   bool
+	Error                     *struct{ Err string }
 }
 
 // Go emits consecutive JSON objects, one per package or main module.
@@ -94,7 +98,7 @@ func Discover(ctx context.Context, path string, run GoCommand, sources ...Source
 	if err != nil {
 		return nil, err
 	}
-	files, err := base.buildSources(ctx, sources)
+	files, err := base.buildSources(ctx, sources, false)
 	if err != nil {
 		return nil, err
 	}
@@ -144,6 +148,10 @@ func resolveScope(ctx context.Context, dir, path string, run GoCommand) (Target,
 	base := Target{Root: dir}
 	var patterns []string
 	switch {
+	case path == "" && env.GOMOD == "":
+		// A package-specific lookup outside every module is standalone.
+		// Only discovery can select an entire enclosing workspace.
+		patterns = []string{"."}
 	case env.GOWORK != "" && env.GOWORK != "off":
 		base.Work = env.GOWORK
 		base.Root = filepath.Dir(base.Work)

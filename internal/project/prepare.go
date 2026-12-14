@@ -31,14 +31,14 @@ type buildSource struct {
 	diskPath string
 }
 
-func (t Target) buildSources(ctx context.Context, sources []Source) ([]buildSource, error) {
+func (t Target) buildSources(ctx context.Context, sources []Source, tests bool) ([]buildSource, error) {
 	var files []buildSource
 	for _, src := range sources {
 		path, err := overlayPath(ctx, t.Root, src.Path)
 		if err != nil {
 			return nil, err
 		}
-		if strings.HasSuffix(path, ".go") && !strings.HasSuffix(path, "_test.go") {
+		if strings.HasSuffix(path, ".go") && (tests || !strings.HasSuffix(path, "_test.go")) {
 			files = append(files, buildSource{Source: src, diskPath: path})
 		}
 	}
@@ -67,15 +67,19 @@ func (p goPackage) compiledPath(path string) string {
 // Prepare checks the selected package and saves open sources in its dependency
 // graph. Report each successful write even if a later save fails or is canceled.
 func (t Target) Prepare(ctx context.Context, sources []Source, run GoCommand) (Preparation, error) {
-	result := Preparation{Compiled: make(map[string]string)}
-	files, err := t.buildSources(ctx, sources)
+	files, err := t.buildSources(ctx, sources, false)
 	if err != nil {
-		return result, err
+		return Preparation{}, err
 	}
 	pkgs, cache, listErr := t.listPackages(ctx, run, files, "-deps", ".")
 	if listErr == nil {
 		listErr = t.validate(pkgs)
 	}
+	return t.savePrepared(ctx, files, pkgs, cache, listErr)
+}
+
+func (t Target) savePrepared(ctx context.Context, files []buildSource, pkgs []goPackage, cache string, listErr error) (Preparation, error) {
+	result := Preparation{Compiled: make(map[string]string)}
 	// Even a broken overlay can hide a conflict in the target directory.
 	// Check every affected document before writing the first one.
 	var edits []buildSource
@@ -159,9 +163,15 @@ func (t Target) listPackages(ctx context.Context, run GoCommand, sources []build
 		dir = t.Root
 	}
 	args := []string{"list", mode, "-e", "-json=Dir,Name,Module,GoFiles,CgoFiles,DepOnly,Error"}
+	if mode == "-test" {
+		args = []string{"list", "-deps", "-test", "-e", "-json=Dir,Name,Module,GoFiles,CgoFiles,TestGoFiles,XTestGoFiles,InvalidGoFiles,ImportPath,ForTest,DepOnly,Error"}
+	}
 	var cache, manifest string
 	var replacements overlay
-	if slices.ContainsFunc(sources, func(src buildSource) bool { return src.Text != src.Saved.Text }) {
+	// Test resolution needs clean snapshots too. On disk a deletion can
+	// remove the last file in a dependency and hide its directory from Go.
+	all := mode == "-test"
+	if (all && len(sources) > 0) || slices.ContainsFunc(sources, func(src buildSource) bool { return src.Text != src.Saved.Text }) {
 		out, err := run(ctx, dir, t.Env(), "env", "GOMODCACHE")
 		if err != nil {
 			return nil, "", err
@@ -172,7 +182,7 @@ func (t Target) listPackages(ctx context.Context, run GoCommand, sources []build
 			return nil, "", err
 		}
 		defer func() { _ = os.RemoveAll(temp) }()
-		replacements, err = writeOverlay(ctx, temp, cache, sources)
+		replacements, err = writeOverlay(ctx, temp, cache, sources, all)
 		if err != nil {
 			return nil, "", fmt.Errorf("preparing unsaved sources: %w", err)
 		}
@@ -193,10 +203,26 @@ func (t Target) listPackages(ctx context.Context, run GoCommand, sources []build
 			return nil, cache, fmt.Errorf("listing packages in %s: %w", dir, err)
 		}
 		pkgs, err := decodeList[goPackage](ctx, data)
-		if err != nil || len(sources) == 0 || (mode == "-find" && len(replacements) == 0) {
+		if err != nil || (len(sources) == 0 && mode != "-test") || (mode == "-find" && len(replacements) == 0) {
 			return pkgs, cache, err
 		}
-		if !replacements.resolveDirs(ctx, pkgs) {
+		if mode == "-test" {
+			// Only the package under test contributes test sources. Use the
+			// original package metadata even when Go also lists test variants.
+			for i := range pkgs {
+				p := &pkgs[i]
+				if !p.DepOnly && SamePath(p.Dir, t.Dir) {
+					p.GoFiles = append(p.GoFiles, p.TestGoFiles...)
+					p.GoFiles = append(p.GoFiles, p.XTestGoFiles...)
+				}
+			}
+		}
+		if mode == "-test" && len(replacements) > 0 {
+			if err := t.resolveMissingDirs(ctx, run, pkgs); err != nil {
+				return nil, cache, err
+			}
+		}
+		if !replacements.resolveDirs(ctx, pkgs, mode == "-test") {
 			return pkgs, cache, ctx.Err()
 		}
 	}
@@ -262,10 +288,10 @@ func overlayPath(ctx context.Context, root, path string) (string, error) {
 type overlay map[string]string
 
 // Let Go see new imports before deciding which edits belong to the build.
-func writeOverlay(ctx context.Context, temp, cache string, sources []buildSource) (overlay, error) {
+func writeOverlay(ctx context.Context, temp, cache string, sources []buildSource, all bool) (overlay, error) {
 	replace := make(overlay)
 	for i, src := range sources {
-		if src.Text == src.Saved.Text || under(cache, src.Path) {
+		if (!all && src.Text == src.Saved.Text) || under(cache, src.Path) {
 			continue
 		}
 		if err := ctx.Err(); err != nil {
@@ -291,7 +317,7 @@ func (o overlay) write(path string) error {
 // Go may report a local replacement or workspace member through a symlink.
 // Match saves by physical directory, but also overlay the names Go used.
 // Repeat the query only when a new alias could reveal additional imports.
-func (o overlay) resolveDirs(ctx context.Context, pkgs []goPackage) bool {
+func (o overlay) resolveDirs(ctx context.Context, pkgs []goPackage, tests bool) bool {
 	before := len(o)
 	for i, pkg := range pkgs {
 		if ctx.Err() != nil {
@@ -299,7 +325,7 @@ func (o overlay) resolveDirs(ctx context.Context, pkgs []goPackage) bool {
 		}
 		dir := physicalDir(pkg.Dir)
 		pkgs[i].physical = dir
-		pkgs[i].findLinks(ctx)
+		pkgs[i].findLinks(ctx, tests, tests && !pkg.DepOnly)
 		for path, file := range o {
 			if SamePath(dir, filepath.Dir(path)) {
 				o[filepath.Join(pkg.Dir, filepath.Base(path))] = file
@@ -317,7 +343,7 @@ func (o overlay) resolveDirs(ctx context.Context, pkgs []goPackage) bool {
 // Go compiles individual file links under the link name. Editors open their
 // destinations. Include ignored files here because an overlay can change a
 // build constraint, then filter on GoFiles and CgoFiles for the actual build.
-func (p *goPackage) findLinks(ctx context.Context) {
+func (p *goPackage) findLinks(ctx context.Context, preparingTests, includeTests bool) {
 	if p.physical == "" {
 		return
 	}
@@ -325,10 +351,14 @@ func (p *goPackage) findLinks(ctx context.Context) {
 	_ = readDir(ctx, p.physical, func(entry os.DirEntry) {
 		name := entry.Name()
 		if entry.Type()&os.ModeSymlink == 0 || !SourceCandidate(name) ||
-			!strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			!strings.HasSuffix(name, ".go") || (!includeTests && strings.HasSuffix(name, "_test.go")) {
 			return
 		}
-		dest, err := filepath.EvalSymlinks(filepath.Join(p.physical, name))
+		link := filepath.Join(p.physical, name)
+		dest, err := filepath.EvalSymlinks(link)
+		if preparingTests && os.IsNotExist(err) {
+			dest, err = missingLinkTarget(link)
+		}
 		if err != nil {
 			return
 		}
