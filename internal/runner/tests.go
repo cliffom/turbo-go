@@ -94,7 +94,7 @@ func (r TestResult) SelectionProblem(name string) string {
 	if !strings.Contains(name, "/") {
 		return ""
 	}
-	if r.CasesOmitted || r.Outcome == Canceled || r.Outcome == RunnerFailed || r.Outcome == TimedOut {
+	if r.CasesOmitted || r.Outcome == Canceled || r.Outcome == RunnerFailed || r.Outcome == TimedOut || r.Outcome == Panicked {
 		return "Incomplete results, run the parent from source"
 	}
 	return r.RerunProblem(name)
@@ -553,6 +553,14 @@ func (s *testStream) finish(ctx context.Context, err error, stderr *logTail) Tes
 		r.Outcome = Skipped
 	default:
 		r.Outcome = Passed
+	}
+	// Edits since selection can introduce a second callback that Go runs
+	// as a partial match. Never report that as an isolated success.
+	if problem := r.RerunProblem(s.want); problem != "" && r.Problem == "" {
+		r.Problem = problem
+		if r.Outcome == Passed || r.Outcome == Skipped || r.Outcome == NoMatch || r.Outcome == NoTests {
+			r.Outcome = RunnerFailed
+		}
 	}
 	// A timeout or kill may omit individual terminal records. Preserve
 	// actual assertions without declaring every parallel test a failure.

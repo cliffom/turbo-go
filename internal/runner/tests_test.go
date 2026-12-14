@@ -916,3 +916,27 @@ func TestRerunAfterParentSetupFailure(t *testing.T) {
 		}
 	}
 }
+
+func TestNewSlashPrefix(t *testing.T) {
+	req := fixture(t, `import "testing"
+func TestP(t *testing.T) {
+	t.Run("a/b",func(t *testing.T){})
+	t.Run("a",func(t *testing.T){})
+}`)
+	req.Single, req.Name = true, "TestP/a/b"
+	if r := req.Run(t.Context(), nil); r.Outcome == Passed || !strings.Contains(r.Problem, "ambiguous") {
+		t.Fatal(r)
+	}
+}
+
+func TestPanicBeforePrefix(t *testing.T) {
+	req := fixture(t, `import "testing"
+func TestP(t *testing.T) {
+	t.Run("a/b",func(t *testing.T){panic("failure")})
+	t.Run("a",func(t *testing.T){})
+}`)
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != Panicked || r.SelectionProblem("TestP/a/b") == "" || r.RerunProblem("TestP/a/b") != "" {
+		t.Fatal(r)
+	}
+}

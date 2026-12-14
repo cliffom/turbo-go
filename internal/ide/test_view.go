@@ -74,13 +74,20 @@ func (a *app) drawTests(width, height int) {
 		title += "  (truncated)"
 	}
 	put(1, title)
-	put(2, r.Package)
+	if r.Problem != "" && len(r.Cases) > 0 && !w.log {
+		put(2, r.Problem)
+	} else {
+		put(2, r.Package)
+	}
+	visible := func(line string) string {
+		text := []rune(line)
+		return string(text[min(w.offset, len(text)):])
+	}
 	if w.log || len(r.Cases) == 0 {
 		lines := strings.Split(strings.TrimSpace(r.Problem+"\n"+r.Stderr+"\n"+r.Output), "\n")
 		w.scroll = min(w.scroll, max(0, len(lines)-rows+2))
 		for i, line := range lines[w.scroll:min(len(lines), w.scroll+rows-2)] {
-			text := []rune(line)
-			put(3+i, string(text[min(w.offset, len(text)):]))
+			put(3+i, visible(line))
 		}
 		return
 	}
@@ -99,8 +106,7 @@ func (a *app) drawTests(width, height int) {
 		}
 		if i == w.selected {
 			st = a.palette[selectedDiagnostic]
-			text := []rune(line)
-			line = "›" + string(text[min(w.offset, len(text)):])
+			line = "›" + visible(line)
 		} else {
 			line = " " + line
 		}
@@ -125,5 +131,5 @@ func (a *app) drawTests(width, height int) {
 			detail = strings.TrimLeft(after, ": ")
 		}
 	}
-	put(rows, detail)
+	put(rows, visible(detail))
 }

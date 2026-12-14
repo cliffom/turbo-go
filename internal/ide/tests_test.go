@@ -638,3 +638,16 @@ func TestP(t *testing.T) {
 		}
 	}
 }
+
+func TestScrollAssertion(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.view = testResults
+	a.tests.result = runner.TestResult{Outcome: runner.Failed, Cases: []runner.TestCase{{Name: "TestLong", Detail: strings.Repeat("x", 75) + "expected 42", Outcome: runner.Failed}}}
+	for range 3 {
+		press(a, tcell.KeyRight)
+	}
+	if !strings.Contains(screenText(a), "expected 42") {
+		t.Fatal(screenText(a))
+	}
+}
