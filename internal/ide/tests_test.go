@@ -315,6 +315,7 @@ func TestCreateInLinkedPackage(t *testing.T) {
 			}
 			a.prompt = ""
 			if action == "newFile" {
+				press(a, tcell.KeyCtrlE, tcell.KeyEnter)
 				a.current().ReplaceText(body)
 			}
 			a.current().Move(2, 0)
@@ -440,5 +441,23 @@ func TestLinkedResultHistory(t *testing.T) {
 			t.Errorf("%s: %s %s", check.cmd, r.Package, r.Problem)
 		}
 		press(a, tcell.KeyEsc)
+	}
+}
+
+func TestModuleBehindDirectoryAlias(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	writeFixture(t, root, "app/go.mod", "module example.org/app\ngo 1.22\n")
+	writeFixture(t, root, "app/lib/lib_test.go", "package lib\nimport \"testing\"\nfunc TestAlias(t *testing.T){}\n")
+	link := filepath.Join(root, "outside")
+	if err := os.Symlink("app/lib", link); err != nil {
+		t.Fatal(err)
+	}
+	a := launch(t, filepath.Join(link, "lib_test.go"), true, 80, 25)
+	a.current().Move(2, 0)
+	runMenu(a, "c")
+	wait(t, a)
+	if r := a.tests.result; r.Passed != 1 || r.Package != "example.org/app/lib" {
+		t.Fatal(r)
 	}
 }

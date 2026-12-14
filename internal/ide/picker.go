@@ -296,6 +296,13 @@ func (a *app) pick() {
 		}
 		item := p.rows[p.index]
 		path = item.Path
+		if a.prompt == "recent" && !item.Dir && filepath.IsAbs(item.Logical) {
+			if _, err := project.VerifySourcePath(path, item.Logical); err != nil {
+				a.problem = "Missing path or changed link • Del removes it"
+				return
+			}
+			path = item.Logical
+		}
 		if a.prompt != "recent" {
 			path = filepath.Join(p.root, path)
 			if item.Dir {

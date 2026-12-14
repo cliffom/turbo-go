@@ -56,7 +56,7 @@ func (a *app) navigate(loc location) {
 			err = errors.New("test source changed, rerun tests")
 		}
 		if err == nil && persistent && ctx.Err() == nil {
-			recent.Remember(loc.path)
+			recent.RememberSource(file.Path, loc.path)
 		}
 		ch <- navigation{location: loc, file: file, recent: recent, err: err}
 	})

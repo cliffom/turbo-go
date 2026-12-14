@@ -49,6 +49,10 @@ func (w *workspace) closeCurrent() {
 }
 
 func (a *app) open(path string) error {
+	return a.openSource(path, "")
+}
+
+func (a *app) openSource(path, logical string) error {
 	err := a.workspace.open(path)
 	if errors.Is(err, project.ErrNoSource) && a.prompt != "recent" {
 		// Open a workspace root even when all its Go files are nested.
@@ -60,7 +64,10 @@ func (a *app) open(path string) error {
 		return err
 	}
 	a.pruneHistory() // Opening a file can replace the untouched welcome buffer.
-	a.recent.Remember(a.current().sourcePath())
+	if logical != "" {
+		a.current().logical = logical
+	}
+	a.recent.RememberSource(a.current().path, a.current().logical)
 	a.current().openedFrom = path
 	a.autoTarget(path)
 	return nil

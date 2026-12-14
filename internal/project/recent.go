@@ -1,6 +1,7 @@
 package project
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"os"
@@ -15,10 +16,19 @@ type History []Item
 
 // Remember promotes a source and its module without duplicating entries.
 func (h *History) Remember(path string) {
-	if root := ModuleRoot(filepath.Dir(path)); root != "" {
+	h.RememberSource(path, "")
+}
+
+// RememberSource deduplicates by canonical path while retaining the Go
+// package spelling to use if this particular link is still valid.
+func (h *History) RememberSource(path, logical string) {
+	if logical == path || !filepath.IsAbs(logical) {
+		logical = ""
+	}
+	if root := ModuleRoot(filepath.Dir(cmp.Or(logical, path))); root != "" {
 		h.add(Item{Path: root, Dir: true})
 	}
-	h.add(Item{Path: path})
+	h.add(Item{Path: path, Logical: logical})
 }
 
 func (h *History) add(item Item) {

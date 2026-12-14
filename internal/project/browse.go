@@ -13,8 +13,9 @@ import (
 
 // Item is a path relative to a listing root, or absolute in recent history.
 type Item struct {
-	Path string
-	Dir  bool
+	Logical string `json:",omitempty"` // Optional source alias in recent history.
+	Path    string
+	Dir     bool
 }
 
 // ModuleRoot finds the closest enclosing Go module, if any.

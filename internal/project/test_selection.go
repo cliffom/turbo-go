@@ -73,14 +73,14 @@ func sameSource(origin, path string) bool {
 	return err == nil && SamePath(src, path)
 }
 
-// TestSource revalidates a previously opened logical filename. A
+// VerifySourcePath revalidates a previously opened logical filename. A
 // redirected link must never silently switch the package under test.
-func TestSource(path, logical string) (string, error) {
+func VerifySourcePath(path, logical string) (string, error) {
 	if logical == "" {
 		logical = path
 	}
 	if !sameSource(logical, path) {
-		return "", errors.New("test source changed, reopen it")
+		return "", errors.New("source path changed, reopen it")
 	}
 	return logical, nil
 }
