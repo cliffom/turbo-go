@@ -207,6 +207,9 @@ func TestWordCommands(t *testing.T) {
 		screen.SetSize(size[0], size[1])
 		d.Move(0, 4)
 		press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyEnd)
+		for menus[a.menu].commands[a.item].id != "selectWordRight" && a.item > 0 {
+			press(a, tcell.KeyUp)
+		}
 		if s := screenText(a); !strings.Contains(s, "Select Next Word Ctrl+Opt+Shift+→") {
 			t.Fatal(s)
 		}

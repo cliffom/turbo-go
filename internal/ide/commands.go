@@ -55,6 +55,10 @@ var menus = []menu{
 		{"wordRight", "Next Word", 'n', tcell.KeyRight, tcell.ModCtrl | tcell.ModAlt, 0},
 		{"selectWordLeft", "Select Prev Word", 's', tcell.KeyLeft, tcell.ModCtrl | tcell.ModAlt | tcell.ModShift, 0},
 		{"selectWordRight", "Select Next Word", 'x', tcell.KeyRight, tcell.ModCtrl | tcell.ModAlt | tcell.ModShift, 0},
+		{"deleteLeft", "Delete Word Left", 'l', tcell.KeyF11, tcell.ModCtrl, 0},
+		{"deleteRight", "Delete Word Right", 'g', tcell.KeyF12, tcell.ModCtrl, 0},
+		{"deleteLine", "Delete Line", 'e', tcell.KeyF10, tcell.ModCtrl, 0},
+		{"duplicate", "Duplicate Line or Sel.", 'o', tcell.KeyF10, tcell.ModShift, 0},
 	}},
 	{"Search", []command{
 		{"find", "Find", 'f', tcell.KeyCtrlF, 0, 0},
@@ -179,9 +183,9 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 		if k.Rune() == ' ' && mod == tcell.ModCtrl {
 			key = tcell.KeyCtrlSpace
 		}
-	case tcell.KeyF13, tcell.KeyF14, tcell.KeyF15, tcell.KeyF16, tcell.KeyF17, tcell.KeyF18, tcell.KeyF19, tcell.KeyF20, tcell.KeyF21:
+	case tcell.KeyF13, tcell.KeyF14, tcell.KeyF15, tcell.KeyF16, tcell.KeyF17, tcell.KeyF18, tcell.KeyF19, tcell.KeyF20, tcell.KeyF21, tcell.KeyF22, tcell.KeyF23, tcell.KeyF24:
 		key, mod = key-12, tcell.ModShift
-	case tcell.KeyF25, tcell.KeyF26, tcell.KeyF27, tcell.KeyF28, tcell.KeyF29, tcell.KeyF30, tcell.KeyF31, tcell.KeyF32, tcell.KeyF33:
+	case tcell.KeyF25, tcell.KeyF26, tcell.KeyF27, tcell.KeyF28, tcell.KeyF29, tcell.KeyF30, tcell.KeyF31, tcell.KeyF32, tcell.KeyF33, tcell.KeyF34, tcell.KeyF35, tcell.KeyF36:
 		key, mod = key-24, tcell.ModCtrl
 	case tcell.KeyF51:
 		key, mod = tcell.KeyF3, tcell.ModAlt
@@ -266,6 +270,10 @@ func (a *app) disabled(id string) string {
 		}
 		if a.view != "" || !a.current().Selected() {
 			return "Select source text first"
+		}
+	case "deleteLeft", "deleteRight", "deleteLine", "duplicate":
+		if a.view != "" {
+			return "Focus a source window first"
 		}
 	case "paste":
 		if a.acceptingInput() {
@@ -498,6 +506,14 @@ func (a *app) execute(id string) {
 		return
 	}
 	switch id {
+	case "deleteLeft":
+		a.current().DeleteWord(-1)
+	case "deleteRight":
+		a.current().DeleteWord(1)
+	case "deleteLine":
+		a.current().DeleteLines()
+	case "duplicate":
+		a.current().Duplicate()
 	case "selectAll":
 		d := a.current()
 		d.Move(d.Len()-1, len(d.Line(d.Len()-1)))

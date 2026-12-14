@@ -128,7 +128,7 @@ func (a *app) key(k *tcell.EventKey) {
 		a.menuKey(k)
 		return
 	}
-	if key == tcell.KeyF10 || key == tcell.KeyCtrlP {
+	if key == tcell.KeyF10 && k.Modifiers() == 0 || key == tcell.KeyCtrlP {
 		a.menu = 0
 		a.item = 0
 		return
