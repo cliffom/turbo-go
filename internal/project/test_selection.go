@@ -8,7 +8,6 @@ import (
 	"go/doc"
 	"go/parser"
 	"go/token"
-	"os"
 	"path/filepath"
 	"strings"
 	"unicode"
@@ -74,26 +73,11 @@ func sameSource(origin, path string) bool {
 	return err == nil && SamePath(src, path)
 }
 
-// TestSource keeps the logical package of a linked source. A launch
-// directory is never itself a filename, even if it ends in .go.
-func TestSource(path, origin string) (string, error) {
-	if origin == "" || origin == path {
+// TestSource revalidates a previously opened logical filename. A
+// redirected link must never silently switch the package under test.
+func TestSource(path, logical string) (string, error) {
+	if logical == "" || logical == path {
 		return path, nil
-	}
-	logical, err := Resolve(origin)
-	if err != nil {
-		return "", err
-	}
-	info, err := os.Stat(logical)
-	if err != nil {
-		return "", errors.New("test source changed, reopen it")
-	}
-	if info.IsDir() {
-		entry, err := Entry(logical)
-		if err != nil || !sameSource(entry, path) {
-			return path, nil
-		}
-		logical = entry
 	}
 	if !sameSource(logical, path) {
 		return "", errors.New("test source changed, reopen it")

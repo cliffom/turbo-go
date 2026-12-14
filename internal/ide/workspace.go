@@ -67,11 +67,16 @@ func (a *app) open(path string) error {
 }
 
 func (w *workspace) open(path string) error {
-	path, err := project.SourcePath(path)
+	entry, err := project.SourceEntry(path)
+	if err != nil {
+		return err
+	}
+	path, err = filepath.EvalSymlinks(entry)
 	if err != nil {
 		return err
 	}
 	if d := w.lookup(path); d != nil {
+		d.logical = entry
 		w.raise(d)
 		return nil
 	}
@@ -89,6 +94,7 @@ func (w *workspace) open(path string) error {
 		}
 	}
 	w.add(loadedDocument(path, src))
+	w.current().logical = entry
 	return nil
 }
 

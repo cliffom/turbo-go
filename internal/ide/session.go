@@ -233,6 +233,7 @@ func (a *app) applyStartup(r startup) error {
 	for _, w := range r.windows {
 		d := loadedDocument(w.Path, w.Revision)
 		d.openedFrom = w.OpenedFrom
+		d.logical = w.Logical
 		d.Move(w.Row, w.Col)
 		d.top = max(0, min(w.Top, d.Row()))
 		d.left = max(0, min(w.Left, widthOf(string([]rune(d.Line(d.Row()))[:d.Col()]))))
@@ -267,8 +268,13 @@ func (a *app) snapshot() project.Session {
 		if d.openedFrom != d.path {
 			origin = d.openedFrom
 		}
+		logical := d.logical
+		if logical == d.path {
+			logical = ""
+		}
 		s.Windows = append(s.Windows, project.Window{
-			Path: d.path, OpenedFrom: origin, Row: d.Row(), Col: d.Col(), Top: d.top, Left: d.left,
+			Logical: logical,
+			Path:    d.path, OpenedFrom: origin, Row: d.Row(), Col: d.Col(), Top: d.top, Left: d.left,
 			Depth: slices.Index(named, d), Bounds: a.custom[d],
 		})
 	}

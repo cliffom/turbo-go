@@ -219,3 +219,38 @@ func TestAmbiguousResultPath(t *testing.T) {
 		}
 	}
 }
+
+func TestLinkedDirectoryEntry(t *testing.T) {
+	isolateState(t)
+	for _, name := range []string{"check.txt", "shared_test.go"} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			writeFixture(t, root, "go.mod", "module example.org/demo\ngo 1.22\n")
+			src := writeFixture(t, root, "shared/"+name, "package lib\nimport \"testing\"\nfunc TestEntry(t *testing.T) {}\n")
+			dir := filepath.Join(root, "lib")
+			if err := os.Mkdir(dir, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(src, filepath.Join(dir, "alias_test.go")); err != nil {
+				t.Fatal(err)
+			}
+			check := func(a *app) {
+				a.current().Move(2, 0)
+				runMenu(a, "c")
+				wait(t, a)
+				if r := a.tests.result; r.Package != "example.org/demo/lib" || r.Passed != 1 {
+					t.Errorf("%s: %s / %s", name, r.Package, a.status)
+				}
+				press(a, tcell.KeyEsc)
+			}
+			a := launch(t, dir, true, 80, 25)
+			b := setup(t, 80, 25)
+			openPath(t, b, dir)
+			check(a)
+			writeFixture(t, root, "lib/main.go", "package lib\n")
+			check(b)
+			exitSession(t, a)
+			check(launch(t, dir, false, 80, 25))
+		})
+	}
+}

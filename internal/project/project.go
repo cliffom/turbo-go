@@ -97,17 +97,23 @@ func Resolve(path string) (string, error) {
 
 // SourcePath resolves a file or directory to a canonical source path.
 func SourcePath(path string) (string, error) {
+	entry, err := SourceEntry(path)
+	if err != nil {
+		return "", err
+	}
+	return filepath.EvalSymlinks(entry)
+}
+
+// SourceEntry retains the filename Go sees when an entry is a symlink.
+func SourceEntry(path string) (string, error) {
 	path, err := Resolve(path)
 	if err != nil {
 		return "", err
 	}
 	if st, e := os.Stat(path); e == nil && st.IsDir() {
-		path, err = Entry(path)
-		if err != nil {
-			return "", err
-		}
+		return Entry(path)
 	}
-	return filepath.EvalSymlinks(path)
+	return path, nil
 }
 
 // SamePath also recognizes casing variants on case-insensitive volumes.

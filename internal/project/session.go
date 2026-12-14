@@ -27,6 +27,7 @@ type Session struct {
 // The zero rectangle delegates placement to the current layout.
 type Window struct {
 	Path, OpenedFrom           string
+	Logical                    string `json:",omitempty"`
 	Row, Col, Top, Left, Depth int
 	Bounds                     image.Rectangle
 }
@@ -130,11 +131,15 @@ func (s Session) RestoreSources(ctx context.Context, path string) ([]RestoredWin
 		if err != nil {
 			return err
 		}
+		if explicit && w.Path != src.Path {
+			w.Logical = w.Path
+		}
 		if i := slices.Index(paths, src.Path); i >= 0 {
 			if explicit {
 				windows[i].Depth = len(s.Windows)
 				windows[i].Opened = true
 				windows[i].OpenedFrom = w.OpenedFrom
+				windows[i].Logical = w.Logical
 			}
 			return nil
 		}
@@ -148,7 +153,11 @@ func (s Session) RestoreSources(ctx context.Context, path string) ([]RestoredWin
 			return nil, err
 		}
 		if filepath.IsAbs(w.Path) {
-			if !filepath.IsAbs(w.OpenedFrom) || (!under(w.OpenedFrom, w.Path) && !sameSource(w.OpenedFrom, w.Path)) {
+			if !filepath.IsAbs(w.Logical) {
+				w.Logical = ""
+			}
+			linked := w.Logical != "" && sameSource(w.Logical, w.Path) && under(w.OpenedFrom, w.Logical)
+			if !filepath.IsAbs(w.OpenedFrom) || (!under(w.OpenedFrom, w.Path) && !linked) {
 				w.OpenedFrom = ""
 			}
 			w.Depth = max(0, min(w.Depth, len(s.Windows)-1))
@@ -164,11 +173,11 @@ func (s Session) RestoreSources(ctx context.Context, path string) ([]RestoredWin
 		return nil, err
 	}
 	if !info.IsDir() {
-		if err := add(Window{Path: path, OpenedFrom: path, Depth: len(s.Windows)}, true); err != nil {
+		if err := add(Window{Path: path, Depth: len(s.Windows)}, true); err != nil {
 			return nil, err
 		}
 	} else if len(windows) == 0 {
-		entry, err := SourcePath(path)
+		entry, err := SourceEntry(path)
 		if err == nil {
 			err = add(Window{Path: entry, OpenedFrom: path}, true)
 		}

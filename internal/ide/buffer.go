@@ -13,6 +13,7 @@ type document struct {
 	problems    []lsp.Diagnostic
 	path        string
 	saved       project.Revision
+	logical     string // Go filename before resolving links.
 	openedFrom  string // May be a directory containing a nested module.
 	top, left   int
 	colorSource string

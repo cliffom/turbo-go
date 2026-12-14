@@ -1,6 +1,7 @@
 package ide
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -65,10 +66,11 @@ func (a *app) testDisabled(id string) string {
 			}
 			return ""
 		}
-		if !project.SourceCandidate(a.current().path) && !project.SourceCandidate(a.current().openedFrom) {
+		path := cmp.Or(a.current().logical, a.current().path)
+		if !project.SourceCandidate(path) {
 			return "Open a named Go file first"
 		}
-		if id == "testCurrent" && !strings.HasSuffix(strings.ToLower(a.current().path), "_test.go") && !strings.HasSuffix(strings.ToLower(a.current().openedFrom), "_test.go") {
+		if id == "testCurrent" && !strings.HasSuffix(strings.ToLower(path), "_test.go") {
 			return "Select a result or open a _test.go file"
 		}
 	}
@@ -94,7 +96,7 @@ func (a *app) planTests(id string) testPlan {
 		p.testSelection = a.tests.last
 		p.name = a.tests.current().Name
 	default:
-		p.path, p.origin = d.path, d.openedFrom
+		p.path, p.origin = d.path, d.logical
 		if id == "testCurrent" {
 			p.text, p.line = d.Text(), d.Row()+1
 		}

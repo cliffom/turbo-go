@@ -253,7 +253,7 @@ func (a *app) submitPath(path string) error {
 	}
 	if a.prompt == "save" || a.prompt == "project" {
 		// Keep the window's cursor, undo history and breakpoints.
-		d.path, d.openedFrom = path, ""
+		d.path, d.openedFrom, d.logical = path, "", ""
 		d.saved = project.Revision{Text: d.Text()}
 		a.recent.Remember(d.path)
 		a.autoTarget(d.path)
