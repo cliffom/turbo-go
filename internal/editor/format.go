@@ -52,6 +52,15 @@ func matchFormatLines(before, after string) *formatLines {
 			m.backward[dest] = i + 1
 		}
 	}
+	// A single blank survives only between the same two matched lines.
+	// Never choose among several blanks that gofmt collapsed into one.
+	for i := 1; i+1 < len(old); i++ {
+		prev, next := m.forward[i], m.forward[i+2]
+		if old[i].text == "" && prev > 0 && next == prev+2 && newLines[prev].text == "" {
+			m.forward[i+1] = prev + 1
+			m.backward[prev+1] = i + 1
+		}
+	}
 	return m
 }
 
@@ -82,7 +91,7 @@ func tokenLines(src string) []lineContext {
 	s.Init(file, []byte(src), nil, scanner.ScanComments)
 	lines := make([]lineContext, strings.Count(src, "\n")+1)
 	var buf strings.Builder
-	last := -1
+	last, separator := -1, -1
 	for {
 		pos, tok, lit := s.Scan()
 		if tok == token.EOF {
@@ -93,6 +102,16 @@ func tokenLines(src string) []lineContext {
 		}
 		// Physical lines are independent of //line directives.
 		row := file.PositionFor(pos, false).Line - 1
+		// gofmt drops explicit statement terminators, including those
+		// before a trailing comment. Keep separators between statements.
+		if tok == token.SEMICOLON && row == last {
+			separator = row
+			continue
+		}
+		if separator == row && tok != token.COMMENT {
+			buf.WriteString(";\x00")
+			separator = -1
+		}
 		if lit == "" {
 			lit = tok.String()
 		}

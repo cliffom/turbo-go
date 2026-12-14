@@ -73,10 +73,33 @@ func (w *workspace) bookmarkDigits(d *document) []int {
 	return digits
 }
 
-func (w *workspace) clearedMarkers(d *document, digits []int, hadBreakpoints bool) string {
+// Keep the digits visible when a tile cannot fit the full status.
+type markerNotice struct {
+	full, digits string
+	breakpoints  bool
+}
+
+func (n markerNotice) fit(status string, width int) string {
+	if n.digits == "" || status != n.full || len([]rune(status)) <= width {
+		return status
+	}
+	short := "Marks cleared " + n.digits
+	if n.breakpoints && len(short+" + breakpoints") <= width {
+		return short + " + breakpoints"
+	}
+	if len(short) <= width {
+		return short
+	}
+	if len("Cleared "+n.digits) <= width {
+		return "Cleared " + n.digits
+	}
+	return n.digits + " cleared"
+}
+
+func (a *app) replacementStatus(action string, d *document, digits []int, hadBreakpoints bool) {
 	var lost []string
 	for _, digit := range digits {
-		if d.BookmarkLine(w.bookmarks[digit].id) == 0 {
+		if d.BookmarkLine(a.bookmarks[digit].id) == 0 {
 			lost = append(lost, strconv.Itoa(digit))
 		}
 	}
@@ -86,8 +109,12 @@ func (w *workspace) clearedMarkers(d *document, digits []int, hadBreakpoints boo
 	} else if len(lost) > 1 {
 		status = " • bookmarks " + strings.Join(lost, ",") + " cleared"
 	}
-	if hadBreakpoints && len(d.Breakpoints()) == 0 {
+	pointsCleared := hadBreakpoints && len(d.Breakpoints()) == 0
+	if pointsCleared {
 		status += " • breakpoints cleared"
 	}
-	return status
+	if status != "" {
+		a.status = action + status
+		a.markerNotice = markerNotice{a.status, strings.Join(lost, ""), pointsCleared}
+	}
 }

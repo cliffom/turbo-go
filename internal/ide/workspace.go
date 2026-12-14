@@ -256,8 +256,6 @@ func (a *app) reload() {
 		a.lang.diskChanged(d.path)
 	}
 	d.ReplaceText(saved.Text)
-	if cleared := a.clearedMarkers(d, digits, points); cleared != "" {
-		a.status = "Reloaded" + cleared
-	}
+	a.replacementStatus("Reloaded", d, digits, points)
 	d.saved = saved
 }

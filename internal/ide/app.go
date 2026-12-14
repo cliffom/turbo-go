@@ -43,6 +43,7 @@ type app struct {
 	navigation           <-chan navigation
 	cancelNavigation     context.CancelFunc
 	status, view         string
+	markerNotice         markerNotice
 	menu, item           int
 	dialogState
 	recent                          project.History

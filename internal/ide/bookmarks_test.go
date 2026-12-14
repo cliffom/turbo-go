@@ -215,3 +215,45 @@ func TestBookmarkFormatStatus(t *testing.T) {
 		t.Fatal(a.status)
 	}
 }
+
+func TestBookmarkFormatTiledStatus(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("main.go", "package main\n\n\nfunc main(){}\n")
+	a.add(d)
+	a.execute("tile")
+	d.Move(2, 0)
+	for digit := range a.bookmarks {
+		a.setBookmark(digit)
+	}
+	d.ToggleBreakpoint()
+	press(a, tcell.KeyCtrlG)
+	for _, size := range []struct {
+		w, h int
+		want string
+	}{
+		{80, 25, "Marks cleared 0123456789"},
+		{132, 43, "Marks cleared 0123456789 + breakpoints"},
+		{64, 25, "Cleared 0123456789"},
+	} {
+		a.screen.SetSize(size.w, size.h)
+		if screen := screenText(a); !strings.Contains(screen, size.want) {
+			t.Fatal(screen)
+		}
+	}
+}
+
+func TestBookmarkFormatError(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("main.go", "package main\nfunc main(\n")
+	a.add(d)
+	d.Move(1, 0)
+	a.setBookmark(4)
+	d.ToggleBreakpoint()
+	press(a, tcell.KeyCtrlG)
+	checkSlot(t, a, 4, d, 2)
+	if a.view != "Messages" || d.CanUndo() || !d.Marked(2) {
+		t.Fatal(screenText(a))
+	}
+}

@@ -265,6 +265,7 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 	if !active {
 		return
 	}
+	status = a.markerNotice.fit(status, w-len(loc)-9)
 	if status == "" {
 		status = issues[b.Row()]
 	}

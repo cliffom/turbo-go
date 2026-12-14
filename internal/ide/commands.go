@@ -516,7 +516,8 @@ func (a *app) execute(id string) {
 		if err := d.Format(); err != nil {
 			a.messages(err.Error())
 		} else {
-			a.status = "Formatted" + a.clearedMarkers(d, digits, points)
+			a.status = "Formatted"
+			a.replacementStatus("Formatted", d, digits, points)
 		}
 	case "break":
 		a.current().ToggleBreakpoint()

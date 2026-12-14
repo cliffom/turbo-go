@@ -241,6 +241,10 @@ func TestBookmarkFormat(t *testing.T) {
 		name, src                            string
 		first, second, wantFirst, wantSecond int
 	}{
+		{"trailing comments", "package p\nfunc f(){\na(); // hi\nb(); /* ok */\n}\n", 3, 4, 4, 5},
+		{"terminators", "package p\nfunc f(){\nload();\nreturn err;\nsave();\nreturn err;\n}\n", 4, 6, 5, 7},
+		{"surviving blank", "package p\n\nvar x=1\n\nvar y=2\n", 2, 4, 2, 4},
+		{"collapsed blanks", "package p\n\n\nvar x=1\n", 2, 3, 0, 0},
 		{"multiline", "package p\nvar x=`one\n two\nthree`\n", 3, 4, 4, 5},
 		{"imports", "package p\nimport (\n \"os\"\n f \"fmt\"\n)\n", 3, 4, 5, 4},
 		{"spacing", "package p\nvar x=1+2\n\n\nvar y=3\n", 2, 4, 3, 0},
