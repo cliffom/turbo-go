@@ -151,7 +151,6 @@ func (l *logTail) String() string {
 type testStream struct {
 	buildNotes                                    map[string]*TestCase
 	stackCandidate                                TestCase
-	closureDepth                                  int
 	cleanup                                       bool
 	result                                        TestResult
 	want                                          string
@@ -357,12 +356,8 @@ func (s *testStream) complete(e TestEvent, item *testState) {
 // may be defined at any lexical depth and then passed to a different
 // t.Run, so never infer a path through several failed levels from its name.
 func (s *testStream) attributeCrash(f *failure) {
-	if f == nil || f.nested || s.cleanup && s.closureDepth == 0 {
+	if f == nil || f.nested || s.cleanup {
 		s.crashTest = ""
-		return
-	}
-	if s.cleanup && s.closureDepth == 1 {
-		s.childFrame = false
 		return
 	}
 	s.crashTest = f.name

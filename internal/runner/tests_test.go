@@ -463,7 +463,7 @@ func TestParent(t *testing.T) {
 	t.Run("child",func(t *testing.T){t.Fail()})
 }`)
 	r := req.Run(t.Context(), nil)
-	if r.Outcome != Panicked || r.Failed != 2 || len(r.Cases) != 2 || r.Cases[0].Line != 0 || r.Cases[1].Name != "TestParent" || r.Cases[1].Line != 4 {
+	if r.Outcome != Panicked || r.Failed != 1 || len(r.Cases) != 2 || r.Cases[0].Name != "TestParent/child" || r.Cases[0].Line != 0 || r.Cases[1].Outcome != Panicked || r.Cases[1].Name != "" || r.Cases[1].Line != 4 {
 		t.Error(r.Outcome, r.Cases)
 	}
 }
@@ -571,7 +571,7 @@ func TestParent(t *testing.T) {
 	})
 }`)
 	r := req.Run(t.Context(), nil)
-	if r.Outcome != Panicked || r.Failed != 1 || len(r.Cases) != 1 || r.Cases[0].Name != "TestParent/child" || r.Cases[0].Line != 5 {
+	if r.Outcome != Panicked || r.Failed != 1 || len(r.Cases) != 2 || r.Cases[0].Name != "TestParent/child" || r.Cases[0].Line != 0 || r.Cases[1].Outcome != Panicked || r.Cases[1].Name != "" || r.Cases[1].Line != 5 {
 		t.Error(r.Outcome, r.Failed, r.Cases)
 	}
 }
@@ -710,6 +710,18 @@ func TestRunnerReusedClosure(t *testing.T) {
 func TestTop(t *testing.T){
 	leaf:=func(t *testing.T){ panic("leaf") }
 	t.Run("middle",func(t *testing.T){t.Run("leaf",leaf)})
+}`)
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != Panicked || r.Failed != 1 || len(r.Cases) != 2 || r.Cases[1].Name != "" || r.Cases[1].Line != 4 {
+		t.Error(r.Failed, r.Cases)
+	}
+}
+
+func TestRunnerSharedCleanup(t *testing.T) {
+	req := fixture(t, `import "testing"
+func TestParent(t *testing.T){
+	cleanup:=func(){panic("teardown")}
+	t.Run("child",func(t *testing.T){t.Cleanup(cleanup)})
 }`)
 	r := req.Run(t.Context(), nil)
 	if r.Outcome != Panicked || r.Failed != 1 || len(r.Cases) != 2 || r.Cases[1].Name != "" || r.Cases[1].Line != 4 {

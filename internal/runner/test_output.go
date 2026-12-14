@@ -110,10 +110,6 @@ func (s *testStream) observeCrash(e TestEvent, item *testState) {
 	}
 	if s.crash == Panicked && s.childFrame {
 		top, _, _ := strings.Cut(s.crashTest, "/")
-		if _, tail, ok := strings.Cut(line, "."+top+".func"); ok {
-			symbol, _, _ := strings.Cut(tail, "(")
-			s.closureDepth = 1 + strings.Count(symbol, ".")
-		}
 		if strings.HasPrefix(line, "testing.(*common).Cleanup.") {
 			s.cleanup = true
 		}
@@ -145,7 +141,7 @@ func (s *testStream) applyFrame(c *TestCase) {
 func (s *testStream) resetCrash() {
 	s.pending, s.crash, s.crashTest, s.header = "", "", "", ""
 	s.crashFrame, s.stackCandidate = TestCase{}, TestCase{}
-	s.closureDepth, s.cleanup = 0, false
+	s.cleanup = false
 	s.childFrame, s.waiting, s.stackDone, s.crashReported = false, false, false, false
 }
 
