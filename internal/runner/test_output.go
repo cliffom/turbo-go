@@ -104,6 +104,10 @@ func (s *testStream) observeCrash(e TestEvent, item *testState) {
 	}
 	// An ordinary callback need not be a closure. Inspect the enclosing
 	// calls back to tRunner, keeping a parent or cleanup panic separate.
+	if s.crash == TimedOut {
+		s.timeoutFrame(line)
+		return
+	}
 	if s.crash == Panicked && s.childFrame {
 		top, _, _ := strings.Cut(s.crashTest, "/")
 		if _, tail, ok := strings.Cut(line, "."+top+".func"); ok {
@@ -140,7 +144,57 @@ func (s *testStream) applyFrame(c *TestCase) {
 
 func (s *testStream) resetCrash() {
 	s.pending, s.crash, s.crashTest, s.header = "", "", "", ""
-	s.crashFrame = TestCase{}
+	s.crashFrame, s.stackCandidate = TestCase{}, TestCase{}
 	s.closureDepth, s.cleanup = 0, false
 	s.childFrame, s.waiting, s.stackDone, s.crashReported = false, false, false, false
+}
+
+// Timeout dumps contain all goroutines. Commit a candidate only after
+// seeing the test runner itself on that stack, skipping waiting ancestors.
+func (s *testStream) timeoutFrame(line string) {
+	switch {
+	case strings.HasPrefix(line, "goroutine "):
+		s.waiting = false
+		s.stackCandidate = TestCase{}
+	case strings.HasPrefix(line, "testing.(*T).Run("), strings.HasPrefix(line, "testing.(*T).Parallel("):
+		s.waiting = true
+	case s.waiting:
+		return
+	case strings.HasPrefix(line, "testing.tRunner("):
+		if s.stackCandidate.File != "" {
+			s.crashFrame = s.stackCandidate
+			s.stackDone = true
+		}
+	case strings.HasPrefix(line, "\t") && strings.Contains(line, " +0x"):
+		s.stackCandidate.locate(TestEvent{Output: line})
+	}
+}
+
+// Successful dependencies may emit compiler notes. Only promote the
+// diagnostics for a package Go actually reports as a failed build.
+func (s *testStream) buildEvent(e TestEvent) {
+	if e.Action == "build-fail" {
+		s.build = true
+		if d := s.buildNotes[e.ImportPath]; d != nil {
+			s.diagnostic = *d
+		}
+		return
+	}
+	if len(e.ImportPath) > nameLimit {
+		return
+	}
+	if s.buildNotes == nil {
+		s.buildNotes = make(map[string]*TestCase)
+	}
+	d := s.buildNotes[e.ImportPath]
+	if d == nil {
+		if len(s.buildNotes) >= 64 {
+			// Compiler output arrives in package batches. Keep recent
+			// batches bounded even under verbose compiler flags.
+			clear(s.buildNotes)
+		}
+		d = &TestCase{}
+		s.buildNotes[e.ImportPath] = d
+	}
+	d.locate(e)
 }

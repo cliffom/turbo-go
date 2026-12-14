@@ -88,14 +88,17 @@ func (r TestRequest) Run(ctx context.Context, emit func(TestEvent)) TestResult {
 	if r.Dir == "" || (!r.Single && r.Name != "") {
 		return TestResult{Outcome: RunnerFailed, Problem: "invalid test request"}
 	}
-	args := []string{"test", "-json", "-count=1", "-fullpath"}
+	// A package run must not inherit a narrower selection from GOFLAGS.
+	args := []string{"test", "-json", "-count=1", "-fullpath", "-skip=", "-list=", "-bench=", "-fuzz=", "-failfast=false"}
+	filter := ""
 	if r.Single {
-		filter, err := TestFilter(r.Name)
+		var err error
+		filter, err = TestFilter(r.Name)
 		if err != nil {
 			return TestResult{Outcome: RunnerFailed, Problem: err.Error()}
 		}
-		args = append(args, "-run", filter)
 	}
+	args = append(args, "-run="+filter)
 	child, cancel := context.WithCancel(ctx)
 	defer cancel()
 	cmd := goCommand(child, r.Dir, r.Env, append(args, ".")...)
@@ -146,6 +149,8 @@ func (l *logTail) String() string {
 }
 
 type testStream struct {
+	buildNotes                                    map[string]*TestCase
+	stackCandidate                                TestCase
 	closureDepth                                  int
 	cleanup                                       bool
 	result                                        TestResult
@@ -228,8 +233,7 @@ func (s *testStream) consume(e TestEvent) {
 	}
 	switch e.Action {
 	case "build-output", "build-fail":
-		s.build = s.build || e.Action == "build-fail"
-		s.diagnostic.locate(e)
+		s.buildEvent(e)
 		return
 	case "start":
 		if s.started || e.Package == "" || e.Test != "" {
@@ -272,7 +276,9 @@ func (s *testStream) consume(e TestEvent) {
 	case "pass", "skip", "fail":
 		if e.Test == "" {
 			s.terminal = e.Action
-			s.build = s.build || e.FailedBuild != ""
+			if e.FailedBuild != "" {
+				s.buildEvent(TestEvent{Action: "build-fail", ImportPath: e.FailedBuild})
+			}
 			s.result.Elapsed = e.Elapsed
 			return
 		}

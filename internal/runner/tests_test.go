@@ -646,3 +646,48 @@ func TestRunnerBuildText(t *testing.T) {
 		t.Error(r)
 	}
 }
+
+func TestRunnerAmbientFilters(t *testing.T) {
+	req := fixture(t, `import "testing"
+func TestGood(t *testing.T){}
+func TestBad(t *testing.T){ t.Fail() }`)
+	req.Env = append(req.Env, "GOFLAGS=-run=^TestGood$ -skip=^TestBad$")
+	if r := req.Run(t.Context(), nil); r.Outcome != Failed || r.Failed != 1 || r.Passed != 1 {
+		t.Error(r)
+	}
+	req.Single, req.Name = true, "TestBad"
+	if r := req.Run(t.Context(), nil); r.Outcome != Failed || r.Failed != 1 {
+		t.Error(r)
+	}
+}
+
+func TestRunnerBackgroundTimeout(t *testing.T) {
+	req := fixture(t, `import("testing";"time";"os")
+func TestMain(m *testing.M){
+	go func(){time.Sleep(5*time.Second)}()
+	os.Exit(m.Run())
+}
+func TestWait(t *testing.T){time.Sleep(10*time.Second)}`)
+	req.Env = append(req.Env, "GOFLAGS=-timeout=300ms")
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != TimedOut || len(r.Cases) != 1 || r.Cases[0].Line != 7 {
+		t.Error(r.Outcome, r.Cases)
+	}
+}
+
+func TestRunnerBuildDiagnosticPackage(t *testing.T) {
+	s := newTestStream("", nil, func() {})
+	for _, e := range []TestEvent{
+		{Action: "build-output", ImportPath: "p/helper", Output: "helper/ok.go:2:4: can inline\n"},
+		{Action: "build-output", ImportPath: "p", Output: "./demo.go:3:4: undefined: missing\n"},
+		{Action: "build-fail", ImportPath: "p"},
+		{Action: "start", Package: "p"},
+		{Action: "fail", Package: "p", FailedBuild: "p"},
+	} {
+		s.consume(e)
+	}
+	r := s.finish(t.Context(), nil, &logTail{})
+	if r.Outcome != BuildFailed || len(r.Cases) != 1 || r.Cases[0].File != "./demo.go" {
+		t.Fatal(r)
+	}
+}
