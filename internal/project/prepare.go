@@ -164,7 +164,7 @@ func (t Target) listPackages(ctx context.Context, run GoCommand, sources []build
 	}
 	args := []string{"list", mode, "-e", "-json=Dir,Name,Module,GoFiles,CgoFiles,DepOnly,Error"}
 	if mode == "-test" {
-		args = []string{"list", "-deps", "-test", "-e", "-json=Dir,Name,Module,GoFiles,CgoFiles,TestGoFiles,XTestGoFiles,ForTest,DepOnly,Error"}
+		args = []string{"list", "-deps", "-test", "-e", "-json=Dir,Name,Module,GoFiles,CgoFiles,TestGoFiles,XTestGoFiles,InvalidGoFiles,ForTest,DepOnly,Error"}
 	}
 	var cache, manifest string
 	var replacements overlay

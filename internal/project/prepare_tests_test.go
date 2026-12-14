@@ -35,6 +35,7 @@ func TestPreparePackageTests(t *testing.T) {
 		testEdit(t, root, "lib/remove_test.go", "package lib\n", "//go:build ignore\n\npackage lib\n"),
 		testEdit(t, root, "lib/ignore_test.go", "//go:build ignore\n\npackage lib\n", "//go:build ignore\n\npackage lib\n// edit\n"),
 		testEdit(t, root, "dep/unused_test.go", "package dep\n", "package dep\n// dirty\n"),
+		testEdit(t, root, "dep/invalid_test.go", "package dep\n", "//go:build (\n\npackage dep\n"),
 		testEdit(t, root, "lib/cmd/edit.go", "package main\n", "package main\n// dirty\n"),
 	}
 	commands, err := project.Discover(t.Context(), command, runner.Go)
@@ -157,5 +158,53 @@ func TestPrepareExcludedWorkspaceRoot(t *testing.T) {
 	again, _, err := project.PrepareTests(t.Context(), "", target, nil, runner.Go)
 	if err != nil || !again.Matches(target) {
 		t.Fatal(again, err)
+	}
+}
+
+func TestPrepareInvalidTestConstraint(t *testing.T) {
+	root := t.TempDir()
+	source(t, root, "lib.go", "package lib\n")
+	const ignored = "//go:build ignore\n\npackage lib\n"
+	const invalid = "//go:build (\n\npackage lib\n"
+	for _, pair := range [][2]string{{ignored, invalid}, {invalid, ignored}} {
+		test := testEdit(t, root, "lib_test.go", pair[0], pair[1])
+		_, p, err := project.PrepareTests(t.Context(), test.Path, project.Target{}, []project.Source{test}, runner.Go)
+		if err != nil || !slices.Equal(p.Saved, []string{test.Path}) || p.Compiled[test.Path] != "" {
+			t.Fatal(p, err)
+		}
+	}
+}
+
+func TestPrepareCacheExclusion(t *testing.T) {
+	root := t.TempDir()
+	cache := filepath.Join(root, "cache")
+	t.Setenv("GOMODCACHE", cache)
+	source(t, cache, "dep/go.mod", "module example.org/dep\ngo 1.22\n")
+	source(t, cache, "dep/lib.go", "package dep\n")
+	source(t, root, "app/go.mod", "module example.org/app\ngo 1.22\nrequire example.org/dep v1.0.0\nreplace example.org/dep => ../cache/dep\n")
+	main := source(t, root, "app/lib.go", "package lib\nimport _ \"example.org/dep\"\n")
+	file := testEdit(t, cache, "dep/extra.go", "//go:build ignore\n\npackage dep\n", "package dep\n")
+	_, p, err := project.PrepareTests(t.Context(), main, project.Target{}, []project.Source{file}, runner.Go)
+	if err == nil || p.Conflict != file.Path || !strings.Contains(err.Error(), "module cache") {
+		t.Fatal(p, err)
+	}
+}
+
+func TestPrepareLinkedWorkspaceMember(t *testing.T) {
+	root := t.TempDir()
+	source(t, root, "ws/go.work", "go 1.22\nuse (\n ./lib\n ./dep\n)\n")
+	source(t, root, "ws/dep/go.mod", "module example.org/dep\ngo 1.22\n")
+	source(t, root, "actual/go.mod", "module example.org/lib\ngo 1.22\n")
+	if err := os.Symlink("../actual", filepath.Join(root, "ws/lib")); err != nil {
+		t.Fatal(err)
+	}
+	file := testEdit(t, root, "actual/lib.go", "package lib\n", "package lib\nimport _ \"example.org/dep\"\n")
+	dep := testEdit(t, root, "ws/dep/value.go", "package dep\n", "package dep\nconst A=5\n")
+	target, p, err := project.PrepareTests(t.Context(), filepath.Join(root, "ws/lib/lib.go"), project.Target{}, []project.Source{file, dep}, runner.Go)
+	if err != nil || target.Work == "" || len(p.Saved) != 2 || !strings.HasSuffix(p.Compiled[file.Path], "/ws/lib/lib.go") {
+		t.Fatal(target, p, err)
+	}
+	if _, _, err := project.PrepareTests(t.Context(), "", target, nil, runner.Go); err != nil {
+		t.Fatal(err)
 	}
 }

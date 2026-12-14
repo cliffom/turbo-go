@@ -66,6 +66,7 @@ type goPackage struct {
 	links                     map[string]string // Source filename to resolved symlink destination.
 	GoFiles, CgoFiles         []string
 	TestGoFiles, XTestGoFiles []string
+	InvalidGoFiles            []string
 	ForTest                   string
 	Module                    *module
 	DepOnly                   bool

@@ -25,11 +25,18 @@ func PrepareTests(ctx context.Context, path string, previous Target, sources []S
 		if err != nil {
 			return Target{}, Preparation{}, err
 		}
-		dir = physicalDir(filepath.Dir(file))
+		dir = filepath.Dir(file)
 	}
 	// A package is never a request to open an entire workspace, even
 	// when go.work sits alongside a go.mod it does not include.
 	t, _, err := resolveScope(ctx, dir, "", run)
+	// A workspace can refer to a member through a directory symlink.
+	// Prefer that spelling. For aliases outside a workspace, look for
+	// a workspace at the destination as well.
+	if physical := physicalDir(dir); err == nil && t.Work == "" && physical != dir {
+		dir = physical
+		t, _, err = resolveScope(ctx, dir, "", run)
+	}
 	if err != nil {
 		return Target{}, Preparation{}, fmt.Errorf("resolve test package: %w", err)
 	}
@@ -56,7 +63,7 @@ func PrepareTests(ctx context.Context, path string, previous Target, sources []S
 	// imports of packages which an entirely disk-based query would miss.
 	var active []buildSource
 	for _, src := range files {
-		if compiledIn(pkgs, src.diskPath) {
+		if neededBy(pkgs, src.diskPath) {
 			active = append(active, src)
 		}
 	}
@@ -66,7 +73,7 @@ func PrepareTests(ctx context.Context, path string, previous Target, sources []S
 		if err := ctx.Err(); err != nil {
 			return Target{}, Preparation{}, err
 		}
-		if compiledIn(pkgs, src.diskPath) {
+		if neededBy(pkgs, src.diskPath) {
 			selected = append(selected, src)
 			continue
 		}
@@ -86,13 +93,19 @@ func PrepareTests(ctx context.Context, path string, previous Target, sources []S
 		if src.Text == src.Saved.Text {
 			continue
 		}
+		// Go forbids cache overlays, so the list cannot reflect a
+		// constraint change there. Let savePrepared reject the edit.
+		if under(cache, src.Path) {
+			selected = append(selected, src)
+			continue
+		}
 		if disk == nil {
 			disk, _, err = t.listPackages(ctx, run, active, "-test", ".")
 			if err != nil {
 				return t, Preparation{}, err
 			}
 		}
-		if compiledIn(disk, src.diskPath) {
+		if neededBy(disk, src.diskPath) {
 			selected = append(selected, src)
 		}
 	}
@@ -100,10 +113,20 @@ func PrepareTests(ctx context.Context, path string, previous Target, sources []S
 	return t, result, err
 }
 
-func compiledIn(pkgs []goPackage, path string) bool {
+func neededBy(pkgs []goPackage, path string) bool {
 	dir := filepath.Dir(path)
 	for _, p := range pkgs {
-		if (SamePath(dir, p.physical) || p.linksTo(path)) && p.compiledPath(path) != "" {
+		if !SamePath(dir, p.physical) && !p.linksTo(path) {
+			continue
+		}
+		// Invalid constraints must surface in go test even if the file
+		// was previously ignored. They are not valid breakpoint paths.
+		if p.compiledPath(path) != "" || slices.ContainsFunc(p.InvalidGoFiles, func(name string) bool {
+			if p.DepOnly && strings.HasSuffix(name, "_test.go") {
+				return false
+			}
+			return SamePath(filepath.Join(p.physical, name), path) || SamePath(p.links[name], path)
+		}) {
 			return true
 		}
 	}
