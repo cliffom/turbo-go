@@ -9,18 +9,28 @@ import (
 var testLocation = regexp.MustCompile(`(?m)^\s*(.+?\.go):([0-9]+)(?::([0-9]+))?(?::|\s+\+0x|$)`)
 
 func (s *testStream) output(e TestEvent, item *testState) {
+	if item != nil && e.OutputType == "frame" && strings.HasPrefix(strings.TrimSpace(e.Output), "--- FAIL:") {
+		item.failureFrame = true
+	}
 	if e.OutputType == "" {
 		switch {
 		case strings.HasPrefix(e.Output, "panic: test timed out after "):
 			s.pending, s.crashTest = TimedOut, e.Test
 		case strings.HasPrefix(e.Output, "panic: "), strings.HasPrefix(e.Output, "fatal error: "):
 			s.pending, s.crashTest = Panicked, e.Test
+			if item != nil && item.failureFrame && strings.Contains(e.Output, "[recovered, repanicked]") {
+				s.crash = Panicked
+			}
 		case s.pending != "" && strings.HasPrefix(e.Output, "goroutine ") && strings.Contains(e.Output, "["):
 			s.crash = s.pending
 		}
 	}
 	if item == nil || e.OutputType == "frame" {
 		return
+	}
+	if item.failureFrame && s.pending == Panicked && !item.priority && e.OutputType == "" && strings.HasPrefix(e.Output, "panic: ") {
+		item.File, item.Detail, item.partial = "", "", ""
+		item.Line, item.Column = 0, 0
 	}
 	if e.OutputType == "error" {
 		item.partial = ""
@@ -42,6 +52,7 @@ func (c *TestCase) locate(e TestEvent) {
 	}
 	if !strings.HasSuffix(text, "\n") && len(text) < 8192 {
 		c.partial = text
+		return
 	}
 	m := testLocation.FindStringSubmatch(text)
 	if m == nil || len(m[1]) > 4096 {
@@ -52,6 +63,7 @@ func (c *TestCase) locate(e TestEvent) {
 	if !priority && c.File != "" && !testFrame {
 		return
 	}
+	priority = priority || testFrame
 	line, err := strconv.Atoi(m[2])
 	if err != nil || line <= 0 {
 		return

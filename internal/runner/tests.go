@@ -150,7 +150,8 @@ type testStream struct {
 
 type testState struct {
 	TestCase
-	parent, childFailed, assertion bool
+	owner                                                *testState
+	parent, childFailed, assertion, paused, failureFrame bool
 }
 
 func newTestStream(name string, emit func(TestEvent), cancel context.CancelFunc) *testStream {
@@ -227,8 +228,9 @@ func (s *testStream) consume(e TestEvent) {
 			return
 		}
 		s.matched = s.matched || s.want == e.Test
-		s.active[e.Test] = &testState{TestCase: TestCase{Name: e.Test}}
-		if parent := s.parent(e.Test); parent != nil {
+		parent := s.parent(e.Test)
+		s.active[e.Test] = &testState{TestCase: TestCase{Name: e.Test}, owner: parent}
+		if parent != nil {
 			parent.parent = true
 		}
 	case "attr", "artifacts":
@@ -237,7 +239,9 @@ func (s *testStream) consume(e TestEvent) {
 	case "pause", "cont":
 		if item == nil {
 			s.invalid("unexpected parallel test event")
+			return
 		}
+		item.paused = e.Action == "pause"
 	case "output":
 		s.output(e, item)
 	case "pass", "skip", "fail":
@@ -266,7 +270,7 @@ func (s *testStream) parent(name string) *testState {
 			return nil
 		}
 		name = name[:i]
-		if p := s.active[name]; p != nil {
+		if p := s.active[name]; p != nil && !p.paused {
 			return p
 		}
 	}
@@ -281,8 +285,22 @@ func (s *testStream) complete(e TestEvent, item *testState) {
 		return
 	}
 	if e.Action == "fail" {
-		if p := s.parent(e.Test); p != nil {
+		if p := item.owner; p != nil {
 			p.childFailed = true
+		}
+	}
+	if item.childFailed && s.crash == Panicked && !item.assertion {
+		// Go can close the failing child before emitting its stack
+		// under the parent. Attribute the first test frame to that child.
+		for i := len(s.result.Cases) - 1; i >= 0; i-- {
+			c := &s.result.Cases[i]
+			if c.Outcome == Failed && strings.HasPrefix(c.Name, e.Test+"/") {
+				if !c.priority {
+					c.File, c.Line, c.Column, c.Detail = item.File, item.Line, item.Column, item.Detail
+					c.priority = item.priority
+				}
+				break
+			}
 		}
 	}
 	if item.parent && (e.Action != "fail" || item.childFailed && !item.assertion) {

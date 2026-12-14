@@ -264,3 +264,41 @@ func TestInterruptedDiagnostic(t *testing.T) {
 		t.Fatal(r.Problem, r.Outcome, r.Cases)
 	}
 }
+
+func TestRunnerSubtestPanic(t *testing.T) {
+	req := fixture(t, `import "testing"
+func TestParent(t *testing.T) {
+	t.Run("child",func(t *testing.T){
+		t.Log("first")
+		panic("failure")
+	})
+}`)
+	for _, trace := range []string{"single", "none"} {
+		req.Env = []string{"GOWORK=off", "GOTRACEBACK=" + trace}
+		r := req.Run(t.Context(), nil)
+		if r.Outcome != Panicked || r.Failed != 1 || len(r.Cases) != 1 || r.Cases[0].Name != "TestParent/child" || trace == "single" && r.Cases[0].Line != 6 {
+			t.Error(r)
+		}
+	}
+}
+
+func TestRunnerParallelSlash(t *testing.T) {
+	req := fixture(t, `import "testing"
+func TestParent(t *testing.T) {
+	t.Run("a",func(t *testing.T){t.Parallel()})
+	t.Run("a/b",func(t *testing.T){})
+}`)
+	r := req.Run(t.Context(), nil)
+	if r.Passed != 2 || len(r.Cases) != 2 {
+		t.Fatal(r)
+	}
+}
+
+func TestSplitTestCoordinates(t *testing.T) {
+	var c TestCase
+	c.locate(TestEvent{OutputType: "error", Output: "  /tmp/helper.go:3"})
+	c.locate(TestEvent{OutputType: "error-continue", Output: "2: bad\n"})
+	if c.Line != 32 {
+		t.Fatal(c)
+	}
+}
