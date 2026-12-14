@@ -266,9 +266,6 @@ func (s *testStream) consume(e TestEvent) {
 		s.matched = s.matched || s.want == e.Test
 		parent := s.parent(e.Test)
 		s.active[e.Test] = &testState{TestCase: TestCase{Name: e.Test}, owner: parent}
-		if parent != nil {
-			parent.parent = true
-		}
 	case "attr", "artifacts":
 		// Metadata is already delivered to emit in stream order.
 		return
@@ -294,6 +291,12 @@ func (s *testStream) consume(e TestEvent) {
 			return
 		}
 		delete(s.active, e.Test)
+		// A slash is legal in a sibling's name. An inferred owner
+		// which completed first cannot be the actual parent.
+		s.reconcile(item)
+		if item.owner != nil {
+			item.owner.parent = true
+		}
 		s.complete(e, item)
 	default:
 		s.invalid("unknown go test action: " + e.Action)
@@ -311,6 +314,12 @@ func (s *testStream) parent(name string) *testState {
 		if p := s.active[name]; p != nil && !p.paused {
 			return p
 		}
+	}
+}
+
+func (s *testStream) reconcile(item *testState) {
+	for item.owner != nil && s.active[item.owner.Name] != item.owner {
+		item.owner = item.owner.owner
 	}
 }
 
@@ -443,6 +452,7 @@ func (s *testStream) finish(ctx context.Context, err error, stderr *logTail) Tes
 	// Only competing leaves make the active test ambiguous.
 	waiting := make(map[*testState]bool)
 	for _, item := range s.active {
+		s.reconcile(item)
 		if !item.paused {
 			waiting[item.owner] = true
 		}

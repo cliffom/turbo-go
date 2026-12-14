@@ -820,3 +820,17 @@ func Example() {
 		t.Error(r)
 	}
 }
+
+func TestRunnerConcurrentSlashSiblings(t *testing.T) {
+	s := newTestStream("", nil, func() {})
+	s.consume(TestEvent{Action: "start", Package: "p"})
+	for _, pair := range [][2]string{{"run", "TestP"}, {"run", "TestP/a"}, {"run", "TestP/a/b"}, {"pass", "TestP/a"}, {"fail", "TestP/a/b"}, {"fail", "TestP"}} {
+
+		s.consume(TestEvent{Action: pair[0], Test: pair[1], Package: "p"})
+	}
+	s.consume(TestEvent{Action: "fail", Package: "p"})
+	r := s.finish(t.Context(), nil, &logTail{})
+	if r.Passed != 1 || r.Failed != 1 || len(r.Cases) != 2 || r.Cases[0].Name != "TestP/a" || r.Cases[1].Name != "TestP/a/b" {
+		t.Fatal(r)
+	}
+}
