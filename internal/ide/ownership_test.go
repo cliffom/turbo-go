@@ -477,3 +477,103 @@ func TestCompactOwnership(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 }
+
+func TestWordFocus(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := a.current()
+	right := tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModCtrl|tcell.ModAlt|tcell.ModShift)
+	press(a, tcell.KeyF3)
+	a.key(right)
+	if d.Col() != 0 || a.prompt == "" {
+		t.Fatal("open dialog lost focus")
+	}
+	press(a, tcell.KeyEsc)
+	a.lang.popup.items = []lsp.Suggestion{{Label: "example"}}
+	a.key(right)
+	if a.lang.popup.visible() || d.Selection() != "package" {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyHome)
+	a.lang.preview = newDocument("preview.go", "preview text")
+	a.key(right)
+	if a.lang.preview == nil || a.active().Col() != 7 || a.active().Selected() || d.Col() != 0 {
+		t.Fatal("preview lost focus")
+	}
+	a.lang.preview = nil
+	j := simulatedJob(t, a)
+	a.view = "User Screen"
+	typeText(a, "abc")
+	a.key(tcell.NewEventKey(tcell.KeyLeft, 0, tcell.ModCtrl|tcell.ModAlt))
+	if j.line.caret != 2 || d.Col() != 0 {
+		t.Fatal("program input lost focus")
+	}
+	a.view = ""
+	a.paused = &debug.Stop{Line: 1}
+	a.key(right)
+	if d.Col() != 0 {
+		t.Fatal("moved behind unavailable frame")
+	}
+	a.source = newDocument("frame.go", "frame text")
+	a.key(right)
+	if a.source.Col() != 5 || a.source.Selected() || d.Col() != 0 {
+		t.Fatal("paused source lost focus")
+	}
+}
+
+func TestWordMotionStatus(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("main.go", "one\ntwo")
+	a.add(d)
+	d.problems = []lsp.Diagnostic{{Message: "unknown two", Range: lsp.Range{Start: lsp.Position{Line: 1}}}}
+	d.Move(0, 3)
+	a.execute("break")
+	a.key(tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModCtrl))
+	if s := screenText(a); d.Row() != 1 || !strings.Contains(s, "unknown two") {
+		t.Fatal(s)
+	}
+	simulatedJob(t, a)
+	a.status = "Running"
+	a.key(tcell.NewEventKey(tcell.KeyLeft, 0, tcell.ModCtrl))
+	if a.status != "Running" || d.Col() != 0 {
+		t.Fatal("word motion lost job status")
+	}
+}
+
+func TestReadOnlyWordMenu(t *testing.T) {
+	isolateState(t)
+	for _, mode := range []string{"preview", "paused"} {
+		t.Run(mode, func(t *testing.T) {
+			a := setup(t, 80, 25)
+			d := newDocument("library.go", "one two")
+			if mode == "preview" {
+				a.lang.preview = d
+			} else {
+				simulatedJob(t, a)
+				a.paused = &debug.Stop{Line: 1}
+				a.source = d
+			}
+			d.Move(0, 3)
+			press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyEnd)
+			for range 2 {
+				if row := footerText(a); !strings.Contains(row, "Read only") {
+					t.Fatal(row)
+				}
+				press(a, tcell.KeyEnter)
+				if a.menu < 0 || d.Col() != 3 || d.Selected() {
+					t.Fatal("disabled selection moved the cursor")
+				}
+				press(a, tcell.KeyUp)
+			}
+			press(a, tcell.KeyEnter)
+			if d.Col() != 7 || d.Selected() || a.menu >= 0 {
+				t.Fatal("Next Word unavailable")
+			}
+			a.key(tcell.NewEventKey(tcell.KeyLeft, 0, tcell.ModCtrl|tcell.ModShift))
+			if d.Col() != 4 || d.Selected() {
+				t.Fatal("shifted shortcut should still move without selecting")
+			}
+		})
+	}
+}

@@ -152,8 +152,12 @@ func (a *app) sourceFocused() bool {
 	return !a.switching && a.prompt == "" && a.view == "" && a.menu < 0
 }
 
+func (a *app) sourceReadOnly() bool {
+	return a.lang.preview != nil || a.job != nil
+}
+
 func (a *app) editable() bool {
-	return a.sourceFocused() && a.lang.preview == nil && a.job == nil && a.draft == nil
+	return a.sourceFocused() && !a.sourceReadOnly() && a.draft == nil
 }
 
 func (a *app) title(b *document) string {

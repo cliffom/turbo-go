@@ -134,8 +134,11 @@ func (a *app) key(k *tcell.EventKey) {
 		return
 	}
 	if id := a.shortcut(k); id != "" {
-		a.execute(id)
-		return
+		// Modified arrows still belong to the focused view or program input.
+		if dir, _ := wordMotion(id); dir == 0 || a.view == "" {
+			a.execute(id)
+			return
+		}
 	}
 	if a.acceptingInput() && a.programKey(k) {
 		return

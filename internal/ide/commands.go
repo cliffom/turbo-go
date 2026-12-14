@@ -51,6 +51,10 @@ var menus = []menu{
 		{"paste", "Paste", 'p', tcell.KeyCtrlV, 0, 0},
 		{"selectAll", "Select All", 'a', tcell.KeyCtrlA, 0, 0},
 		{"completion", "Complete", 'm', tcell.KeyCtrlSpace, 0, 0},
+		{"wordLeft", "Previous Word", 'v', tcell.KeyLeft, tcell.ModCtrl | tcell.ModAlt, 0},
+		{"wordRight", "Next Word", 'n', tcell.KeyRight, tcell.ModCtrl | tcell.ModAlt, 0},
+		{"selectWordLeft", "Select Prev Word", 's', tcell.KeyLeft, tcell.ModCtrl | tcell.ModAlt | tcell.ModShift, 0},
+		{"selectWordRight", "Select Next Word", 'x', tcell.KeyRight, tcell.ModCtrl | tcell.ModAlt | tcell.ModShift, 0},
 	}},
 	{"Search", []command{
 		{"find", "Find", 'f', tcell.KeyCtrlF, 0, 0},
@@ -102,6 +106,19 @@ func (c command) shortcut() string {
 	if c.key == tcell.KeyRune {
 		return "Alt+" + string(unicode.ToUpper(c.mnemonic))
 	}
+	// Use arrow glyphs so the full chord fits the compact Edit menu.
+	if c.mod&(tcell.ModCtrl|tcell.ModAlt) == tcell.ModCtrl|tcell.ModAlt {
+		prefix := "Ctrl+Opt+"
+		if c.mod&tcell.ModShift != 0 {
+			prefix += "Shift+"
+		}
+		switch c.key {
+		case tcell.KeyLeft:
+			return prefix + "←"
+		case tcell.KeyRight:
+			return prefix + "→"
+		}
+	}
 	prefix := ""
 	switch c.mod {
 	case tcell.ModShift:
@@ -131,6 +148,15 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 	key, mod := k.Key(), k.Modifiers()
 	// Some terminals encode modified function keys as higher function numbers.
 	switch key {
+	case tcell.KeyLeft, tcell.KeyRight:
+		// Accept the original Ctrl arrows where the terminal forwards them.
+		if mod == tcell.ModCtrl || mod == tcell.ModCtrl|tcell.ModShift {
+			mod |= tcell.ModAlt
+		}
+		// Like plain arrows, shifted word shortcuts still move in read-only source.
+		if mod == tcell.ModCtrl|tcell.ModAlt|tcell.ModShift && a.sourceReadOnly() {
+			mod &^= tcell.ModShift
+		}
 	case tcell.KeyNUL:
 		key = tcell.KeyCtrlSpace
 	case tcell.KeyRune:
@@ -166,8 +192,32 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 	return ""
 }
 
+// wordMotion returns zero direction for commands unrelated to word movement.
+func wordMotion(id string) (direction int, extend bool) {
+	switch id {
+	case "wordLeft":
+		return -1, false
+	case "wordRight":
+		return 1, false
+	case "selectWordLeft":
+		return -1, true
+	case "selectWordRight":
+		return 1, true
+	}
+	return 0, false
+}
+
 // disabled returns the same explanation for menu and shortcut invocation.
 func (a *app) disabled(id string) string {
+	if dir, extend := wordMotion(id); dir != 0 {
+		if a.view != "" || (a.paused != nil && a.source == nil) {
+			return "Focus a source window first"
+		}
+		if extend && a.sourceReadOnly() {
+			return "Read only • cannot select text"
+		}
+		return ""
+	}
 	if a.lang.preview != nil {
 		switch id {
 		case "back", "forward", "definition", "hover", "help", "restart", "exit", "colors", "run", "build", "stop", "problems", "messages", "nextWindow", "prevWindow":
@@ -275,6 +325,13 @@ func (a *app) execute(id string) {
 	}
 	a.menu = -1
 	a.dismissLanguage()
+	if dir, extend := wordMotion(id); dir != 0 {
+		if a.job == nil {
+			a.status = ""
+		}
+		a.active().MoveWord(dir, extend)
+		return
+	}
 	switch id {
 	case "restart":
 		a.startLanguage(a.lang.exe)

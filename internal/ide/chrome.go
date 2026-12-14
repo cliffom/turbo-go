@@ -47,6 +47,9 @@ func (a *app) menuBar(w int) {
 	a.screen.HideCursor()
 	m := menus[a.menu]
 	width := 34
+	if m.name == "Edit" {
+		width = 38
+	}
 	start = min(start, w-width-2)
 	title := ""
 	if w < 65 {
@@ -90,7 +93,8 @@ func (a *app) menuBar(w int) {
 		}
 		a.mnemonic(start+3, 2+i, a.label(c), c.mnemonic, base, accent)
 		key := c.shortcut()
-		a.put(start+width-len(key)-2, 2+i, len(key), key, base)
+		cells := uniseg.StringWidth(key)
+		a.put(start+width-cells-2, 2+i, cells, key, base)
 	}
 }
 
@@ -273,7 +277,9 @@ func (a *app) helpRows(w int) []string {
 			}
 		}
 	}
-	return append(rows, "", "Shift+arrows select text. Ctrl+C copies or stops an active job.",
+	return append(rows, "", "Edit (Ctrl+P, Right): Ctrl+Option+Left/Right move by word.",
+		"Add Shift to select. Words contain letters, digits and _.",
+		"Shift+arrows select text. Ctrl+C copies or stops an active job.",
 		"Enter sends a line. Ctrl+D ends input. Alt+F5 shows output.",
 		"Open accepts paths. Tab browses a folder. Backspace goes up.",
 		"Quick Open matches letters in order across the module.",
