@@ -367,6 +367,10 @@ func (a *app) panel(w, h int) {
 
 func (a *app) overlay(w, h int) {
 	a.screen.HideCursor()
+	if a.view == testResults {
+		a.drawTests(w, h)
+		return
+	}
 	if a.view == "User Screen" {
 		if a.acceptingInput() {
 			h--

@@ -266,6 +266,52 @@ class Terminal:
         self.exit()
         print("PASS restore, build and resize recovery")
 
+    def package_tests(self):
+        self.repo = self.tmp / "testdemo"
+        lib = self.repo / "lib"
+        lib.mkdir(parents=True)
+        (self.repo / "go.mod").write_text("module example.org/testdemo\ngo 1.22\n")
+        (self.repo / "main.go").write_text("package main\nfunc main() {}\n")
+        (lib / "demo.go").write_text("package lib\n")
+        tests = lib / "demo_test.go"
+        tests.write_text(
+            'package lib_test\nimport "testing"\n'
+            'func TestGroup(t *testing.T) {\n'
+            '    t.Run("a+b", check)\n'
+            '    t.Run("other", func(t *testing.T) { t.Skip() })\n}\n'
+        )
+        helper = lib / "helper_test.go"
+        helper.write_text(
+            'package lib_test\nimport "testing"\nfunc check(t *testing.T) {\n'
+            '    t.Error("repair here")\n}\n'
+        )
+        target = "Target . (testdemo)"
+        server = self.tmp / "turbo-go/gopls"
+        disabled = server.rename(self.tmp / "offline-gopls")
+        try:
+            self.start(target)
+            self.keys("F3", str(tests), "Enter")
+            self.expect("demo_test.go", "func TestGroup", target)
+            self.keys("M-r", "t")
+            capture("tests-80", self.expect(
+                "Test Results", "TestGroup/a+b", "repair here", "1 skipped", target, timeout=120
+            ))
+            self.keys("M-r", "c")
+            self.expect("TestGroup/a+b", "0 skipped", "helper_test.go:4", timeout=120)
+            self.keys("Enter")
+            self.expect("helper_test.go", "4:1", "F9 Build", target)
+            self.keys("/", "/", "M-Left")
+            self.expect("demo_test.go", "func TestGroup", "F9 Build", target)
+            self.keys("M-r", "u")
+            self.expect("Test Results", "2 passed", "0 failed", "0 skipped", target, timeout=120)
+            check("//    t.Error" in helper.read_text(), "Rerun missed the unsaved repair")
+            self.keys("Escape")
+            self.expect("demo_test.go", "F9 Build", target)
+            self.exit()
+        finally:
+            disabled.rename(server)
+        print("PASS package, exact subtest, helper, Back and rerun without gopls", flush=True)
+
     def literal_directory(self):
         self.repo = self.tmp / "demo[1]"
         sibling = self.tmp / "demo1"
@@ -584,5 +630,6 @@ if __name__ == "__main__":
             terminal.language()
             terminal.documentation()
             terminal.interactive()
+            terminal.package_tests()
         finally:
             terminal.cleanup()

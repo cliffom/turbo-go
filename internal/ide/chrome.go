@@ -202,6 +202,20 @@ func (a *app) hints() []hint {
 			h = append(h, commandHint("stop"))
 		}
 		return append(h, hint{key: "", label: a.status})
+	case a.view == testResults:
+		if a.job != nil {
+			if a.job.stopping {
+				return []hint{back, {label: a.disabled("stop")}}
+			}
+			return []hint{commandHint("stop"), back}
+		}
+		if len(a.tests.result.Cases) == 0 {
+			return []hint{back, {key: "↑↓", label: "Scroll"}, {key: "←→", label: "Text"}, menuKey}
+		}
+		if a.tests.log {
+			return []hint{back, keyHint(tcell.KeyTab, "Tab", "Results"), {key: "↑↓", label: "Scroll"}, {key: "←→", label: "Text"}, menuKey}
+		}
+		return []hint{back, keyHint(tcell.KeyEnter, "Enter", "Source"), {key: "↑↓", label: "Select"}, keyHint(tcell.KeyTab, "Tab", "Output"), {key: "←→", label: "Text"}, menuKey}
 	case a.view == "Messages" || a.view == "Problems":
 		if a.view == "Messages" && a.failedPath != "" && a.failedPath == a.current().path && a.job == nil {
 			return []hint{back, commandHint("reload"), commandHint("copy"), commandHint("saveAs")}

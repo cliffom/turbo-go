@@ -24,6 +24,7 @@ type job struct {
 }
 
 type update struct {
+	tests *testUpdate
 	runner.Event
 	prepared *preparation
 	done     bool
@@ -137,6 +138,10 @@ func (a *app) start(action string) {
 }
 
 func (a *app) update(u update) {
+	if u.tests != nil {
+		a.testUpdate(u)
+		return
+	}
 	if a.job.stopping {
 		u.err = context.Canceled
 	}

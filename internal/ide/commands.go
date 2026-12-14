@@ -25,6 +25,8 @@ type menu struct {
 	commands []command
 }
 
+const menuOnly tcell.Key = -1
+
 var menus = []menu{
 	{"File", []command{
 		{"new", "New Program", 'n', tcell.KeyCtrlN, 0, 0},
@@ -63,6 +65,10 @@ var menus = []menu{
 	{"Run", []command{
 		{"run", "Run", 'r', tcell.KeyF9, tcell.ModCtrl, tcell.KeyCtrlR},
 		{"stop", "Stop", 's', tcell.KeyCtrlC, 0, 0},
+		{"testPackage", "Run Package Tests", 't', menuOnly, 0, 0},
+		{"testCurrent", "Run Current Test", 'c', menuOnly, 0, 0},
+		{"rerun", "Rerun Tests", 'u', menuOnly, 0, 0},
+		{"results", "Test Results", 'l', menuOnly, 0, 0},
 	}},
 	{"Compile", []command{
 		{"build", "Build", 'b', tcell.KeyF9, 0, tcell.KeyCtrlB},
@@ -98,6 +104,15 @@ var menus = []menu{
 func (m menu) mnemonic() rune { return unicode.ToLower(rune(m.name[0])) }
 
 func (c command) shortcut() string {
+	if c.key == menuOnly {
+		for _, m := range menus {
+			for _, action := range m.commands {
+				if action.id == c.id {
+					return "Alt+" + m.name[:1] + " " + string(unicode.ToUpper(c.mnemonic))
+				}
+			}
+		}
+	}
 	if c.key == tcell.KeyRune {
 		return "Alt+" + string(unicode.ToUpper(c.mnemonic))
 	}
@@ -151,6 +166,9 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 	}
 	for _, m := range menus {
 		for _, c := range m.commands {
+			if c.key == menuOnly {
+				continue
+			}
 			if key == c.alternate && key != 0 && mod == 0 {
 				return c.id
 			}
@@ -175,6 +193,10 @@ func (a *app) disabled(id string) string {
 		}
 	}
 	switch id {
+	case "results":
+		if a.job != nil && a.job.action == "tests" {
+			return ""
+		}
 	case "restart":
 		return ""
 	case "back":
@@ -228,6 +250,9 @@ func (a *app) disabled(id string) string {
 	}
 	if a.job != nil {
 		return "Stop the current job first"
+	}
+	if reason := a.testDisabled(id); reason != "" {
+		return reason
 	}
 	if id == "messages" && len(a.items) == 0 {
 		return "No messages yet"
@@ -298,6 +323,12 @@ func (a *app) execute(id string) {
 	// Keep the underlying view visible until a dialog succeeds. Escape
 	// should return to the exact help page, output or diagnostic selection.
 	switch id {
+	case "testPackage", "testCurrent", "rerun":
+		a.startTests(id)
+		return
+	case "results":
+		a.view = testResults
+		return
 	case "build", "run":
 		if a.paused == nil {
 			if a.current().path == "" && a.target.Dir == "" && a.targetOrigin == "" {
@@ -335,7 +366,7 @@ func (a *app) execute(id string) {
 		a.prompt = id
 		return
 	case "exit", "saveAll", "closeAll", "close", "closeWorkspace":
-		if id == "exit" && a.job != nil && a.job.preparing {
+		if id == "exit" && a.job != nil && (a.job.preparing || a.job.action == "tests") {
 			a.job.exitAfterStop = true
 			a.job.cancel()
 			return

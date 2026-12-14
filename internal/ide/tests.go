@@ -1,0 +1,222 @@
+package ide
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/cliffom/turbo-go/internal/project"
+	"github.com/cliffom/turbo-go/internal/runner"
+)
+
+const testResults = "Test Results"
+
+type testSelection struct {
+	target project.Target
+	name   string
+}
+
+type testWindow struct {
+	last                     testSelection
+	result                   runner.TestResult
+	progress                 string
+	selected, offset, scroll int
+	log                      bool
+}
+
+func (w *testWindow) current() runner.TestCase {
+	if w.selected < 0 || w.selected >= len(w.result.Cases) {
+		return runner.TestCase{}
+	}
+	return w.result.Cases[w.selected]
+}
+
+func (a *app) testDisabled(id string) string {
+	switch id {
+	case "results":
+		if a.tests.result.Outcome == "" {
+			return "Run tests first"
+		}
+	case "rerun":
+		if a.tests.last.target.Dir == "" {
+			return "Run tests first"
+		}
+	case "testCurrent", "testPackage":
+		if id == "testCurrent" && a.view == testResults {
+			if a.tests.log || a.tests.current().Name == "" {
+				return "Select a named test result"
+			}
+			return ""
+		}
+		if !project.SourceCandidate(a.current().path) {
+			return "Open a named Go file first"
+		}
+		if id == "testCurrent" && !strings.HasSuffix(strings.ToLower(a.current().path), "_test.go") {
+			return "Select a result or open a _test.go file"
+		}
+	}
+	return ""
+}
+
+// All input for a run is frozen on the event loop. A result selection
+// refers to the tested package even after a jump into another package.
+type testPlan struct {
+	testSelection
+	path, origin, text string
+	line               int
+	sources            []project.Source
+}
+
+func (a *app) planTests(id string) testPlan {
+	d := a.current()
+	p := testPlan{sources: a.buildSources()}
+	switch {
+	case id == "rerun":
+		p.testSelection = a.tests.last
+	case id == "testCurrent" && a.view == testResults:
+		p.testSelection = testSelection{a.tests.last.target, a.tests.current().Name}
+	default:
+		p.path, p.origin = d.path, d.openedFrom
+		if id == "testCurrent" {
+			p.text, p.line = d.Text(), d.Row()+1
+		}
+	}
+	return p
+}
+
+func (p *testPlan) prepare(ctx context.Context) (preparation, error) {
+	if p.line > 0 {
+		name, err := project.TestAt(p.path, p.text, p.line)
+		if err != nil {
+			return preparation{}, err
+		}
+		p.name = name
+	}
+	path := p.path
+	// Keep a workspace's spelling of a linked package if it still
+	// resolves to this document. Never redirect a rerun by focus.
+	if path != "" && project.SourceCandidate(p.origin) {
+		if src, err := project.SourcePath(p.origin); err == nil && project.SamePath(src, path) {
+			path = p.origin
+		}
+	}
+	t, saved, err := project.PrepareTests(ctx, path, p.target, p.sources, runner.Go)
+	if err == nil && p.line > 0 && !strings.HasSuffix(saved.Compiled[p.path], "_test.go") {
+		err = errors.New("test file excluded from this package or build")
+	}
+	return preparation{target: t, Preparation: saved}, err
+}
+
+type testUpdate struct {
+	owner     *job
+	selection testSelection
+	progress  string
+	result    runner.TestResult
+}
+
+func (a *app) startTests(id string) {
+	plan := a.planTests(id)
+	ctx, cancel := context.WithCancel(context.Background())
+	j := &job{action: "tests", cancel: cancel, finished: make(chan struct{}), preparing: true}
+	a.job = j
+	a.tests = testWindow{last: plan.testSelection, progress: "Preparing package…"}
+	a.view, a.status = testResults, "Checking test package…"
+	send := func(u update) {
+		u.tests.owner = j
+		select {
+		case a.updates <- u:
+		case <-a.quit:
+		}
+	}
+	go func() {
+		defer close(j.finished)
+		defer cancel()
+		prep, err := plan.prepare(ctx)
+		if ctx.Err() != nil {
+			err = ctx.Err()
+		}
+		selection := testSelection{prep.target, plan.name}
+		send(update{prepared: &prep, err: err, done: err != nil, tests: &testUpdate{selection: selection}})
+		if err != nil {
+			return
+		}
+		req := runner.TestRequest{Dir: prep.target.Dir, Env: prep.target.Env(), Name: plan.name, Single: plan.name != ""}
+		var next time.Time
+		result := req.Run(ctx, func(e runner.TestEvent) {
+			if e.Action != "run" || time.Now().Before(next) {
+				return
+			}
+			next = time.Now().Add(80 * time.Millisecond)
+			select {
+			case a.updates <- update{tests: &testUpdate{owner: j, progress: e.Test}}:
+			default:
+			}
+		})
+		send(update{done: true, tests: &testUpdate{result: result}})
+	}()
+}
+
+func (a *app) testUpdate(u update) {
+	j := a.job
+	if j == nil || j != u.tests.owner {
+		return
+	}
+	w := &a.tests
+	if p := u.prepared; p != nil {
+		j.preparing = false
+		for _, path := range p.Saved {
+			if d := a.exactPath(path); d != nil {
+				d.saved.Text = d.Text()
+				a.lang.diskChanged(path)
+			}
+		}
+		if u.err == nil && !j.stopping {
+			w.last = u.tests.selection
+			w.progress = "Testing " + p.target.Label()
+			a.status = "Running tests…"
+		}
+	}
+	if !u.done {
+		if !j.stopping && u.tests.progress != "" {
+			w.progress = u.tests.progress
+		}
+		return
+	}
+	<-j.finished
+	a.job = nil
+	w.progress = ""
+	w.result = u.tests.result
+	switch {
+	case j.stopping || errors.Is(u.err, context.Canceled):
+		w.result.Outcome = runner.Canceled
+	case u.err != nil:
+		w.result = runner.TestResult{Outcome: runner.RunnerFailed, Problem: u.err.Error()}
+	}
+	for i, c := range w.result.Cases {
+		if c.Outcome != runner.Passed && c.Outcome != runner.Skipped {
+			w.selected = i
+			break
+		}
+	}
+	a.status = "Tests • " + string(w.result.Outcome)
+	if j.exitAfterStop {
+		a.beginBatch("exit", "")
+		return
+	}
+	if u.err != nil && u.prepared != nil && u.prepared.Conflict != "" && w.result.Outcome != runner.Canceled && a.view == testResults && a.prompt == "" && a.menu < 0 {
+		a.saveFailed(a.exactPath(u.prepared.Conflict), u.err)
+	}
+}
+
+func (a *app) gotoTest() {
+	c := a.tests.current()
+	if c.File == "" || c.Line < 1 {
+		a.status = "No source location for this result"
+		return
+	}
+	path := project.LocationPath(a.tests.last.target.Dir, c.File)
+	a.navigate(location{path: path, line: c.Line, byteCol: max(1, c.Column), status: fmt.Sprintf("%s • %s:%d", c.Name, filepath.Base(path), c.Line), fromTest: true})
+}

@@ -193,6 +193,7 @@ func (a *app) applyStartup(r startup) error {
 			a.startLanguage(a.lang.exe)
 		}
 		a.setTarget(project.Target{})
+		a.tests = testWindow{}
 		a.reset()
 		a.recent, a.items = nil, nil
 		a.messageDir, a.failedPath, a.output, a.priorView = "", "", "", ""

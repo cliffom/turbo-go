@@ -182,10 +182,12 @@ func (a *app) advanceBatch() {
 		a.closeCurrent()
 		a.pruneHistory()
 		if len(a.windows) == 1 && a.current().path == "" {
+			a.tests = testWindow{}
 			a.setTarget(project.Target{})
 		}
 		a.status = ""
 	case "closeAll":
+		a.tests = testWindow{}
 		a.reset()
 		a.pruneHistory()
 		a.setTarget(project.Target{})

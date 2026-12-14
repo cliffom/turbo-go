@@ -122,7 +122,7 @@ func (a *app) mousePress(p image.Point) {
 	if !p.In(image.Rectangle{Max: m.size}) || m.size.X < 40 || m.size.Y < 14 {
 		return
 	}
-	if (a.prompt != "" || a.draft != nil || (a.view != "" && a.menu < 0)) && p.Y != m.size.Y-1 {
+	if (a.prompt != "" || a.draft != nil || (a.view != "" && a.view != testResults && a.menu < 0)) && p.Y != m.size.Y-1 {
 		return
 	}
 	if p.Y != m.size.Y-1 {

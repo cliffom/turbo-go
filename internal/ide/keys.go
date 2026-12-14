@@ -94,7 +94,7 @@ func (a *app) key(k *tcell.EventKey) {
 		}
 		return
 	}
-	if a.interruptNavigation() && key == tcell.KeyEsc && a.sourceFocused() {
+	if a.interruptNavigation() && key == tcell.KeyEsc && (a.sourceFocused() || a.view == testResults) {
 		// Cancel only the file load. A second Esc may leave the preview.
 		return
 	}
@@ -150,6 +150,10 @@ func (a *app) closeView() {
 }
 
 func (a *app) viewKey(key tcell.Key) {
+	if a.view == testResults {
+		a.testKey(key)
+		return
+	}
 	if a.view == "Problems" {
 		a.problemKey(key)
 		return

@@ -52,6 +52,8 @@ Unpack the release and run `./turbo-go/tgo` from Terminal. Keep the directory to
 | Messages | Ctrl+L | Alt+C, M |
 | Select Target | Shift+F9 | Alt+C, T |
 | Run or continue | Ctrl+F9 | Ctrl+R |
+| Run Package Tests / Run Current Test | Alt+R, T / Alt+R, C | Run menu |
+| Rerun Tests / Test Results | Alt+R, U / Alt+R, L | Run menu |
 | Toggle breakpoint | Ctrl+F8 | Alt+D, B |
 | Step into / over | F7 / F8 | Alt+D, I / O |
 | Program output | Alt+F5 | Window → User Screen |
@@ -62,7 +64,7 @@ Use Ctrl+F to find, Ctrl+G to format Go, Ctrl+Z/Y to undo and redo, and F4 to sw
 
 ## Editing and searching
 
-Hold **Shift** with the arrows, Home, End or Page Up/Down to select text. Esc clears a selection. Typing, pasting or deleting replaces the selection in one undoable edit. Use **Ctrl+X**, **Ctrl+C** and **Ctrl+V** across windows and macOS apps. During discovery, Build, Run or debugging, **Ctrl+C** takes priority as Stop. While a job is stopping, pressing **Ctrl+C** again leaves the current view and clipboard unchanged.
+Hold **Shift** with the arrows, Home, End or Page Up/Down to select text. Esc clears a selection. Typing, pasting or deleting replaces the selection in one undoable edit. Use **Ctrl+X**, **Ctrl+C** and **Ctrl+V** across windows and macOS apps. During discovery, Build, Run, tests or debugging, **Ctrl+C** takes priority as Stop. While a job is stopping, pressing **Ctrl+C** again leaves the current view and clipboard unchanged.
 
 If macOS clipboard access fails, Turbo Go reports it and uses its internal copy. After a failed Cut or Copy, Paste keeps using that copy until a successful Cut or Copy updates macOS. Terminal paste still works.
 
@@ -167,6 +169,16 @@ Use the arrows, Home, End or Page Up/Down. Enter selects the command and resumes
 For example, launch `tgo .` in this repository. Choose `./cmd/tgo`, open `internal/ide/jobs.go` with Ctrl+T and edit it. **F9** builds Turbo Go while you stay in that file. **Ctrl+F9** runs the same command from its package directory, under Delve if any open file compiled into the command has breakpoints.
 
 Before a build, Turbo Go checks open Go sources in the command and its dependency packages for external changes, then saves edits in those packages. Unsaved imports count. Automatic saves skip tests, names starting with a dot or underscore and unrelated packages. Use F2 or Save All for other files, including module and workspace files. A conflict or an unsaved edit to a dependency in the Go module cache stops the build. If a command disappears, select another one explicitly. **Ctrl+C** stops discovery, a build or a running job.
+
+## Running Go tests
+
+From a named Go file, press **Alt+R**, then **T** for **Run Package Tests**. You can also press F10 or Ctrl+P and use the arrows to reach Run. This runs the active package once, including library and external tests, without changing the application target. Turbo Go checks for conflicts and saves participating Go edits, including test files. Save module and workspace manifests yourself. **Ctrl+C** stops the job.
+
+Use **Alt+R, C** inside a top-level `Test` function in a `_test.go` file. The IDE uses Go syntax and package information even without gopls. For a single subtest, select its row in Test Results and use **Alt+R, C** there. Go runs the enclosing tests to reach it. Counts include parents. A crash with no reliable test identity may have a separate source row.
+
+- **↑/↓** or a click selects a result. **Enter** follows a reported location into source, including unopened helpers. **Alt+Left** goes back.
+- **Tab** switches between rows and output. Use arrows to scroll. The IDE keeps up to 2,048 rows and the last 64 KiB of each output stream. **Esc** returns to source. **Alt+R, L** recalls the last results separately from Messages, Problems and the User Screen.
+- After a fix, **Alt+R, U** checks the same package and selection against current files, even from another window. A renamed or missing test can yield **No matching test**. Switching workspaces clears the request.
 
 ## Following errors and execution
 

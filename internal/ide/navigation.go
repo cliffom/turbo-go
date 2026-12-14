@@ -10,6 +10,7 @@ import (
 )
 
 type location struct {
+	fromTest      bool
 	jump          *jump
 	path          string
 	line, byteCol int
@@ -103,9 +104,17 @@ func (a *app) showLocation(n navigation) {
 		}
 		return
 	}
+	var origin visit
+	if n.fromTest {
+		origin = a.bookmark()
+	}
 	if !d.Jump(n.line, n.byteCol) {
 		a.status = fmt.Sprintf("Invalid position in %s at %d:%d", d.name(), n.line, n.byteCol)
 		return
+	}
+	if n.fromTest {
+		a.lang.back = pushVisit(a.lang.back, origin)
+		a.lang.forward = nil
 	}
 	a.status = n.status
 	if a.paused != nil {

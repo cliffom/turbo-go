@@ -477,3 +477,162 @@ func TestCompactOwnership(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 }
+
+func runMenu(a *app, key string) {
+	a.key(tcell.NewEventKey(tcell.KeyRune, 'r', tcell.ModAlt))
+	typeText(a, key)
+}
+
+func TestPackageWorkflow(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	writeFixture(t, root, "go.mod", "module example.org/demo\ngo 1.22\n")
+	main := writeFixture(t, root, "main.go", "package main\nfunc main() {}\n")
+	writeFixture(t, root, "lib/demo.go", "package lib\n")
+	file := writeFixture(t, root, "lib/demo_test.go", `package lib_test
+import "testing"
+func TestGroup(t *testing.T) {
+	t.Run("a+b", check)
+	t.Run("other", func(t *testing.T){t.Skip()})
+}
+func TestOther(t *testing.T) {}
+`)
+	writeFixture(t, root, "lib/helper_test.go", `package lib_test
+import "testing"
+func check(t *testing.T) {
+	t.Error("repair here")
+}
+`)
+	a := setup(t, 80, 25)
+	program := openPath(t, a, main)
+	waitDiscovery(t, a)
+	target := a.target
+	program.Insert("// unrelated\n")
+	src := openPath(t, a, file)
+	src.Move(3, 1)
+	a.items, a.output = []string{"compiler"}, "program"
+	press(a, tcell.KeyF10, tcell.KeyRight, tcell.KeyRight, tcell.KeyRight)
+	typeText(a, "t")
+	if !strings.Contains(screenText(a), "Running tests") {
+		t.Fatal(screenText(a))
+	}
+	wait(t, a)
+	if a.tests.current().Name != "TestGroup/a+b" || a.tests.result.Skipped != 1 || a.tests.result.Passed != 1 || !strings.Contains(screenText(a), "repair here") {
+		t.Fatal(a.tests.result, screenText(a))
+	}
+	runMenu(a, "c")
+	wait(t, a)
+	if a.tests.last.name != "TestGroup/a+b" || a.tests.result.Skipped+a.tests.result.Passed != 0 {
+		t.Fatal(a.tests.result)
+	}
+	clickHint(t, a, "Enter Source")
+	waitSource(t, a)
+	helper := a.current()
+	if helper.name() != "helper_test.go" || helper.Row() != 3 || a.view != "" {
+		t.Fatal(screenText(a))
+	}
+	typeText(a, "//")
+	a.execute("back")
+	if a.current() != src || src.Row() != 3 || src.Col() != 1 {
+		t.Fatal(screenText(a))
+	}
+	a.raise(program)
+	runMenu(a, "u")
+	wait(t, a)
+	if a.tests.result.Outcome != runner.Passed || helper.dirty() || !program.dirty() || a.current() != program || a.target != target || target.Dir == "" || a.output != "program" || a.items[0] != "compiler" {
+		t.Fatal(a.tests.result, screenText(a))
+	}
+	press(a, tcell.KeyEsc)
+	a.raise(src)
+	runMenu(a, "c")
+	wait(t, a)
+	if a.tests.last.name != "TestGroup" || a.tests.result.Skipped != 1 {
+		t.Fatal(a.tests.result)
+	}
+	press(a, tcell.KeyEsc)
+	src.Move(0, 0)
+	runMenu(a, "c")
+	wait(t, a)
+	if a.tests.result.Problem == "" || a.disabled("rerun") == "" {
+		t.Fatal("ambiguous request retained an unrelated test", screenText(a))
+	}
+	runMenu(a, "t")
+	j := a.job
+	press(a, tcell.KeyEsc)
+	runMenu(a, "l")
+	if a.view != testResults {
+		t.Fatal("cannot recall progress", screenText(a))
+	}
+	press(a, tcell.KeyEsc, tcell.KeyCtrlC)
+	wait(t, a)
+	a.update(update{done: true, tests: &testUpdate{owner: j, result: runner.TestResult{Outcome: runner.Passed}}})
+	if a.view != "" || a.tests.result.Outcome != runner.Canceled || a.current() != src {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyCtrlA)
+	if a.shortcut(tcell.NewEventKey(tcell.KeyCtrlC, 0, 0)) != "clipCopy" || a.disabled("clipCopy") != "" {
+		t.Fatal("Copy did not recover")
+	}
+}
+
+func TestResultsOwnership(t *testing.T) {
+	isolateState(t)
+	for _, width := range []int{80, 132} {
+		t.Run(fmt.Sprint(width), func(t *testing.T) {
+			height := 25
+			if width == 132 {
+				height = 43
+			}
+			a := setup(t, width, height)
+			if a.disabled("testPackage") == "" || a.disabled("results") == "" || a.disabled("rerun") == "" {
+				t.Fatal("no request")
+			}
+			d := a.current()
+			d.Move(1, 0)
+			a.tests.result = runner.TestResult{Outcome: runner.Failed, Cases: []runner.TestCase{
+				{Name: "TestA", Outcome: runner.Passed}, {Name: "TestB", Outcome: runner.Failed, File: "missing_test.go", Line: 2},
+			}, Output: strings.Repeat("log\n", 30) + "last line"}
+			a.tests.last.target.Dir = t.TempDir()
+			press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyRight, tcell.KeyRight)
+			typeText(a, "l")
+			if a.view != testResults {
+				t.Fatal(screenText(a))
+			}
+			for y, row := range strings.Split(screenText(a), "\n") {
+				if x := strings.Index(row, "TestB"); x >= 0 {
+					click(a, uniseg.StringWidth(row[:x]), y)
+				}
+			}
+			if a.tests.selected != 1 {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyEnter)
+			waitSource(t, a)
+			if !strings.Contains(a.status, "Cannot open") || len(a.lang.back) != 0 {
+				t.Fatal(a.status)
+			}
+			press(a, tcell.KeyTab, tcell.KeyEnd)
+			if !strings.Contains(screenText(a), "last line") {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyTab, tcell.KeyF1, tcell.KeyEsc)
+			s := a.screen.(tcell.SimulationScreen)
+			for _, size := range [][2]int{{39, 13}, {40, 14}, {width, height}} {
+				s.SetSize(size[0], size[1])
+				if text := screenText(a); size[0] >= 40 && !strings.Contains(text, "TestB") {
+					t.Fatal(text)
+				}
+			}
+			press(a, tcell.KeyEsc)
+			if a.view != "" || a.current() != d || d.Row() != 1 || a.tests.selected != 1 {
+				t.Fatal(screenText(a))
+			}
+			a.tests.result.Cases = nil
+			runMenu(a, "l")
+			press(a, tcell.KeyEnd)
+			if !strings.Contains(screenText(a), "last line") {
+				t.Fatal(screenText(a))
+			}
+		})
+	}
+}

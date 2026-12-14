@@ -205,6 +205,8 @@ metadata, rebuilds and exercises compact layout recovery. Sibling modules named
 requested folder. A separate fixture checks the manifest fallback.
 The recovery fixture blocks Run on a read-only file and Build on mixed line
 endings, saves an LF copy, then chooses CRLF with F2 and retries Run.
+With the unpacked gopls temporarily unavailable, a disposable test package checks the Run menu, a failing external subtest, navigation into an unopened helper, Back and a successful rerun of the exact selection with an unsaved repair. Check that the application target stays selected.
+
 Another disposable module exercises Unicode selection and replacement review, then reads input under Delve and during a normal run. At a breakpoint it checks why Copy is disabled and steps over a silent read using the clickable F8 hint. After Stop and restart it repeats the step by keyboard and checks EOF and cursor restoration. Use an injected clipboard in automated tests because a private HOME still shares the host pasteboard. Inspect
 `dist/acceptance-*.txt` after a successful run for the terminal captures.
 

@@ -34,6 +34,13 @@ func TestCommandCatalog(t *testing.T) {
 			ids[c.id] = true
 			letters[c.mnemonic] = true
 			keys[binding] = true
+			if c.key == menuOnly {
+				want := "Alt+" + m.name[:1] + " " + string(unicode.ToUpper(c.mnemonic))
+				if c.shortcut() != want || !strings.Contains(help, want) || a.shortcut(tcell.NewEventKey(menuOnly, c.mnemonic, 0)) != "" {
+					t.Fatal(c)
+				}
+				continue
+			}
 			if !strings.Contains(help, c.shortcut()) || a.shortcut(tcell.NewEventKey(c.key, c.mnemonic, c.mod)) != c.id {
 				t.Errorf("help or shortcut mismatch: %v", c)
 			}
