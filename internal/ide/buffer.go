@@ -11,6 +11,7 @@ type document struct {
 	*editor.Buffer
 	snapshot    lsp.File
 	problems    []lsp.Diagnostic
+	lastProblem lsp.Diagnostic // Last jump from Problems, if still reported.
 	path        string
 	saved       project.Revision
 	openedFrom  string // May be a directory containing a nested module.

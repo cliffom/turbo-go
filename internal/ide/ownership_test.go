@@ -243,6 +243,11 @@ func TestInputOwnership(t *testing.T) {
 		{"running input", true, func(t *testing.T, a *app) {
 			j := simulatedJob(t, a)
 			a.view = "User Screen"
+			typeText(a, "discard")
+			press(a, tcell.KeyCtrlU)
+			if len(j.line.input) != 0 {
+				t.Fatal("Ctrl+U did not clear program input")
+			}
 			a.inputEvent(tcell.NewEventPaste(true))
 			typeText(a, "draft")
 			press(a, tcell.KeyEnter, tcell.KeyCtrlD, tcell.KeyCtrlC)

@@ -208,8 +208,27 @@ func (a *app) hints() []hint {
 			h = append(h, commandHint("stop"))
 		}
 		return append(h, hint{key: "", label: a.status})
-	case a.view == "Messages" || a.view == "Problems":
-		if a.view == "Messages" && a.failedPath != "" && a.failedPath == a.current().path && a.job == nil {
+	case a.view == "Problems":
+		count := 0
+		for _, d := range a.windows {
+			count += len(d.problems)
+		}
+		if count == 0 {
+			return []hint{back}
+		}
+		h := []hint{back, keyHint(tcell.KeyEnter, "Enter", "Jump")}
+		if a.lang.problemLimit > 0 {
+			h = append(h, hint{key: "←→", label: "Scroll"})
+		}
+		if count > 1 {
+			h = append(h, hint{key: "↑↓", label: "Select"})
+		}
+		if count > 8 {
+			h = append(h, hint{key: "PgUp/Dn", label: "Page"})
+		}
+		return h
+	case a.view == "Messages":
+		if a.failedPath != "" && a.failedPath == a.current().path && a.job == nil {
 			return []hint{back, commandHint("reload"), commandHint("copy"), commandHint("saveAs")}
 		}
 		return []hint{back, keyHint(tcell.KeyEnter, "Enter", "Go to error"), {key: "↑↓", label: "Select"}, {key: "←→", label: "Scroll text"}}
@@ -228,7 +247,13 @@ func (a *app) hints() []hint {
 		}
 		return []hint{stop, menuKey, commandHint("screen"), {key: "", label: "Source read only"}}
 	default:
-		h := []hint{commandHint("help"), menuKey, commandHint("run"), commandHint("save"), commandHint("open"), commandHint("build")}
+		h := []hint{commandHint("help"), menuKey}
+		if a.current().currentProblem() >= 0 {
+			details := commandHint("problemDetails")
+			details.label = "Details" // Keep Build visible at 80 columns.
+			h = append(h, details)
+		}
+		h = append(h, commandHint("run"), commandHint("save"), commandHint("open"), commandHint("build"))
 		if len(a.windows) > 1 {
 			h = append(h, commandHint("nextWindow"))
 		}

@@ -77,6 +77,7 @@ var menus = []menu{
 		{"messages", "Messages", 'm', tcell.KeyCtrlL, 0, 0},
 		{"target", "Select Target", 't', tcell.KeyF9, tcell.ModShift, 0},
 		{"problems", "Problems", 'p', tcell.KeyCtrlK, 0, 0},
+		{"problemDetails", "Problem Details", 'd', tcell.KeyCtrlU, 0, 0},
 	}},
 	{"Debug", []command{
 		{"break", "Toggle Breakpoint", 'b', tcell.KeyF8, tcell.ModCtrl, 0},
@@ -199,8 +200,8 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 				return c.id
 			}
 			if key == c.key && mod == c.mod && (key != tcell.KeyRune || unicode.ToLower(k.Rune()) == c.mnemonic) {
-				if c.id == "jumpBookmark" && a.acceptingInput() {
-					return "" // Ctrl+D belongs to the program input draft.
+				if (c.id == "jumpBookmark" || c.id == "problemDetails") && a.acceptingInput() {
+					return "" // Ctrl+D and Ctrl+U belong to the program input draft.
 				}
 				if c.id == "clipCopy" && (a.job != nil || a.discovery != nil) {
 					continue
@@ -276,6 +277,13 @@ func (a *app) disabled(id string) string {
 	case "jumpBookmark", "setBookmark", "clearBookmark":
 		if a.view != "" {
 			return "Return to the editor to use bookmarks"
+		}
+	case "problemDetails":
+		if a.view != "" {
+			return "Return to the editor for problem details"
+		}
+		if a.active().currentProblem() < 0 {
+			return "No problems on this line"
 		}
 	case "goToLine":
 		if a.view != "" {
@@ -360,6 +368,12 @@ func (a *app) execute(id string) {
 	case "restart":
 		a.startLanguage(a.lang.exe)
 		a.lang.status = "Restarting gopls…"
+		return
+	case "problemDetails":
+		d := a.active()
+		a.status = ""
+		a.lang.version = d.snapshot.Version
+		a.lang.popup = popup{details: true, docPage: docPage{doc: d.problemDetails()}}
 		return
 	case "hover", "completion", "definition":
 		a.view = ""

@@ -13,6 +13,7 @@ import (
 )
 
 type popup struct {
+	details bool // Render diagnostic text verbatim, without documentation parsing.
 	items   []lsp.Suggestion
 	message string // Completion status with no selectable edits.
 	docPage
@@ -196,16 +197,20 @@ func (a *app) languageKey(k *tcell.EventKey) bool {
 }
 
 func wrapDoc(text string, width int) []string {
+	return wrapText(text, width, " ")
+}
+
+func wrapText(text string, width int, separator string) []string {
 	var rows []string
 	for _, line := range strings.Split(strings.ReplaceAll(text, "\t", "    "), "\n") {
 		g := uniseg.NewGraphemes(line)
-		start, size, space, tail := 0, 0, 0, 0
+		start, size, split, tail := 0, 0, 0, 0
 		for g.Next() {
 			if size+g.Width() > width {
 				end, _ := g.Positions()
-				if space > start {
-					rows = append(rows, line[start:space])
-					start, size = space, tail
+				if split > start && tail+g.Width() <= width {
+					rows = append(rows, line[start:split])
+					start, size = split, tail
 				} else {
 					rows = append(rows, line[start:end])
 					start, size = end, 0
@@ -213,8 +218,8 @@ func wrapDoc(text string, width int) []string {
 			}
 			size += g.Width()
 			tail += g.Width()
-			if g.Str() == " " {
-				_, space = g.Positions()
+			if g.Str() == separator {
+				_, split = g.Positions()
 				tail = 0
 			}
 		}
@@ -229,7 +234,10 @@ func (a *app) drawPopup(w, h int) {
 	title := " Go Documentation "
 	var rows []string
 	signatureRows, linkStart, selected := 0, -1, -1
-	if p.doc != "" {
+	if p.details {
+		title = " " + commandByID("problemDetails").label + " "
+		rows = wrapDoc(p.doc, width-4)
+	} else if p.doc != "" {
 		signature, body, _ := strings.Cut(p.doc, "\n")
 		rows = wrapDoc(signature, width-4)
 		signatureRows = len(rows)
@@ -298,6 +306,58 @@ func (a *app) drawPopup(w, h int) {
 	}
 }
 
+// Match the diagnostic itself because gopls can reorder or replace the list.
+func (d *document) currentProblem() int {
+	first := -1
+	for i, diag := range d.problems {
+		if diag.Range.Start.Line != d.Row() {
+			continue
+		}
+		if diag == d.lastProblem {
+			return i
+		}
+		if first < 0 {
+			first = i
+		}
+	}
+	return first
+}
+
+func (d *document) problemDetails() string {
+	first := d.currentProblem()
+	if first < 0 {
+		return ""
+	}
+	messages := []string{d.problems[first].Message}
+	for i, diag := range d.problems {
+		if i != first && diag.Range.Start.Line == d.Row() {
+			messages = append(messages, diag.Message)
+		}
+	}
+	return strings.ReplaceAll(strings.Join(messages, "\n\n"), "\r\n", "\n")
+}
+
+func problemPreview(message string, width int) string {
+	line, _, more := strings.Cut(message, "\n")
+	line = strings.TrimSuffix(line, "\r")
+	g := uniseg.NewGraphemes(line)
+	end := 0
+	for g.Next() {
+		width -= max(1, g.Width())
+		if width < 0 {
+			more = true
+			break
+		}
+		if width > 0 {
+			_, end = g.Positions()
+		}
+	}
+	if more {
+		return strings.TrimRight(line[:end], " ") + "…"
+	}
+	return line
+}
+
 type problem struct {
 	doc        *document
 	diagnostic lsp.Diagnostic
@@ -330,6 +390,7 @@ func (a *app) problemKey(key tcell.Key) {
 		if pos, ok := bufferPosition(entry.doc, entry.diagnostic.Range.Start); ok {
 			a.raise(entry.doc)
 			entry.doc.Move(pos.Row, pos.Col)
+			entry.doc.lastProblem = entry.diagnostic
 			a.view, a.status = "", ""
 		}
 	case tcell.KeyUp:
@@ -341,36 +402,12 @@ func (a *app) problemKey(key tcell.Key) {
 	case tcell.KeyPgDn:
 		l.problem += 8
 	case tcell.KeyLeft:
-		l.offset = max(0, l.offset-8)
+		l.offset = max(0, l.offset-1)
 		return
 	case tcell.KeyRight:
-		l.offset += 8
+		l.offset = min(l.problemLimit, l.offset+1)
 		return
 	}
 	l.problem = max(0, min(l.problem, len(rows)-1))
 	l.offset = 0
-}
-
-func (a *app) problemLines() []string {
-	var lines []string
-	for _, item := range a.problems() {
-		d := item.diagnostic
-		p, ok := bufferPosition(item.doc, d.Range.Start)
-		if !ok {
-			p.Row = d.Range.Start.Line
-		} else {
-			p.Col = widthOf(string([]rune(item.doc.Line(p.Row))[:p.Col]))
-		}
-		lines = append(lines, fmt.Sprintf("%s:%d:%d  %s", a.windowName(item.doc), p.Row+1, p.Col+1, d.Message))
-	}
-	if len(lines) == 0 {
-		msg := "No problems reported"
-		if a.lang.status != "" {
-			msg = a.lang.status
-		}
-		lines = append(lines, msg)
-	}
-	a.lang.problem = min(a.lang.problem, len(lines)-1)
-	a.lang.offset = min(a.lang.offset, max(0, len([]rune(lines[a.lang.problem]))-8))
-	return lines
 }
