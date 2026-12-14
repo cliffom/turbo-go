@@ -139,6 +139,7 @@ func (l *logTail) String() string {
 }
 
 type testStream struct {
+	directClosure                                 bool
 	result                                        TestResult
 	want                                          string
 	emit                                          func(TestEvent)
@@ -313,10 +314,11 @@ func (s *testStream) complete(e TestEvent, item *testState) {
 			s.applyFrame(c)
 		}
 	}
-	if item.parent && (e.Action != "fail" || item.childFailed && !item.assertion) {
+	ownCrash := e.Action == "fail" && e.Test == s.crashTest && s.crash != "" && !s.childFrame
+	if item.parent && (e.Action != "fail" || item.childFailed && !item.assertion && !ownCrash) {
 		return
 	}
-	if !item.childFailed && e.Action == "fail" && e.Test == s.crashTest && s.crash != "" && !item.assertion {
+	if ownCrash && !item.assertion {
 		s.applyFrame(&item.TestCase)
 	}
 	item.Elapsed = e.Elapsed

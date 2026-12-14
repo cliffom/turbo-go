@@ -360,7 +360,7 @@ func TestParent(t *testing.T) {
 	panic("teardown")
 }`)
 	r := req.Run(t.Context(), nil)
-	if r.Outcome != Panicked || len(r.Cases) != 2 || r.Cases[0].Line != 4 || r.Cases[1].Line != 5 {
+	if r.Outcome != Panicked || r.Failed != 2 || len(r.Cases) != 2 || r.Cases[0].Line != 4 || r.Cases[1].Line != 5 {
 		t.Error(r.Outcome, r.Cases)
 	}
 }
@@ -398,7 +398,7 @@ func TestParent(t *testing.T) {
 	panic("teardown")
 }`)
 	r := req.Run(t.Context(), nil)
-	if r.Outcome != Panicked || len(r.Cases) != 2 || r.Cases[0].Line != 0 || r.Cases[1].Name != "TestParent" || r.Cases[1].Line != 5 {
+	if r.Outcome != Panicked || r.Failed != 2 || len(r.Cases) != 2 || r.Cases[0].Line != 0 || r.Cases[1].Name != "TestParent" || r.Cases[1].Line != 5 {
 		t.Error(r.Outcome, r.Cases)
 	}
 }
@@ -463,7 +463,7 @@ func TestParent(t *testing.T) {
 	t.Run("child",func(t *testing.T){t.Fail()})
 }`)
 	r := req.Run(t.Context(), nil)
-	if r.Outcome != Panicked || len(r.Cases) != 2 || r.Cases[0].Line != 0 || r.Cases[1].Name != "TestParent" || r.Cases[1].Line != 4 {
+	if r.Outcome != Panicked || r.Failed != 2 || len(r.Cases) != 2 || r.Cases[0].Line != 0 || r.Cases[1].Name != "TestParent" || r.Cases[1].Line != 4 {
 		t.Error(r.Outcome, r.Cases)
 	}
 }
@@ -560,5 +560,18 @@ func TestRunnerGoTimeout(t *testing.T) {
 		if r := s.finish(t.Context(), nil, &logTail{}); r.Outcome != TimedOut {
 			t.Error(r)
 		}
+	}
+}
+
+func TestRunnerChildCleanupCrash(t *testing.T) {
+	req := fixture(t, `import "testing"
+func TestParent(t *testing.T) {
+	t.Run("child",func(t *testing.T){
+		t.Cleanup(func(){panic("cleanup")})
+	})
+}`)
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != Panicked || r.Failed != 1 || len(r.Cases) != 1 || r.Cases[0].Name != "TestParent/child" || r.Cases[0].Line != 5 {
+		t.Error(r.Outcome, r.Failed, r.Cases)
 	}
 }
