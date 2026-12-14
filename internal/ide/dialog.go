@@ -15,6 +15,9 @@ import (
 )
 
 type dialogState struct {
+	bookmarkAction  string
+	bookmarkDigit   int
+	bookmarkConfirm bool
 	searchOptions   search
 	preview         []replacement
 	previewTop      int
@@ -62,6 +65,10 @@ func (a *app) dialogKey(k *tcell.EventKey) {
 	if k.Key() == tcell.KeyEsc || (a.prompt == "target" && k.Key() == tcell.KeyCtrlC) {
 		a.stopScan()
 		a.cancelBatch()
+		return
+	}
+	if a.prompt == "bookmarks" {
+		a.bookmarkKey(k)
 		return
 	}
 	if a.prompt == "discard" {
@@ -298,6 +305,10 @@ func (a *app) reviewName(d *document, width int) string {
 }
 
 func (a *app) dialog(w, h int) {
+	if a.prompt == "bookmarks" {
+		a.drawBookmarks(w, h)
+		return
+	}
 	if a.prompt == "confirmReplace" {
 		a.drawPreview(w, h)
 		return

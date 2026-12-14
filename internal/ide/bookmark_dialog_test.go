@@ -1,0 +1,168 @@
+package ide
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/cliffom/turbo-go/internal/debug"
+	"github.com/cliffom/turbo-go/internal/editor"
+)
+
+func TestBookmarkDialog(t *testing.T) {
+	isolateState(t)
+	for _, size := range [][2]int{{80, 25}, {132, 43}} {
+		a := setup(t, size[0], size[1])
+		a.target.Dir = t.TempDir()
+		target := a.target
+		helper := newDocument("helper/main.go", "one\n  two")
+		a.add(helper)
+		helper.Move(1, 5)
+		helper.Insert("!")
+		press(a, tcell.KeyCtrlD)
+		typeText(a, "s9")
+		checkSlot(t, a, 9, helper, 2)
+		caller := newDocument("caller/main.go", strings.Repeat("call\n", 80)+strings.Repeat("x", 100))
+		a.add(caller)
+		a.execute("tile")
+		caller.Move(80, 90)
+		caller.SelectFrom(editor.Position{Row: 80, Col: 87})
+		press(a, tcell.KeyF32, tcell.KeyCtrlD)
+		typeText(a, "S0")
+		checkSlot(t, a, 0, caller, 81)
+		a.draw()
+		origin := a.bookmark()
+		a.lang.forward = []visit{origin}
+		slots := a.bookmarks
+		for _, tc := range []struct{ keys, title string }{
+			{"s9", "Move bookmark 9?"},
+			{"c0", "Clear bookmark 0?"},
+			{"1", "Bookmark 1 is empty"},
+			{"c1", "Bookmark 1 is empty"},
+		} {
+			press(a, tcell.KeyCtrlD)
+			typeText(a, tc.keys)
+			for _, sz := range [][2]int{{40, 14}, size} {
+				a.screen.SetSize(sz[0], sz[1])
+				if s := screenText(a); !strings.Contains(s, tc.title) || !strings.Contains(s, "caller/main.go:81") || !strings.Contains(s, "helper/main.go *:2") || strings.Count(s, "  Empty") != 8 {
+					t.Fatal(s)
+				}
+			}
+			a.inputEvent(tcell.NewEventPaste(true))
+			typeText(a, "s5")
+			press(a, tcell.KeyEnter)
+			a.inputEvent(tcell.NewEventPaste(false))
+			press(a, tcell.KeyEsc)
+			a.draw()
+			if a.bookmarks != slots || a.bookmark() != origin || !caller.Selected() || len(a.lang.forward) != 1 || len(a.lang.back) != 0 || !a.editable() {
+				t.Fatal(screenText(a))
+			}
+		}
+		press(a, tcell.KeyCtrlD, tcell.KeyUp, tcell.KeyEnter)
+		if a.current() != helper || helper.Col() != 2 || a.target != target || !a.editable() {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyCtrlD)
+		typeText(a, "s0")
+		press(a, tcell.KeyEnter)
+		checkSlot(t, a, 0, helper, 2)
+		press(a, tcell.KeyCtrlD)
+		typeText(a, "c9")
+		clickHint(t, a, "Enter Clear")
+		checkSlot(t, a, 9, nil, 0)
+		press(a, tcell.KeyCtrlD)
+		typeText(a, "0")
+		if !caller.Marked(81) || a.target != target || !a.editable() {
+			t.Fatal(screenText(a))
+		}
+	}
+}
+
+func TestBookmarkRoutes(t *testing.T) {
+	isolateState(t)
+	for _, size := range [][2]int{{80, 25}, {132, 43}} {
+		a := setup(t, size[0], size[1])
+		a.setBookmark(0)
+		a.add(newDocument("", "second"))
+		a.setBookmark(1)
+		for _, dir := range []string{"a", "b"} {
+			a.add(newDocument(dir+"/"+strings.Repeat("x", 70)+".go", ""))
+			a.setBookmark(len(a.windows))
+		}
+		for _, id := range []string{"setBookmark", "jumpBookmark", "clearBookmark"} {
+			c := commandByID(id)
+			press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyRight)
+			typeText(a, string(c.mnemonic))
+			if a.bookmarkAction != id {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyEsc)
+			click(a, 16, 0)
+			for y, row := range strings.Split(screenText(a), "\n") {
+				if strings.Contains(row, c.label) {
+					click(a, 18, y)
+					break
+				}
+			}
+			s := screenText(a)
+			if a.bookmarkAction != id || !strings.Contains(s, "#1 NONAME.GO:1") || !strings.Contains(s, "#2 NONAME.GO:1") || !strings.Contains(s, "#3 …") || !strings.Contains(s, "#4 …") {
+				t.Fatal(s)
+			}
+			press(a, tcell.KeyEsc)
+		}
+		press(a, tcell.KeyCtrlD)
+		clickHint(t, a, "S Set")
+		press(a, tcell.KeyDown, tcell.KeyDown, tcell.KeyEnter)
+		checkSlot(t, a, 2, a.current(), 1)
+		a.key(tcell.NewEventKey(tcell.KeyRune, 'w', tcell.ModAlt))
+		typeText(a, "1")
+		if a.current() != a.windows[0] {
+			t.Fatal(screenText(a))
+		}
+	}
+}
+
+func TestBookmarkInput(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	disabled := func() {
+		t.Helper()
+		for _, id := range []string{"setBookmark", "jumpBookmark", "clearBookmark"} {
+			if a.disabled(id) == "" {
+				t.Fatal(id)
+			}
+		}
+		press(a, tcell.KeyCtrlD)
+		if a.prompt != "" {
+			t.Fatal(screenText(a))
+		}
+	}
+	a.discovery = make(chan discovery)
+	press(a, tcell.KeyCtrlD, tcell.KeyCtrlC)
+	if a.discovery != nil || a.bookmarkAction != "jumpBookmark" {
+		t.Fatal("Ctrl+C did not stop discovery independently of the bookmark dialog")
+	}
+	press(a, tcell.KeyEsc)
+	a.lang.preview = newDocument("preview.go", "")
+	disabled()
+	a.lang.preview = nil
+	j := simulatedJob(t, a)
+	j.running = false
+	disabled()
+	j.running = true
+	disabled()
+	a.paused = &debug.Stop{}
+	disabled()
+	a.paused = nil
+	a.view = "User Screen"
+	typeText(a, "s9")
+	press(a, tcell.KeyCtrlD)
+	if j.eof || string(j.line.input) != "s9" || a.status != "Send or clear first" {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyCtrlU, tcell.KeyCtrlD, tcell.KeyCtrlC)
+	if !j.eof || !j.stopping || a.prompt != "" {
+		t.Fatal(screenText(a))
+	}
+}
