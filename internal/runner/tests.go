@@ -35,9 +35,12 @@ func TestFilter(name string) (string, error) {
 
 // TestEvent is a single ordered go test -json record. Elapsed is in seconds.
 type TestEvent struct {
-	Action, Package, Test, Output, OutputType, ImportPath, FailedBuild string
-	Time                                                               time.Time
-	Elapsed                                                            float64
+	Action, Package, Test   string
+	Output, OutputType      string
+	ImportPath, FailedBuild string
+	Key, Value, Path        string
+	Time                    time.Time
+	Elapsed                 float64
 }
 
 // TestOutcome describes a completed request or test case.
@@ -140,13 +143,14 @@ type testStream struct {
 	active                  map[string]*testState
 	started, matched, build bool
 	terminal                string
-	crash                   TestOutcome
+	crash, pending          TestOutcome
+	crashTest               string
 	diagnostic              TestCase
 }
 
 type testState struct {
 	TestCase
-	parent, childFailed bool
+	parent, childFailed, assertion bool
 }
 
 func newTestStream(name string, emit func(TestEvent), cancel context.CancelFunc) *testStream {
@@ -227,6 +231,9 @@ func (s *testStream) consume(e TestEvent) {
 		if parent := s.parent(e.Test); parent != nil {
 			parent.parent = true
 		}
+	case "attr", "artifacts":
+		// Metadata is already delivered to emit in stream order.
+		return
 	case "pause", "cont":
 		if item == nil {
 			s.invalid("unexpected parallel test event")
@@ -266,12 +273,19 @@ func (s *testStream) parent(name string) *testState {
 }
 
 func (s *testStream) complete(e TestEvent, item *testState) {
+	if s.crashTest == e.Test {
+		s.pending = ""
+	}
+	if e.Action != "fail" && strings.HasPrefix(s.want, e.Test+"/") {
+		// Testing runs ancestors even when the selected child disappeared.
+		return
+	}
 	if e.Action == "fail" {
 		if p := s.parent(e.Test); p != nil {
 			p.childFailed = true
 		}
 	}
-	if item.parent && (e.Action != "fail" || item.childFailed && item.File == "") {
+	if item.parent && (e.Action != "fail" || item.childFailed && !item.assertion) {
 		return
 	}
 	item.Elapsed = e.Elapsed
@@ -327,6 +341,8 @@ func (s *testStream) finish(ctx context.Context, err error, stderr *logTail) Tes
 		r.Outcome = Failed
 		if s.crash != "" {
 			r.Outcome = s.crash
+		} else if s.pending == TimedOut && s.active[s.crashTest] != nil {
+			r.Outcome = TimedOut
 		}
 	case err != nil:
 		r.Outcome, r.Problem = RunnerFailed, fmt.Sprintf("go test: %v", err)
@@ -340,6 +356,15 @@ func (s *testStream) finish(ctx context.Context, err error, stderr *logTail) Tes
 		r.Outcome = Skipped
 	default:
 		r.Outcome = Passed
+	}
+	// A timeout or kill may omit individual terminal records. Preserve
+	// actual assertions without declaring every parallel test a failure.
+	for _, item := range s.active {
+		if item.assertion {
+			item.Outcome = Failed
+			r.Failed++
+			s.keep(item.TestCase)
+		}
 	}
 	return *r
 }

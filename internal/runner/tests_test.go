@@ -14,7 +14,7 @@ import (
 func fixture(t *testing.T, src string) TestRequest {
 	t.Helper()
 	dir := t.TempDir()
-	for name, data := range map[string]string{"go.mod": "module example.org/demo\ngo 1.22\n", "demo_test.go": "package demo\n" + src} {
+	for name, data := range map[string]string{"go.mod": "module example.org/demo\ngo 1.25\n", "demo_test.go": "package demo\n" + src} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -197,5 +197,70 @@ func TestParallelReports(t *testing.T) {
 	r := s.finish(t.Context(), nil, &logTail{})
 	if r.Outcome != Failed || r.Passed != 1 || r.Failed != 1 || len(r.Cases) != 2 || r.Cases[1].Line != 38 || r.Cases[1].Column != 12 {
 		t.Fatal(r)
+	}
+}
+
+func TestTestMetadataAndAssertions(t *testing.T) {
+	req := fixture(t, `import("testing";"fmt")
+func TestAttr(t *testing.T){ t.Attr("key","value") }
+func TestParent(t *testing.T){
+	t.Log("setup")
+	t.Run("child",func(t *testing.T){
+		t.Log("before")
+		t.Error("assertion")
+	})
+}
+func TestPrefix(t *testing.T){
+	fmt.Print("prefix")
+	t.Fatal("assertion")
+}
+func TestPrint(t *testing.T){ fmt.Println("panic: example") }
+`)
+	req.Single = true
+	for _, name := range []string{"TestAttr", "TestParent", "TestPrefix", "TestParent/missing"} {
+		req.Name = name
+		r := req.Run(t.Context(), nil)
+		switch name {
+		case "TestAttr":
+			if r.Outcome != Passed {
+				t.Error(r)
+			}
+		case "TestParent/missing":
+			if r.Outcome != NoMatch || r.Passed != 0 || len(r.Cases) != 0 {
+				t.Error(r)
+			}
+		default:
+			if r.Failed != 1 || len(r.Cases) != 1 || !filepath.IsAbs(r.Cases[0].File) || !strings.Contains(r.Cases[0].Detail, "assertion") {
+				t.Error(r)
+			}
+		}
+	}
+	req = fixture(t, `import("testing";"fmt")
+func TestPrint(t *testing.T){ fmt.Println("panic: example") }
+func TestFail(t *testing.T){ t.Error("assertion") }`)
+	if r := req.Run(t.Context(), nil); r.Outcome != Failed {
+		t.Error(r)
+	}
+}
+
+func TestInterruptedDiagnostic(t *testing.T) {
+	s := newTestStream("", nil, func() {})
+	for _, e := range []TestEvent{
+		{Action: "start"},
+		{Action: "run", Test: "TestOne"},
+		{Action: "attr", Test: "TestOne"},
+		{Action: "artifacts", Test: "TestOne"},
+		{Action: "output", Test: "TestOne", OutputType: "error", Output: "    /tmp/p/helper.g"},
+		{Action: "output", Test: "TestOne", OutputType: "error-continue", Output: "o:32: bad\n"},
+		{Action: "output", Test: "TestOne", Output: strings.Repeat("x", 2*logLimit)},
+		{Action: "output", Test: "TestOne", Output: "panic: test timed out after 1s\n"},
+		{Action: "fail"},
+	} {
+		e.Package = "example"
+		s.consume(e)
+	}
+	r := s.finish(t.Context(), nil, &logTail{})
+	if r.Outcome != TimedOut || len(r.Cases) != 1 || r.Cases[0].Line != 32 {
+		t.Fatal(r.Problem, r.Outcome, r.Cases)
 	}
 }
