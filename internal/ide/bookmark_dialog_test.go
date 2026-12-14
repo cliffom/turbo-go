@@ -166,3 +166,19 @@ func TestBookmarkInput(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 }
+
+func TestBookmarkClippedLineNumber(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument(strings.Repeat("x", 70)+"\ttail.go", strings.Repeat("line\n", 123))
+	a.add(d)
+	d.Move(122, 0)
+	a.setBookmark(9)
+	press(a, tcell.KeyCtrlD)
+	for _, size := range [][2]int{{80, 25}, {40, 14}, {132, 43}} {
+		a.screen.SetSize(size[0], size[1])
+		if s := screenText(a); !strings.Contains(s, "9  #2 …") || !strings.Contains(s, " tail.go:123") {
+			t.Errorf("%dx%d clipped bookmark location\n%s", size[0], size[1], s)
+		}
+	}
+}
