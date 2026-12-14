@@ -195,6 +195,13 @@ func TestPasteNeverDispatchesCommands(t *testing.T) {
 	}
 }
 
+func focusSelectNextWord(a *app) {
+	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyEnd)
+	for menus[a.menu].commands[a.item].id != "selectWordRight" && a.item > 0 {
+		press(a, tcell.KeyUp)
+	}
+}
+
 func TestWordCommands(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)
@@ -206,10 +213,7 @@ func TestWordCommands(t *testing.T) {
 	for _, size := range [][2]int{{80, 25}, {40, 14}, {132, 43}} {
 		screen.SetSize(size[0], size[1])
 		d.Move(0, 4)
-		press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyEnd)
-		for menus[a.menu].commands[a.item].id != "selectWordRight" && a.item > 0 {
-			press(a, tcell.KeyUp)
-		}
+		focusSelectNextWord(a)
 		if s := screenText(a); !strings.Contains(s, "Select Next Word Ctrl+Opt+Shift+→") {
 			t.Fatal(s)
 		}

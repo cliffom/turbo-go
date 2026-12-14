@@ -194,6 +194,7 @@ func (a *app) applyStartup(r startup) error {
 		}
 		a.setTarget(project.Target{})
 		a.reset()
+		a.closed = nil
 		a.recent, a.items = nil, nil
 		a.useProblems = false
 		a.messageDir, a.failedPath, a.output, a.priorView = "", "", "", ""

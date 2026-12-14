@@ -38,6 +38,7 @@ var menus = []menu{
 		{"reload", "Reload from Disk", 'l', tcell.KeyF4, tcell.ModCtrl, 0},
 		{"saveAll", "Save All", 'a', tcell.KeyF2, tcell.ModShift, 0},
 		{"closeAll", "Close All", 'c', tcell.KeyF3, tcell.ModShift, 0},
+		{"reopen", "Reopen Closed", 'e', tcell.KeyF12, tcell.ModShift, 0},
 		{"openWorkspace", "Open Workspace", 'w', tcell.KeyF3, tcell.ModCtrl, 0},
 		{"closeWorkspace", "Close Workspace", 'p', tcell.KeyF4, tcell.ModShift, 0},
 		{"exit", "Exit", 'x', tcell.KeyRune, tcell.ModAlt, tcell.KeyCtrlQ},
@@ -262,6 +263,10 @@ func (a *app) disabled(id string) string {
 		}
 	}
 	switch id {
+	case "reopen":
+		if len(a.closed) == 0 {
+			return "No closed files in this workspace"
+		}
 	case "restart":
 		return ""
 	case "back":
@@ -456,6 +461,10 @@ func (a *app) execute(id string) {
 		return
 	case "target":
 		a.selectTarget()
+		return
+	case "reopen":
+		last := a.closed[len(a.closed)-1]
+		a.navigate(location{path: last.path, line: last.row + 1, reopen: &last})
 		return
 	case "open", "quick", "recent":
 		a.startPicker(id)

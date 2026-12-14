@@ -46,6 +46,7 @@ type app struct {
 	markerNotice         markerNotice
 	menu, item           int
 	dialogState
+	closed                          []closedLocation
 	recent                          project.History
 	scans                           sync.WaitGroup
 	results                         <-chan listing

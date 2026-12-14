@@ -560,7 +560,7 @@ func TestReadOnlyWordMenu(t *testing.T) {
 				a.source = d
 			}
 			d.Move(0, 3)
-			press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyEnd)
+			focusSelectNextWord(a)
 			for range 2 {
 				if row := footerText(a); !strings.Contains(row, "Read only") {
 					t.Fatal(row)
