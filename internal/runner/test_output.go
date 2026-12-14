@@ -13,24 +13,12 @@ func (s *testStream) output(e TestEvent, item *testState) {
 		item.failureFrame = true
 	}
 	if e.OutputType == "" {
-		switch {
-		case strings.HasPrefix(e.Output, "panic: test timed out after "):
-			s.pending, s.crashTest = TimedOut, e.Test
-		case strings.HasPrefix(e.Output, "panic: "), strings.HasPrefix(e.Output, "fatal error: "):
-			s.pending, s.crashTest = Panicked, e.Test
-			if item != nil && item.failureFrame && strings.Contains(e.Output, "[recovered, repanicked]") {
-				s.crash = Panicked
-			}
-		case s.pending != "" && strings.HasPrefix(e.Output, "goroutine ") && strings.Contains(e.Output, "["):
-			s.crash = s.pending
-		}
+		s.observeCrash(e, item)
+	} else {
+		s.header = ""
 	}
 	if item == nil || e.OutputType == "frame" {
 		return
-	}
-	if item.failureFrame && s.pending == Panicked && !item.priority && e.OutputType == "" && strings.HasPrefix(e.Output, "panic: ") {
-		item.File, item.Detail, item.partial = "", "", ""
-		item.Line, item.Column = 0, 0
 	}
 	if e.OutputType == "error" {
 		item.partial = ""
@@ -72,4 +60,34 @@ func (c *TestCase) locate(e TestEvent) {
 	c.Column, _ = strconv.Atoi(m[3])
 	detail := strings.TrimSpace(text)
 	c.Detail = strings.Clone(detail[:min(len(detail), 1024)])
+}
+
+// A runtime header can follow unterminated stdout and span JSON records.
+// Keep stack evidence separate from normal output and parent assertions.
+func (s *testStream) observeCrash(e TestEvent, item *testState) {
+	line := s.header + e.Output
+	s.header = ""
+	if !strings.HasSuffix(line, "\n") {
+		s.header = strings.Clone(line[max(0, len(line)-64):])
+	}
+	if s.crash == "" {
+		switch {
+		case strings.Contains(line, "panic: test timed out after "):
+			s.pending, s.crashTest = TimedOut, e.Test
+		case strings.Contains(line, "panic: "), strings.Contains(line, "fatal error: "):
+			s.pending, s.crashTest = Panicked, e.Test
+		}
+		if s.pending != "" && (strings.HasPrefix(line, "goroutine ") && strings.Contains(line, "[") ||
+			item != nil && item.failureFrame && strings.Contains(line, "[recovered, repanicked]")) {
+			s.crash = s.pending
+		}
+	}
+	if s.crash != "" && strings.HasPrefix(line, "\t") && strings.Contains(line, " +0x") {
+		s.crashFrame.locate(TestEvent{Output: line})
+	}
+}
+
+func (s *testStream) applyFrame(c *TestCase) {
+	f := s.crashFrame
+	c.File, c.Line, c.Column, c.Detail, c.priority = f.File, f.Line, f.Column, f.Detail, f.priority
 }

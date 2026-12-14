@@ -144,7 +144,8 @@ type testStream struct {
 	started, matched, build bool
 	terminal                string
 	crash, pending          TestOutcome
-	crashTest               string
+	crashTest, header       string
+	crashFrame              TestCase
 	diagnostic              TestCase
 }
 
@@ -279,6 +280,9 @@ func (s *testStream) parent(name string) *testState {
 func (s *testStream) complete(e TestEvent, item *testState) {
 	if s.crashTest == e.Test {
 		s.pending = ""
+		if e.Action != "fail" {
+			s.crash, s.crashFrame = "", TestCase{}
+		}
 	}
 	if e.Action != "fail" && strings.HasPrefix(s.want, e.Test+"/") {
 		// Testing runs ancestors even when the selected child disappeared.
@@ -289,15 +293,14 @@ func (s *testStream) complete(e TestEvent, item *testState) {
 			p.childFailed = true
 		}
 	}
-	if item.childFailed && s.crash == Panicked && !item.assertion {
+	if e.Action == "fail" && e.Test == s.crashTest && s.crash == Panicked && item.childFailed {
 		// Go can close the failing child before emitting its stack
 		// under the parent. Attribute the first test frame to that child.
 		for i := len(s.result.Cases) - 1; i >= 0; i-- {
 			c := &s.result.Cases[i]
 			if c.Outcome == Failed && strings.HasPrefix(c.Name, e.Test+"/") {
 				if !c.priority {
-					c.File, c.Line, c.Column, c.Detail = item.File, item.Line, item.Column, item.Detail
-					c.priority = item.priority
+					s.applyFrame(c)
 				}
 				break
 			}
@@ -305,6 +308,9 @@ func (s *testStream) complete(e TestEvent, item *testState) {
 	}
 	if item.parent && (e.Action != "fail" || item.childFailed && !item.assertion) {
 		return
+	}
+	if !item.childFailed && e.Action == "fail" && e.Test == s.crashTest && s.crash != "" && !item.assertion {
+		s.applyFrame(&item.TestCase)
 	}
 	item.Elapsed = e.Elapsed
 	switch e.Action {
@@ -378,11 +384,19 @@ func (s *testStream) finish(ctx context.Context, err error, stderr *logTail) Tes
 	// A timeout or kill may omit individual terminal records. Preserve
 	// actual assertions without declaring every parallel test a failure.
 	for _, item := range s.active {
-		if item.assertion {
-			item.Outcome = Failed
-			r.Failed++
-			s.keep(item.TestCase)
+		if !item.assertion {
+			if item.Name != s.crashTest || (r.Outcome != TimedOut && r.Outcome != Panicked) || len(s.active) != 1 {
+				continue
+			}
+			s.applyFrame(&item.TestCase)
 		}
+		item.Outcome = Failed
+		r.Failed++
+		s.keep(item.TestCase)
+	}
+	if (r.Outcome == TimedOut || r.Outcome == Panicked) && len(s.active) != 1 && s.crashFrame.File != "" && (len(s.active) > 1 || s.crashTest == "") {
+		s.crashFrame.Outcome = r.Outcome
+		s.keep(s.crashFrame)
 	}
 	return *r
 }

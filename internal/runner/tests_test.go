@@ -302,3 +302,40 @@ func TestSplitTestCoordinates(t *testing.T) {
 		t.Fatal(c)
 	}
 }
+
+func TestRunnerTimeoutAfterPrint(t *testing.T) {
+	req := fixture(t, `import("testing";"time";"fmt")
+func TestWait(t *testing.T) {
+	fmt.Print("waiting...")
+	time.Sleep(10*time.Second)
+}`)
+	req.Env = append(req.Env, "GOFLAGS=-timeout=200ms")
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != TimedOut || len(r.Cases) != 1 || r.Cases[0].Name != "TestWait" || r.Cases[0].Line != 5 {
+		t.Error(r.Outcome, r.Cases)
+	}
+}
+
+func TestRunnerRecoveredStack(t *testing.T) {
+	req := fixture(t, `import("testing";"runtime/debug";"fmt")
+func TestPrint(t *testing.T){ fmt.Println("panic: example");debug.PrintStack() }
+func TestFail(t *testing.T){ t.Error("assertion") }`)
+	if r := req.Run(t.Context(), nil); r.Outcome != Failed {
+		t.Error(r.Outcome)
+	}
+}
+
+func TestRunnerParentErrorAndPanic(t *testing.T) {
+	req := fixture(t, `import "testing"
+func TestParent(t *testing.T) {
+	t.Error("setup")
+	t.Run("child",func(t *testing.T){
+		t.Log("first")
+		panic("failure")
+	})
+}`)
+	r := req.Run(t.Context(), nil)
+	if r.Outcome != Panicked || r.Failed != 2 || len(r.Cases) != 2 || r.Cases[0].Line != 7 || r.Cases[1].Line != 4 {
+		t.Error(r.Outcome, r.Cases)
+	}
+}
