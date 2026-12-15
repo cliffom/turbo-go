@@ -3,10 +3,12 @@ package ide
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
+	"sort"
 	"strings"
+	"time"
 
 	"github.com/gdamore/tcell/v2"
 
@@ -14,6 +16,9 @@ import (
 )
 
 type picker struct {
+	labels                pathLabels
+	info                  fileInfo
+	pendingInfo           <-chan fileInfo
 	targets               []project.Target
 	root                  string
 	files                 []project.Item // immutable once the quick-open scan completes
@@ -22,8 +27,64 @@ type picker struct {
 	accept                bool
 	useRow                bool
 	navigating            bool
-	queuedIndex           int
-	queuedMoves           []tcell.Key
+
+	prefix      string
+	prefixAt    time.Time
+	queuedMoves []tcell.Key
+}
+
+type fileInfo struct {
+	path, details string
+}
+
+func (a *app) selectedOpenPath() string {
+	p := a.picker
+	if a.prompt != "open" || p == nil || a.results != nil || len(p.rows) == 0 || len(a.input) > 0 && !p.useRow {
+		return ""
+	}
+	return filepath.Join(p.root, p.rows[p.index].Path)
+}
+
+// Keep at most one lookup in flight per browser. Rapid navigation skips
+// intermediate rows. Closing the browser drops its private buffered reply.
+func (a *app) nextFileInfo() <-chan fileInfo {
+	p := a.picker
+	if p == nil || a.prompt != "open" {
+		return nil
+	}
+	if p.pendingInfo != nil {
+		return p.pendingInfo
+	}
+	path := a.selectedOpenPath()
+	if path == "" || path == p.info.path {
+		return nil
+	}
+	ch := make(chan fileInfo, 1)
+	p.pendingInfo = ch
+	a.scans.Go(func() {
+		result := fileInfo{path: path}
+		if info, err := os.Stat(path); err == nil {
+			var size string
+			switch {
+			case info.IsDir():
+				size = "Folder"
+			case info.Size() == 1:
+				size = "1 byte"
+			default:
+				size = fmt.Sprintf("%d bytes", info.Size())
+			}
+			result.details = size + "  " + info.ModTime().Format("2006-01-02 15:04")
+		}
+		ch <- result
+	})
+	return ch
+}
+
+func (a *app) applyFileInfo(info fileInfo) {
+	a.picker.pendingInfo = nil
+	if info.path == a.selectedOpenPath() {
+		a.picker.info = info
+	}
 }
 
 type listing struct {
@@ -32,6 +93,7 @@ type listing struct {
 	targets        []project.Target
 	dir            string
 	typed          string
+	browse         bool
 	rows           []project.Item
 	total, skipped int
 	err            error
@@ -60,7 +122,7 @@ func (a *app) startPicker(id string) {
 		}
 	}
 	p.root = dir
-	a.listDir(dir)
+	a.listDir(dir, false)
 }
 
 // Every request gets its own result channel. Dropping it on cancellation
@@ -81,17 +143,19 @@ func (a *app) stopScan() {
 	}
 }
 
-func (a *app) listDir(dir string) {
+func (a *app) listDir(dir string, browse bool) {
 	recursive := a.prompt == "quick"
 	typed := string(a.input)
 	p := a.picker
+	p.info = fileInfo{}
+	p.prefix = ""
 	p.navigating = dir != p.root || typed != ""
-	p.accept, p.useRow, p.queuedIndex = false, false, 0
+	p.accept, p.useRow, p.queuedMoves = false, false, nil
 	a.input, a.caret = nil, 0
 	a.problem = ""
 	a.scan(func(ctx context.Context) listing {
 		rows, skipped, err := project.List(ctx, dir, recursive)
-		return listing{dir: dir, typed: typed, rows: rows, total: len(rows), skipped: skipped, err: err}
+		return listing{dir: dir, typed: typed, browse: browse, rows: rows, total: len(rows), skipped: skipped, err: err}
 	})
 }
 
@@ -105,11 +169,22 @@ func (a *app) matchFiles() {
 
 func (a *app) applyListing(result listing) {
 	a.stopScan()
+	// A refresh invalidates rows, but an unchanged button can still receive
+	// its release. Never transfer a press to a replacement dialog.
+	prompt, p := a.prompt, a.picker
+	a.mouse.lastClick = actionTarget{}
+	if strings.HasPrefix(a.mouse.pressed.name, "row:") {
+		a.mouse.cancelAction()
+	}
+	defer func() {
+		if a.prompt != prompt || a.picker != p {
+			a.mouse.cancelAction()
+		}
+	}()
 	if a.prompt == "findFiles" || a.prompt == "scanning" {
 		a.fileListing(result)
 		return
 	}
-	p := a.picker
 	p.navigating = false
 	if a.prompt == "target" {
 		if result.err != nil {
@@ -118,16 +193,15 @@ func (a *app) applyListing(result listing) {
 			return
 		}
 		a.showTargets(result.targets)
-		for _, key := range p.queuedMoves {
-			a.moveTarget(key)
-		}
-		p.queuedMoves = nil
+		a.applyMoves()
 		if p.accept {
 			a.chooseTarget()
 		}
 		return
 	}
 	if result.err != nil {
+		a.focus = 0
+		p.queuedMoves = nil
 		p.accept = false
 		if len(a.input) == 0 {
 			a.input = []rune(result.typed)
@@ -138,15 +212,28 @@ func (a *app) applyListing(result listing) {
 	}
 	if result.dir != "" {
 		p.root, p.skipped = result.dir, result.skipped
+		if result.browse {
+			a.openHistory = rememberText(a.openHistory, result.dir)
+		}
 		if a.prompt == "quick" {
 			p.files = result.rows
 			a.matchFiles()
 			return
 		}
 	}
+	p.labels = pathLabels{}
 	p.rows, p.total = result.rows, result.total
-	p.index = max(0, min(p.queuedIndex, len(p.rows)-1))
-	p.queuedIndex = 0
+	if len(p.rows) == 0 {
+		p.useRow = false
+	}
+	p.index = 0
+	if p.prefix != "" {
+		a.selectPrefix()
+	}
+	if len(p.rows) == 0 && a.focus == a.pickerForm().buttonStart() {
+		a.focus = 0
+	}
+	a.applyMoves()
 	if p.accept {
 		p.accept = false
 		a.pick()
@@ -162,112 +249,79 @@ func pathError(err error) string {
 }
 
 func (a *app) inputChanged() {
-	if a.picker == nil {
-		return
-	}
 	a.picker.accept = false
 	a.picker.useRow = false
-	a.picker.queuedIndex = 0
+	if a.prompt == "open" {
+		a.picker.index = 0
+		a.picker.prefix = ""
+	}
+	a.picker.queuedMoves = nil
 	if a.prompt == "quick" && a.picker.files != nil {
 		a.matchFiles()
 	}
 }
 
-func (a *app) moveTarget(key tcell.Key) {
+func (a *app) applyMoves() {
 	p := a.picker
-	_, h := a.screen.Size()
-	switch key {
-	case tcell.KeyHome:
-		p.index = 0
-	case tcell.KeyEnd:
-		p.index = len(p.rows) - 1
-	case tcell.KeyUp:
-		p.index--
-	case tcell.KeyDown:
-		p.index++
-	case tcell.KeyPgUp:
-		p.index -= pickerRows(h)
-	case tcell.KeyPgDn:
-		p.index += pickerRows(h)
+	page := a.pickerPage()
+	for _, key := range p.queuedMoves {
+		p.index = listIndex(key, p.index, page, len(p.rows))
 	}
-	p.index = max(0, min(p.index, len(p.rows)-1))
+	p.queuedMoves = nil
 }
 
-func (a *app) pickerKey(k *tcell.EventKey) bool {
+// project.List sorts folders and files separately by their exact names.
+// Search both runs without walking the directory on every keystroke.
+func (a *app) selectPrefix() {
 	p := a.picker
-	_, h := a.screen.Size()
-	page := pickerRows(h)
-	if a.prompt == "target" {
-		switch k.Key() {
-		case tcell.KeyEnter:
-			if a.results != nil {
-				p.accept = true
-			} else {
-				a.chooseTarget()
-			}
-		case tcell.KeyUp, tcell.KeyDown, tcell.KeyHome, tcell.KeyEnd, tcell.KeyPgUp, tcell.KeyPgDn:
-			p.accept = false
-			if a.results != nil {
-				p.queuedMoves = append(p.queuedMoves, k.Key())
-			} else {
-				a.moveTarget(k.Key())
-			}
+	split := sort.Search(len(p.rows), func(i int) bool { return !p.rows[i].Dir })
+	start := 0
+	for _, end := range []int{split, len(p.rows)} {
+		i := start + sort.Search(end-start, func(j int) bool { return p.rows[start+j].Path >= p.prefix })
+		if i < end && strings.HasPrefix(p.rows[i].Path, p.prefix) {
+			p.index, p.useRow, a.problem = i, true, ""
+			return
 		}
-		return true
-	}
-	delta := 0
-	switch k.Key() {
-	case tcell.KeyEnter:
-		a.pick()
-		return true
-	case tcell.KeyUp:
-		delta = -1
-	case tcell.KeyDown:
-		delta = 1
-	case tcell.KeyPgUp:
-		delta = -page
-	case tcell.KeyPgDn:
-		delta = page
-	case tcell.KeyBackspace, tcell.KeyBackspace2:
-		if a.prompt == "open" && len(a.input) == 0 {
-			a.listDir(filepath.Dir(p.root))
-			return true
-		}
-		return a.prompt == "recent"
-	case tcell.KeyTab:
-		if a.prompt == "open" && len(a.input) > 0 {
-			path, err := a.typedPath()
-			if err != nil {
-				a.problem = pathError(err)
-				return true
-			}
-			a.listDir(path)
-		}
-		return true
-	case tcell.KeyDelete:
-		if a.prompt != "recent" {
-			return false
-		}
-		if len(p.rows) > 0 {
-			a.recent = slices.Delete(a.recent, p.index, p.index+1)
-			p.rows, p.total = a.recent, len(a.recent)
-		}
-	default:
-		return a.prompt == "recent"
+		start = end
 	}
 	p.accept = false
+	a.problem = "No name starts with " + p.prefix
+}
+
+func (a *app) typeOpenName(ch rune) {
+	p := a.picker
+	now := time.Now()
+	if now.Sub(p.prefixAt) > time.Second {
+		p.prefix = ""
+	}
+	p.prefixAt = now
+	p.prefix += string(ch)
+	p.accept, p.queuedMoves = false, nil
+	if a.results == nil {
+		a.selectPrefix()
+	}
+}
+
+func (a *app) pickerMove(key tcell.Key) bool {
+	p := a.picker
+	p.prefix = ""
+	p.accept = false
+	a.problem = ""
 	if a.prompt == "open" && len(a.input) > 0 && !p.useRow {
+		if a.results == nil && len(p.rows) == 0 {
+			return true
+		}
 		p.useRow = true
-		return true
+		if key == tcell.KeyUp || key == tcell.KeyDown {
+			return true
+		}
 	}
 	if a.results != nil {
-		// Apply navigation to incoming results, never to the previous query.
-		p.queuedIndex = max(0, p.queuedIndex+delta)
-	} else {
-		p.index = max(0, min(len(p.rows)-1, p.index+delta))
+		// Navigate the incoming query, never rows from superseded work.
+		p.queuedMoves = append(p.queuedMoves, key)
+		return true
 	}
-	a.problem = ""
-	return true
+	return false
 }
 
 func (a *app) typedPath() (string, error) {
@@ -285,7 +339,8 @@ func (a *app) pick() {
 		return
 	}
 	var path string
-	if a.prompt == "open" && len(a.input) > 0 && !p.useRow {
+	typed := a.prompt == "open" && len(a.input) > 0 && (!p.useRow || len(p.rows) == 0 && a.results == nil)
+	if typed {
 		var err error
 		path, err = a.typedPath()
 		if err != nil {
@@ -305,15 +360,17 @@ func (a *app) pick() {
 		if a.prompt != "recent" {
 			path = filepath.Join(p.root, path)
 			if item.Dir {
-				a.listDir(path)
+				a.focus = 0
+				a.listDir(path, false)
 				return
 			}
 		}
 	}
 	if err := a.open(path); err != nil {
+		a.focus = 0
 		if a.prompt == "recent" && errors.Is(err, project.ErrNoSource) {
 			a.dialogState = dialogState{prompt: "open", picker: &picker{root: path}}
-			a.listDir(path)
+			a.listDir(path, false)
 			return
 		}
 		if a.prompt == "recent" && errors.Is(err, os.ErrNotExist) {
@@ -322,6 +379,9 @@ func (a *app) pick() {
 			a.problem = "Cannot open • " + pathError(err)
 		}
 		return
+	}
+	if typed {
+		a.openHistory = rememberText(a.openHistory, path)
 	}
 	a.stopScan()
 	a.dialogState = dialogState{}

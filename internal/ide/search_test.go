@@ -355,7 +355,7 @@ func TestReviewPlacement(t *testing.T) {
 	check(40, 14, 3)  // Only the inline excerpt fits.
 	check(80, 25, 10)
 	typeText(a, "s")
-	check(80, 25, 7) // Keep the shadow above line 15.
+	check(80, 25, 6) // Keep both button and frame shadows above line 15.
 	d.top = 7
 	check(80, 25, 10) // The same line now appears near the top.
 	press(a, tcell.KeyEsc)
@@ -475,13 +475,13 @@ func TestSearchFormFocus(t *testing.T) {
 	a.palette = limitedPalette()
 	press(a, tcell.KeyF30)
 	for _, key := range []tcell.Key{tcell.KeyTab, tcell.KeyBacktab} {
-		stops := []string{"► Text to find", "► New text", "► [x] Case sensitive", "► (•) Forward", "► (•) Current file", "► (•) From cursor", "►« OK »", "►[ Change All ]", "►[ Cancel ]", "►[ Help ]"}
+		stops := []string{"▶ Text to find", "▶ New text", "▶ [x] Case sensitive", "▶ (•) Forward", "▶ (•) Current file", "▶ (•) From cursor", "▶« OK »", "▶« Change All »", "▶« Cancel »", "▶« Help »"}
 		for i := range stops {
 			want := i
 			if key == tcell.KeyBacktab {
 				want = (len(stops) - i) % len(stops)
 			}
-			if screen := screenText(a); !strings.Contains(screen, stops[want]) || strings.Count(screen, "►") != 1 || a.searchOptions != (search{}) || a.promptEach {
+			if screen := screenText(a); !strings.Contains(screen, stops[want]) || strings.Count(screen, "▶") != 1 || a.searchOptions != (search{}) || a.promptEach {
 				t.Fatalf("want %q\n%s", stops[want], screen)
 			}
 			_, _, visible := a.screen.(tcell.SimulationScreen).GetCursor()
@@ -541,7 +541,7 @@ func TestSearchFormDraft(t *testing.T) {
 		a.draw()
 	}
 	const value = "cwpfbsaeognh東京 pgh"
-	if string(a.input) != value || string(a.newText.input) != value || a.caret != len([]rune(value))-1 || a.newText.caret != a.caret || !strings.Contains(screenText(a), "► [x] Prompt on replace") {
+	if string(a.input) != value || string(a.newText.input) != value || a.caret != len([]rune(value))-1 || a.newText.caret != a.caret || !strings.Contains(screenText(a), "▶ [x] Prompt on replace") {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyEsc)
@@ -583,7 +583,15 @@ func TestSearchFormKeyboard(t *testing.T) {
 	}
 	press(a, tcell.KeyF30)
 	click(a, 68, 5)
+	if a.history == nil {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEnter)
 	click(a, 68, 7)
+	if a.history == nil {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEnter)
 	if string(a.input) != "count" || string(a.newText.input) != "total" {
 		t.Fatal(screenText(a))
 	}
@@ -732,11 +740,12 @@ func TestCompactReplaceButtonGap(t *testing.T) {
 	if !strings.Contains(before, "«OK» [Change All]") {
 		t.Fatal(before)
 	}
-	click(a, 8, 11) // Blank cell immediately before [Change All].
+	x, y := modalPosition(t, a, "[Change All]")
+	click(a, x-1, y) // Blank cell immediately before [Change All].
 	if d.Text() != "x x" || screenText(a) != before {
 		t.Fatal("button gap activated a control", screenText(a))
 	}
-	click(a, 9, 11) // Opening bracket.
+	click(a, x, y) // Opening bracket.
 	if d.Text() != "y y" || a.prompt != "" {
 		t.Fatal(screenText(a))
 	}

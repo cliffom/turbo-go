@@ -47,7 +47,15 @@ func TestBookmarkDialog(t *testing.T) {
 			typeText(a, tc.keys)
 			for _, sz := range [][2]int{{40, 14}, size} {
 				a.screen.SetSize(sz[0], sz[1])
-				if s := screenText(a); !strings.Contains(s, tc.title) || !strings.Contains(s, "caller/main.go:81") || !strings.Contains(s, "helper/main.go *:2") || strings.Count(s, "  Empty") != 8 {
+				s := screenText(a)
+				if !strings.Contains(s, tc.title) || !strings.Contains(s, "caller/main.go:81") {
+					t.Fatal(s)
+				}
+				if a.bookmarkConfirm {
+					if strings.Contains(s, "Empty") || tc.keys == "s9" && (!strings.Contains(s, "To    ") || !strings.Contains(s, "helper/main.go *:2")) {
+						t.Fatal(s)
+					}
+				} else if !strings.Contains(s, "helper/main.go *:2") || strings.Count(s, "  Empty") != 8 {
 					t.Fatal(s)
 				}
 			}
@@ -56,6 +64,12 @@ func TestBookmarkDialog(t *testing.T) {
 			press(a, tcell.KeyEnter)
 			a.inputEvent(tcell.NewEventPaste(false))
 			press(a, tcell.KeyEsc)
+			if tc.keys == "s9" || tc.keys == "c0" {
+				if a.prompt != "bookmarks" || a.bookmarkConfirm || a.bookmarkDigit != int(tc.keys[1]-'0') || strings.Count(screenText(a), "  Empty") != 8 {
+					t.Fatal(screenText(a))
+				}
+				press(a, tcell.KeyEsc)
+			}
 			a.draw()
 			if a.bookmarks != slots || a.bookmark() != origin || !caller.Selected() || len(a.lang.forward) != 1 || len(a.lang.back) != 0 || !a.editable() {
 				t.Fatal(screenText(a))

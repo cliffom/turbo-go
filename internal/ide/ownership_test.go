@@ -161,7 +161,7 @@ func TestInputOwnership(t *testing.T) {
 		}},
 		{"file dialog", true, func(t *testing.T, a *app) {
 			press(a, tcell.KeyF26)
-			requireHint(t, a, "Enter Accept")
+			requireHint(t, a, "Enter Save")
 			a.inputEvent(tcell.NewEventPaste(true))
 			typeText(a, "x")
 			press(a, tcell.KeyEnter, tcell.KeyCtrlQ, tcell.KeyF4)

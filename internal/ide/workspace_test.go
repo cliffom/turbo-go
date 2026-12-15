@@ -297,6 +297,10 @@ func TestCancelCloseRestoresView(t *testing.T) {
 	press(a, tcell.KeyCtrlW)
 	typeText(a, "s")
 	press(a, tcell.KeyEsc)
+	if a.prompt != "discard" || a.view != "Help" {
+		t.Fatal("lost close decision over Help")
+	}
+	press(a, tcell.KeyEsc)
 	if a.view != "Help" || screenText(a) != before {
 		t.Fatal("cancel lost previous Help page")
 	}
@@ -314,9 +318,19 @@ func TestLongDiscardNamesRemainDistinct(t *testing.T) {
 		typeText(a, "// draft")
 	}
 	press(a, tcell.KeyF15)
-	first := strings.Split(screenText(a), "\n")[4]
+	title := func() string {
+		t.Helper()
+		for _, row := range strings.Split(screenText(a), "\n") {
+			if strings.Contains(row, "Unsaved • #") {
+				return row
+			}
+		}
+		t.Fatal(screenText(a))
+		return ""
+	}
+	first := title()
 	typeText(a, "d")
-	second := strings.Split(screenText(a), "\n")[4]
+	second := title()
 	if first == second {
 		t.Fatal("indistinguishable discard questions", first)
 	}

@@ -8,43 +8,6 @@ import (
 	"github.com/gdamore/tcell/v2"
 )
 
-func (a *app) bookmarkKey(k *tcell.EventKey) {
-	if k.Key() == tcell.KeyCtrlC && a.discovery != nil {
-		a.execute("stop")
-		return
-	}
-	if a.bookmarkConfirm {
-		if k.Key() == tcell.KeyEnter {
-			a.chooseBookmark()
-		}
-		return
-	}
-	switch k.Key() {
-	case tcell.KeyUp:
-		a.bookmarkDigit = (a.bookmarkDigit + 9) % 10
-	case tcell.KeyDown:
-		a.bookmarkDigit = (a.bookmarkDigit + 1) % 10
-	case tcell.KeyEnter:
-		a.chooseBookmark()
-		return
-	case tcell.KeyRune:
-		if k.Modifiers()&^tcell.ModShift != 0 {
-			return
-		}
-		if r := k.Rune(); r >= '0' && r <= '9' {
-			a.bookmarkDigit = int(r - '0')
-			a.chooseBookmark()
-			return
-		}
-		if id := a.shortcut(k); id != "" {
-			a.bookmarkAction = id
-		}
-	default:
-		return
-	}
-	a.problem = ""
-}
-
 func (a *app) chooseBookmark() {
 	digit := a.bookmarkDigit
 	d, _ := a.bookmarkLocation(digit)
@@ -53,7 +16,11 @@ func (a *app) chooseBookmark() {
 		return
 	}
 	if d != nil && a.bookmarkAction != "jumpBookmark" && !a.bookmarkConfirm {
+		a.problem = ""
+		parent := a.dialogState
+		a.parent = &parent
 		a.bookmarkConfirm = true
+		a.focus = 0
 		return
 	}
 	switch a.bookmarkAction {
@@ -77,44 +44,74 @@ func (a *app) bookmarkVerb() string {
 	return strings.Fields(commandByID(a.bookmarkAction).label)[0]
 }
 
-func (a *app) bookmarkHints() []hint {
-	hints := []hint{keyHint(tcell.KeyEnter, "Enter", a.bookmarkVerb()), keyHint(tcell.KeyEsc, "Esc", "Cancel")}
-	if !a.bookmarkConfirm {
-		for _, id := range []string{"setBookmark", "clearBookmark"} {
-			c := commandByID(id)
-			hints = append(hints, hint{strings.ToUpper(string(c.mnemonic)), strings.Fields(c.label)[0], c})
+func (a *app) bookmarkForm() form {
+	verb := a.bookmarkVerb()
+	f := form{formState: &a.formState, width: 68, title: commandByID(a.bookmarkAction).label, notice: a.problem}
+	f.buttons = []formButton{{verb, 0, a.chooseBookmark}, a.cancelButton(), a.helpButton()}
+	f.shortcut = func(key tcell.Key) bool {
+		if key == tcell.KeyCtrlC && a.discovery != nil {
+			a.execute("stop")
+			return true
 		}
-		hints = append(hints, hint{key: "↑↓", label: "Select"}, hint{key: "0–9", label: "Choose"})
+		return false
 	}
-	return hints
+	if a.bookmarkConfirm {
+		f.title = fmt.Sprintf("%s bookmark %d?", verb, a.bookmarkDigit)
+		width := a.formInner(f.width) - 6
+		d, line := a.bookmarkLocation(a.bookmarkDigit)
+		f.lines = []string{"From  " + a.bookmarkAddress(d, line, width)}
+		if a.bookmarkAction == "setBookmark" {
+			f.lines = append(f.lines, "To    "+a.bookmarkAddress(a.current(), a.current().Row()+1, width))
+		}
+		return f
+	}
+	f.buttons[0] = formButton{"OK", 'o', a.chooseBookmark}
+	f.list = &formList{index: &a.bookmarkDigit, count: 10, page: 10, row: a.bookmarkRow,
+		selectRow: func(i int) { a.focus, a.bookmarkDigit, a.problem = 0, i, "" },
+		navigate: func(key tcell.Key) bool {
+			switch key {
+			case tcell.KeyUp:
+				a.bookmarkDigit = (a.bookmarkDigit + 9) % 10
+			case tcell.KeyDown:
+				a.bookmarkDigit = (a.bookmarkDigit + 1) % 10
+			default:
+				return false
+			}
+			a.problem = ""
+			return true
+		}}
+	for _, id := range []string{"setBookmark", "clearBookmark"} {
+		c := commandByID(id)
+		f.extra = append(f.extra, hint{strings.ToUpper(string(c.mnemonic)), strings.Fields(c.label)[0], c})
+	}
+	f.extra = append(f.extra, hint{key: "0–9", label: "Choose"})
+	f.letter = func(r rune) bool {
+		if r >= '0' && r <= '9' {
+			a.bookmarkDigit = int(r - '0')
+			a.chooseBookmark()
+			return true
+		}
+		if id := a.shortcut(tcell.NewEventKey(tcell.KeyRune, r, 0)); id != "" {
+			a.bookmarkAction = id
+			a.problem = ""
+			a.focus = 0
+			return true
+		}
+		return false
+	}
+	return f
 }
 
-func (a *app) drawBookmarks(w, h int) {
-	a.screen.HideCursor()
-	width := min(w-4, 68)
-	x, y := (w-width)/2, (h-12)/2
-	title := commandByID(a.bookmarkAction).label
-	if a.bookmarkConfirm {
-		title = fmt.Sprintf("%s bookmark %d?", a.bookmarkVerb(), a.bookmarkDigit)
+func (a *app) bookmarkRow(digit, width int) string {
+	label := "Empty"
+	if d, line := a.bookmarkLocation(digit); d != nil {
+		label = a.bookmarkAddress(d, line, width-3)
 	}
-	a.box(x, y, width, 12, " "+title+" ", a.palette[dialogText], raisedFrame)
-	for digit := range a.bookmarks {
-		st := a.palette[dialogText]
-		row := y + 1 + digit
-		if digit == a.bookmarkDigit {
-			st = a.palette[selection]
-			a.fill(x+1, row, width-2, st)
-			a.put(x+1, row, 1, "›", st)
-		}
-		label := "Empty"
-		if d, line := a.bookmarkLocation(digit); d != nil {
-			prefix := fmt.Sprintf("#%d ", slices.Index(a.windows, d)+1)
-			suffix := fmt.Sprintf(":%d", line)
-			label = prefix + shortName(a.windowName(d), width-8-len(prefix)-len(suffix)) + suffix
-		}
-		a.put(x+3, row, width-5, fmt.Sprintf("%d  %s", digit, label), st)
-	}
-	if a.problem != "" {
-		a.put(x+3, y+11, width-6, " "+a.problem+" ", a.palette[dialogText].Bold(true))
-	}
+	return fmt.Sprintf("%d  %s", digit, label)
+}
+
+func (a *app) bookmarkAddress(d *document, line, width int) string {
+	prefix := fmt.Sprintf("#%d ", slices.Index(a.windows, d)+1)
+	suffix := fmt.Sprintf(":%d", line)
+	return prefix + shortName(a.windowName(d), width-len(prefix)-len(suffix)) + suffix
 }

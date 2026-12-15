@@ -47,7 +47,11 @@ func TestContextHelp(t *testing.T) {
 		a.inputEvent(tcell.NewEventPaste(true))
 		typeText(a, "ignored")
 		a.inputEvent(tcell.NewEventPaste(false))
-		press(a, tcell.KeyEnter, tcell.KeyTab)
+		press(a, tcell.KeyTab, tcell.KeyBacktab, tcell.KeyEnter)
+		if dialog != screenText(a) {
+			t.Fatal("Back did not restore the draft", screenText(a))
+		}
+		press(a, tcell.KeyF1)
 		clickHint(t, a, "F1 Shortcuts")
 		if !strings.Contains(screenText(a), "Ctrl+P") {
 			t.Fatal(screenText(a))
@@ -60,7 +64,7 @@ func TestContextHelp(t *testing.T) {
 		press(a, tcell.KeyEsc, tcell.KeyCtrlW)
 		clickHint(t, a, "F1 Help")
 		typeText(a, "d")
-		press(a, tcell.KeyEnter)
+		press(a, tcell.KeyTab)
 		if a.prompt != "discard" || !strings.Contains(screenText(a), "Earlier saves stand") {
 			t.Fatal(screenText(a))
 		}

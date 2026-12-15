@@ -45,7 +45,7 @@ func TestPaletteChangePreservesLayout(t *testing.T) {
 	check(1, 0, selection)
 	check(0, 1, inactiveFrame)
 	press(a, tcell.KeyEsc, tcell.KeyF3)
-	check(13, 4, inputText)
+	check(16, 6, inputText)
 	press(a, tcell.KeyEsc)
 	a.messages("main.go:1:1: first\nmain.go:3:2: second")
 	check(5, 11, selectedDiagnostic)

@@ -49,6 +49,7 @@ type app struct {
 	dialogState
 	closed                          []closedLocation
 	recent                          project.History
+	openHistory                     []string
 	scans                           sync.WaitGroup
 	results                         <-chan listing
 	cancelScan                      context.CancelFunc
@@ -132,8 +133,12 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, 
 			a.showLocation(result)
 		case result := <-a.discovery:
 			a.discovered(result)
+		case n := <-a.progress:
+			a.scanned = n
 		case result := <-a.results:
 			a.applyListing(result)
+		case info := <-a.nextFileInfo():
+			a.applyFileInfo(info)
 		case ev, ok := <-events:
 			if !ok {
 				return nil

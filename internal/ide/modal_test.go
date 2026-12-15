@@ -1,0 +1,368 @@
+package ide
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/cliffom/turbo-go/internal/project"
+)
+
+func TestFormListNavigation(t *testing.T) {
+	index := 0
+	l := formList{index: &index, count: 11, page: 4}
+	for _, tc := range []struct {
+		key  tcell.Key
+		want int
+	}{
+		{tcell.KeyUp, 0}, {tcell.KeyPgDn, 4}, {tcell.KeyEnd, 10}, {tcell.KeyDown, 10}, {tcell.KeyPgUp, 6}, {tcell.KeyHome, 0},
+	} {
+		l.move(tc.key)
+		if index != tc.want {
+			t.Fatalf("key %d: got %d, want %d", tc.key, index, tc.want)
+		}
+	}
+	l.count = 0
+	l.move(tcell.KeyEnd)
+	if index != 0 {
+		t.Fatal("moved into empty list")
+	}
+}
+
+func TestModalDecisions(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := openPath(t, a, fixture(t, t.TempDir(), "file.go"))
+	typeText(a, "draft")
+	original := d.Text()
+	for _, tc := range []struct {
+		id     string
+		letter rune
+	}{{"reload", 'r'}, {"discard", 'd'}, {"endings", 'w'}} {
+		if tc.id == "discard" {
+			a.beginBatch("close", "")
+		} else {
+			a.dialogState = dialogState{prompt: tc.id}
+		}
+		for _, mod := range []tcell.ModMask{tcell.ModCtrl, tcell.ModAlt, tcell.ModMeta} {
+			a.key(tcell.NewEventKey(tcell.KeyRune, tc.letter, mod))
+		}
+		a.inputEvent(tcell.NewEventPaste(true))
+		typeText(a, "drslw")
+		a.inputEvent(tcell.NewEventPaste(false))
+		if a.prompt != tc.id || a.current() != d || d.Text() != original || !d.dirty() {
+			t.Fatal(tc.id, screenText(a))
+		}
+		if tc.id == "discard" {
+			press(a, tcell.KeyBacktab)
+		}
+		press(a, tcell.KeyEnter)
+		if a.prompt != "" || a.batch != nil || !d.dirty() || d.Text() != original {
+			t.Fatal(tc.id, screenText(a))
+		}
+	}
+}
+
+func TestOpenFormMouseAndPaste(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.dialogState = dialogState{prompt: "open", picker: &picker{rows: []project.Item{{Path: "one.go"}, {Path: "two.go"}}, total: 2}}
+	find := func(label string) (int, int) {
+		for y, line := range strings.Split(screenText(a), "\n") {
+			if i := strings.Index(line, label); i >= 0 {
+				return widthOf(line[:i]), y
+			}
+		}
+		t.Fatal(label, screenText(a))
+		return 0, 0
+	}
+	x, y := find("[ Browse ]")
+	click(a, x, y)
+	if a.focus != 0 || a.results != nil {
+		t.Fatal("disabled action accepted mouse")
+	}
+	press(a, tcell.KeyTab, tcell.KeyTab, tcell.KeyTab)
+	if !strings.Contains(screenText(a), "▶« Cancel »") {
+		t.Fatal("Tab did not skip Browse", screenText(a))
+	}
+	press(a, tcell.KeyBacktab, tcell.KeyBacktab, tcell.KeyBacktab)
+	a.inputEvent(tcell.NewEventPaste(true))
+	typeText(a, "böhn.go")
+	a.inputEvent(tcell.NewEventPaste(false))
+	if string(a.input) != "böhn.go" || a.results != nil || strings.Contains(screenText(a), "› one.go") {
+		t.Fatal("ambiguous typed path", screenText(a))
+	}
+	x, y = find("two.go")
+	click(a, x, y)
+	if a.picker.index != 1 || !a.picker.useRow || a.focus != 1 {
+		t.Fatal(screenText(a))
+	}
+	before := screenText(a)
+	press(a, tcell.KeyF1, tcell.KeyF1)
+	click(a, x, y)
+	press(a, tcell.KeyEsc, tcell.KeyEsc)
+	if before != screenText(a) {
+		t.Fatal("nested help changed selection", screenText(a))
+	}
+}
+
+func TestModalResizeRecovery(t *testing.T) {
+	isolateState(t)
+	t.Chdir(t.TempDir())
+	for _, palette := range []palette{classicPalette(), limitedPalette()} {
+		a := setup(t, 80, 25)
+		a.palette = palette
+		for _, id := range []string{"new", "newFile", "save", "copy", "project", "openWorkspace", "goToLine", "find", "replace", "findFiles"} {
+			a.dialogState = dialogState{prompt: id}
+			typeText(a, "draftcafé")
+			press(a, tcell.KeyTab)
+			before := screenText(a)
+			for _, size := range [][2]int{{132, 43}, {40, 14}, {24, 8}, {80, 25}} {
+				a.screen.SetSize(size[0], size[1])
+				s := screenText(a)
+				if size[0] < 40 {
+					if !strings.Contains(s, "Resize to") {
+						t.Fatal(s)
+					}
+					press(a, tcell.KeyEnter)
+					continue
+				}
+				if !strings.Contains(s, "▶") || !strings.Contains(s, "Cancel") || !strings.Contains(s, "draftcafé") || string(a.input) != "draftcafé" {
+					t.Fatal(id, s)
+				}
+			}
+			if screenText(a) != before {
+				t.Fatal(id, screenText(a))
+			}
+			press(a, tcell.KeyEsc)
+		}
+	}
+}
+
+func TestPickerUsesAvailableRows(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 132, 43)
+	p := &picker{rows: make([]project.Item, 2), total: 2}
+	a.dialogState = dialogState{prompt: "open", picker: p}
+	if page := a.pickerForm().list.page; page < 2 || page > 10 {
+		t.Fatalf("two files used %d rows", page)
+	}
+	p.rows = make([]project.Item, 60)
+	p.total = len(p.rows)
+	page := a.pickerForm().list.page
+	press(a, tcell.KeyPgDn)
+	if page <= 15 || p.index != page || a.focus != 0 {
+		t.Fatal(page, p.index, a.focus)
+	}
+	a.prompt = "quick"
+	p.files = p.rows
+	p.rows = p.rows[:1]
+	p.index, p.total = 0, 1
+	if a.pickerForm().list.page != page {
+		t.Fatal("filtering moved the query field")
+	}
+}
+
+func clickModalText(t *testing.T, a *app, label string) {
+	t.Helper()
+	x, y := modalPosition(t, a, label)
+	click(a, x, y)
+}
+
+func modalPosition(t *testing.T, a *app, label string) (int, int) {
+	t.Helper()
+	a.draw()
+	w, h := a.screen.Size()
+	for y := range h {
+		var row strings.Builder
+		for x := 0; x < w; {
+			glyph, _, width := a.screen.Get(x, y)
+			row.WriteString(glyph)
+			x += max(1, width)
+		}
+		line := row.String()
+		if i := strings.Index(line, label); i >= 0 {
+			return widthOf(line[:i]), y
+		}
+	}
+	t.Fatal(label, screenText(a))
+	return 0, 0
+}
+
+func TestDecisionDefaultAndReturn(t *testing.T) {
+	isolateState(t)
+	for _, id := range []string{"reload", "endings"} {
+		a := setup(t, 40, 14)
+		a.dialogState = dialogState{prompt: id}
+		press(a, tcell.KeyTab)
+		if s := screenText(a); strings.Contains(s, "«Cancel»") || !strings.Contains(s, "▶«") {
+			t.Error("wrong Enter indication", s)
+		}
+		before := screenText(a)
+		typeText(a, "c")
+		typeText(a, "rescue")
+		press(a, tcell.KeyEsc)
+		if screenText(a) != before {
+			t.Error("lost decision", id)
+		}
+	}
+}
+
+func TestOpenPathAndListOwnership(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	dir := t.TempDir()
+	first := openPath(t, a, fixture(t, dir, "first.go"))
+	fixture(t, dir, "last.go")
+	press(a, tcell.KeyF3)
+	waitPicker(t, a)
+	typeText(a, "first.go")
+	press(a, tcell.KeyTab, tcell.KeyEnd)
+	if !strings.Contains(screenText(a), "› last.go") {
+		t.Error("lost End")
+	}
+	clickModalText(t, a, "last.go")
+	clickModalText(t, a, "Path   ")
+	press(a, tcell.KeyEnter)
+	if a.current() != first {
+		t.Error("selected row overrode path")
+	}
+	a.dialogState = dialogState{prompt: "open", picker: &picker{root: dir}}
+	typeText(a, "first.go")
+	press(a, tcell.KeyDown, tcell.KeyEnter)
+	if a.prompt != "" || a.current() != first {
+		t.Error("Down blocked path in empty folder")
+	}
+}
+
+func TestHistoryDropdown(t *testing.T) {
+	isolateState(t)
+	for _, size := range [][2]int{{40, 14}, {80, 25}, {132, 43}} {
+		a := setup(t, size[0], size[1])
+		a.queries = []string{"one", "two", "three", "four", "five", "six", "東京"}
+		a.replacements = []string{"", "replacement"}
+		press(a, tcell.KeyF30)
+		typeText(a, "draft")
+		press(a, tcell.KeyLeft, tcell.KeyDown, tcell.KeyEnd)
+		if s := screenText(a); !strings.Contains(s, "› 東京") || !strings.Contains(s, "7 / 7") || strings.Contains(s, "«") {
+			t.Fatal(s)
+		}
+		press(a, tcell.KeyF1, tcell.KeyEsc)
+		a.inputEvent(tcell.NewEventPaste(true))
+		typeText(a, "xxx")
+		a.inputEvent(tcell.NewEventPaste(false))
+		press(a, tcell.KeyEsc)
+		if a.history != nil || string(a.input) != "draft" || a.caret != 4 {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyDown)
+		clickModalText(t, a, "three")
+		press(a, tcell.KeyEnter)
+		if a.history != nil || string(a.input) != "three" || a.caret != 5 || a.focus != 0 {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyTab)
+		typeText(a, "prior")
+		press(a, tcell.KeyDown)
+		if !strings.Contains(screenText(a), "› Delete") {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyEnter)
+		if a.focus != 1 || len(a.newText.input) != 0 || a.prompt != "replace" {
+			t.Fatal(screenText(a))
+		}
+	}
+}
+
+func TestListMouseAndDisabledHints(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	p := &picker{root: t.TempDir(), rows: make([]project.Item, 80), total: 80}
+	a.dialogState = dialogState{prompt: "open", picker: p}
+	if strings.Contains(footerText(a), "F4 Browse") {
+		t.Fatal("unavailable hint")
+	}
+	typeText(a, "typed")
+	press(a, tcell.KeyTab)
+	clickHint(t, a, "Ctrl+U Clear")
+	if len(a.input) != 0 {
+		t.Fatal(screenText(a))
+	}
+	clickModalText(t, a, "▼")
+	if p.index != 1 || !strings.Contains(screenText(a), "▀▀") {
+		t.Fatal(screenText(a))
+	}
+	for y, row := range strings.Split(screenText(a), "\n") {
+		if i := strings.Index(row, "█ ║"); i >= 0 {
+			x := widthOf(row[:i])
+			mouse(a, x, y, tcell.Button1)
+			mouse(a, x, y+13, tcell.Button1)
+			mouse(a, x, y+13, tcell.ButtonNone)
+			if p.index != 79 {
+				t.Fatal(screenText(a))
+			}
+			mouse(a, x-2, y, tcell.WheelUp)
+			if p.index != 78 {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyF1)
+			mouse(a, x-2, y, tcell.WheelUp)
+			if p.index != 78 {
+				t.Fatal("wheel leaked through help")
+			}
+			press(a, tcell.KeyEsc)
+			break
+		}
+	}
+	if p.index != 78 {
+		t.Fatal("thumb missing")
+	}
+	clickModalText(t, a, "[../]")
+	if a.results == nil {
+		t.Fatal("parent control inactive")
+	}
+	press(a, tcell.KeyEsc)
+	a.dialogState = dialogState{prompt: "findFiles"}
+	press(a, tcell.KeyF5)
+	if a.problem != "" || strings.Contains(footerText(a), "F5 Previous") {
+		t.Fatal(screenText(a))
+	}
+	a.dialogState = dialogState{prompt: "scanning", scanned: 123}
+	if strings.Contains(footerText(a), "Tab Next") || !strings.Contains(screenText(a), "123 files scanned") {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestModalOverflowAndShadows(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 40, 14)
+	press(a, tcell.KeyF26)
+	value := strings.Repeat("東京", 30) + ".go"
+	typeText(a, value)
+	clickModalText(t, a, "‹")
+	if a.caret != 0 {
+		t.Fatal(screenText(a))
+	}
+	clickModalText(t, a, "›")
+	if a.caret != len([]rune(value)) {
+		t.Fatal(screenText(a))
+	}
+	before := screenText(a)
+	clickModalText(t, a, "▀▀")
+	if screenText(a) != before {
+		t.Fatal("shadow activated button")
+	}
+	press(a, tcell.KeyF1, tcell.KeyF1)
+	if s := screenText(a); !strings.Contains(s, "Enter Save") || !strings.Contains(s, "Ctrl+C") {
+		t.Fatal(s)
+	}
+	press(a, tcell.KeyEnd)
+	if s := screenText(a); !strings.Contains(s, "choose an action.") || !strings.Contains(s, "dialog.") {
+		t.Fatal(s)
+	}
+	press(a, tcell.KeyEsc, tcell.KeyEsc)
+	if a.topic != nil || a.focus != 0 || string(a.input) != value || a.caret != len([]rune(value)) || !strings.Contains(screenText(a), "‹") {
+		t.Fatal("nested help lost field position")
+	}
+}

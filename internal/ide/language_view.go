@@ -230,7 +230,7 @@ func wrapText(text string, width int, separator string) []string {
 
 func (a *app) drawPopup(w, h int) {
 	p := &a.lang.popup
-	width := min(60, w-4)
+	width := floatingWidth(w, 60)
 	title := " Go Documentation "
 	var rows []string
 	signatureRows, linkStart, selected := 0, -1, -1
@@ -256,7 +256,7 @@ func (a *app) drawPopup(w, h int) {
 			}
 		}
 	} else {
-		width = min(46, w-4)
+		width = floatingWidth(w, 46)
 		title = " Complete "
 		if p.message != "" {
 			rows = append(rows, p.message)
@@ -274,7 +274,7 @@ func (a *app) drawPopup(w, h int) {
 	if n+2 > below {
 		y = p.cursor.Y - n - 2
 	}
-	x := min(p.cursor.X, w-width-2)
+	x := floatingX(w, width, p.cursor.X)
 	first := max(0, p.index-n+1)
 	if p.doc != "" {
 		p.limit = len(rows) - n

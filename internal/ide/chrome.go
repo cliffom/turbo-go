@@ -50,7 +50,8 @@ func (a *app) menuBar(w int) {
 	if m.name == "Edit" {
 		width = 38
 	}
-	start = min(start, w-width-2)
+	width = floatingWidth(w, width)
+	start = floatingX(w, width, start)
 	title := ""
 	if w < 65 {
 		title = " " + m.name + " "
@@ -91,10 +92,14 @@ func (a *app) menuBar(w int) {
 		if active {
 			a.put(start+1, 2+i, 1, "›", base)
 		}
-		a.mnemonic(start+3, 2+i, a.label(c), c.mnemonic, base, accent)
+		padding := 1
+		if m.name == "Edit" && width < 38 {
+			padding = 0
+		}
+		a.mnemonic(start+2+padding, 2+i, a.label(c), c.mnemonic, base, accent)
 		key := c.shortcut()
 		cells := uniseg.StringWidth(key)
-		a.put(start+width-cells-2, 2+i, cells, key, base)
+		a.put(start+width-cells-1-padding, 2+i, cells, key, base)
 	}
 }
 
@@ -174,45 +179,6 @@ func (a *app) hints() []hint {
 			action, other = other, action
 		}
 		return []hint{{key: "↔↕", label: action}, keyHint(tcell.KeyTab, "Tab", other), keyHint(tcell.KeyEnter, "Enter", "OK"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "Shift+arrows", label: "Resize"}}
-	case a.prompt == "bookmarks":
-		return a.bookmarkHints()
-	case a.prompt == "scanning" || a.pending == "findFiles":
-		return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel")}
-	case a.prompt == "findFiles":
-		return []hint{keyHint(tcell.KeyEnter, "Enter", "Search"), keyHint(tcell.KeyEsc, "Esc", "Back")}
-	case a.prompt == "fileResults":
-		return []hint{keyHint(tcell.KeyEnter, "Enter", "Open"), {key: "↑↓", label: "Select"}, keyHint(tcell.KeyF11, "F11", "New search"), keyHint(tcell.KeyEsc, "Esc", "Back")}
-	case a.prompt == "reviewReplace":
-		all := "All Remaining"
-		if w, _ := a.screen.Size(); w < 47 {
-			all = "Rest"
-		}
-		return []hint{{"R", "Replace", command{key: tcell.KeyRune, mnemonic: 'r'}}, {"S", "Skip", command{key: tcell.KeyRune, mnemonic: 's'}}, {"A", all, command{key: tcell.KeyRune, mnemonic: 'a'}}, keyHint(tcell.KeyEsc, "Esc", "Cancel")}
-	case a.prompt == "confirmReplace":
-		return []hint{keyHint(tcell.KeyEnter, "Enter", "Apply"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "↑↓", label: "Scroll"}}
-	case a.prompt == "endings":
-		return []hint{{"L", "LF", command{key: tcell.KeyRune, mnemonic: 'l'}}, {"W", "CRLF", command{key: tcell.KeyRune, mnemonic: 'w'}}, {"C", "Save a Copy", command{key: tcell.KeyRune, mnemonic: 'c'}}, keyHint(tcell.KeyEsc, "Esc", "Cancel")}
-	case a.prompt == "reload":
-		return []hint{{"R", "Reload", command{key: tcell.KeyRune, mnemonic: 'r'}}, {"C", "Save a Copy", command{key: tcell.KeyRune, mnemonic: 'c'}}, keyHint(tcell.KeyEsc, "Esc", "Cancel")}
-	case a.prompt == "discard":
-		return []hint{{"S", "Save", command{key: tcell.KeyRune, mnemonic: 's'}}, {"D", "Discard", command{key: tcell.KeyRune, mnemonic: 'd'}}, keyHint(tcell.KeyEsc, "Esc", "Cancel")}
-	case a.prompt == "target":
-		if a.results != nil {
-			return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel scan")}
-		}
-		return []hint{keyHint(tcell.KeyEnter, "Enter", "Select"), {key: "↑↓", label: "Move"}, {key: "PgUp/Dn", label: "Page"}, keyHint(tcell.KeyEsc, "Esc", "Cancel")}
-	case a.picker != nil:
-		h := []hint{keyHint(tcell.KeyEnter, "Enter", "Open"), {key: "↑↓", label: "Select"}, keyHint(tcell.KeyEsc, "Esc", "Back")}
-		switch a.prompt {
-		case "open":
-			return append(h, keyHint(tcell.KeyBackspace, "Bksp", "Parent"), keyHint(tcell.KeyTab, "Tab", "Browse path"), keyHint(tcell.KeyCtrlU, "Ctrl+U", "Clear"))
-		case "recent":
-			return append(h, keyHint(tcell.KeyDelete, "Del", "Remove"))
-		default:
-			return append(h, keyHint(tcell.KeyCtrlU, "Ctrl+U", "Clear"), hint{key: "PgUp/Dn", label: "Page"})
-		}
-	case a.prompt != "":
-		return []hint{keyHint(tcell.KeyEnter, "Enter", "Accept"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "←→", label: "Move"}, keyHint(tcell.KeyCtrlU, "Ctrl+U", "Clear")}
 	case a.menu >= 0:
 		if a.item >= len(menus[a.menu].commands) {
 			if a.job != nil {
@@ -306,8 +272,19 @@ func (a *app) footer(w, y int) {
 	}
 }
 
+var helpIntro = []string{
+	"F10 or Ctrl+P opens the menus. Alt + letter opens one directly.",
+	"Use the underlined letter to choose an action.",
+	"F1 explains a menu item or dialog. F1 again lists shortcuts.",
+	"In dialogs, [■] works like Esc. Release outside a button to cancel the click.",
+}
+
 func (a *app) helpRows(w int) []string {
-	rows := []string{"F10 or Ctrl+P opens the menus. Alt + letter opens one directly.", "Use the underlined letter to choose an action.", "F1 explains a menu item or dialog. F1 again lists shortcuts."}
+	return slices.Concat(helpIntro, a.shortcutCatalog(w, w < 60))
+}
+
+func (a *app) shortcutCatalog(w int, compact bool) []string {
+	var rows []string
 	// Keep Run and Stop on the first Help page even on short terminals.
 	groups := slices.Clone(menus)
 	run := slices.IndexFunc(groups, func(m menu) bool { return m.name == "Run" })
@@ -322,7 +299,7 @@ func (a *app) helpRows(w int) []string {
 			if c.alternate != 0 {
 				key += "  /  " + keyName(c.alternate)
 			}
-			if w < 60 {
+			if compact {
 				rows = append(rows, fmt.Sprintf("%-18s %s", a.label(c), c.shortcut()))
 			} else {
 				group := ""
@@ -343,7 +320,7 @@ func (a *app) helpRows(w int) []string {
 		"Reopen Closed restores positions, never discarded edits.",
 		"Shift+arrows select text. Ctrl+C copies or stops an active job.",
 		"Enter sends a line. Ctrl+D ends input. Alt+F5 shows output.",
-		"Open accepts paths. Tab browses a folder. Backspace goes up.",
+		"Open: F4 browses a typed folder. Tab moves focus. Bksp goes up.",
 		"Quick Open matches letters in order across the module.",
 		"Open Recent lists files and projects. Del removes a row.",
 		"Drag a title to move or the lower right corner to size.",

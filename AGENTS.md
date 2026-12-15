@@ -8,6 +8,7 @@ These instructions apply throughout the repository. Start with the
 | Document | When to use it |
 | --- | --- |
 | [Contribution guide](docs/CONTRIBUTING.md) | Read before editing. Humans and agents share the same package boundaries, conventions, tests and review process. |
+| [Dialog inventory](docs/DIALOGS.md) | Check dialog entry points, ownership and regression coverage. |
 | [Project kickoff](docs/KICKOFF.md) | Check the design goals and first five minutes. The initial setup steps are historical. |
 | [Debugger shortcuts](docs/DEBUGGER_KEYS.md) | Check the approved mappings, help and input tests before changing debugger commands. |
 | [Pull request template](docs/pull_request_template.md) | Use when preparing a PR, including when supplying the body from the command line. |

@@ -157,24 +157,6 @@ func (a *app) findText(s search, includeCursor bool) error {
 	return fmt.Errorf("cannot find %q", s.query)
 }
 
-func (a *app) searchKey(k *tcell.EventKey) bool {
-	if a.prompt == "confirmReplace" {
-		switch k.Key() {
-		case tcell.KeyUp:
-			a.previewTop = max(0, a.previewTop-1)
-		case tcell.KeyDown:
-			a.previewTop = min(len(a.preview)-1, a.previewTop+1)
-		case tcell.KeyEnter:
-			a.applyReplacements()
-		}
-		return true
-	}
-	if a.prompt != "findFiles" {
-		return false
-	}
-	return a.fileSearchKey(k) || a.searchShortcut(k.Key())
-}
-
 func (a *app) searchShortcut(key tcell.Key) bool {
 	switch key {
 	case tcell.KeyCtrlA:
@@ -262,6 +244,7 @@ func (a *app) previewReplacements() {
 		docs = []*document{a.current()}
 	}
 	a.preview = nil
+	a.previewLabels = pathLabels{}
 	for _, d := range docs {
 		r := replacement{doc: d, version: d.Version()}
 		for row := 0; row < d.Len(); row++ {
@@ -289,6 +272,7 @@ func (a *app) previewReplacements() {
 		return
 	}
 	if s.all {
+		a.formState = formState{}
 		a.prompt = "confirmReplace"
 		return
 	}
@@ -346,21 +330,39 @@ func (a *app) applyReplacements() {
 	a.closeSearch(searchCount(total, len(a.preview), "replacement", "replacements"))
 }
 
-func (a *app) drawPreview(w, h int) {
-	a.screen.HideCursor()
-	width := min(w-4, 64)
-	rows := min(len(a.preview), h-9)
-	x, y := (w-width)/2, (h-rows-6)/2
-	st := a.palette[dialogText]
-	a.box(x, y, width, rows+6, " Replace All ", st, raisedFrame)
+// The query can be identical to the replacement in a case-only edit.
+// Show an actual pending change from the highlighted file in that mode.
+func (a *app) previewChange(width int) []string {
+	from, to := a.searchOptions.query, string(a.newText.input)
+	if a.searchOptions.fold && a.previewIndex < len(a.preview) {
+		r := a.preview[a.previewIndex]
+		if len(r.matches) > 0 {
+			title := "Case-insensitive • example"
+			if label := title + " from " + r.doc.name(); widthOf(label) <= width {
+				title = label
+			}
+			return []string{title, replacementSummary(r.matches[0].Text, to, width)}
+		}
+	}
+	return []string{replacementSummary(from, to, width)}
+}
+
+func (a *app) previewForm() form {
+	_, h := a.screen.Size()
+	width := a.formInner(64)
 	total := 0
 	for _, r := range a.preview {
 		total += len(r.matches)
 	}
-	a.put(x+2, y+1, width-4, shortName(a.searchOptions.query, (width-8)/2)+" → "+shortName(string(a.newText.input), (width-8)/2), st)
-	a.put(x+2, y+2, width-4, searchCount(total, len(a.preview), "replacement", "replacements"), st.Bold(true))
-	a.previewTop = min(a.previewTop, len(a.preview)-rows)
-	for i, r := range a.preview[a.previewTop : a.previewTop+rows] {
-		a.put(x+2, y+4+i, width-4, fmt.Sprintf("%6d  %s", len(r.matches), a.reviewName(r.doc, width-12)), st)
-	}
+	lines := append(a.previewChange(width), searchCount(total, len(a.preview), "replacement", "replacements"))
+	return form{formState: &a.formState, title: "Replace All", notice: "In memory • Undo in each window",
+		lines: lines,
+		list: &formList{index: &a.previewIndex, page: listPage(h, len(lines), len(a.preview)), count: len(a.preview), title: "Changes by file", row: func(i, width int) string {
+			label := a.previewLabels.label(i, len(a.preview), width-8, func(j int) (string, string, string) {
+				d := a.preview[j].doc
+				return fmt.Sprintf("#%d ", slices.Index(a.windows, d)+1), a.windowName(d), ""
+			})
+			return fmt.Sprintf("%6d  %s", len(a.preview[i].matches), label)
+		}},
+		buttons: []formButton{{"Apply", 0, a.applyReplacements}, a.cancelButton(), a.helpButton()}}
 }

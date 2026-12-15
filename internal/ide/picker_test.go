@@ -54,13 +54,18 @@ func TestBrowseAndDirectPath(t *testing.T) {
 	}
 	typeText(a, "missing folder")
 	press(a, tcell.KeyTab)
+	if a.results != nil || a.focus != 1 || string(a.input) != "missing folder" {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyBacktab)
+	press(a, tcell.KeyF4)
 	waitPicker(t, a)
 	if !strings.Contains(screenText(a), "Cannot read") || string(a.input) != "missing folder" || a.picker.root != root {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyCtrlU)
 	typeText(a, "demo 你好")
-	press(a, tcell.KeyTab)
+	press(a, tcell.KeyF4)
 	waitPicker(t, a)
 	if len(a.input) > 0 || !strings.Contains(screenText(a), "a name.go") {
 		t.Fatal(screenText(a))
@@ -144,7 +149,7 @@ func TestCancelPickerAndIgnoreStaleScan(t *testing.T) {
 	}
 	press(a, tcell.KeyF3)
 	waitPicker(t, a)
-	if text := screenText(a); a.problem != "" || !strings.Contains(text, "demo.go") || !strings.Contains(text, "Esc Back") {
+	if text := screenText(a); a.problem != "" || !strings.Contains(text, "demo.go") || !strings.Contains(text, "Esc Cancel") {
 		t.Fatal(text)
 	}
 	press(a, tcell.KeyEsc, tcell.KeyEsc)

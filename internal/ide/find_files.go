@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/gdamore/tcell/v2"
 
@@ -16,12 +17,14 @@ import (
 )
 
 type fileHit struct {
-	path, relative, excerpt string
-	start, end              editor.Position
-	digest                  [sha256.Size]byte
+	path, relative       string
+	before, match, after string
+	start, end           editor.Position
+	digest               [sha256.Size]byte
 }
 
 type fileResults struct {
+	labels       pathLabels
 	root, query  string
 	hits         []fileHit
 	files, index int
@@ -29,6 +32,8 @@ type fileResults struct {
 }
 
 func (a *app) startFileSearch() {
+	// Mouse buttons can start another search before a result finishes loading.
+	a.interruptNavigation()
 	a.dialogState = dialogState{prompt: "findFiles", searchOptions: a.defaults}
 	a.resolveSearch()
 }
@@ -41,38 +46,25 @@ func (a *app) resolveSearch() {
 	})
 }
 
-func (a *app) fileSearchKey(k *tcell.EventKey) bool {
-	if k.Key() == tcell.KeyF5 {
-		if a.files == nil {
-			a.problem = "No previous results"
-			return true
-		}
-		a.stopScan()
-		a.dialogState = dialogState{prompt: "fileResults"}
-		return true
+func (a *app) previousResults() {
+	a.stopScan()
+	a.dialogState = dialogState{prompt: "fileResults"}
+}
+
+func (a *app) submitFileSearch() {
+	a.formState = formState{}
+	if len(a.input) == 0 {
+		a.problem = "Enter text to find"
+		return
 	}
-	switch k.Key() {
-	case tcell.KeyEnter:
-		if len(a.input) == 0 {
-			a.problem = "Enter text to find"
-			return true
-		}
-		if a.results != nil {
-			a.pending = "findFiles"
-			return true
-		}
-		if a.area.Root == "" {
-			a.problem = ""
-			a.pending = "findFiles"
+	if a.area.Root == "" || a.results != nil {
+		a.pending = "findFiles"
+		if a.results == nil {
 			a.resolveSearch()
-			return true
 		}
-		a.scanFiles()
-		return true
-	case tcell.KeyTab, tcell.KeyF4:
-		return true
+		return
 	}
-	return false
+	a.scanFiles()
 }
 
 func (a *app) scanFiles() {
@@ -86,16 +78,28 @@ func (a *app) scanFiles() {
 			open = append(open, project.Source{Path: d.path, Text: d.Text()})
 		}
 	}
+	progress := make(chan int, 1)
+	a.progress, a.scanned = progress, 0
 	a.scan(func(ctx context.Context) listing {
-		result, err := searchFiles(ctx, area, s, open)
+		result, err := searchFiles(ctx, area, s, open, progress)
 		return listing{files: result, err: err}
 	})
 }
 
-func searchFiles(ctx context.Context, area project.SearchArea, s search, open []project.Source) (*fileResults, error) {
+func searchFiles(ctx context.Context, area project.SearchArea, s search, open []project.Source, progress chan<- int) (*fileResults, error) {
 	result := &fileResults{root: area.Root, query: s.query}
 	matcher := editor.Literal(s.query, s.fold, s.whole)
+	last := time.Now()
+	visited := 0
 	stats, err := area.ScanText(ctx, open, func(path, relative, text string) bool {
+		visited++
+		if time.Since(last) >= 100*time.Millisecond {
+			select {
+			case progress <- visited:
+			default:
+			}
+			last = time.Now()
+		}
 		found := false
 		row := 0
 		for line := range strings.SplitSeq(text, "\n") {
@@ -119,8 +123,16 @@ func searchFiles(ctx context.Context, area project.SearchArea, s search, open []
 					runes = []rune(line)
 					digest = sha256.Sum256([]byte(line))
 				}
-				excerpt := string(runes[max(0, hit.Start.Col-10):min(len(runes), hit.Start.Col+96)])
-				result.hits = append(result.hits, fileHit{path, relative, excerpt, hit.Start, hit.End, digest})
+				start, end := hit.Start.Col, hit.End.Col
+				match := string(runes[start:min(end, start+96)])
+				if end-start > 96 {
+					match += "…"
+				}
+				result.hits = append(result.hits, fileHit{
+					path: path, relative: relative, start: hit.Start, end: hit.End, digest: digest,
+					before: string(runes[max(0, start-10):start]), match: match,
+					after: string(runes[end:min(len(runes), end+48)]),
+				})
 			}
 			row++
 		}
@@ -132,6 +144,7 @@ func searchFiles(ctx context.Context, area project.SearchArea, s search, open []
 }
 
 func (a *app) fileListing(result listing) {
+	a.progress = nil
 	if result.err != nil {
 		a.pending = ""
 		a.prompt = "findFiles"
@@ -148,39 +161,6 @@ func (a *app) fileListing(result listing) {
 	a.files = result.files
 	a.rememberSearch(false)
 	a.dialogState = dialogState{prompt: "fileResults", topic: a.topic}
-}
-
-func (a *app) fileResultsKey(k *tcell.EventKey) {
-	r := a.files
-	_, h := a.screen.Size()
-	if k.Key() == tcell.KeyF11 {
-		a.startFileSearch()
-		return
-	}
-	if len(r.hits) == 0 {
-		return
-	}
-	switch k.Key() {
-	case tcell.KeyHome:
-		r.index = 0
-	case tcell.KeyEnd:
-		r.index = len(r.hits) - 1
-	case tcell.KeyUp:
-		r.index--
-	case tcell.KeyDown:
-		r.index++
-	case tcell.KeyPgUp:
-		r.index -= h - 10
-	case tcell.KeyPgDn:
-		r.index += h - 10
-	case tcell.KeyEnter:
-		hit := &r.hits[r.index]
-		a.problem = "Opening…"
-		a.navigate(location{path: hit.path, line: hit.start.Row + 1, hit: hit})
-		return
-	}
-	r.index = max(0, min(r.index, len(r.hits)-1))
-	a.problem = ""
 }
 
 func (a *app) revealFileHit(n navigation, d *document, existing bool) {
@@ -203,32 +183,49 @@ func (a *app) revealFileHit(n navigation, d *document, existing bool) {
 	a.view = ""
 }
 
-func (a *app) drawFileResults(w, h int) {
+func (a *app) resultsForm() form {
 	r := a.files
-	a.screen.HideCursor()
-	st := a.palette[dialogText]
-	width, rows := w-8, h-10
-	a.box(2, 1, w-4, h-3, " Find in Files ", st, raisedFrame)
-	a.put(4, 2, width, "Root: "+shortName(r.root, width-6), st)
+	w, h := a.screen.Size()
+	width := floatingWidth(w, 108)
+	inner := formContent(width)
 	summary := fmt.Sprintf("%s • %d skipped", searchCount(len(r.hits), r.files, "match", "matches"), r.stats.Skipped)
 	if r.stats.Truncated {
 		summary = "Truncated • " + summary
 	}
-	a.put(4, 3, width, summary, st.Bold(true))
-	a.put(4, 4, width, fmt.Sprintf("Find: %q", r.query), st)
-	top := max(0, min(r.index-rows/2, len(r.hits)-rows))
-	for i, hit := range r.hits[top:min(len(r.hits), top+rows)] {
-		style, prefix := st, "  "
-		if i+top == r.index {
-			style, prefix = a.palette[selection], "› "
-		}
-		y := 5 + i
-		a.fill(4, y, width, style)
-		loc := fmt.Sprintf(":%d:%d", hit.start.Row+1, hit.start.Col+1)
-		col := width / 2
-		a.put(4, y, col, prefix+shortName(hit.relative, max(2, col-len(loc)-2))+loc, style)
-		a.put(5+col, y, width-col-1, hit.excerpt, style)
-		a.control(4, y, width, func() { a.interruptNavigation(); r.index = i + top; a.problem = "" })
+	notice := a.problem
+	if a.navigation != nil {
+		notice = "Opening…"
 	}
-	a.put(4, h-4, width, a.problem, a.palette[diagnosticText].Bold(true))
+	f := form{formState: &a.formState, title: "Find in Files", width: width, notice: notice,
+		lines: []string{"Root: " + shortName(r.root, inner-6), summary, queryLine(r.query, inner)}}
+	f.list = &formList{index: &r.index, count: len(r.hits), page: listPage(h, 3, max(4, len(r.hits))), title: "Matches", empty: "No matches",
+		selectRow: func(i int) { a.interruptNavigation(); a.focus, r.index, a.problem = 0, i, "" },
+		row: func(i, width int) string {
+			hit := r.hits[i]
+			label := r.labels.label(i, len(r.hits), width/2, func(j int) (string, string, string) {
+				h := r.hits[j]
+				return "", h.relative, fmt.Sprintf(":%d:%d", h.start.Row+1, h.start.Col+1)
+			})
+			label += strings.Repeat(" ", max(1, width/2+1-widthOf(label)))
+			return label + matchExcerpt(hit.before, hit.match, hit.after, width-widthOf(label))
+		}}
+	open := formButton{"Open", 'o', func() {
+		hit := &r.hits[r.index]
+		a.problem = ""
+		a.navigate(location{path: hit.path, line: hit.start.Row + 1, hit: hit})
+	}}
+	if len(r.hits) == 0 {
+		open.run = nil
+	}
+	f.list.open = open.run
+	f.buttons = []formButton{open, {"New search", 's', a.startFileSearch}, a.cancelButton()}
+	f.extra = []hint{keyHint(tcell.KeyF11, "F11", "New search")}
+	f.shortcut = func(key tcell.Key) bool {
+		if key == tcell.KeyF11 {
+			a.startFileSearch()
+			return true
+		}
+		return false
+	}
+	return f
 }

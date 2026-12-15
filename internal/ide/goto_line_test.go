@@ -29,7 +29,7 @@ func TestGoToLine(t *testing.T) {
 		a.draw()
 		origin, src := a.bookmark(), d.Text()
 		press(a, tcell.KeyCtrlJ)
-		if s := screenText(a); !strings.Contains(s, "Line number (1 to 120)") {
+		if s := screenText(a); !strings.Contains(s, "Valid range 1 to 120") {
 			t.Fatal(s)
 		}
 		press(a, tcell.KeyEsc)
@@ -121,7 +121,7 @@ func TestGoToLineValidation(t *testing.T) {
 		press(a, tcell.KeyCtrlU)
 		typeText(a, input)
 		press(a, tcell.KeyEnter)
-		if s := screenText(a); !strings.Contains(s, "! Enter a line number from 1 to 61") || string(a.input) != input || a.bookmark() != origin {
+		if s := screenText(a); !strings.Contains(s, "! Enter a line from 1 to 61") || string(a.input) != input || a.bookmark() != origin {
 			t.Fatalf("%q: %s", input, s)
 		}
 	}

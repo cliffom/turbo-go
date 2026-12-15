@@ -1,6 +1,12 @@
 package ide
 
 import (
+	"cmp"
+	"fmt"
+	"math"
+	"path/filepath"
+	"strings"
+
 	"github.com/gdamore/tcell/v2"
 )
 
@@ -9,13 +15,13 @@ import (
 var effects = map[string]string{
 	"new":             "Create a module in a new directory and select it for Build and Run.",
 	"newFile":         "Create an empty file at an unused path and open a new window.",
-	"open":            "Open a file or folder. Use Tab to browse a typed folder.",
-	"quick":           "Type letters in order to find a file in this module.",
-	"recent":          "Open a recent file or project. Delete removes only its history entry.",
+	"open":            "Open a file or folder. F4 browses a typed folder. Browse needs a path. F2 or ▼ in Path recalls successful typed paths from this session. Tab to the list and type the start of a name, matching case. Pause for a second to start over. With an empty path, Backspace or [../] goes up. The line below the list shows the selected path and, when space permits, size and modification time. Enter or double-click opens the selection. Return to Path to use the typed value. Ctrl+U clears the path.",
+	"quick":           "Type letters in order to find a file in this module. Enter or double-click opens the selected file.",
+	"recent":          "Enter or double-click opens a recent file or project. Delete removes only its history entry.",
 	"save":            "Write this file, checking for changes on disk. An unnamed file needs a path.",
 	"saveAs":          "Write to an unused path and continue editing there. The original stays on disk.",
 	"copy":            "Write an LF copy at an unused path. Keep editing the original.",
-	"reload":          "Read the file from disk. R replaces unsaved text after confirmation. C saves a copy instead.",
+	"reload":          "Read the file from disk. In the confirmation dialog, R immediately replaces unsaved text. Enter initially cancels. C saves a copy instead.",
 	"saveAll":         "Save modified files in turn. Completed saves stand if you cancel or a save fails.",
 	"closeAll":        "Review unsaved files before closing all windows. Esc during review keeps the windows open.",
 	"openWorkspace":   "Review unsaved files and switch to the layout for another directory or file.",
@@ -42,7 +48,7 @@ var effects = map[string]string{
 	"unindent":        "Remove one leading tab or up to four spaces from each selected line. With no selection, remove a tab just before the cursor or unindent the current line.",
 	"find":            "Find literal text. Ctrl+F7 repeats forward and Shift+F11 backward in the last valid scope.",
 	"findPrevious":    "Repeat backward in the last scope, wrapping once.",
-	"findFiles":       "Search UTF-8 text in go.work members, the module or folder. Unsaved text wins. F2 toggles case, F3 whole words, F6 resets, ↑↓ recalls text. F5 returns to results. Esc cancels. Hidden entries, symlinks, vendor and node_modules are excluded. Limits: 2 MiB per file, 10,000 files, 50,000 entries and 1,000 results.",
+	"findFiles":       "Search UTF-8 text in go.work members, the module or folder. Unsaved text wins. F2 toggles case, F3 whole words, F6 resets, Up recalls text, Down opens history. F5 returns to results after a completed search. Esc cancels. Hidden entries, symlinks, vendor and node_modules are excluded. Limits: 2 MiB per file, 10,000 files, 50,000 entries and 1,000 results.",
 	"findNext":        "Repeat forward in the last scope, wrapping once.",
 	"replace":         "Tab to New text. OK replaces one match. Change All replaces across the chosen scope.",
 	"goToLine":        "Enter a line number to jump to its first column, including unsaved lines.",
@@ -57,7 +63,7 @@ var effects = map[string]string{
 	"stop":            "Cancel discovery, building, running or debugging.",
 	"build":           "Save relevant edits and compile the selected command without running it.",
 	"messages":        "Show the last messages and use this list for error navigation. Enter jumps to a source location.",
-	"target":          "Choose the command to build and run. Enter resumes a pending build or run.",
+	"target":          "Choose the command to build and run. Selecting a target resumes a pending build or run.",
 	"problems":        "Show live diagnostics for open files and use them for error navigation. Enter jumps to source.",
 	"problemDetails":  "Read all diagnostics for this line. Scroll with arrows or Page Up and Page Down.",
 	"prevError":       "Jump to the previous usable location in Messages or Problems, wrapping at the start.",
@@ -81,11 +87,29 @@ var effects = map[string]string{
 
 // Keep the underlying input owner intact, even across a second F1.
 type contextHelp struct {
+	formState
+	priorFocus    int
 	shortcuts     bool
 	scroll, prior int
 }
 
+func (a *app) decisionHelp(text string) string {
+	d := a.dialogDocument()
+	return "File: " + cmp.Or(d.path, d.name()) + "\n\n" + text
+}
+
 func (a *app) helpTopic() (string, string) {
+	title, body := a.helpContent()
+	if a.prompt != "" && a.history == nil && a.problem != "" {
+		body = "! " + a.problem + "\n\n" + body
+	}
+	return title, body
+}
+
+func (a *app) helpContent() (string, string) {
+	if l := a.history; l != nil {
+		return "History", "Selected: " + l.row(*l.index, math.MaxInt) + "\n\nUse arrows or PgUp/PgDn to select an entry. Enter or a double-click copies it to the field for editing. Esc returns to your draft."
+	}
 	id := a.prompt
 	menu := a.menu >= 0 && id == "" && a.draft == nil
 	if menu {
@@ -103,32 +127,52 @@ func (a *app) helpTopic() (string, string) {
 		case "":
 			id = "adjust"
 		case "save":
+			if a.parent != nil {
+				return "Save As", "Choose a new file to save this draft and continue closing. Esc returns to the unsaved changes decision."
+			}
 			id = "saveAs"
 		case "bookmarks":
 			if a.bookmarkConfirm {
-				return a.bookmarkVerb() + " Bookmark", "Enter confirms the change. Esc leaves the bookmark in place."
+				return a.bookmarkVerb() + " Bookmark", "Enter confirms the change. Esc returns to the same slot without changing the bookmark."
 			}
 			id = a.bookmarkAction
 		case "discard":
-			return prompts[id].title, "S saves this file. D marks it for discard. Esc cancels the review and keeps pending edits. Earlier saves stand."
+			return prompts[id].title, a.decisionHelp("S saves this file. D marks it for discard. Esc cancels the review and keeps pending edits. Earlier saves stand.")
 		case "endings":
-			return prompts[id].title, "L saves all lines as LF. W saves as CRLF. C writes a separate copy. Esc keeps the edits unsaved."
+			return prompts[id].title, a.decisionHelp("L saves all lines as LF. W saves as CRLF. C writes a separate copy. Esc keeps the edits unsaved.")
 		case "project":
-			return prompts[id].title, "Enter a new directory to save this program as a module and resume the pending command. Esc keeps the draft."
+			return prompts[id].title, "Choose a new directory under an existing parent to save this program as a module and resume the pending command. Esc keeps the draft."
 		case "find", "replace":
-			text := "Tab and Shift+Tab move between fields, panels and buttons. In a field, ↑↓ recalls history and Esc restores the draft. In a panel, use arrows or an underlined letter. Space toggles a checkbox. Enter runs the focused button or OK. Esc cancels. Ctrl+R or F6 resets options.\n\nSelect text before opening to limit the scope. From cursor wraps once. Entire scope starts at the first match forward or last backward. Ctrl+F7 repeats forward and Shift+F11 backward."
+			text := "Tab and Shift+Tab move between fields, panels and buttons. In a field, Up recalls text, Down opens history and Esc restores the draft. Only the active panel shows its letter shortcuts. Use those letters or the arrows. Space toggles a checkbox. Enter runs the focused button or OK. Esc cancels. Ctrl+R or F6 resets options.\n\nSelect text before opening to limit the scope. From cursor wraps once. Entire scope starts at the first match forward or last backward. Ctrl+F7 repeats forward and Shift+F11 backward."
 			if id == "replace" {
-				text += "\n\nTab to New text. Empty deletes. OK replaces one. Change All (Ctrl+A) covers the scope with confirmation across files. Prompt on replace reviews each match."
+				text += "\n\nTab to New text. Empty deletes. In history, Delete clears the field and quoted entries insert literal text. OK replaces one. Change All (Ctrl+A) covers the scope with confirmation across files. Prompt on replace reviews each match."
 			}
 			return prompts[id].title, text
 		case "scanning":
 			return "Find in Files", "Esc cancels the scan and keeps earlier results."
 		case "fileResults":
-			return "Find in Files", "↑↓ and PgUp/PgDn select a match. Enter opens the current source after checking the line. F11 starts another search. From source use F11 then F5 to return. Esc closes without saving."
+			text := "Open needs a match. ↑↓ and PgUp/PgDn select a match. Enter or a double-click opens the current source after checking the line. F11 starts another search. From source use F11 then F5 to return. Esc closes without saving."
+			if a.files != nil {
+				text = fmt.Sprintf("Find: %q\n\n%s", a.files.query, text)
+			}
+			if r := a.files; r != nil && len(r.hits) > 0 {
+				hit := r.hits[r.index]
+				text = fmt.Sprintf("Selected: %s:%d:%d\n\n%s", hit.path, hit.start.Row+1, hit.start.Col+1, text)
+			}
+			return "Find in Files", text
 		case "reviewReplace":
-			return "Confirm Replacement", "R replaces this match. S skips it. A applies the remaining changes, after confirmation across files. Esc stops now and keeps accepted edits. Undo each R separately and undo All Remaining once per changed window. Nothing is saved."
+			change := ""
+			if r := a.review; r != nil && len(r.pending) > 0 {
+				change = replacementSummary(r.pending[0].hit.Text, string(a.newText.input), math.MaxInt) + "\n\n"
+			}
+			return "Confirm Replacement", change + "R replaces this match. S skips it. A applies the remaining changes, after confirmation across files. Esc stops now and keeps accepted edits. Undo each R separately and undo All Remaining once per changed window. Nothing is saved."
 		case "confirmReplace":
-			return "Replace All", "Enter applies the listed changes in memory. Esc cancels. Undo separately in each window."
+			change := strings.Join(a.previewChange(math.MaxInt), "\n")
+			if a.previewIndex < len(a.preview) {
+				d := a.preview[a.previewIndex].doc
+				change = "File: " + cmp.Or(d.path, d.name()) + "\n" + change
+			}
+			return "Replace All", change + fmt.Sprintf("\nFind: %q\n\n", a.searchOptions.query) + "Enter applies the listed changes in memory. Delete removes the matches. Quoted text is literal. Esc cancels. Undo separately in each window."
 		}
 	}
 	c := commandByID(id)
@@ -137,6 +181,25 @@ func (a *app) helpTopic() (string, string) {
 		keys += " or " + keyName(c.alternate)
 	}
 	text := keys + "\n\n" + effects[id]
+	if !menu && id == "reload" {
+		text = a.decisionHelp(text)
+	}
+	if p := a.picker; !menu && p != nil && a.results == nil && len(p.rows) > 0 && (id != "open" || len(a.input) == 0 || p.useRow) {
+		name := p.rows[p.index].Path
+		if id == "target" {
+			name = p.targets[p.index].Dir
+		} else if !filepath.IsAbs(name) {
+			name = filepath.Join(p.root, name)
+		}
+		text = "Selected: " + name + "\n\n" + text
+	}
+	if !menu && a.picker != nil && a.results == nil && len(a.picker.rows) == 0 {
+		if id == "open" {
+			text += "\nThere are no entries to select. Type a path to open it."
+		} else {
+			text += "\nThere are no rows to select."
+		}
+	}
 	if menu {
 		if reason := a.disabled(id); reason != "" {
 			text += "\n\nUnavailable • " + reason
@@ -157,45 +220,101 @@ func (a *app) contextKey(k *tcell.EventKey) bool {
 		a.topic = &contextHelp{}
 		return true
 	}
-	switch k.Key() {
-	case tcell.KeyCtrlC:
-		if a.disabled("stop") == "" {
-			a.topic = nil
-			a.execute("stop")
-		}
-	case tcell.KeyEsc:
-		if h.shortcuts {
-			h.shortcuts = false
-			h.scroll = h.prior
-		} else {
-			a.topic = nil
-		}
-	case tcell.KeyF1:
-		if !h.shortcuts && a.shortcut(k) == "help" {
-			h.shortcuts = true
-			h.prior, h.scroll = h.scroll, 0
-		}
-	case tcell.KeyUp:
-		h.scroll--
-	case tcell.KeyDown:
-		h.scroll++
-	case tcell.KeyPgUp:
-		h.scroll -= 8
-	case tcell.KeyPgDn:
-		h.scroll += 8
+	if k.Key() == tcell.KeyCtrlC && a.disabled("stop") == "" {
+		a.topic = nil
+		a.execute("stop")
+		return true
+	}
+	if k.Key() == tcell.KeyF1 && a.shortcut(k) == "help" {
+		h.openShortcuts()
+		return true
+	}
+	if !a.contextForm().handle(k) {
+		a.backFromHelp()
 	}
 	return true
 }
 
-func (a *app) drawContext(w, h int) {
-	a.screen.HideCursor()
-	title, body := a.helpTopic()
-	text := body + "\n\nEsc returns to the previous screen. Esc again cancels."
-	rows := wrapDoc(text, overlayWidth(w)-4)
-	if a.topic.shortcuts {
-		title = "Shortcuts"
-		rows = a.helpRows(w)
+func (h *contextHelp) openShortcuts() {
+	if !h.shortcuts {
+		h.shortcuts = true
+		h.prior, h.priorFocus = h.scroll, h.focus
+		h.scroll, h.focus = 0, 0
 	}
-	a.topic.scroll = max(0, min(a.topic.scroll, len(rows)-(h-6)))
-	a.drawRows(w, h, "Help • "+title, rows, false, 0, 0, a.topic.scroll)
+}
+
+func (a *app) backFromHelp() {
+	h := a.topic
+	if h.shortcuts {
+		h.shortcuts = false
+		h.scroll, h.focus = h.prior, h.priorFocus
+		return
+	}
+	a.topic = nil
+}
+
+// Keep each key with its action. On the smallest page leave room for
+// the menu shortcut and the first two commands, Run and Stop.
+func (a *app) shortcutRows(w, page int) []string {
+	width := overlayWidth(w) - 4
+	if w >= 60 {
+		full := a.helpRows(w)
+		needed := 0
+		for _, line := range full[:len(helpIntro)+2] {
+			needed += len(wrapDoc(line, width))
+		}
+		if needed <= page {
+			return full
+		}
+	}
+	var rows []string
+	if f, ok := a.activeForm(); ok {
+		for _, h := range f.hints() {
+			binding := h.key + " " + h.label
+			last := len(rows) - 1
+			if last >= 0 && widthOf(rows[last]+"  "+binding) <= width {
+				rows[last] += "  " + binding
+			} else {
+				rows = append(rows, binding)
+			}
+		}
+	}
+	rows = append(rows, "F10 / Ctrl+P       Menus")
+	rows = append(rows, a.shortcutCatalog(w, true)...)
+	return append(rows, helpIntro...)
+}
+
+func (a *app) contextForm() form {
+	w, height := a.screen.Size()
+	w = max(40, w)
+	h := a.topic
+	page := max(1, height-6)
+	title, body := a.helpTopic()
+	rows := wrapDoc(body, overlayWidth(w)-4)
+	f := form{formState: &h.formState, width: overlayWidth(w), buttons: []formButton{{"Back", 'b', a.backFromHelp}}}
+	if h.shortcuts {
+		title = "Shortcuts"
+		rows = nil
+		for _, line := range a.shortcutRows(w, page) {
+			rows = append(rows, wrapDoc(line, overlayWidth(w)-4)...)
+		}
+	} else {
+		f.buttons = append(f.buttons, formButton{"Shortcuts", 's', h.openShortcuts})
+	}
+	f.title = "Help • " + title
+	h.scroll = max(0, min(h.scroll, len(rows)-page))
+	end := min(len(rows), h.scroll+page)
+	f.lines = rows[h.scroll:end]
+	if len(rows) > page {
+		f.lines = append(f.lines, fmt.Sprintf("%d–%d / %d", h.scroll+1, end, len(rows)))
+	}
+	f.shortcut = func(key tcell.Key) bool {
+		switch key {
+		case tcell.KeyHome, tcell.KeyEnd, tcell.KeyUp, tcell.KeyDown, tcell.KeyPgUp, tcell.KeyPgDn:
+			h.scroll = listIndex(key, h.scroll, page, len(rows)-page+1)
+			return true
+		}
+		return false
+	}
+	return f
 }

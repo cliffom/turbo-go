@@ -125,13 +125,13 @@ func TestFindFileLimits(t *testing.T) {
 		if err != nil || area.Root != root {
 			t.Fatal(area, err)
 		}
-		r, err := searchFiles(t.Context(), area, search{query: "x"}, nil)
+		r, err := searchFiles(t.Context(), area, search{query: "x"}, nil, nil)
 		if err != nil || len(r.hits) != 1000 || !r.stats.Truncated {
 			t.Fatal(len(r.hits), r.stats, err)
 		}
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
-		if _, err := searchFiles(ctx, area, search{query: "x"}, nil); err == nil {
+		if _, err := searchFiles(ctx, area, search{query: "x"}, nil, nil); err == nil {
 			t.Fatal("ignored cancel")
 		}
 	}
@@ -140,7 +140,7 @@ func TestFindFileLimits(t *testing.T) {
 func TestFindFilesSingular(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)
-	a.files = &fileResults{root: "module", query: "count", hits: []fileHit{{relative: "main.go", excerpt: "count"}}, files: 1}
+	a.files = &fileResults{root: "module", query: "count", hits: []fileHit{{relative: "main.go", match: "count"}}, files: 1}
 	a.prompt = "fileResults"
 	if s := screenText(a); !strings.Contains(s, "1 match in 1 file • 0 skipped") {
 		t.Fatal(s)
@@ -242,5 +242,42 @@ func TestFindFilesHelpDuringScan(t *testing.T) {
 	press(a, tcell.KeyEsc)
 	if a.prompt != "fileResults" {
 		t.Fatal(screenText(a))
+	}
+}
+
+func TestNewSearchSupersedesOpeningMatch(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	writeFixture(t, root, "go.mod", "module example.org/test\ngo 1.22\n")
+	writeFixture(t, root, "a.txt", "demo demo")
+	for _, mouseFirst := range []bool{true, false} {
+		a := setup(t, 80, 25)
+		a.workspacePath = root
+		press(a, tcell.KeyF11)
+		typeText(a, "demo")
+		press(a, tcell.KeyEnter)
+		waitFileSearch(t, a)
+		if s := screenText(a); !strings.Contains(s, "[demo] demo") || !strings.Contains(s, "demo [demo]") {
+			t.Fatal(s)
+		}
+		press(a, tcell.KeyEnter)
+		old := a.navigation
+		if old == nil {
+			t.Fatal(screenText(a))
+		}
+		if !mouseFirst {
+			<-old
+		}
+		clickModalText(t, a, "New search")
+		if a.prompt != "findFiles" || a.navigation != nil {
+			t.Fatal("old load can still replace the new search")
+		}
+		if mouseFirst {
+			<-old
+		}
+		waitFileSearch(t, a)
+		if a.prompt != "findFiles" || a.area.Root == "" {
+			t.Fatal(screenText(a))
+		}
 	}
 }
