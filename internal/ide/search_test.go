@@ -8,6 +8,21 @@ import (
 	"github.com/gdamore/tcell/v2"
 )
 
+// Start in Text to find and return there after choosing a scope.
+func chooseScope(a *app, letter string) {
+	stops := 3
+	if a.prompt == "replace" {
+		stops++
+	}
+	for range stops {
+		press(a, tcell.KeyTab)
+	}
+	typeText(a, letter)
+	for range stops {
+		press(a, tcell.KeyBacktab)
+	}
+}
+
 func TestSearchChangeCounts(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)
@@ -17,9 +32,10 @@ func TestSearchChangeCounts(t *testing.T) {
 	one.Insert("count Count item_count counter")
 	two.Insert("COUNT")
 	replace := func() {
-		press(a, tcell.KeyF30, tcell.KeyTab, tcell.KeyF2, tcell.KeyF3)
+		press(a, tcell.KeyF30, tcell.KeyF2, tcell.KeyF3)
+		chooseScope(a, "a")
 		typeText(a, "count")
-		press(a, tcell.KeyEnter)
+		press(a, tcell.KeyTab)
 		typeText(a, "count")
 		press(a, tcell.KeyCtrlA)
 	}
@@ -54,15 +70,17 @@ func TestSearchSelection(t *testing.T) {
 	d.Move(0, 2)
 	d.SelectFrom(anchor)
 	origin := a.bookmark()
-	press(a, tcell.KeyCtrlF, tcell.KeyTab, tcell.KeyTab, tcell.KeyF4)
+	press(a, tcell.KeyCtrlF, tcell.KeyF4)
+	chooseScope(a, "s")
 	typeText(a, "x")
 	press(a, tcell.KeyEsc)
 	if a.bookmark() != origin {
 		t.Fatal("cancel moved selection")
 	}
-	press(a, tcell.KeyF30, tcell.KeyTab, tcell.KeyTab)
+	press(a, tcell.KeyF30)
+	chooseScope(a, "s")
 	typeText(a, "x")
-	press(a, tcell.KeyEnter)
+	press(a, tcell.KeyTab)
 	typeText(a, "xx")
 	press(a, tcell.KeyCtrlA)
 	if d.Text() != "x xx\nxx x" || a.lastFind.selection.end.Col != 2 {
@@ -85,12 +103,13 @@ func TestSearchSelection(t *testing.T) {
 func TestSearchReverse(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)
-	one, two, three := newDocument("one", "q"), newDocument("two", ""), newDocument("three", "q")
+	one, two, three := newDocument("one", "q"), newDocument("two", ""), newDocument("three", " q")
 	two.Insert("Q \tq")
 	a.add(one)
 	a.add(two)
 	a.add(three)
-	press(a, tcell.KeyCtrlF, tcell.KeyTab, tcell.KeyF2, tcell.KeyF3, tcell.KeyF4)
+	press(a, tcell.KeyCtrlF, tcell.KeyF2, tcell.KeyF3, tcell.KeyF4)
+	chooseScope(a, "a")
 	typeText(a, "q")
 	press(a, tcell.KeyEnter)
 	if a.current() != two || two.Col() != 3 {
@@ -115,8 +134,10 @@ func TestSearchHistory(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)
 	d := newDocument("history.go", "K K")
+	d.Move(0, 1)
 	a.add(d)
-	press(a, tcell.KeyCtrlF, tcell.KeyF2, tcell.KeyTab)
+	press(a, tcell.KeyCtrlF, tcell.KeyF2)
+	chooseScope(a, "a")
 	typeText(a, "k")
 	press(a, tcell.KeyEnter, tcell.KeyF30)
 	if !a.searchOptions.fold || a.searchOptions.all {
@@ -131,18 +152,18 @@ func TestSearchHistory(t *testing.T) {
 	if string(a.input) != "draft" || a.caret != 4 {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyUp, tcell.KeyEnter, tcell.KeyEnter)
+	press(a, tcell.KeyUp, tcell.KeyTab, tcell.KeyEnter)
 	if len(a.queries) != 1 || d.Text() != "K " || len(a.replacements) != 1 || a.replacements[0] != "" {
 		t.Fatal(d.Text(), a.searchSession)
 	}
-	press(a, tcell.KeyF30, tcell.KeyUp, tcell.KeyEnter)
+	press(a, tcell.KeyF30, tcell.KeyUp, tcell.KeyTab)
 	typeText(a, "東京")
 	press(a, tcell.KeyUp)
-	if len(a.input) != 0 {
+	if len(a.newText.input) != 0 {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyEsc, tcell.KeyF6)
-	if string(a.input) != "東京" || a.searchOptions.fold {
+	if string(a.newText.input) != "東京" || a.searchOptions.fold {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyEsc)
@@ -179,9 +200,10 @@ func TestReviewReplace(t *testing.T) {
 		first.SelectFrom(anchor)
 		start := a.bookmark()
 		begin := func() {
-			press(a, tcell.KeyF30, tcell.KeyTab, tcell.KeyF5)
+			press(a, tcell.KeyF30, tcell.KeyF5)
+			chooseScope(a, "a")
 			typeText(a, "q")
-			press(a, tcell.KeyEnter)
+			press(a, tcell.KeyTab)
 			typeText(a, "qq")
 			press(a, tcell.KeyEnter)
 			if !strings.Contains(screenText(a), "5 pending") {
@@ -236,7 +258,7 @@ func TestReviewBackwardDelete(t *testing.T) {
 	d.Move(0, 2)
 	press(a, tcell.KeyF30, tcell.KeyF4, tcell.KeyF5)
 	typeText(a, "x")
-	press(a, tcell.KeyEnter, tcell.KeyEnter)
+	press(a, tcell.KeyTab, tcell.KeyEnter)
 	typeText(a, "rsr")
 	if d.Text() != "x123" || a.review != nil {
 		t.Fatal(d.Text(), screenText(a))
@@ -253,22 +275,24 @@ func TestSearchBoundariesAndMouse(t *testing.T) {
 	d.Move(0, 11)
 	d.SelectFrom(anchor)
 	origin := a.bookmark()
-	press(a, tcell.KeyCtrlF, tcell.KeyTab, tcell.KeyTab)
+	press(a, tcell.KeyCtrlF)
+	chooseScope(a, "s")
 	typeText(a, "count")
-	click(a, 42, 11)
+	click(a, 16, 10)
 	press(a, tcell.KeyEnter)
 	if a.problem == "" || a.bookmark() != origin || !a.searchOptions.whole {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyF1)
-	click(a, 42, 11)
+	click(a, 16, 10)
 	press(a, tcell.KeyEsc, tcell.KeyEsc)
 	if a.bookmark() != origin || a.defaults.whole || len(a.queries) > 0 {
 		t.Fatal("cancel committed changes")
 	}
 	d.Move(0, 12)
 	d.SelectFrom(anchor)
-	press(a, tcell.KeyCtrlF, tcell.KeyTab, tcell.KeyTab, tcell.KeyF3, tcell.KeyF4)
+	press(a, tcell.KeyCtrlF, tcell.KeyF3, tcell.KeyF4)
+	chooseScope(a, "s")
 	typeText(a, "count")
 	press(a, tcell.KeyEnter, tcell.KeyF31, tcell.KeyF23)
 	if d.Col() != 7 || d.Selected() {
@@ -287,7 +311,7 @@ func TestSearchSessionPrivacy(t *testing.T) {
 	a.add(d)
 	press(a, tcell.KeyF30)
 	typeText(a, "privateQuery")
-	press(a, tcell.KeyEnter)
+	press(a, tcell.KeyTab)
 	typeText(a, "privateReplacement")
 	press(a, tcell.KeyEnter)
 	if len(a.queries) != 1 || len(a.replacements) != 1 {
@@ -310,7 +334,7 @@ func TestReviewPlacement(t *testing.T) {
 	a.add(d)
 	press(a, tcell.KeyF30, tcell.KeyF5)
 	typeText(a, "Hello")
-	press(a, tcell.KeyEnter)
+	press(a, tcell.KeyTab)
 	typeText(a, "answer")
 	press(a, tcell.KeyEnter)
 	check := func(w, h, top int) {
@@ -361,7 +385,7 @@ func TestReplacementOverlap(t *testing.T) {
 			press(a, tcell.KeyF30)
 			press(a, tc.options...)
 			typeText(a, "aa")
-			press(a, tcell.KeyEnter)
+			press(a, tcell.KeyTab)
 			typeText(a, tc.with)
 			press(a, tc.action)
 			if tc.action == tcell.KeyEnter {
@@ -393,9 +417,10 @@ func TestCancelSearchResize(t *testing.T) {
 	d.top, d.left = 5, 2
 	a.draw()
 	origin := a.bookmark()
-	press(a, tcell.KeyF30, tcell.KeyTab)
+	press(a, tcell.KeyF30)
+	chooseScope(a, "a")
 	typeText(a, "zzzz")
-	press(a, tcell.KeyEnter, tcell.KeyCtrlA)
+	press(a, tcell.KeyTab, tcell.KeyCtrlA)
 	if a.prompt != "confirmReplace" {
 		t.Fatal(screenText(a))
 	}
@@ -415,11 +440,11 @@ func TestCompactSearch(t *testing.T) {
 	a := setup(t, 40, 14)
 	a.add(newDocument("a", "hello"))
 	press(a, tcell.KeyF30, tcell.KeyF5)
-	if s := screenText(a); !strings.Contains(s, "F2 [x] Case") || !strings.Contains(s, "F3 [ ] Words") || !strings.Contains(s, "F5 [x] Prompt") {
+	if s := screenText(a); !strings.Contains(s, "[x] Case") || !strings.Contains(s, "[ ] Words") || !strings.Contains(s, "[x] Prompt") {
 		t.Fatal(s)
 	}
 	typeText(a, "hello")
-	press(a, tcell.KeyEnter, tcell.KeyEnter)
+	press(a, tcell.KeyTab, tcell.KeyEnter)
 	if s := screenText(a); !strings.Contains(s, "1 left") || !strings.Contains(s, "Esc Cancel") {
 		t.Fatal(s)
 	}
@@ -434,12 +459,285 @@ func TestCancelReviewRestoresHighlight(t *testing.T) {
 	typeText(a, "first")
 	press(a, tcell.KeyEnter, tcell.KeyF30, tcell.KeyF5)
 	typeText(a, "second")
-	press(a, tcell.KeyEnter, tcell.KeyEnter)
+	press(a, tcell.KeyTab, tcell.KeyEnter)
 	if d.Col() != 6 {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyEsc)
 	if start, end, selected := d.Highlight(0); start != 0 || end != 5 || selected {
 		t.Fatal(start, end, selected)
+	}
+}
+
+func TestSearchFormFocus(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.palette = limitedPalette()
+	press(a, tcell.KeyF30)
+	for _, key := range []tcell.Key{tcell.KeyTab, tcell.KeyBacktab} {
+		stops := []string{"► Text to find", "► New text", "► [x] Case sensitive", "► (•) Forward", "► (•) Current file", "► (•) From cursor", "►« OK »", "►[ Change All ]", "►[ Cancel ]", "►[ Help ]"}
+		for i := range stops {
+			want := i
+			if key == tcell.KeyBacktab {
+				want = (len(stops) - i) % len(stops)
+			}
+			if screen := screenText(a); !strings.Contains(screen, stops[want]) || strings.Count(screen, "►") != 1 || a.searchOptions != (search{}) || a.promptEach {
+				t.Fatalf("want %q\n%s", stops[want], screen)
+			}
+			_, _, visible := a.screen.(tcell.SimulationScreen).GetCursor()
+			if visible != (want < 2) {
+				t.Fatal("wrong cursor visibility", want)
+			}
+			press(a, key)
+		}
+	}
+	press(a, tcell.KeyTab, tcell.KeyTab, tcell.KeyDown)
+	if a.searchOptions.whole {
+		t.Fatal("moving changed checkbox")
+	}
+	typeText(a, " ")
+	press(a, tcell.KeyTab, tcell.KeyLeft, tcell.KeyTab, tcell.KeyDown)
+	if !a.searchOptions.whole || !a.searchOptions.backward || !a.searchOptions.all || strings.Contains(screenText(a), "Select text before opening") {
+		t.Fatal(screenText(a))
+	}
+	typeText(a, "s")
+	if !a.searchOptions.all {
+		t.Fatal("disabled scope accepted")
+	}
+	press(a, tcell.KeyTab)
+	typeText(a, "e")
+	if !a.searchOptions.entire || !a.searchOptions.all {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyCtrlR)
+	if a.searchOptions != (search{}) {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestSearchFormDraft(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	press(a, tcell.KeyF30)
+	for range 2 {
+		typeText(a, "cwpfbsaeognh")
+		a.inputEvent(tcell.NewEventPaste(true))
+		typeText(a, "東京 pgh")
+		a.inputEvent(tcell.NewEventPaste(false))
+		press(a, tcell.KeyLeft, tcell.KeyTab)
+	}
+	typeText(a, "p")
+	a.inputEvent(tcell.NewEventPaste(true))
+	typeText(a, "noc")
+	a.inputEvent(tcell.NewEventPaste(false))
+	typeText(a, "h")
+	if a.topic == nil || !strings.Contains(screenText(a), "Shift+Tab") {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc)
+	screen := a.screen.(tcell.SimulationScreen)
+	for _, size := range [][2]int{{40, 14}, {30, 10}, {132, 43}, {80, 25}} {
+		screen.SetSize(size[0], size[1])
+		a.draw()
+	}
+	const value = "cwpfbsaeognh東京 pgh"
+	if string(a.input) != value || string(a.newText.input) != value || a.caret != len([]rune(value))-1 || a.newText.caret != a.caret || !strings.Contains(screenText(a), "► [x] Prompt on replace") {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc)
+	if a.prompt != "" || len(a.queries) != 0 || a.defaults != (search{}) || a.current().dirty() {
+		t.Fatal("cancel leaked changes")
+	}
+}
+
+func TestSearchFormKeyboard(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("sample", "count COUNT counter")
+	a.add(d)
+	press(a, tcell.KeyCtrlF)
+	typeText(a, "count")
+	press(a, tcell.KeyTab)
+	typeText(a, "cw")
+	press(a, tcell.KeyEnter)
+	if d.Col() != 0 || a.prompt != "" || !a.defaults.whole || !a.defaults.fold {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyRight)
+	typeText(a, "r")
+	press(a, tcell.KeyUp, tcell.KeyTab)
+	typeText(a, "total")
+	press(a, tcell.KeyTab)
+	typeText(a, "p")
+	press(a, tcell.KeyEnter)
+	if a.review == nil || len(a.review.pending) != 2 {
+		t.Fatal(screenText(a))
+	}
+	typeText(a, "rs")
+	if d.Text() != "total COUNT counter" || a.prompt != "" {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyCtrlZ)
+	if d.Text() != "count COUNT counter" {
+		t.Fatal(d.Text())
+	}
+	press(a, tcell.KeyF30)
+	click(a, 68, 5)
+	click(a, 68, 7)
+	if string(a.input) != "count" || string(a.newText.input) != "total" {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyTab)
+	typeText(a, "g")
+	if d.Text() != "total total counter" {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestSearchFormOrigins(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	first, mid, last := newDocument("first", "x"), newDocument("middle", "x x x"), newDocument("last", "xx")
+	a.add(first)
+	a.add(mid)
+	a.add(last)
+	for _, tc := range []struct {
+		direction, scope, origin string
+		want                     *document
+		col                      int
+	}{
+		{"b", "c", "f", mid, 2}, {"b", "c", "e", mid, 4}, {"f", "c", "e", mid, 0}, {"f", "a", "e", first, 0}, {"b", "a", "e", last, 1},
+	} {
+		a.raise(mid)
+		mid.Move(0, 3)
+		press(a, tcell.KeyCtrlF)
+		typeText(a, "x")
+		press(a, tcell.KeyTab, tcell.KeyTab)
+		typeText(a, tc.direction)
+		press(a, tcell.KeyTab)
+		typeText(a, tc.scope)
+		press(a, tcell.KeyTab)
+		typeText(a, tc.origin)
+		press(a, tcell.KeyEnter)
+		if a.current() != tc.want || a.current().Col() != tc.col {
+			t.Fatal(tc, screenText(a))
+		}
+	}
+	press(a, tcell.KeyF23)
+	if a.current() != last || last.Col() != 0 {
+		t.Fatal("repeat restarted at scope boundary")
+	}
+}
+
+func TestReplaceFormButtons(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("sample", "x x")
+	a.add(d)
+	press(a, tcell.KeyF30, tcell.KeyTab)
+	typeText(a, "y")
+	press(a, tcell.KeyEnter)
+	if a.focus != 0 || a.problem == "" || string(a.newText.input) != "y" {
+		t.Fatal(screenText(a))
+	}
+	typeText(a, "x")
+	press(a, tcell.KeyCtrlA)
+	if d.Text() != "x x" || a.prompt != "replace" {
+		t.Fatal("Ctrl+A in the query applied edits")
+	}
+	press(a, tcell.KeyBacktab, tcell.KeyEnter)
+	if a.topic == nil {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc, tcell.KeyBacktab, tcell.KeyBacktab, tcell.KeyEnter)
+	if d.Text() != "y y" || a.prompt != "" {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyCtrlZ, tcell.KeyF30, tcell.KeyF2, tcell.KeyBacktab, tcell.KeyBacktab, tcell.KeyEnter)
+	if a.prompt != "" || a.defaults.fold || d.Text() != "x x" {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestReplaceFieldSeparation(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	press(a, tcell.KeyF30, tcell.KeyTab, tcell.KeyTab)
+	screen := a.screen.(tcell.SimulationScreen)
+	for _, size := range [][2]int{{80, 25}, {132, 43}, {40, 14}, {80, 25}} {
+		screen.SetSize(size[0], size[1])
+		rows := strings.Split(screenText(a), "\n")
+		var fields []int
+		for i, row := range rows {
+			if strings.Contains(row, "▼") {
+				fields = append(fields, i)
+			}
+		}
+		if len(fields) != 2 {
+			t.Fatal(screenText(a))
+		}
+		if size[1] == 14 {
+			for _, i := range fields {
+				if !strings.Contains(rows[i], "[") || !strings.Contains(rows[i], "▼]") {
+					t.Fatal(rows[i])
+				}
+			}
+			continue
+		}
+		if fields[1] != fields[0]+2 {
+			t.Fatalf("expected a gap between inputs at %v, got rows %v", size, fields)
+		}
+		for x := size[0]/2 - 13; x < size[0]/2+30; x++ {
+			if glyph, style, _ := screen.Get(x, fields[0]+1); glyph != " " || style != a.palette[dialogText] {
+				t.Fatalf("separator at %d: %q %v", x, glyph, style)
+			}
+		}
+	}
+}
+
+func TestReplaceModifiedMnemonics(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("sample", "x x")
+	a.add(d)
+	press(a, tcell.KeyF30)
+	typeText(a, "x")
+	press(a, tcell.KeyTab, tcell.KeyTab)
+	for _, key := range []*tcell.EventKey{
+		tcell.NewEventKey(tcell.KeyRune, 'g', tcell.ModAlt),
+		tcell.NewEventKey(tcell.KeyRune, 'C', tcell.ModAlt|tcell.ModShift),
+		tcell.NewEventKey(tcell.KeyRune, ' ', tcell.ModCtrl),
+	} {
+		a.key(key)
+		if a.prompt != "replace" || a.searchOptions.fold || d.Text() != "x x" {
+			t.Fatalf("%s activated a control\n%s", key.Name(), screenText(a))
+		}
+	}
+	a.key(tcell.NewEventKey(tcell.KeyRune, 'G', tcell.ModShift))
+	if d.Text() != " " || a.prompt != "" {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestCompactReplaceButtonGap(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 40, 14)
+	d := newDocument("sample", "x x")
+	a.add(d)
+	press(a, tcell.KeyF30)
+	typeText(a, "x")
+	press(a, tcell.KeyTab)
+	typeText(a, "y")
+	before := screenText(a)
+	if !strings.Contains(before, "«OK» [Change All]") {
+		t.Fatal(before)
+	}
+	click(a, 8, 11) // Blank cell immediately before [Change All].
+	if d.Text() != "x x" || screenText(a) != before {
+		t.Fatal("button gap activated a control", screenText(a))
+	}
+	click(a, 9, 11) // Opening bracket.
+	if d.Text() != "y y" || a.prompt != "" {
+		t.Fatal(screenText(a))
 	}
 }

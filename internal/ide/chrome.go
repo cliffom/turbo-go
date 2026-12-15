@@ -14,7 +14,7 @@ func (a *app) mnemonic(x, y int, label string, letter rune, base, accent tcell.S
 	a.put(x, y, len(label), label, base)
 	i := strings.IndexRune(strings.ToLower(label), letter)
 	if i >= 0 {
-		a.put(x+i, y, 1, label[i:i+1], accent.Underline(true).Bold(true))
+		a.put(x+widthOf(label[:i]), y, 1, label[i:i+1], accent.Underline(true).Bold(true))
 	}
 }
 
@@ -134,6 +134,9 @@ func (a *app) hints() []hint {
 		}
 		return append(h, hint{key: "↑↓", label: "Scroll"}, hint{key: "PgUp/Dn", label: "Page"})
 	}
+	if f, ok := a.activeForm(); ok {
+		return f.hints()
+	}
 	switch {
 	case a.switching:
 		return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel workspace change")}
@@ -187,10 +190,6 @@ func (a *app) hints() []hint {
 		return []hint{{"R", "Replace", command{key: tcell.KeyRune, mnemonic: 'r'}}, {"S", "Skip", command{key: tcell.KeyRune, mnemonic: 's'}}, {"A", all, command{key: tcell.KeyRune, mnemonic: 'a'}}, keyHint(tcell.KeyEsc, "Esc", "Cancel")}
 	case a.prompt == "confirmReplace":
 		return []hint{keyHint(tcell.KeyEnter, "Enter", "Apply"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "↑↓", label: "Scroll"}}
-	case a.prompt == "with":
-		return []hint{keyHint(tcell.KeyEnter, "Enter", "Replace"), keyHint(tcell.KeyCtrlA, "Ctrl+A", "Replace All"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), keyHint(tcell.KeyTab, "Tab", "Scope")}
-	case a.searchPrompt():
-		return []hint{keyHint(tcell.KeyEnter, "Enter", "Accept"), keyHint(tcell.KeyTab, "Tab", "Scope"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), keyHint(tcell.KeyCtrlU, "Ctrl+U", "Clear")}
 	case a.prompt == "endings":
 		return []hint{{"L", "LF", command{key: tcell.KeyRune, mnemonic: 'l'}}, {"W", "CRLF", command{key: tcell.KeyRune, mnemonic: 'w'}}, {"C", "Save a Copy", command{key: tcell.KeyRune, mnemonic: 'c'}}, keyHint(tcell.KeyEsc, "Esc", "Cancel")}
 	case a.prompt == "reload":

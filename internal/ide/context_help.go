@@ -44,7 +44,7 @@ var effects = map[string]string{
 	"findPrevious":    "Repeat backward in the last scope, wrapping once.",
 	"findFiles":       "Search UTF-8 text in go.work members, the module or folder. Unsaved text wins. F2 toggles case, F3 whole words, F6 resets, ↑↓ recalls text. F5 returns to results. Esc cancels. Hidden entries, symlinks, vendor and node_modules are excluded. Limits: 2 MiB per file, 10,000 files, 50,000 entries and 1,000 results.",
 	"findNext":        "Repeat forward in the last scope, wrapping once.",
-	"replace":         "Enter the search text, then its replacement. Tab changes the search scope.",
+	"replace":         "Tab to New text. OK replaces one match. Change All replaces across the chosen scope.",
 	"goToLine":        "Enter a line number to jump to its first column, including unsaved lines.",
 	"definition":      "Open the definition or preview library code. Esc cancels a pending lookup.",
 	"back":            "Return to the previous source position and selection.",
@@ -115,10 +115,10 @@ func (a *app) helpTopic() (string, string) {
 			return prompts[id].title, "L saves all lines as LF. W saves as CRLF. C writes a separate copy. Esc keeps the edits unsaved."
 		case "project":
 			return prompts[id].title, "Enter a new directory to save this program as a module and resume the pending command. Esc keeps the draft."
-		case "find", "replace", "with":
-			text := "F2 toggles case, F3 whole words and F4 direction. F6 resets options. Tab cycles Current file, All open files and Selection (select text first). Repeat with Ctrl+F7 forward or Shift+F11 backward.\n\n↑↓ recalls the last 20 entries per field. Esc restores the draft. Confirmed preferences and history last only in this workspace."
-			if id != "find" {
-				text += "\n\nEnter advances to the replacement, then replaces one. Empty deletes. Ctrl+A replaces all, with review across files. F5 prompts at each match."
+		case "find", "replace":
+			text := "Tab and Shift+Tab move between fields, panels and buttons. In a field, ↑↓ recalls history and Esc restores the draft. In a panel, use arrows or an underlined letter. Space toggles a checkbox. Enter runs the focused button or OK. Esc cancels. Ctrl+R or F6 resets options.\n\nSelect text before opening to limit the scope. From cursor wraps once. Entire scope starts at the first match forward or last backward. Ctrl+F7 repeats forward and Shift+F11 backward."
+			if id == "replace" {
+				text += "\n\nTab to New text. Empty deletes. OK replaces one. Change All (Ctrl+A) covers the scope with confirmation across files. Prompt on replace reviews each match."
 			}
 			return prompts[id].title, text
 		case "scanning":

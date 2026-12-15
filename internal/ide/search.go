@@ -12,7 +12,7 @@ import (
 
 type search struct {
 	query                 string
-	all                   bool
+	all, entire           bool
 	fold, whole, backward bool
 	selection             *searchSelection
 }
@@ -31,45 +31,14 @@ func (s search) contains(hit editor.Match) bool {
 	return r == nil || !before(hit.Start, r.start) && !before(r.end, hit.End)
 }
 
-func (a *app) cycleScope() {
-	s := &a.searchOptions
-	a.problem = ""
-	if s.selection != nil {
-		s.selection = nil
-		return
-	}
-	if !s.all {
-		s.all = true
-		return
-	}
-	s.all = false
+func (a *app) selectScope() {
 	d := a.current()
-	if !d.Selected() {
-		a.problem = "Select text first to use Selection"
-		return
-	}
 	start, end := d.Anchor(), editor.Position{Row: d.Row(), Col: d.Col()}
 	if before(end, start) {
 		start, end = end, start
 	}
-	s.selection = &searchSelection{d, d.Version(), start, end}
-}
-
-func (s search) scopeName() string {
-	if s.all {
-		return "All open files"
-	}
-	if s.selection != nil {
-		return "Selection"
-	}
-	return "Current file"
-}
-
-func (s search) direction() string {
-	if s.backward {
-		return "Backward"
-	}
-	return "Forward"
+	a.searchOptions.all = false
+	a.searchOptions.selection = &searchSelection{d, d.Version(), start, end}
 }
 
 func (s search) valid(d *document) bool {
@@ -79,14 +48,14 @@ func (s search) valid(d *document) bool {
 
 // Only edits performed by this search may extend or shrink its bounds.
 func (a *app) replaceRanges(d *document, hits []editor.Match) bool {
-	if !d.ReplaceMatches(hits, string(a.input)) {
+	if !d.ReplaceMatches(hits, string(a.newText.input)) {
 		a.staleReplacement()
 		return false
 	}
 	if r := a.searchOptions.selection; r != nil {
 		for _, hit := range hits {
 			if hit.End.Row == r.end.Row {
-				r.end.Col += len(a.input) - (hit.End.Col - hit.Start.Col)
+				r.end.Col += len(a.newText.input) - (hit.End.Col - hit.Start.Col)
 			}
 		}
 		r.version = d.Version()
@@ -98,10 +67,6 @@ type replacement struct {
 	doc     *document
 	version uint64
 	matches []editor.Match
-}
-
-func (a *app) searchPrompt() bool {
-	return a.prompt == "findFiles" || a.prompt == "find" || a.prompt == "replace" || a.prompt == "with"
 }
 
 func lineMatches(m editor.Matcher, d *document, row int, backward bool) iter.Seq[editor.Match] {
@@ -118,8 +83,8 @@ func lineMatches(m editor.Matcher, d *document, row int, backward bool) iter.Seq
 	}
 }
 
-// Split the current document at the cursor. Visit each other window once
-// in opening order (or the reverse), then finish the other half.
+// Entire scope traverses opening order (reversed for backward search).
+// From cursor splits the current window around the other windows to wrap once.
 func (a *app) candidates(s search, includeCursor bool) iter.Seq2[*document, editor.Match] {
 	return func(yield func(*document, editor.Match) bool) {
 		m := editor.Literal(s.query, s.fold, s.whole)
@@ -133,16 +98,26 @@ func (a *app) candidates(s search, includeCursor bool) iter.Seq2[*document, edit
 		if s.backward {
 			step = -1
 		}
-		for i := 0; i <= count; i++ {
+		visits := count + 1
+		if s.entire {
+			visits = count
+			if s.all {
+				start = 0
+				if s.backward {
+					start = count - 1
+				}
+			}
+		}
+		for i := 0; i < visits; i++ {
 			candidate := d
-			if i > 0 && i < count {
+			if s.all && i < count {
 				candidate = a.windows[(start+i*step+count)%count]
 			}
 			first, last := 0, candidate.Len()-1
 			if s.backward {
 				first, last = last, first
 			}
-			if i == 0 {
+			if !s.entire && i == 0 {
 				first = at.Row
 			}
 			if i == count {
@@ -153,7 +128,7 @@ func (a *app) candidates(s search, includeCursor bool) iter.Seq2[*document, edit
 					if !s.contains(hit) {
 						continue
 					}
-					if candidate == d && row == at.Row {
+					if !s.entire && candidate == d && row == at.Row {
 						ahead := (hit.Start.Col - at.Col) * step
 						if (ahead > 0 || includeCursor && ahead == 0) != (i == 0) {
 							continue
@@ -194,80 +169,80 @@ func (a *app) searchKey(k *tcell.EventKey) bool {
 		}
 		return true
 	}
-	if !a.searchPrompt() {
+	if a.prompt != "findFiles" {
 		return false
 	}
-	if a.prompt == "findFiles" && a.fileSearchKey(k) {
-		return true
-	}
-	switch k.Key() {
+	return a.fileSearchKey(k) || a.searchShortcut(k.Key())
+}
+
+func (a *app) searchShortcut(key tcell.Key) bool {
+	switch key {
+	case tcell.KeyCtrlA:
+		// Keep Ctrl+A harmless while entering a query with an empty replacement.
+		if a.prompt != "replace" || a.focus == 0 {
+			return false
+		}
+		a.submitSearch(true)
 	case tcell.KeyF5:
-		if a.prompt != "find" {
+		if a.prompt == "replace" {
 			a.promptEach = !a.promptEach
 		}
-		return true
-	case tcell.KeyF6:
+	case tcell.KeyF6, tcell.KeyCtrlR:
 		a.promptEach = false
-		a.searchOptions = search{query: a.searchOptions.query}
+		a.searchOptions = search{}
 		a.problem = ""
-		return true
+		a.newText.problem = ""
 	case tcell.KeyF4:
 		a.searchOptions.backward = !a.searchOptions.backward
-		return true
 	case tcell.KeyF2:
 		a.searchOptions.fold = !a.searchOptions.fold
-		return true
 	case tcell.KeyF3:
 		a.searchOptions.whole = !a.searchOptions.whole
-		return true
-	}
-	if k.Key() == tcell.KeyTab {
-		a.cycleScope()
-		return true
-	}
-	if !a.searchOptions.valid(a.current()) {
-		a.problem = "Selection changed • select text again"
-		return true
-	}
-	if a.prompt == "replace" && k.Key() == tcell.KeyEnter {
-		if len(a.input) == 0 {
-			a.problem = "Enter text to find"
-			return true
-		}
-		a.searchOptions.query = string(a.input)
-		a.prompt = "with"
-		a.textField = textField{}
-		return true
-	}
-	if a.prompt != "with" {
-		return false
-	}
-	switch k.Key() {
-	case tcell.KeyEnter:
-		if a.promptEach {
-			a.previewReplacements()
-			return true
-		}
-		with := string(a.input)
-		for d, hit := range a.candidates(a.searchOptions, true) {
-			if hit.Text == with {
-				continue
-			}
-			a.raise(d)
-			if !a.replaceRanges(d, []editor.Match{hit}) {
-				return true
-			}
-			d.Move(hit.Start.Row, hit.Start.Col+len(a.input))
-			a.closeSearch("Replaced one match")
-			return true
-		}
-		a.problem = "No changes"
-	case tcell.KeyCtrlA:
-		a.previewReplacements()
 	default:
 		return false
 	}
 	return true
+}
+
+func (a *app) submitSearch(all bool) {
+	if len(a.input) == 0 {
+		a.focus = 0
+		a.problem = "Enter text to find"
+		return
+	}
+	if !a.searchOptions.valid(a.current()) {
+		a.problem = "Selection changed • select text again"
+		return
+	}
+	a.searchOptions.query = string(a.input)
+	if a.prompt == "find" {
+		if err := a.findText(a.searchOptions, true); err != nil {
+			a.problem = err.Error()
+			return
+		}
+		a.rememberSearch(false)
+		a.dialogState = dialogState{}
+		a.view = ""
+		return
+	}
+	if all || a.promptEach {
+		a.previewReplacements()
+		return
+	}
+	with := string(a.newText.input)
+	for d, hit := range a.candidates(a.searchOptions, true) {
+		if hit.Text == with {
+			continue
+		}
+		a.raise(d)
+		if !a.replaceRanges(d, []editor.Match{hit}) {
+			return
+		}
+		d.Move(hit.Start.Row, hit.Start.Col+len(a.newText.input))
+		a.closeSearch("Replaced one match")
+		return
+	}
+	a.problem = "No changes"
 }
 
 func overlaps(x, y editor.Match) bool {
@@ -280,7 +255,7 @@ func (a *app) previewReplacements() {
 		return
 	}
 	s := a.searchOptions
-	with := string(a.input)
+	with := string(a.newText.input)
 	m := editor.Literal(s.query, s.fold, s.whole)
 	docs := a.windows
 	if !s.all {
@@ -382,7 +357,7 @@ func (a *app) drawPreview(w, h int) {
 	for _, r := range a.preview {
 		total += len(r.matches)
 	}
-	a.put(x+2, y+1, width-4, shortName(a.searchOptions.query, (width-8)/2)+" → "+shortName(string(a.input), (width-8)/2), st)
+	a.put(x+2, y+1, width-4, shortName(a.searchOptions.query, (width-8)/2)+" → "+shortName(string(a.newText.input), (width-8)/2), st)
 	a.put(x+2, y+2, width-4, searchCount(total, len(a.preview), "replacement", "replacements"), st.Bold(true))
 	a.previewTop = min(a.previewTop, len(a.preview)-rows)
 	for i, r := range a.preview[a.previewTop : a.previewTop+rows] {

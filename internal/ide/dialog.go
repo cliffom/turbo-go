@@ -21,8 +21,9 @@ type dialogState struct {
 	bookmarkConfirm bool
 	area            project.SearchArea
 	searchOptions   search
-	recall          int
-	draftField      textField
+	formState
+	newText         textField
+	optionCursor    int
 	preview         []replacement
 	review          *replaceReview
 	promptEach      bool
@@ -51,7 +52,6 @@ var prompts = map[string]struct{ title, hint string }{
 	"find":          {"Find", ""},
 	"goToLine":      {"Go to Line", ""},
 	"replace":       {"Replace", ""},
-	"with":          {"Replace with", ""},
 	"discard":       {"Unsaved changes", "Save changes before closing?"},
 }
 
@@ -66,6 +66,14 @@ func (d *textField) typeInput(text string) {
 	d.input = append(d.input[:d.caret], append(r, d.input[d.caret:]...)...)
 	d.caret += len(r)
 	d.problem = ""
+}
+
+func (a *app) activeForm() (form, bool) {
+	switch a.prompt {
+	case "find", "replace":
+		return a.searchForm(), true
+	}
+	return form{}, false
 }
 
 func (a *app) dialogKey(k *tcell.EventKey) {
@@ -84,7 +92,10 @@ func (a *app) dialogKey(k *tcell.EventKey) {
 	if (a.prompt == "scanning" || a.pending == "findFiles") && k.Key() != tcell.KeyEsc {
 		return
 	}
-	if a.searchPrompt() && a.recallSearch(k.Key()) {
+	if f, ok := a.activeForm(); ok && f.handle(k) {
+		return
+	}
+	if a.prompt == "findFiles" && a.recallText(&a.textField, a.queries, k.Key()) {
 		return
 	}
 	if k.Key() == tcell.KeyEsc || (a.prompt == "target" && k.Key() == tcell.KeyCtrlC) {
@@ -206,10 +217,7 @@ func (a *app) goToLine(input string) {
 }
 
 func (a *app) submit() {
-	input := string(a.input)
-	if a.prompt != "find" {
-		input = strings.TrimSpace(input)
-	}
+	input := strings.TrimSpace(string(a.input))
 	if a.prompt == "goToLine" {
 		a.goToLine(input)
 		return
@@ -228,17 +236,7 @@ func (a *app) submit() {
 		a.beginBatch("openWorkspace", path)
 		return
 	}
-	var err error
-	if a.prompt == "find" {
-		a.searchOptions.query = input
-		err = a.findText(a.searchOptions, false)
-		if err == nil {
-			a.rememberSearch(false)
-		}
-	} else {
-		err = a.submitPath(input)
-	}
-	if err != nil {
+	if err := a.submitPath(input); err != nil {
 		a.problem = pathError(err)
 		return
 	}
@@ -345,8 +343,12 @@ func (a *app) dialog(w, h int) {
 		a.drawFileResults(w, h)
 		return
 	}
-	if a.searchPrompt() || a.prompt == "scanning" {
-		a.drawSearch(w, h)
+	if f, ok := a.activeForm(); ok {
+		a.drawForm(w, h, f)
+		return
+	}
+	if a.prompt == "findFiles" || a.prompt == "scanning" {
+		a.drawFileSearch(w, h)
 		return
 	}
 	if a.prompt == "confirmReplace" {
@@ -409,7 +411,8 @@ func (a *app) dialog(w, h int) {
 
 func (a *app) inputField(x, y, width int) { a.drawField(x, y, width, &a.textField) }
 
-func (a *app) drawField(x, y, width int, f *textField) {
+func (a *app) drawField(x, y, width int, f *textField) { a.paintField(x, y, width, f, true) }
+func (a *app) paintField(x, y, width int, f *textField, focused bool) {
 	input := string(f.input)
 	before := string(f.input[:f.caret])
 	col := uniseg.StringWidth(before)
@@ -421,5 +424,7 @@ func (a *app) drawField(x, y, width int, f *textField) {
 	}
 	a.fill(x, y, width, a.palette[inputText])
 	a.put(x+1, y, width-2, input, a.palette[inputText])
-	a.screen.ShowCursor(x+1+col, y)
+	if focused {
+		a.screen.ShowCursor(x+1+col, y)
+	}
 }

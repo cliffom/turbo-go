@@ -28,7 +28,7 @@ type replaceReview struct {
 func (a *app) beginReview() {
 	r := &replaceReview{view: a.view}
 	plans := make(map[*document]*replacement)
-	with := string(a.input)
+	with := string(a.newText.input)
 	for d, hit := range a.candidates(a.searchOptions, true) {
 		if hit.Text == with {
 			continue
@@ -142,10 +142,10 @@ func (a *app) reviewKey(k *tcell.EventKey) {
 		if !a.replaceRanges(d, []editor.Match{p.hit}) {
 			return
 		}
-		d.Move(p.hit.Start.Row, p.hit.Start.Col+len(a.input))
+		d.Move(p.hit.Start.Row, p.hit.Start.Col+len(a.newText.input))
 		p.plan.version = d.Version()
 		r.accepted++
-		delta := len(a.input) - (p.hit.End.Col - p.hit.Start.Col)
+		delta := len(a.newText.input) - (p.hit.End.Col - p.hit.Start.Col)
 		for i := range r.pending {
 			next := &r.pending[i]
 			if next.plan == p.plan && next.hit.Start.Row == p.hit.Start.Row && next.hit.Start.Col >= p.hit.End.Col {
@@ -237,7 +237,7 @@ func (a *app) drawProposal(w, h int) {
 	line := []rune(d.Line(m.Start.Row))
 	left := shortName(string(line[:m.Start.Col]), width/4)
 	a.put(x, y+2, width, left+"["+m.Text+"]"+string(line[m.End.Col:]), st)
-	a.put(x, y+4, width, fmt.Sprintf("%q → %q", shortName(m.Text, width/2-5), shortName(string(a.input), width/2-5)), st.Bold(true))
+	a.put(x, y+4, width, fmt.Sprintf("%q → %q", shortName(m.Text, width/2-5), shortName(string(a.newText.input), width/2-5)), st.Bold(true))
 	counts := fmt.Sprintf("%d replaced • %d skipped • %d pending", r.accepted, r.skipped, len(r.pending))
 	if widthOf(counts) > width {
 		counts = fmt.Sprintf("%d done  %d skipped  %d left", r.accepted, r.skipped, len(r.pending))

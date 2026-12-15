@@ -98,6 +98,12 @@ The linter configuration in `.golangci.yml` checks package imports in production
 - Diagnostic jumps may add an editor window. A pause borrows an open document or uses a temporary read-only source. Keep that view out of window order, history and workspace persistence. Cancel pending source reads when the location changes or the job ends.
 - Define colors in `internal/ide/palette.go` and look up named roles at draw time. Cache syntax roles instead of resolved styles. Exercise the classic and limited-color palettes and verify that changing styles preserves cursor position, markers and geometry.
 
+### Dialog forms
+
+For a modal with text fields, options and actions, register its builder in `activeForm` in `internal/ide/dialog.go`. Follow `searchForm` in `search_dialog.go`. Keep draft values in `dialogState` and build controls from them on each event and draw. Commit preferences and edits only after validation and confirmation.
+
+`form.go` owns the frame, tab order, history, paste, focus markers, footer and mouse targets. Declare fields first, then panels in left-to-right pairs, then buttons with the default first. Give checkbox panels a cursor and radio panels one checked choice. Use unique letters within each panel and keep button letters distinct from all panel letters. Check short labels at 40×14, full labels at 80×25 and focus after resize. Test both tab directions, literal input, help and cancellation.
+
 ## Language intelligence
 
 Keep one server per IDE workspace. Combine queued updates into the latest complete set of open Go documents. Check document versions for diagnostics and request identity, cursor and focus for replies. Convert between UTF-16 positions and editor runes at the boundary. Keep completion and import edits in one undo record. Keep live Problems separate from build Messages and definition previews separate from paused debugger sources.
