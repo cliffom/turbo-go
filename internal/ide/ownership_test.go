@@ -352,7 +352,11 @@ func invokeCommand(t *testing.T, a *app, id, route string) {
 		}
 		t.Fatalf("missing menu for %s", id)
 	case "footer":
-		clickHint(t, a, c.shortcut()+" "+a.label(c))
+		label := a.label(c)
+		if id == "help" {
+			label = commandHint(id).label
+		}
+		clickHint(t, a, c.shortcut()+" "+label)
 	}
 }
 

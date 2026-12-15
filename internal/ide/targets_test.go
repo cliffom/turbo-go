@@ -66,7 +66,7 @@ func TestSelectTarget(t *testing.T) {
 	a := setup(t, 80, 25)
 	shared := openPath(t, a, filepath.Join(root, "shared/value.go"))
 	waitDiscovery(t, a)
-	if a.target.Dir != "" || !strings.Contains(screenText(a), "Choose target") {
+	if a.target.Dir != "" || !strings.Contains(screenText(a), "Choose…") {
 		t.Fatal(screenText(a))
 	}
 	shared.Insert("// draft\n")
@@ -95,7 +95,7 @@ func TestSelectTarget(t *testing.T) {
 	one.Insert("// draft\n")
 	press(a, tcell.KeyF6, tcell.KeyF9)
 	wait(t, a)
-	if !one.dirty() || a.current() != shared || a.status != "Build successful" || !strings.Contains(screenText(a), "Target ./cmd/two") {
+	if !one.dirty() || a.current() != shared || a.status != "Build successful" || !strings.Contains(screenText(a), "│./cmd/two") {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyF1, tcell.KeyPgDn)

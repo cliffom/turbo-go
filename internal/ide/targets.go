@@ -3,14 +3,22 @@ package ide
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/rivo/uniseg"
 
 	"github.com/cliffom/turbo-go/internal/project"
 	"github.com/cliffom/turbo-go/internal/runner"
 )
 
+var errMissing = errors.New("saved target unavailable")
+
 type discovery struct {
+	all     []project.Target
 	targets []project.Target
 	err     error
 }
@@ -27,8 +35,7 @@ func (a *app) autoTarget(path string) {
 	results := make(chan discovery, 1)
 	a.discovery, a.cancelDiscovery = results, cancel
 	a.scans.Go(func() {
-		targets, err := discoverSelection(ctx, path, saved, nil)
-		results <- discovery{targets, err}
+		results <- discoverSelection(ctx, path, saved, nil)
 	})
 }
 
@@ -41,36 +48,121 @@ func (a *app) stopDiscovery() {
 
 func (a *app) discovered(result discovery) {
 	a.stopDiscovery()
-	switch {
-	case a.savedTarget.Dir != "" && (result.err != nil || len(result.targets) != 1):
-		a.targetHint = "Target missing"
-	case result.err != nil:
-		a.targetOrigin = ""
-		a.targetHint = "No target"
-	case len(result.targets) == 1:
+	if result.err == nil && len(result.targets) == 1 {
 		a.setTarget(result.targets[0])
+		a.targetList = result.all
+		return
+	}
+	a.targetHint = scanHint(result.err)
+}
+
+func scanHint(err error) string {
+	switch {
+	case err == nil:
+		return "Choose…"
+	case errors.Is(err, context.Canceled):
+		return "Scan stopped"
+	case errors.Is(err, errMissing):
+		return "Missing"
+	case errors.Is(err, project.ErrNoCommand):
+		return "No command"
 	default:
-		a.targetHint = "Choose target"
+		return "Scan failed"
 	}
 }
 
 func (a *app) setTarget(t project.Target) {
 	a.stopDiscovery()
+	if t != a.target || t.Dir == "" {
+		a.targetList = nil
+		a.targetWidth = 0
+	}
 	a.savedTarget = project.Target{}
 	a.target, a.targetHint, a.targetOrigin = t, "", ""
 }
 
-func (a *app) targetStatus() string {
-	if a.target.Dir != "" {
-		return "Target " + a.target.Label()
+func (a *app) targetStatus(limit int) string {
+	if a.target.Dir == "" {
+		if a.discovery != nil || a.job != nil && a.job.preparing {
+			return "Finding…"
+		}
+		return cmp.Or(a.targetHint, "Scratch")
 	}
-	if a.discovery != nil {
-		return "Finding targets… • " + commandByID("stop").shortcut() + " Stop"
+	label := a.target.Label()
+	if uniseg.StringWidth(label) <= limit {
+		return label
 	}
-	if a.targetHint != "" {
-		return a.targetHint + " • " + commandByID("target").shortcut()
+	if a.targetWidth != limit {
+		a.targetWidth = limit
+		a.targetLabel = a.shortTarget(limit)
 	}
-	return ""
+	return a.targetLabel
+}
+
+// Use the same directory context for every candidate with this basename.
+// The discovery order supplies a stable fallback for indistinguishable labels.
+func (a *app) shortTarget(limit int) string {
+	base := filepath.Base(a.target.Dir)
+	dir := filepath.Dir(a.target.Label())
+	at := 0
+	for _, other := range a.targetList {
+		if other != a.target && filepath.Base(other.Dir) == base {
+			at = max(at, commonStart(dir, filepath.Dir(other.Label())))
+		}
+	}
+	short := compactTarget(a.target, limit, at)
+	index := slices.Index(a.targetList, a.target)
+	if index >= 0 {
+		for i, t := range a.targetList {
+			context := 0
+			if filepath.Base(t.Dir) == base {
+				context = at
+			}
+			if i != index && compactTarget(t, limit, context) == short {
+				suffix := fmt.Sprintf(" #%d", index+1)
+				return prefixCells(filepath.Base(a.target.Dir), limit-1-len(suffix)) + "…" + suffix
+			}
+		}
+	}
+	return short
+}
+
+func compactTarget(t project.Target, n, at int) string {
+	label := t.Label()
+	if uniseg.StringWidth(label) <= n {
+		return label
+	}
+	path := strings.TrimPrefix(label, "./")
+	if uniseg.StringWidth(path) <= n {
+		return path
+	}
+	if i := strings.LastIndexByte(path, '/'); i >= 0 {
+		base := path[i+1:]
+		if left := n - uniseg.StringWidth(base) - 2; left > 0 {
+			dir := path[:i]
+			if at > 0 {
+				return excerpt(dir, at, left+1, false) + "/" + base
+			}
+			return prefixCells(dir, left) + "…/" + base
+		}
+		return middleName(base, n)
+	}
+	return middleName(path, n)
+}
+
+func (a *app) targetHelp() string {
+	t, heading := a.target, "Selected package"
+	if t.Dir == "" {
+		t, heading = a.savedTarget, a.targetStatus(12)+" • Last saved package"
+		if t.Dir == "" {
+			return a.targetStatus(12) + " • Use Select Target from a project file or start a new program."
+		}
+	}
+	root := t.Root
+	if t.Mod != "" {
+		root = filepath.Dir(t.Mod)
+	}
+	return heading + "\n" + t.Dir + "\nModule root\n" + root
 }
 
 func (d *document) discoveryPath() string {
@@ -79,6 +171,9 @@ func (d *document) discoveryPath() string {
 
 func (a *app) selectTarget() {
 	a.stopDiscovery()
+	if a.target.Dir == "" {
+		a.targetHint = "Finding…"
+	}
 	path := a.current().discoveryPath()
 	sources := a.buildSources()
 	a.dialogState = dialogState{prompt: "target", picker: &picker{root: filepath.Dir(path)}}
@@ -89,6 +184,9 @@ func (a *app) selectTarget() {
 }
 
 func (a *app) showTargets(targets []project.Target) {
+	if a.target.Dir == "" {
+		a.targetHint = "Choose…"
+	}
 	p := a.picker
 	p.root, p.targets, p.total = targets[0].Root, targets, len(targets)
 	for i, target := range targets {
@@ -102,6 +200,8 @@ func (a *app) showTargets(targets []project.Target) {
 func (a *app) chooseTarget() {
 	action := a.pending
 	a.setTarget(a.picker.targets[a.picker.index])
+	a.targetList = a.picker.targets
+	a.targetWidth = 0
 	a.dialogState = dialogState{}
 	a.status = ""
 	if action != "" {
@@ -111,7 +211,7 @@ func (a *app) chooseTarget() {
 
 // Only a freshly discovered match can satisfy a saved selection. Even a
 // single replacement needs explicit confirmation in the target picker.
-func discoverSelection(ctx context.Context, path string, saved project.Target, sources []project.Source) ([]project.Target, error) {
+func discoverSelection(ctx context.Context, path string, saved project.Target, sources []project.Source) discovery {
 	// New Program and Select Target can deliberately leave the launch
 	// module. Rediscover in the command's own scope and compare all fields.
 	if saved.Dir != "" {
@@ -119,12 +219,15 @@ func discoverSelection(ctx context.Context, path string, saved project.Target, s
 	}
 	targets, err := project.Discover(ctx, path, runner.Go, sources...)
 	if err != nil || saved.Dir == "" {
-		return targets, err
+		if saved.Dir != "" && errors.Is(err, project.ErrNoCommand) {
+			err = errMissing
+		}
+		return discovery{all: targets, targets: targets, err: err}
 	}
 	for _, t := range targets {
 		if t.Matches(saved) {
-			return []project.Target{t}, nil
+			return discovery{all: targets, targets: []project.Target{t}}
 		}
 	}
-	return nil, fmt.Errorf("saved target %s unavailable", saved.Label())
+	return discovery{err: fmt.Errorf("%w: %s", errMissing, saved.Label())}
 }

@@ -11,103 +11,11 @@ import (
 
 // mnemonic draws both a color and an underline, including on the selected row.
 func (a *app) mnemonic(x, y int, label string, letter rune, base, accent tcell.Style) {
-	a.put(x, y, len(label), label, base)
+	a.put(x, y, widthOf(label), label, base)
 	i := strings.IndexRune(strings.ToLower(label), letter)
 	if i >= 0 {
 		a.put(x+widthOf(label[:i]), y, 1, label[i:i+1], accent.Underline(true).Bold(true))
 	}
-}
-
-func (a *app) menuBar(w int) {
-	a.fill(0, 0, w, a.palette[menuText])
-	x, start := 1, 0
-	for i, m := range menus {
-		base, accent := a.palette[menuText], a.palette[mnemonicText]
-		if i == a.menu {
-			start = x
-			base = a.palette[selection]
-			accent = a.palette[selectedMnemonic]
-		}
-		label := m.name
-		if w < 65 {
-			label = label[:1]
-		}
-		a.control(x, 0, len(label)+2, func() {
-			a.key(tcell.NewEventKey(tcell.KeyRune, m.mnemonic(), tcell.ModAlt))
-		})
-		a.mnemonic(x, 0, " "+label+" ", m.mnemonic(), base, accent)
-		x += len(label) + 2
-	}
-	if w >= x+12 {
-		a.put(w-11, 0, 10, "Turbo Go", a.palette[menuText].Bold(true))
-	}
-	if a.menu < 0 {
-		return
-	}
-	a.screen.HideCursor()
-	m := menus[a.menu]
-	width := 34
-	if m.name == "Edit" {
-		width = 38
-	}
-	width = floatingWidth(w, width)
-	start = floatingX(w, width, start)
-	title := ""
-	if w < 65 {
-		title = " " + m.name + " "
-	}
-	_, h := a.screen.Size()
-	count := min(len(m.commands), h-4)
-	first := max(0, min(a.item-count+1, len(m.commands)-count))
-	height := count + 2
-	if count < len(m.commands) {
-		title = fmt.Sprintf(" %s %d–%d / %d ", m.name, first+1, first+count, len(m.commands))
-	}
-	rows := 0
-	if m.name == "Window" {
-		rows = min(len(a.windows), h-height-3)
-		height += 1 + rows
-	}
-	a.box(start, 1, width, height, title, a.palette[menuText], raisedFrame)
-	if rows > 0 {
-		a.windowList(start, len(m.commands)+2, width, rows)
-	}
-	for i, c := range m.commands[first : first+count] {
-		base, accent := a.palette[menuText], a.palette[mnemonicText]
-		active := first+i == a.item
-		disabled := a.disabled(c.id) != ""
-		if active {
-			base = a.palette[selection]
-			accent = a.palette[selectedMnemonic]
-		}
-		if disabled {
-			base = a.palette[unavailable]
-			if active {
-				base = a.palette[selectedUnavailable]
-			}
-			accent = base
-		}
-		a.menuRow(start+1, 2+i, width-2, first+i)
-		a.fill(start+1, 2+i, width-2, base)
-		if active {
-			a.put(start+1, 2+i, 1, "›", base)
-		}
-		padding := 1
-		if m.name == "Edit" && width < 38 {
-			padding = 0
-		}
-		a.mnemonic(start+2+padding, 2+i, a.label(c), c.mnemonic, base, accent)
-		key := c.shortcut()
-		cells := uniseg.StringWidth(key)
-		a.put(start+width-cells-1-padding, 2+i, cells, key, base)
-	}
-}
-
-func (a *app) menuRow(x, y, width, item int) {
-	a.control(x, y, width, func() {
-		a.item = item
-		a.key(tcell.NewEventKey(tcell.KeyEnter, 0, 0))
-	})
 }
 
 type hint struct {
@@ -121,6 +29,9 @@ func keyHint(key tcell.Key, name, label string) hint {
 
 func commandHint(id string) hint {
 	c := commandByID(id)
+	if id == "help" {
+		c.label = "Help"
+	}
 	return hint{c.shortcut(), c.label, c}
 }
 
@@ -180,17 +91,20 @@ func (a *app) hints() []hint {
 		}
 		return []hint{{key: "↔↕", label: action}, keyHint(tcell.KeyTab, "Tab", other), keyHint(tcell.KeyEnter, "Enter", "OK"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "Shift+arrows", label: "Resize"}}
 	case a.menu >= 0:
-		if a.item >= len(menus[a.menu].commands) {
-			if a.job != nil {
-				return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "", label: "Stop the current job first"}}
+		w, _ := a.screen.Size()
+		h := []hint{{label: a.menuEffect(w < 65)}}
+		if a.disabled("stop") == "" {
+			h = append(h, commandHint("stop"))
+		}
+		h = append(h, commandHint("help"))
+		if a.menuReason(a.item) == "" {
+			verb := "Choose"
+			if a.item >= len(menus[a.menu].commands) {
+				verb = "Switch"
 			}
-			return []hint{keyHint(tcell.KeyEnter, "Enter", "Switch"), {key: "↑↓", label: "Select"}, {key: "1–9", label: "Window"}, keyHint(tcell.KeyEsc, "Esc", "Cancel")}
+			h = append(h, keyHint(tcell.KeyEnter, "Enter", verb))
 		}
-		reason := a.disabled(menus[a.menu].commands[a.item].id)
-		if reason != "" {
-			return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "↑↓", label: "Select"}, {key: "", label: reason}}
-		}
-		return []hint{{key: "←→", label: "Menu"}, {key: "↑↓", label: "Select"}, keyHint(tcell.KeyEnter, "Enter", "Choose"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "Alt+letter", label: "Open menu"}}
+		return append(h, keyHint(tcell.KeyEsc, "Esc", "Cancel"), hint{key: "↑↓", label: "Select"})
 	case a.acceptingInput():
 		return []hint{keyHint(tcell.KeyEnter, "Enter", "Send"), keyHint(tcell.KeyCtrlD, "Ctrl+D", "EOF"), commandHint("stop"), keyHint(tcell.KeyEsc, "Esc", "Editor"), {label: a.status}}
 	case a.view == "User Screen":
@@ -199,7 +113,7 @@ func (a *app) hints() []hint {
 			h = append(h, commandHint("stop"))
 		}
 		return append(h, hint{key: "", label: a.status})
-	case a.view == "Problems":
+	case a.view == "Live Problems":
 		count := 0
 		for _, d := range a.windows {
 			count += len(d.problems)
@@ -244,9 +158,21 @@ func (a *app) hints() []hint {
 			details.label = "Details" // Keep Build visible at 80 columns.
 			h = append(h, details)
 		}
-		h = append(h, commandHint("run"), commandHint("save"), commandHint("open"), commandHint("build"))
+		if a.discovery != nil {
+			h = append(h, commandHint("stop"))
+		}
+		h = append(h, commandHint("run"), commandHint("save"))
+		extra := len(h) > 4 || len(a.windows) > 1
+		if extra {
+			h = append(h, commandHint("build"))
+		} else {
+			h = append(h, commandHint("open"), commandHint("build"))
+		}
 		if len(a.windows) > 1 {
 			h = append(h, commandHint("nextWindow"))
+		}
+		if extra {
+			h = append(h, commandHint("open"))
 		}
 		return append(h, commandHint("exit"), commandHint("target"), commandHint("find"), commandHint("break"))
 	}
@@ -254,21 +180,48 @@ func (a *app) hints() []hint {
 
 func (a *app) footer(w, y int) {
 	a.fill(0, y, w, a.palette[menuText])
-	x := 1
 	items := a.hints()
-	if a.topic == nil && (a.menu >= 0 || a.prompt != "" || a.draft != nil) {
+	if a.topic == nil && (a.prompt != "" || a.draft != nil) {
 		items = append(items, commandHint("help"))
+	}
+	x, gap := 1, 2
+	if a.menu >= 0 || a.paused != nil {
+		x = 0
+	}
+	if a.menu >= 0 && w < 65 || w >= 65 && w < 90 && a.sourceFocused() && a.job == nil && (len(a.windows) > 1 || a.discovery != nil || a.current().currentProblem() >= 0) {
+		gap = 1
+	}
+	limit := w
+	// Modal forms own their entire footer. Reserve the target before registering
+	// any desktop controls, so hidden hints cannot receive pointer events.
+	if w >= 65 && a.prompt == "" && a.topic == nil && !a.lang.popup.visible() {
+		space := max(12, w-61)
+		if a.paused != nil && a.menu < 0 {
+			space = max(12, w-68)
+		}
+		label := a.targetStatus(space)
+		limit = w - 1 - uniseg.StringWidth(label)
+		a.put(limit, y, w-limit, "│"+label, a.palette[menuText])
+	}
+	if w < 65 && a.paused != nil && a.menu < 0 && a.prompt == "" && a.topic == nil && a.view == "" {
+		items = []hint{commandHint("stop"), commandHint("next"), keyHint(tcell.KeyF10, "F10", "Menu"), commandHint("stepIn")}
 	}
 	for _, item := range items {
 		n := uniseg.StringWidth(item.key)
-		size := n + 1 + uniseg.StringWidth(item.label)
-		if x+size > w && n != 0 {
+		size := n + uniseg.StringWidth(item.label)
+		if n != 0 {
+			size++
+		}
+		if x+size > limit {
 			continue
 		}
 		a.hintControl(x, y, size, item)
-		a.put(x, y, n, item.key, a.palette[mnemonicText].Bold(true))
-		a.put(x+n+1, y, w-x-n-1, item.label, a.palette[menuText])
-		x += size + 2
+		if n > 0 {
+			a.put(x, y, n, item.key, a.palette[mnemonicText].Bold(true))
+			x += n + 1
+		}
+		a.put(x, y, limit-x, item.label, a.palette[menuText])
+		x += uniseg.StringWidth(item.label) + gap
 	}
 }
 
@@ -329,7 +282,7 @@ func (a *app) shortcutCatalog(w int, compact bool) []string {
 		"Size / Move uses arrows. Tab switches move and resize.",
 		"Shift+arrows resize. Enter accepts. Esc cancels.",
 		"Select Target chooses a command for every source window.",
-		"Previous and Next Error wrap through Messages or Problems.",
+		"Previous and Next Error wrap through Messages or Live Problems.",
 		"Open either list to choose it. Failed builds choose Messages.",
 		"Messages recalls errors. Enter jumps to the selected line.",
 		"Run uses breakpoints in all open files built into the target.",

@@ -271,7 +271,7 @@ func TestStaleSessionTarget(t *testing.T) {
 				}
 				press(b, tcell.KeyCtrlR)
 				wait(t, b)
-				if b.output != "" || b.target.Dir != "" || b.view != "Messages" || !strings.Contains(screenText(b), "saved target ./cmd/two unavailable") {
+				if b.output != "" || b.target.Dir != "" || b.view != "Messages" || !strings.Contains(screenText(b), "saved target unavailable: ./cmd/two") {
 					t.Fatal(screenText(b), b.items)
 				}
 				press(b, tcell.KeyEsc)

@@ -112,11 +112,11 @@ func (a *app) stepDiagnostic(step int) {
 		if a.landProblem(entry) {
 			a.lang.selectProblem(rows, w.index)
 			a.lang.offset = 0
-			a.status = w.status("Problems", len(rows), entry.diagnostic.Message)
+			a.status = w.status("Live Problems", len(rows), entry.diagnostic.Message)
 			return
 		}
 	}
-	a.status = "Problems • No usable location"
+	a.status = "Live Problems • No usable location"
 }
 
 func (a *app) stepMessage(w diagnosticWalk) {

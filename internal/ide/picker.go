@@ -189,6 +189,9 @@ func (a *app) applyListing(result listing) {
 	if a.prompt == "target" {
 		if result.err != nil {
 			a.dialogState = dialogState{}
+			if a.target.Dir == "" {
+				a.targetHint = scanHint(result.err)
+			}
 			a.messages("Cannot find targets\n" + result.err.Error())
 			return
 		}

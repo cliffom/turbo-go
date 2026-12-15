@@ -30,7 +30,7 @@ check_language() {
   keys Down Down Down Down Down Down Down Home Right Right Right Right t
   expect 'undefined: fmtt' 450
   keys C-k
-  expect ' Problems '
+  expect ' Live Problems '
   expect 'undefined: fmtt'
   terminal capture-pane -p
   keys Down Enter
@@ -157,25 +157,30 @@ expect 'Hello, Turbo Go! 42' 450
 keys Escape
 sleep 0.15
 keys C-n world Enter
-expect '2/2  world/main.go'
+expect 'world/main.go'
+expect ' 2/2 '
 keys F6
-expect '1/2  hello/main.go'
+expect 'hello/main.go'
+expect ' 1/2 '
 expect '●'
 keys S-F6
-expect '2/2  world/main.go'
+expect 'world/main.go'
+expect ' 2/2 '
 keys M-w t
 expect '┐╔'
-expect '1/2  hello/main.go'
+expect 'hello/main.go'
+expect ' 1/2 '
 terminal capture-pane -p
 terminal resize-window -x 40 -y 14
 expect 'Too small to tile'
 terminal resize-window -x 132 -y 43
 # Wait for the new bottom edge. The previous top row can survive a resize.
-expect '1:1 ══╝' 50 41
+expect '╚══ 1:1 ' 50 41
 terminal resize-window -x 80 -y 25
-expect '1:1 ══╝' 50 23
+expect '╚══ 1:1 ' 50 23
 keys S-F8
-expect '2/2  world/main.go' 50 3
+expect 'world/main.go' 50 3
+expect ' 2/2 ' 50 3
 keys C-F5
 expect '76×21  [5,3]'
 keys Left Tab Left
@@ -189,49 +194,61 @@ keys Left Tab Up Enter
 expect 'F10 Menu'
 terminal capture-pane -p
 keys F5
-expect '2/2  world/main.go' 50 1
+expect 'world/main.go' 50 1
+expect ' 2/2 ' 50 1
 keys F5
-expect '1/2  hello/main.go'
+expect 'hello/main.go'
+expect ' 1/2 '
 keys C-F5
 expect '76×20  [4,3]'
 keys Escape
 sleep 0.15
 keys F5
-expect '2/2  world/main.go' 50 1
+expect 'world/main.go' 50 1
+expect ' 2/2 ' 50 1
 keys Home / / x Enter M-w
 expect 'world/main.go *'
 expect '2 open'
 terminal capture-pane -p
 keys 1
-expect '1/2  hello/main.go'
+expect 'hello/main.go'
+expect ' 1/2 '
 keys Home / / y Enter
 expect 'hello/main.go *'
-keys M-f c
+keys M-w l
 expect 'Unsaved'
 keys d
 expect 'Unsaved • world/main.go'
 keys Escape
 sleep 0.15
-expect '1/2  hello/main.go *'
+expect 'hello/main.go *'
+expect ' 1/2 '
 keys M-f a
 expect 'All changes saved'
 grep -qx '//x' "$tmp/world/main.go"
 grep -qx '//y' "$tmp/hello/main.go"
 keys C-n third Enter
-expect '3/3  third/main.go'
+expect 'third/main.go'
+expect ' 3/3 '
 keys S-F7
-expect '3/3  third/main.go' 50 12
-expect '2/3  world/main.go' 50 1
-expect '1/3  hello/main.go' 50 1
+expect 'third/main.go' 50 12
+expect ' 3/3 ' 50 12
+expect 'world/main.go' 50 1
+expect ' 2/3 ' 50 1
+expect 'hello/main.go' 50 1
+expect ' 1/3 ' 50 1
 terminal resize-window -x 132 -y 43
-expect '3/3  third/main.go' 50 21
+expect 'third/main.go' 50 21
+expect ' 3/3 ' 50 21
 keys M-w a
-expect '3/3  third/main.go' 50 5
+expect 'third/main.go' 50 5
+expect ' 3/3 ' 50 5
 keys F6
-expect '1/3  hello/main.go' 50 1
+expect 'hello/main.go' 50 1
+expect ' 1/3 ' 50 1
 terminal resize-window -x 80 -y 25
 expect 'F10 Menu' 50 24
-keys M-f c
+keys M-w l
 expect 'NONAME.GO'
 mkdir "$tmp/third/alpha 你好" "$tmp/third/beta"
 cp "$tmp/third/main.go" "$tmp/third/alpha 你好/main.go"
@@ -258,15 +275,18 @@ expect 'alpha 你好/main.go'
 expect 'beta/main.go'
 terminal capture-pane -p
 keys Down Down Enter
-expect '2/2  beta/main.go' 50 1
+expect 'beta/main.go' 50 1
+expect ' 2/2 ' 50 1
 keys M-f q alphmgo Enter
-expect '1/2  alpha 你好/main.go' 50 1
+expect 'alpha 你好/main.go' 50 1
+expect ' 1/2 ' 50 1
 keys C-e
 expect 'Last opened'
 expect 'Project'
 terminal capture-pane -p
 keys Down Enter
-expect '3/3  third/main.go' 50 1
+expect 'third/main.go' 50 1
+expect ' 3/3 ' 50 1
 keys M-x
 sleep 0.3
 if terminal has-session 2>/dev/null; then echo 'Exit failed'; exit 1; fi

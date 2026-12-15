@@ -1,0 +1,272 @@
+package ide
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/cliffom/turbo-go/internal/debug"
+	"github.com/cliffom/turbo-go/internal/lsp"
+	"github.com/cliffom/turbo-go/internal/project"
+)
+
+func TestDesktopGeometry(t *testing.T) {
+	for _, size := range [][2]int{{40, 14}, {80, 25}, {132, 43}} {
+		w, h := size[0], size[1]
+		t.Run(fmt.Sprint(w), func(t *testing.T) {
+			a := setup(t, w, h)
+			d := a.current()
+			d.Insert(strings.Repeat("x", w))
+			a.draw()
+			v := a.mouse.windows[0]
+			if v.start != 5 || v.rows() != h-4 {
+				t.Fatalf("source starts at %d, rows %d", v.start, v.rows())
+			}
+		})
+	}
+}
+
+func TestTargetSurvivesFrameNotice(t *testing.T) {
+	a := setup(t, 80, 25)
+	a.setTarget(project.Target{Root: "/work", Dir: "/work/cmd/demo"})
+	a.status = strings.Repeat("x", 100)
+	if line := strings.Split(screenText(a), "\n")[24]; !strings.HasSuffix(line, "│./cmd/demo") {
+		t.Fatal(line)
+	}
+}
+
+func TestCompactWindowRows(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 40, 14)
+	for i := range 12 {
+		openPath(t, a, writeFixture(t, t.TempDir(), fmt.Sprintf("file%d.go", i), "package p"))
+	}
+	press(a, tcell.KeyCtrlP, tcell.KeyLeft, tcell.KeyLeft, tcell.KeyEnd)
+	if s := screenText(a); !strings.Contains(s, "file11.go") || !strings.Contains(s, "file3.go") {
+		t.Fatal(s)
+	}
+}
+
+func TestDesktopMarkers(t *testing.T) {
+	for _, numbers := range []bool{false, true} {
+		for bits := range 8 {
+			a := setup(t, 40, 14)
+			a.palette = limitedPalette()
+			d := newDocument("example.go", "\t界e\u0301")
+			a.add(d)
+			if bits&1 != 0 {
+				a.paused = &debug.Stop{Path: d.path, Line: 1}
+			}
+			if bits&2 != 0 {
+				d.ToggleBreakpoint()
+			}
+			if bits&4 != 0 {
+				d.problems = []lsp.Diagnostic{{Message: "check"}}
+			}
+			d.Move(0, 1)
+			start := 5
+			if numbers {
+				press(a, tcell.KeyCtrlP, tcell.KeyLeft, tcell.KeyLeft, tcell.KeyLeft)
+				typeText(a, "l")
+				start = 9
+			}
+			a.draw()
+			for i, glyph := range []string{"▶", "●", "!"} {
+				if bits&(1<<i) == 0 {
+					glyph = " "
+				}
+				if got, _, _ := a.screen.Get(i+1, 2); got != glyph {
+					t.Fatalf("%d %q %s", bits, got, screenText(a))
+				}
+			}
+			x, _, _ := a.screen.(tcell.SimulationScreen).GetCursor()
+			gap, st, _ := a.screen.Get(start-1, 2)
+			_, _, attrs := st.Decompose()
+			if x != start+4 || gap != " " || attrs&tcell.AttrUnderline == 0 || d.dirty() {
+				t.Fatal(screenText(a))
+			}
+		}
+	}
+}
+
+func TestNumberFieldLifetime(t *testing.T) {
+	a := setup(t, 80, 25)
+	d := newDocument("large.go", strings.Repeat("x\n", 998)+"x")
+	a.add(d)
+	a.execute("numbers")
+	check := func(x int) {
+		t.Helper()
+		a.draw()
+		if a.mouse.windows[0].start != x {
+			t.Fatal(screenText(a))
+		}
+	}
+	check(9)
+	d.Insert("\n")
+	check(10)
+	d.Undo()
+	a.execute("numbers")
+	check(5)
+	a.execute("numbers")
+	check(10)
+	a.closeCurrent()
+	a.add(newDocument(d.path, d.Text()))
+	check(9)
+}
+
+func TestSourceEdges(t *testing.T) {
+	for _, w := range []int{40, 66, 80, 132} {
+		a := setup(t, w, 25)
+		for _, numbers := range []bool{false, true} {
+			a.lineNumbers = numbers
+			cols := w - 6
+			if numbers {
+				cols -= 4
+			}
+			for _, rows := range []int{20, 21, 22} {
+				d := newDocument("edge.go", strings.Repeat("x", cols-3)+"界e\u0301"+strings.Repeat("\nx", rows-1))
+				a.add(d)
+				a.draw()
+				last, _, _ := a.screen.Get(w-2, 2)
+				edge, _, _ := a.screen.Get(w-1, 2)
+				if last != "e\u0301" || (edge == "█") != (rows > 21) {
+					t.Fatal(screenText(a))
+				}
+				click(a, w-2, 2)
+				if d.Col() != cols-2 {
+					t.Fatal(d.Col())
+				}
+				a.closeCurrent()
+			}
+		}
+	}
+}
+
+func TestFrameOverflow(t *testing.T) {
+	a := setup(t, 40, 14)
+	d := newDocument("test.go", strings.Repeat("x", 34)+"\n"+strings.Repeat("a", 80))
+	a.add(d)
+	a.status = strings.Repeat("s", 50)
+	check := func(left, right string) {
+		t.Helper()
+		line := []rune(strings.Split(screenText(a), "\n")[12])
+		if string(line[1]) != left || string(line[38]) != right || line[0] != '╚' || line[39] != '╝' || strings.Count(string(line), "s") != 26 {
+			t.Fatal(string(line))
+		}
+	}
+	check("═", "═")
+	d.Insert("x")
+	check("═", "›")
+	d.Move(1, 40)
+	d.left = 10
+	a.status = strings.Repeat("s", 26)
+	a.draw()
+	if s := strings.Split(screenText(a), "\n")[12]; !strings.Contains(s, "╚‹═ 2:41 ") || !strings.HasSuffix(s, "›╝") {
+		t.Fatal(s)
+	}
+	press(a, tcell.KeyEnd)
+	if s := screenText(a); !strings.Contains(s, "╚‹═ 2:81 ") || strings.Contains(s, "›╝") {
+		t.Fatal(s)
+	}
+	press(a, tcell.KeyHome)
+	if s := screenText(a); strings.Contains(s, "╚‹") {
+		t.Fatal(s)
+	}
+}
+
+func TestMenuBudgets(t *testing.T) {
+	var future []menu
+	for _, name := range strings.Fields("File Edit Search Browse Run Compile Debug Tools Options Window Help") {
+		future = append(future, menu{name: name})
+	}
+	if compactHeadings(future, 80) || !compactHeadings(future, 40) {
+		t.Fatal("heading budget")
+	}
+	m := menus[7]
+	m.commands = append(slices.Clone(m.commands), command{}, command{})
+	for _, files := range []int{0, 1, 2, 12, 30} {
+		for budget := 10; budget <= 39; budget++ {
+			for item := range len(m.commands) + files {
+				l := layoutMenu(m, files, budget, item, 0)
+				if len(l.rows) > budget || l.rows[0] < 0 || l.rows[len(l.rows)-1] < 0 || !slices.Contains(l.rows, item) {
+					t.Fatal(files, budget, item, l)
+				}
+				if files == 12 && (budget == 39 && len(l.rows) != 27 || budget == 21 && l.last-l.first != 7 || budget == 10 && len(l.rows) != 10) {
+					t.Fatal(budget, l)
+				}
+			}
+		}
+	}
+	edit := menus[1]
+	edit.commands = append(slices.Clone(edit.commands), command{})
+	if l := layoutMenu(edit, 0, 21, 18, 0); len(l.rows) != 21 || l.rows[6] != menuRule || l.rows[9] != menuRule {
+		t.Fatal(l)
+	}
+}
+
+func TestTargetFooterStates(t *testing.T) {
+	a := setup(t, 80, 25)
+	for err, want := range map[error]string{nil: "Choose…", project.ErrNoCommand: "No command", errMissing: "Missing", context.Canceled: "Scan stopped", errors.New("failure"): "Scan failed"} {
+		a.discovered(discovery{err: err})
+		if !strings.HasSuffix(footerText(a), "│"+want) {
+			t.Fatal(footerText(a))
+		}
+	}
+	list := make([]project.Target, 5)
+	for i := range list {
+		list[i] = project.Target{Root: "/p", Dir: fmt.Sprintf("/p/%d/telemetry-long-command", i)}
+	}
+	simulatedJob(t, a)
+	a.paused = &debug.Stop{Line: 1}
+	for _, index := range []int{1, 4} {
+		a.setTarget(list[index])
+		a.targetList = list
+		if s := footerText(a); !strings.HasSuffix(s, fmt.Sprintf("F10 Menu│telemetr… #%d", index+1)) {
+			t.Fatal(s)
+		}
+	}
+	a.menu = 4
+	a.item = 1
+	press(a, tcell.KeyF1)
+	_, body := a.helpTopic()
+	if !strings.Contains(body, "Unavailable") || !strings.Contains(body, a.target.Dir) || !strings.Contains(body, "Module root\n/p") {
+		t.Fatal(body)
+	}
+	press(a, tcell.KeyF1, tcell.KeyEsc, tcell.KeyEsc)
+	if a.item != 1 || a.menu != 4 || a.target != list[4] {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestMenuDescriptions(t *testing.T) {
+	a := setup(t, 40, 14)
+	count := 0
+	for i, m := range menus {
+		for j, c := range m.commands {
+			count++
+			if briefEffects[c.id] == "" || widthOf(briefEffects[c.id]) > 20 {
+				t.Error(c.id)
+			}
+			a.menu, a.item = i, j
+			line := footerText(a)
+			if !strings.Contains(line, a.menuEffect(true)) || a.disabled(c.id) != "" && strings.Contains(line, "Enter") {
+				t.Fatal(c.id, line)
+			}
+		}
+	}
+	if count != 71 {
+		t.Fatal(count)
+	}
+	a.menu, a.item = 4, 0
+	toolHints["build"] = toolHint{"go vet ./pkg", "Module /demo"}
+	defer delete(toolHints, "build")
+	_, body := a.helpTopic()
+	if !strings.Contains(footerText(a), "go vet ./pkg") || !strings.Contains(body, "Module /demo") {
+		t.Fatal(body)
+	}
+}

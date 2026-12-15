@@ -233,15 +233,18 @@ The bookmark fixture jumps between tiled files at both sizes and after compact
 recovery. It uses a deliberate Printf format mismatch so gopls can flag an
 executable line during a real Delve stop. Check the bookmark locations in the
 80×25 Ctrl+D capture. The tiled and paused captures should show a gap after
-the diagnostic and keep the breakpoint and execution arrow before the line number.
+the diagnostic and keep execution, breakpoint and diagnostic markers in cells 2–4.
 The editing fixture checks word and line edits, Tab and Shift+Tab, typed braces,
 bracket matching and reopening a tiled file at both sizes after compact recovery.
 It opens contextual help during Save As and unsaved-file review, then jumps
 between build and live diagnostics and checks the repaired bytes. Inspect the
 Edit menu and Save As help captures. The self-hosting debugger check opens
 help for a disabled command at a real breakpoint and verifies Stop stays visible.
-Keep the command effects in `internal/ide/context_help.go` in sync with the
-catalog. Test every new prompt with F1, including Esc back to the same draft.
+Keep the short footer descriptions in `internal/ide/command_hints.go` and
+the F1 effects in `internal/ide/context_help.go` in sync with the catalog.
+Check `acceptance-desktop-*.txt` for the starter breakpoint at all three
+sizes. The self-hosting fixture enables line numbers for precise row checks.
+The desktop fixture uses the default gutter. Test every new prompt with F1, including Esc back to the same draft.
 
 The search fixture checks the Find options, forward and reverse repeat,
 selection-only review, history recall and a workspace scan with an unsaved

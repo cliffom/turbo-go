@@ -13,11 +13,14 @@ import (
 // including the effective viewport of unfocused documents.
 type pointer struct {
 	disabled, held     bool
+	trackingMenu       bool
 	size               image.Point
 	controls           []control
 	windows            []viewport
 	drag               *drag
 	listArea           image.Rectangle
+	menuRows           []int
+	menuOffset         int
 	listWheel          func(tcell.Key)
 	listSlide          func(int)
 	thumbOffset        int // one-based grab position, zero when released
@@ -87,6 +90,15 @@ func (a *app) enableMouse(disabled bool) {
 
 func (a *app) beginFrame(w, h int) {
 	m := &a.mouse
+	// Request motion only for menu inspection, avoiding editor redraws on hover.
+	if inspect := a.menu >= 0 && a.topic == nil; !m.disabled && inspect != m.trackingMenu {
+		m.trackingMenu = inspect
+		if inspect {
+			a.screen.EnableMouse(tcell.MouseMotionEvents)
+		} else {
+			a.screen.EnableMouse(tcell.MouseDragEvents)
+		}
+	}
 	size := image.Pt(w, h)
 	m.listWheel, m.listSlide = nil, nil
 	if m.size != size {
@@ -147,6 +159,9 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 	}
 	switch buttons {
 	case tcell.ButtonNone:
+		if !m.held && a.menu >= 0 && a.topic == nil {
+			a.hoverMenu(p)
+		}
 		m.held = false
 		if m.pressed.name != "" {
 			m.releaseAction(p, e.When())
@@ -228,6 +243,10 @@ func (a *app) mousePress(p image.Point) {
 	}
 	for _, c := range m.controls {
 		if p.In(c.rect) {
+			if c.name != "" {
+				m.pressed, m.inside = c.actionTarget, true
+				return
+			}
 			c.invoke()
 			return
 		}
@@ -267,10 +286,7 @@ func (a *app) pressWindow(v viewport, p image.Point) {
 		}
 		return
 	}
-	if !p.In(r.Inset(1)) {
-		return
-	}
-	if p.X == r.Max.X-2 && v.doc.Len() > v.rows() {
+	if p.X == r.Max.X-1 && p.Y < r.Max.Y-1 && v.doc.Len() > v.rows() {
 		thumb := v.thumb()
 		switch {
 		case p.Y < thumb.Min.Y:
@@ -280,6 +296,9 @@ func (a *app) pressWindow(v viewport, p image.Point) {
 		default:
 			a.mouse.drag = &drag{viewport: v, origin: p, scroll: true}
 		}
+		return
+	}
+	if !p.In(r.Inset(1)) {
 		return
 	}
 	row := min(v.first+p.Y-r.Min.Y-1, v.doc.Len()-1)
@@ -369,14 +388,14 @@ func (a *app) hintControl(x, y, size int, h hint) {
 
 func (v viewport) rows() int { return v.rect.Dy() - 2 }
 
-// Reserve the existing padding column inside the frame. A long document
+// Use the right frame between the corners. A long document
 // always leaves at least one cell of travel, even with only one hidden row.
 func (v viewport) thumb() image.Rectangle {
 	rows := v.rows()
 	last := v.doc.Len() - rows
 	height := max(1, rows*rows/v.doc.Len())
 	y := v.rect.Min.Y + 1 + (min(v.first, last)*(rows-height)+last/2)/last
-	return image.Rect(v.rect.Max.X-2, y, v.rect.Max.X-1, y+height)
+	return image.Rect(v.rect.Max.X-1, y, v.rect.Max.X, y+height)
 }
 
 func (a *app) scrollbar(v viewport, border tcell.Style) {

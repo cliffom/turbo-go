@@ -31,20 +31,21 @@ type update struct {
 }
 
 type preparation struct {
-	target  project.Target
-	choices []project.Target
+	target       project.Target
+	choices, all []project.Target
 	project.Preparation
 }
 
 func prepare(ctx context.Context, target, saved project.Target, path string, sources []project.Source) (preparation, error) {
-	if target.Dir == "" {
-		targets, err := discoverSelection(ctx, path, saved, sources)
-		if err != nil || len(targets) != 1 {
-			return preparation{choices: targets}, err
-		}
-		target = targets[0]
-	}
 	p := preparation{target: target}
+	if target.Dir == "" {
+		result := discoverSelection(ctx, path, saved, sources)
+		if result.err != nil || len(result.targets) != 1 {
+			return preparation{choices: result.targets}, result.err
+		}
+		target = result.targets[0]
+		p.target, p.all = target, result.all
+	}
 	var err error
 	p.Preparation, err = target.Prepare(ctx, sources, runner.Go)
 	return p, err
@@ -150,6 +151,11 @@ func (a *app) update(u update) {
 		}
 		if p.target.Dir != "" && !errors.Is(u.err, context.Canceled) {
 			a.setTarget(p.target)
+			if p.all != nil {
+				a.targetList = p.all
+			}
+		} else if a.target.Dir == "" {
+			a.targetHint = scanHint(u.err)
 		}
 		if len(p.choices) == 0 && !errors.Is(u.err, context.Canceled) {
 			a.view = ""
@@ -222,7 +228,7 @@ func (a *app) finishJob(u update) {
 			a.items = append(a.items, commandByID("target").shortcut()+" Select Target")
 		}
 	case u.prepared != nil:
-		a.targetHint = "Choose target"
+		a.targetHint = "Choose…"
 		a.status = j.priorStatus
 		a.dialogState = dialogState{prompt: "target", pending: j.action, picker: &picker{}}
 		a.showTargets(u.prepared.choices)

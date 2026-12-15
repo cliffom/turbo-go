@@ -42,6 +42,12 @@ func TestCommandCatalog(t *testing.T) {
 			ids[c.id] = true
 			letters[c.mnemonic] = true
 			keys[binding] = true
+			if c.id == "numbers" {
+				if a.shortcut(tcell.NewEventKey(c.key, c.mnemonic, c.mod)) != "" || !strings.Contains(help, binding) {
+					t.Fatal("menu-only option intercepted typing or missing help")
+				}
+				continue
+			}
 			if c.bookmarkChoice() {
 				if a.shortcut(tcell.NewEventKey(c.key, c.mnemonic, c.mod)) != "" {
 					t.Fatal("bookmark shortcut intercepted normal typing")
@@ -181,7 +187,7 @@ func TestFooterFitsAndUsesBindings(t *testing.T) {
 			if w < 80 && id != "help" && id != "run" {
 				continue
 			}
-			if !strings.Contains(strip, c.shortcut()+" "+c.label) {
+			if !strings.Contains(strip, c.shortcut()+" "+commandHint(id).label) {
 				t.Errorf("%d missing %s in %q", w, id, strip)
 			}
 		}
@@ -246,7 +252,7 @@ func TestWordCommands(t *testing.T) {
 	}
 	d.Move(0, 4)
 	press(a, tcell.KeyCtrlP, tcell.KeyRight)
-	click(a, 42, 13)
+	click(a, 42, 16)
 	if d.Selection() != "π_2" {
 		t.Fatal(screenText(a))
 	}

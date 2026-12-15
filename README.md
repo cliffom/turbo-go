@@ -48,7 +48,7 @@ In dialogs, **▶** marks focus and **« »** marks the action Enter will run. T
 | Maximize / restore | F5 | Alt+W, M |
 | Size / move | Ctrl+F5 | Alt+W, S |
 | Close window | Alt+F3 | Ctrl+W |
-| Close all | Shift+F3 | File → Close All |
+| Close all | Shift+F3 | Window → Close All |
 | Open workspace | Ctrl+F3 | Alt+F, W |
 | Close workspace | Shift+F4 | Alt+F, P |
 | Previous / next word | Ctrl+Option+Left / Ctrl+Option+Right | Edit → Previous Word / Next Word |
@@ -75,7 +75,7 @@ In dialogs, **▶** marks focus and **« »** marks the action Enter will run. T
 | Return to file results | F11, F5 | Find in Files → Previous results |
 | Replace | Ctrl+F6 | Alt+S, R |
 | Build | F9 | Ctrl+B |
-| Problems | Ctrl+K | Compile → Problems |
+| Live Problems | Ctrl+K | Compile → Live Problems |
 | Problem Details | Ctrl+U | Compile → Problem Details |
 | Previous / Next Error | Alt+F7 / Alt+F8 | Compile → Previous Error / Next Error |
 | Messages | Ctrl+L | Alt+C, M |
@@ -91,7 +91,13 @@ If the terminal intercepts a shortcut or Option types a character, use **Ctrl+P*
 
 Use Ctrl+F to find, Ctrl+G to format Go, Ctrl+Z/Y to undo and redo, and F4 to switch syntax colors. Formatting that changes source clears line breakpoints. In file dialogs, use the arrows, Home, End and Delete to edit a path or Ctrl+U to clear it. Build and Run [save changes in the selected command and its dependencies](#choosing-what-to-build). Open only projects you trust.
 
+When a menu is open, the footer describes the highlighted command or explains why it is unavailable. Use ↑/↓, Home, End or the mouse wheel to reach hidden rows. In Window, **C** closes the active window and **L** starts Close All. Highlight an open file and press **F1** for its full path.
+
 ## Editing and searching
+
+The lower left of each window shows the line and display column. **‹** and **›** in the bottom frame indicate horizontal scrolling and more text to the right on this line. The bold title and double frame identify the active window. The window number stays at the right.
+
+The left margin reserves separate positions for execution **▶**, a breakpoint **●** and a diagnostic **!**. The underlined space before source marks the active line. **Options → Line Numbers** toggles numbers in every window and preview. Press **Ctrl+P**, **Left** three times, then **L**. Numbers start off each session. The field keeps at least three digits and grows with the file until the window closes.
 
 In source windows, **Ctrl+Option+Right** moves to the end of a word and **Ctrl+Option+Left** moves to its start. Words contain Unicode letters, decimal digits and underscores. Each move skips any punctuation, spaces, tabs and blank lines in its path before crossing one word. If no word remains, it stops at the start or end of the file.
 
@@ -178,7 +184,7 @@ The default button stops review. **R** replaces the displayed match, **S** skips
 
 Press **F11**, check the displayed root, type text and press **Enter**. **F2**, **F3**, **F6** and history work as in Find. The search covers the modules listed in the active `go.work` (including external members), a standalone module or a plain directory. An omitted module is searched independently. From an unnamed starter without a project, the search starts from the launch directory. Named open files in scope contribute their current text, including unsaved changes, instead of their disk contents.
 
-Use arrows, Home, End or Page Up/Down to select a result. Long scans show a file count. Rows show a relative path, line, rune column and an excerpt with the match in brackets. Press **F1** for the full search text and selected location. **Enter** checks that the line still matches and opens or reuses its window. **F11**, then **F5** returns to the last results. **F11** from the list starts a fresh search. **Esc** cancels a scan or leaves the list. This search is read-only and keeps your build target, Messages and Problems.
+Use arrows, Home, End or Page Up/Down to select a result. Long scans show a file count. Rows show a relative path, line, rune column and an excerpt with the match in brackets. Press **F1** for the full search text and selected location. **Enter** checks that the line still matches and opens or reuses its window. **F11**, then **F5** returns to the last results. **F11** from the list starts a fresh search. **Esc** cancels a scan or leaves the list. This search is read-only and keeps your build target, Messages and Live Problems.
 
 Opening a result from disk rechecks the path for symlinks and enforces the same file size limit as the scan. The scan excludes hidden entries, symlinks, `vendor` and `node_modules`. It counts unreadable entries, binary or invalid UTF-8 files and files over 2 MiB as skipped. It reports truncation if it reaches more than 1,000 results, 10,000 files or 50,000 directory entries.
 
@@ -188,7 +194,7 @@ If a shortcut is intercepted, press **Ctrl+P**, **Right** twice for Search, then
 
 Turbo Go starts one bundled gopls server for the workspace as soon as a Go file opens. It sees unsaved edits in every open Go file, including files from other modules. The initial **NONAME.GO** program uses a private temporary module. You can try the following before saving or building. The first analysis may take a few seconds.
 
-- Change `fmt` on line 8 to `fmtt`. A **!** marks the line. Read the message on the current line or press **Ctrl+K** for Problems across all open files. Use ↑/↓ to select a problem. The selected location and message wrap in place. When a shortened location could refer to several open files, its number matches the Window menu. If more lines remain, scroll with ←/→. Press Enter to jump to the source. **Ctrl+L** still shows the last build messages. Undo with **Ctrl+Z**.
+- Change `fmt` on line 8 to `fmtt`. A **!** marks the line. Read the message on the current line or press **Ctrl+K** for Live Problems across all open files. Use ↑/↓ to select a problem. The selected location and message wrap in place. When a shortened location could refer to several open files, its number matches the Window menu. If more lines remain, scroll with ←/→. Press Enter to jump to the source. **Ctrl+L** still shows the last build messages. Undo with **Ctrl+Z**.
 - On a line marked **!**, an ellipsis means the preview is incomplete. Press **Ctrl+U** or click **Details** in the footer to read the full message. If several problems share a line, the one you jumped to appears first. Scroll with ↑/↓ or Page Up/Down and press **Esc** to return to the same spot.
 - Type a dot after a package or value, or press **Ctrl+Space**. Keep typing to narrow the list. **Backspace** broadens it again, even after a typo leaves no matches. For example, erase `app` from `fmt.app` to see all of `fmt.` again. Deleting the dot or pressing **Esc** closes the list. Press **Ctrl+Space** or choose **Edit → Complete** to reopen it.
 - Use ↑/↓ to highlight a suggestion and **Enter** to accept it. **Tab** still indents. When gopls supplies a missing import, Turbo Go applies it with the completion. One undo removes both. Accepting a suggestion neither saves the file nor installs a package.
@@ -287,7 +293,9 @@ If another editor changed the file, use **Ctrl+F4** to reload it from disk. With
 
 Open a file or directory with `tgo .` or F3. Turbo Go starts its search where you opened the project, even if you switch windows while it scans. It asks Go for commands in the enclosing module or the modules listed in `go.work`. If the workspace omits your module, Turbo Go uses that module on its own. Outside a module it checks just the current package.
 
-A single command is selected automatically. With several commands, the first Build or Run asks you to choose one. The lower edge of the active window shows the target. Press **Shift+F9** or choose **Compile → Select Target** to rescan from the file or directory you opened in the active window. The scan includes unsaved package declarations.
+A single command is selected automatically. With several commands, the first Build or Run asks you to choose one. The right end of the desktop footer shows the selected command, even when you switch files. On narrow screens the hints take priority. Highlight Run, Build or Select Target and press **F1** for the full package path and module root. A number such as `#2` distinguishes shortened paths in discovery order.
+
+**Scratch** is an unnamed starter. **Finding…** means a scan is running. **Choose…** means several commands are available. **No command** means the scan found no runnable package. **Missing** means the saved command no longer matches. **Scan failed** and **Scan stopped** distinguish errors from cancellation. To retry or choose another command, open a project file. Press **Shift+F9** or choose **Compile → Select Target** to rescan from the file or directory you opened in the active window. The scan includes unsaved package declarations.
 
 Use the arrows, Home, End or Page Up/Down. Enter selects the command and resumes a pending Build or Run. Esc cancels. Opening, switching or closing source windows keeps your selection. New Program selects the new module. Closing all files returns to the scratch program. Turbo Go remembers the selected command when you leave a workspace.
 
@@ -299,9 +307,9 @@ Before a build, Turbo Go checks open Go sources in the command and its dependenc
 
 On a failed build, select a diagnostic in Messages with ↑/↓ and press **Enter**. Turbo Go opens the file at the reported token or brings its existing window forward. **Ctrl+L** (Compile → Messages) recalls the last list and selection, even after switching targets. Relative paths still use the original build directory. Use ←/→ to read long messages. If a file or position is unavailable, choose another row or press Esc.
 
-From source, press **Alt+F7** for the previous error or **Alt+F8** for the next. For the keyboard menu route, press **Ctrl+P**, **Right** four times for Compile, then **V** or **N**. A failed build selects Messages. Open Problems with **Ctrl+K** or Messages with **Ctrl+L** to choose a list, then return to source. Each list remembers its own selection.
+From source, press **Alt+F7** for the previous error or **Alt+F8** for the next. For the keyboard menu route, press **Ctrl+P**, **Right** four times for Compile, then **V** or **N**. A failed build selects Messages. Open Live Problems with **Ctrl+K** or Messages with **Ctrl+L** to choose a list, then return to source. Each list remembers its own selection.
 
-The status line shows the list, row number and whether the jump wrapped. Turbo Go skips unusable locations and leaves you in place if none are available. Problems follows the selected diagnostic as the list changes. If you fix it, Next Error visits the row that took its place and Previous Error visits the row before it. **Esc** cancels a pending file lookup.
+The status line shows the list, row number and whether the jump wrapped. Turbo Go skips unusable locations and leaves you in place if none are available. Live Problems follows the selected diagnostic as the list changes. If you fix it, Next Error visits the row that took its place and Previous Error visits the row before it. **Esc** cancels a pending file lookup.
 
 Press **Ctrl+F8** to toggle breakpoints on executable lines in the command and its imported packages. **Ctrl+F9** starts debugging from any source window. Breakpoints in other commands, tests and files excluded by build constraints stay in their windows. If Delve rejects a breakpoint, execution stops before the program runs. Press Enter on the message, clear the breakpoint with Ctrl+F8, choose an executable line and run again.
 
