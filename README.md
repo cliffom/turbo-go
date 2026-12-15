@@ -255,7 +255,7 @@ Use **Shift+F7** to tile files side by side or **Shift+F8** to cascade them. The
 
 Press **Ctrl+F5** to adjust the active window. Arrow keys move it and **Shift+arrows** resize it. **Tab** switches between moving and resizing with plain arrows. The bottom border shows the size and position. Press **Enter** to accept or **Esc** to cancel. Tile or Cascade resets manual adjustments.
 
-**Shift+F2** saves all modified documents. **Shift+F3** and Exit ask about each modified file. Press **S** to save, **D** to discard, or **Esc** to cancel. No windows close until the whole review succeeds. Cancelling preserves pending discards. Files already saved stay saved. A save conflict stops the operation and shows the affected file.
+**Shift+F2** saves all modified documents. **Shift+F3** and Exit ask about each modified file. Press **Enter** or **S** to save, **D** to discard, or **Esc** to cancel. No windows close until the whole review succeeds. Cancelling preserves pending discards. Files already saved stay saved. A save conflict stops the operation and shows the affected file.
 
 ### Creating files and recovering edits
 
@@ -263,7 +263,7 @@ Press **Ctrl+F5** to adjust the active window. Arrow keys move it and **Shift+ar
 
 When two Turbo Go instances edit the same file, the first save wins. The other instance reports a conflict and keeps your edits. This also applies to Save All and automatic saves before Build or Run. If a save reports that the folder is busy, retry after the other save finishes.
 
-**Line endings.** Saving keeps uniform LF or CRLF endings and writes the final newline only if it is in the buffer. Changing just the line endings outside Turbo Go counts as a disk conflict. For edits to a file with mixed endings, press **F2** and choose **L** for LF, **W** for Windows CRLF, **C** for Save a Copy or **Esc** to cancel. L and W convert the whole file. Save As and Save a Copy write new files with LF endings. Save All, closing a modified file with Save, Build and Run stop at mixed endings until you choose a format with F2. Retry the interrupted command after saving.
+**Line endings.** Saving keeps uniform LF or CRLF endings and writes the final newline only if it is in the buffer. Changing just the line endings outside Turbo Go counts as a disk conflict. For edits to a file with mixed endings, press **F2** and choose **L** for LF, **W** for Windows CRLF, **C** for Save a Copy or **Esc** to cancel. L and W convert the whole file. The default is Cancel. Save As and Save a Copy write new files with LF endings. Save All, closing a modified file with Save, Build and Run stop at mixed endings until you choose a format with F2. Retry the interrupted command after saving.
 
 **Protected files.** You can read and build unchanged files. To save edits, you must own the file and have owner write permission at save time. Turbo Go keeps the current ordinary permission bits, including execute bits. Opening a symlink edits its resolved target. Turbo Go refuses to replace a substituted symlink, a file with multiple hard links, or a file with special permission bits, file flags, an access control list or extended attributes. macOS manages its own provenance attribute. Saving creates a new inode with new timestamps and requires matching ownership and group.
 
@@ -271,7 +271,7 @@ If a save fails, your edits stay in the window and Build or Run stops before lau
 
 Turbo Go briefly locks the containing folder while it rechecks and replaces a file. This advisory lock coordinates Turbo Go instances. Other editors can still write between the final check and replacement.
 
-If another editor changed the file, use **Ctrl+F4** to reload it from disk. With unsaved edits, choose **R** to replace them, **C** to save a copy, or **Esc** to cancel. After saving a copy, reload separately when ready. Replacing text clears line breakpoints. **Ctrl+Z** restores the previous text and breakpoints. Retry the interrupted save, build or run yourself.
+If another editor changed the file, use **Ctrl+F4** to reload it from disk. With unsaved edits, choose **R** to replace them, **C** to save a copy, or **Esc** to cancel. Cancel is the default. After saving a copy, reload separately when ready. Replacing text clears line breakpoints. **Ctrl+Z** restores the previous text and breakpoints. Retry the interrupted save, build or run yourself.
 
 ## Choosing what to build
 

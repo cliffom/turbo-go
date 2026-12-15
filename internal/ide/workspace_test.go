@@ -314,9 +314,9 @@ func TestLongDiscardNamesRemainDistinct(t *testing.T) {
 		typeText(a, "// draft")
 	}
 	press(a, tcell.KeyF15)
-	first := strings.Split(screenText(a), "\n")[4]
+	first := strings.Split(screenText(a), "\n")[3]
 	typeText(a, "d")
-	second := strings.Split(screenText(a), "\n")[4]
+	second := strings.Split(screenText(a), "\n")[3]
 	if first == second {
 		t.Fatal("indistinguishable discard questions", first)
 	}

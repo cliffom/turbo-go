@@ -73,6 +73,8 @@ func (a *app) activeForm() (form, bool) {
 	case "new", "newFile", "save", "copy", "project", "openWorkspace", "goToLine":
 		return a.entryForm(), true
 
+	case "discard", "reload", "endings":
+		return a.decisionForm(), true
 	case "find", "replace":
 		return a.searchForm(), true
 	}
@@ -108,42 +110,6 @@ func (a *app) dialogKey(k *tcell.EventKey) {
 	}
 	if a.prompt == "bookmarks" {
 		a.bookmarkKey(k)
-		return
-	}
-	if a.prompt == "discard" {
-		if k.Key() == tcell.KeyRune {
-			a.confirm(unicode.ToLower(k.Rune()))
-		}
-		return
-	}
-	if a.prompt == "endings" {
-		if k.Key() != tcell.KeyRune || k.Modifiers()&^tcell.ModShift != 0 {
-			return
-		}
-		switch choice := unicode.ToLower(k.Rune()); choice {
-		case 'l', 'w':
-			endings := project.LF
-			if choice == 'w' {
-				endings = project.CRLF
-			}
-			a.dialogState = dialogState{}
-			if a.saveWithEndings(a.current(), endings) {
-				a.view = ""
-			}
-		case 'c':
-			a.prompt = "copy"
-		}
-		return
-	}
-	if a.prompt == "reload" {
-		if k.Key() == tcell.KeyRune {
-			switch unicode.ToLower(k.Rune()) {
-			case 'r':
-				a.reload()
-			case 'c':
-				a.prompt = "copy"
-			}
-		}
 		return
 	}
 	if a.picker != nil && a.pickerKey(k) {
@@ -362,54 +328,7 @@ func (a *app) dialog(w, h int) {
 		a.drawPicker(w, h)
 		return
 	}
-	width := min(w-6, 62)
-	x, y := (w-width)/2, h/2-3
-	spec := prompts[a.prompt]
-	if a.prompt == "goToLine" {
-		spec.hint = fmt.Sprintf("Line number (1 to %d)", a.current().Len())
-	}
-	if a.prompt == "reload" {
-		spec.title = "Reload • " + shortName(a.windowName(a.current()), width-16)
-	}
-	if (a.prompt == "copy" || a.prompt == "save") && a.dialogDocument().saved.Endings == project.Mixed {
-		spec.hint = "New file will use LF endings"
-	}
-	if a.prompt == "discard" {
-		d := a.dialogDocument()
-		spec.title = "Unsaved • " + a.reviewName(d, width-16)
-	}
-	a.box(x, y, width, 7, " "+spec.title+" ", a.palette[dialogText], raisedFrame)
-	a.put(x+3, y+1, width-6, spec.hint, a.palette[dialogText])
-	if a.prompt == "endings" {
-		a.screen.HideCursor()
-		a.put(x+2, y+3, width-4, "[L] LF   [W] Windows CRLF", a.palette[dialogText].Bold(true))
-		a.put(x+2, y+4, width-4, "[C] Save a Copy   [Esc] Cancel", a.palette[dialogText])
-		return
-	}
-	if a.prompt == "reload" {
-		a.screen.HideCursor()
-		a.put(x+2, y+3, width-4, "[R] Reload   [C] Save a Copy", a.palette[dialogText].Bold(true))
-		a.put(x+2, y+4, width-4, "[Esc] Cancel", a.palette[dialogText])
-		return
-	}
-	if a.prompt == "discard" {
-		a.screen.HideCursor()
-		buttons := "[S] Save   [D] Discard   [Esc] Cancel"
-		if len(buttons) > width-4 {
-			buttons = "S Save  D Discard  Esc Cancel"
-		}
-		a.put(x+2, y+3, width-4, buttons, a.palette[dialogText].Bold(true))
-		return
-	}
-	a.inputField(x+2, y+3, width-4)
-	if a.prompt == "newFile" || a.prompt == "save" || a.prompt == "copy" {
-		if path := a.dialogDocument().path; path != "" {
-			a.put(x+3, y+2, width-6, shortName(filepath.Dir(path), width-6), a.palette[dialogText])
-		}
-	}
-	if a.problem != "" {
-		a.put(x+3, y+5, width-6, fmt.Sprintf("! %s", a.problem), a.palette[diagnosticText].Bold(true))
-	}
+
 }
 
 func (a *app) inputField(x, y, width int) { a.drawField(x, y, width, &a.textField) }

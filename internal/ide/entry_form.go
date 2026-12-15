@@ -64,3 +64,35 @@ func (a *app) entryForm() form {
 	f.buttons = []formButton{{verb, key, func() { a.focus = 0; a.submit() }}, a.cancelButton(), a.helpButton()}
 	return f
 }
+
+func (a *app) decisionForm() form {
+	spec := prompts[a.prompt]
+	f := form{formState: &a.formState, title: spec.title, lines: []string{spec.hint}}
+	name := a.reviewName(a.dialogDocument(), a.formWidth(64)-16)
+	copyButton := formButton{"Save a Copy", 'c', func() { a.dialogState = dialogState{prompt: "copy"} }}
+	switch a.prompt {
+	case "discard":
+		f.title = "Unsaved • " + name
+		f.buttons = []formButton{{"Save", 's', func() { a.confirm('s') }}, {"Discard", 'd', func() { a.confirm('d') }}, a.cancelButton()}
+	case "reload":
+		f.title = "Reload • " + name
+		f.buttons = []formButton{a.cancelButton(), {"Reload", 'r', a.reload}, copyButton}
+	case "endings":
+		f.lines = append([]string{name}, f.lines...)
+		save := func(e project.LineEnding) func() {
+			return func() {
+				a.dialogState = dialogState{}
+				if a.saveWithEndings(a.current(), e) {
+					a.view = ""
+				}
+			}
+		}
+		f.buttons = []formButton{a.cancelButton(), {"LF", 'l', save(project.LF)}, {"Windows CRLF", 'w', save(project.CRLF)}, copyButton}
+	}
+	if a.prompt == "discard" {
+		f.extra = buttonHints(f.buttons[:2])
+	} else {
+		f.extra = buttonHints(f.buttons[1:])
+	}
+	return f
+}

@@ -190,12 +190,6 @@ func (a *app) hints() []hint {
 		return []hint{{"R", "Replace", command{key: tcell.KeyRune, mnemonic: 'r'}}, {"S", "Skip", command{key: tcell.KeyRune, mnemonic: 's'}}, {"A", all, command{key: tcell.KeyRune, mnemonic: 'a'}}, keyHint(tcell.KeyEsc, "Esc", "Cancel")}
 	case a.prompt == "confirmReplace":
 		return []hint{keyHint(tcell.KeyEnter, "Enter", "Apply"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "↑↓", label: "Scroll"}}
-	case a.prompt == "endings":
-		return []hint{{"L", "LF", command{key: tcell.KeyRune, mnemonic: 'l'}}, {"W", "CRLF", command{key: tcell.KeyRune, mnemonic: 'w'}}, {"C", "Save a Copy", command{key: tcell.KeyRune, mnemonic: 'c'}}, keyHint(tcell.KeyEsc, "Esc", "Cancel")}
-	case a.prompt == "reload":
-		return []hint{{"R", "Reload", command{key: tcell.KeyRune, mnemonic: 'r'}}, {"C", "Save a Copy", command{key: tcell.KeyRune, mnemonic: 'c'}}, keyHint(tcell.KeyEsc, "Esc", "Cancel")}
-	case a.prompt == "discard":
-		return []hint{{"S", "Save", command{key: tcell.KeyRune, mnemonic: 's'}}, {"D", "Discard", command{key: tcell.KeyRune, mnemonic: 'd'}}, keyHint(tcell.KeyEsc, "Esc", "Cancel")}
 	case a.prompt == "target":
 		if a.results != nil {
 			return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel scan")}

@@ -471,6 +471,16 @@ func (a *app) drawFormButtons(f form, x, y, width int, labels []string, offset i
 	}
 }
 
+func buttonHints(buttons []formButton) []hint {
+	var out []hint
+	for _, b := range buttons {
+		if b.run != nil && b.key != 0 {
+			out = append(out, hint{strings.ToUpper(string(b.key)), b.label, command{key: tcell.KeyRune, mnemonic: b.key}})
+		}
+	}
+	return out
+}
+
 func (f form) hints() []hint {
 	h := []hint{keyHint(tcell.KeyTab, "Tab", "Next"), keyHint(tcell.KeyBacktab, "Shift+Tab", "Back"), keyHint(tcell.KeyEnter, "Enter", f.buttons[f.button()].label), keyHint(tcell.KeyEsc, "Esc", "Cancel")}
 	if f.buttons[f.button()].run == nil {

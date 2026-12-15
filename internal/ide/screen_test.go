@@ -86,7 +86,7 @@ func TestWorkspaceScreen(t *testing.T) {
 			cursor(w/2-7, h/2-6)
 			press(a, tcell.KeyEsc, tcell.KeyCtrlQ)
 			row(h/2-3, "Unsaved • app.go *")
-			row(h/2, "[S] Save", "[D] Discard")
+			row(h/2+2, "▶« Save »", "[ Discard ]")
 			row(h-1, "S Save", "D Discard", "Esc Cancel")
 			cursor(-1, -1)
 			press(a, tcell.KeyEsc)
