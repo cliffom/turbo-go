@@ -33,7 +33,7 @@ func TestMouseOverlap(t *testing.T) {
 		t.Fatal("dismissal leaked")
 	}
 	click(a, 10, 2)
-	if a.current() != back || back.Col() != 3 {
+	if a.current() != back || back.Col() != 5 {
 		t.Fatal(screenText(a))
 	}
 	mouse(a, 28, 1, tcell.Button1)
@@ -46,7 +46,7 @@ func TestMouseOverlap(t *testing.T) {
 		t.Fatal(a.custom, screenText(a))
 	}
 	click(a, 14, 4)
-	if a.current() != back || back.Col() != 4 || front.Col() != 0 {
+	if a.current() != back || back.Col() != 6 || front.Col() != 0 {
 		t.Fatal("covered window received click")
 	}
 	a.screen.(tcell.SimulationScreen).SetSize(132, 43)
@@ -91,6 +91,10 @@ func TestMouseMenusAndHints(t *testing.T) {
 	mouse(a, 46, 2, tcell.Button1)
 	mouse(a, 1, 24, tcell.Button1)
 	mouse(a, 1, 24, 0)
+	if !a.highlight || a.menu != 6 {
+		t.Fatal("release outside activated command")
+	}
+	click(a, 46, 2)
 	if a.highlight || a.menu >= 0 || a.view != "" || a.current().Col() != 0 {
 		t.Fatal("repeated command")
 	}
@@ -162,7 +166,7 @@ func TestMouseSourceCells(t *testing.T) {
 	d.Move(0, 0)
 	d.ToggleBreakpoint()
 	before := d.Text()
-	for _, tc := range []struct{ x, col, cursor int }{{1, 0, 7}, {4, 0, 7}, {7, 0, 7}, {10, 0, 7}, {11, 1, 11}, {12, 1, 11}, {13, 2, 13}, {14, 4, 14}} {
+	for _, tc := range []struct{ x, col, cursor int }{{1, 0, 5}, {4, 0, 5}, {5, 0, 5}, {8, 0, 5}, {9, 1, 9}, {10, 1, 9}, {11, 2, 11}, {12, 4, 12}} {
 		click(a, tc.x, 2)
 		a.draw()
 		x, y, on := a.screen.(tcell.SimulationScreen).GetCursor()
@@ -173,7 +177,7 @@ func TestMouseSourceCells(t *testing.T) {
 	press(a, tcell.KeyEnd)
 	a.draw()
 	left := d.left
-	click(a, 8, 2)
+	click(a, 6, 2)
 	if left == 0 || d.Col() != left+1-3 {
 		t.Fatal(left, d.Col(), screenText(a))
 	}
@@ -198,31 +202,31 @@ func TestMouseScroll(t *testing.T) {
 	if d.top != 3 || d.Row() != 3 || d.Col() != 2 {
 		t.Fatal(screenText(a))
 	}
-	click(a, 9, 4)
+	click(a, 6, 4)
 	if d.Row() != 5 || d.Col() != 1 {
 		t.Fatal(screenText(a))
 	}
 	mouse(a, 12, 2, tcell.WheelUp)
-	click(a, 78, 22)
+	click(a, 79, 22)
 	if d.top != 21 || d.Row() != 21 {
 		t.Fatal(screenText(a))
 	}
-	click(a, 78, 2)
+	click(a, 79, 2)
 	if d.top != 0 {
 		t.Fatal(screenText(a))
 	}
-	mouse(a, 78, 2, tcell.Button1)
+	mouse(a, 79, 2, tcell.Button1)
 	mouse(a, 5, 30, tcell.Button1)
 	mouse(a, 5, 30, 0)
 	a.draw()
 	if d.top != d.Len()-21 || d.Row() != d.top || d.Text() != before {
 		t.Fatal(screenText(a))
 	}
-	if cell, _, _ := a.screen.Get(78, 22); cell != "█" {
+	if cell, _, _ := a.screen.Get(79, 22); cell != "█" {
 		t.Fatal(screenText(a))
 	}
-	mouse(a, 78, 22, tcell.Button1)
-	mouse(a, 78, 0, 0)
+	mouse(a, 79, 22, tcell.Button1)
+	mouse(a, 79, 0, 0)
 	if d.top != 0 || d.Row() != 20 {
 		t.Fatal(screenText(a))
 	}
@@ -369,8 +373,8 @@ func TestMouseEnlargeAtEnd(t *testing.T) {
 	a := setup(t, 40, 14)
 	d := a.current()
 	d.Insert(strings.Repeat("abc\n", 9))
-	mouse(a, 38, 11, tcell.Button1)
-	mouse(a, 38, 11, 0)
+	mouse(a, 39, 11, tcell.Button1)
+	mouse(a, 39, 11, 0)
 	if d.top == 0 {
 		t.Fatal(screenText(a))
 	}
@@ -391,7 +395,7 @@ func TestMouseFocusAfterShrink(t *testing.T) {
 	click(a, 8, 3)
 	a.draw()
 	x, y, on := a.screen.(tcell.SimulationScreen).GetCursor()
-	if a.current() != d || !on || x != 8 || y != 3 || d.Row() != 26 || d.Col() != 51 {
+	if a.current() != d || !on || x != 8 || y != 3 || d.Row() != 26 || d.Col() != 50 {
 		t.Fatal(x, y, d.Row(), d.Col(), screenText(a))
 	}
 }

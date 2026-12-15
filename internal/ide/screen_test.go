@@ -50,12 +50,13 @@ func TestWorkspaceScreen(t *testing.T) {
 					t.Fatalf("cursor (%d,%d) visible=%t, want (%d,%d)\n%s", cx, cy, visible, x, y, screenText(a))
 				}
 			}
-			row(1, "1/2  main.go", "┐╔", "2/2  app.go *")
-			row(3, "● 2", "clean := false", "// draft!")
-			row(5, strings.Repeat("x", w/2-11)+" │║")
-			row(h-2, "┘╚", "Target ./cmd/tgo", "2:10")
+			row(1, "main.go ", " 1/2", "┐╔", "app.go *", " 2/2")
+			row(3, "●  ", "clean := false", "// draft!")
+			row(5, strings.Repeat("x", w/2-8)+"│║")
+			row(h-2, "┘╚", "2:10")
+			row(h-1, "│./cmd/tgo")
 			row(h-1, "F10 Menu", "F9 Build", "F6 Next Window")
-			cursor(w/2+16, 3)
+			cursor(w/2+14, 3)
 			before := screenText(a)
 
 			press(a, tcell.KeyF10)
@@ -64,14 +65,18 @@ func TestWorkspaceScreen(t *testing.T) {
 			cursor(-1, -1)
 			press(a, tcell.KeyLeft, tcell.KeyLeft, tcell.KeyEnd, tcell.KeyUp)
 			row(2, "Next Window", "F6")
-			row(10, "2 open")
-			row(11, "›   1  main.go")
-			row(12, "✓  2  app.go *")
-			row(h-1, "Enter Switch", "1–9 Window", "Esc Cancel")
+			divider := 13
+			if h > 25 {
+				divider++
+			}
+			row(divider, "2 open")
+			row(divider+1, "›   1  main.go")
+			row(divider+2, "✓  2  app.go *")
+			row(h-1, "Enter Switch", "Focus this window", "Esc Cancel")
 			cursor(-1, -1)
 			press(a, tcell.KeyEnter)
 			row(1, "╗┌")
-			cursor(7, 3)
+			cursor(5, 3)
 			press(a, tcell.KeyF6, tcell.KeyCtrlF)
 			typeText(a, "draft")
 			row(h/2-8, " Find ")
@@ -93,7 +98,7 @@ func TestWorkspaceScreen(t *testing.T) {
 			if got := screenText(a); got != before || !a.editable() || a.current() != helper {
 				t.Fatalf("dialog recovery\n%s", got)
 			}
-			cursor(w/2+16, 3)
+			cursor(w/2+14, 3)
 
 			commands := make(chan debug.Command, 1)
 			a.job = &job{action: "run", commands: commands, cancel: func() {}}
@@ -104,28 +109,29 @@ func TestWorkspaceScreen(t *testing.T) {
 			}
 			pause(2, "args = []")
 			row(1, "main.go [read only]")
-			row(3, "▶● 2", "clean := false")
-			row(h-8, "Target ./cmd/tgo", "2:1 ══╝")
+			row(3, "▶●  ", "clean := false")
+			row(h-8, "╚══ 2:1 ")
+			row(h-1, "│./cmd/tgo")
 			row(h-7, " Locals ")
 			row(h-6, "args = []")
 			row(h-5, "║ "+strings.Repeat("L", w-4)+" ║")
 			row(h-1, "F7 Step Into", "F8 Step Over", "Ctrl+F9 Continue", "Ctrl+C Stop")
-			cursor(7, 3)
+			cursor(5, 3)
 			press(a, tcell.KeyF8)
 			if len(commands) != 1 || <-commands != debug.StepOver {
 				t.Fatal("F8 did not step over")
 			}
 			pause(3, "clean = false")
-			row(3, "● 2", "clean := false")
-			row(4, "▶ 3", "println(clean)")
+			row(3, "●  ", "clean := false")
+			row(4, "▶   ", "println(clean)")
 			row(h-6, "clean = false")
-			cursor(7, 4)
+			cursor(5, 4)
 			press(a, tcell.KeyCtrlC)
 			a.update(update{done: true, err: context.Canceled})
-			row(1, "┐╔", "2/2  app.go *")
+			row(1, "┐╔", "app.go *", " 2/2")
 			row(h-2, "Stopped")
 			row(h-1, "F9 Build", "F6 Next Window")
-			cursor(w/2+16, 3)
+			cursor(w/2+14, 3)
 			if !a.editable() || a.current() != helper || !caller.Marked(2) || strings.Contains(screenText(a), " Locals ") {
 				t.Fatal(screenText(a))
 			}

@@ -2,9 +2,12 @@ package ide
 
 import (
 	"fmt"
+	"image"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/gdamore/tcell/v2"
 
 	"github.com/rivo/uniseg"
 )
@@ -56,42 +59,38 @@ func (a *app) chooseWindow(index int) {
 	a.view, a.status = "", ""
 }
 
-// The window list follows the static commands. Scroll it independently so the
-// command keys remain visible even when there are more files than rows.
-func (a *app) windowList(start, y, width, rows int) {
-	selection := a.item - len(menus[a.menu].commands)
-	first := max(0, min(selection-rows+1, len(a.windows)-rows))
-	divider := strings.Repeat("─", width-2)
-	a.put(start, y, width, "├"+divider+"┤", a.palette[menuText])
-	count := fmt.Sprintf(" %d open ", len(a.windows))
-	if len(a.windows) > rows {
-		count = fmt.Sprintf(" %d–%d / %d ", first+1, first+rows, len(a.windows))
+func (a *app) windowTitle(d *document, r image.Rectangle, st tcell.Style) {
+	right := r.Max.X - 2
+	if n := slices.Index(a.windows, d); n >= 0 && len(a.windows) > 1 {
+		count := fmt.Sprintf(" %d/%d ", n+1, len(a.windows))
+		right -= len(count)
+		a.put(right, r.Min.Y, len(count), count, st)
+		right--
 	}
-	a.put(start+2, y, width-4, count, a.palette[menuText])
-	for i, d := range a.windows[first : first+rows] {
-		row := y + 1 + i
-		a.menuRow(start+1, row, width-2, len(menus[a.menu].commands)+first+i)
-		st := a.palette[menuText]
-		if d == a.current() {
-			st = st.Bold(true)
-		}
-		if a.job != nil {
-			st = a.palette[unavailable]
-		}
-		if first+i == selection {
-			st = a.palette[selection]
-		}
-		a.fill(start+1, row, width-2, st)
-		if first+i == selection {
-			a.put(start+1, row, 1, "›", st)
-		}
-		if d == a.current() {
-			a.put(start+2, row, 1, "✓", st)
-		}
-		number := fmt.Sprintf("%2d", first+i+1)
-		a.put(start+4, row, 3, number, st)
-		a.put(start+8, row, width-10, shortName(a.windowName(d), width-10), st)
+	suffix := ""
+	if d.dirty() {
+		suffix = " *"
 	}
+	if a.sourceReadOnly() {
+		suffix += " [read only]"
+	}
+	limit := right - r.Min.X - 2
+	title := " " + a.windowLabel(d, limit-2-len(suffix)) + suffix + " "
+	width := uniseg.StringWidth(title)
+	a.put(min(r.Min.X+(r.Dx()-width)/2, right-width), r.Min.Y, limit, title, st)
+}
+
+func prefixCells(s string, n int) string {
+	end, _ := leadingCells(s, n)
+	return s[:end]
+}
+
+func middleName(s string, n int) string {
+	if uniseg.StringWidth(s) <= n {
+		return s
+	}
+	head := prefixCells(s, n/2)
+	return head + shortName(s, n-uniseg.StringWidth(head))
 }
 
 // Trim directories before the filename, preserving complete display cells.
@@ -111,4 +110,25 @@ func shortName(name string, limit int) string {
 		name = name[len(g.Str()):]
 	}
 	return "…" + name
+}
+
+// Keep the distinguishing part of a long directory even when both ends match.
+func (a *app) windowLabel(d *document, limit int) string {
+	name := a.windowName(d)
+	if d.dirty() {
+		name = strings.TrimSuffix(name, " *")
+	}
+	if widthOf(name) <= limit {
+		return name
+	}
+	at := 0
+	for _, other := range a.windows {
+		if other != d && other.name() == d.name() {
+			at = max(at, commonStart(name, strings.TrimSuffix(a.windowName(other), " *")))
+		}
+	}
+	if at > 0 {
+		return excerpt(name, at, limit, true)
+	}
+	return middleName(name, limit)
 }

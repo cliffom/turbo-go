@@ -56,7 +56,7 @@ def prepare(tmp):
     return env
 
 
-TARGET = "Target ./cmd/tgo"
+TARGET = "│./cmd/tgo"
 
 
 def check(ok, message):
@@ -171,7 +171,7 @@ class Terminal:
     def debug(self, line, window):
         self.keys("C-F9")
         first = self.expect(
-            f"▶●{line}",
+            f"▶●  {line:3} ",
             "clean := flags.Bool",
             " Locals ",
             'name: "tgo"',
@@ -188,13 +188,13 @@ class Terminal:
         self.keys("C-p", "Right", "F1")
         capture("paused-help", self.expect("Help • Undo", "Stop the current job first", "Ctrl+C Stop"))
         self.keys("Escape")
-        self.expect("↑↓ Select")
+        self.expect("Stop the current job first", "F1 Help")
         self.keys("Escape")
-        self.expect(f"▶●{line}", "F8 Step Over")
+        self.expect(f"▶●  {line:3} ", "F8 Step Over")
         self.keys("F8")
         step = [
-            f"▶{line + 1}",
-            f"●{line}",
+            f"▶   {line + 1:3} ",
+            f"●  {line:3} ",
             f"step  main.go:{line + 1}",
             "noMouse := flags.Bool",
             "clean = *false",
@@ -220,10 +220,10 @@ class Terminal:
         self.keys("F6", "C-F5", "Tab", "Up", "Up")
         self.expect("40×21  [1,1]")
         self.keys("Enter", "F6")
-        parts = [TARGET, "1/2  main.go", "2/2  app.go", f"{line}:14", f"{app_line}:5"]
-        before = self.expect(*parts, "┐╔", f"●{line}", f"● {app_line}")
+        parts = [TARGET, " 1/2 ", "main.go", " 2/2 ", "app.go", f"{line}:14", f"{app_line}:5"]
+        before = self.expect(*parts, "┐╔", f"●  {line:3} ", f"●  {app_line:3} ")
         self.resize(132, 43)
-        wide = self.expect(*parts, f"●{line}", f"● {app_line}")
+        wide = self.expect(*parts, f"●  {line:3} ", f"●  {app_line:3} ")
         self.exit()
 
         folder = self.tmp / "home/Library/Application Support/turbo-go/workspaces"
@@ -243,13 +243,13 @@ class Terminal:
             f"Unexpected workspace: {saved}",
         )
         self.start()
+        self.keys("M-o", "l")
         for width, height, original in [(80, 25, before), (132, 43, wide)]:
             self.resize(width, height)
             actual = self.expect(*parts)
             # The two breakpoint dots are deliberately session-only.
-            expected = original.replace(f"●{line} ", f" {line} ").replace(
-                f"● {app_line} ", f"  {app_line} "
-            )
+            check(original.count("●") == 2, "Expected both breakpoints")
+            expected = original.replace("●", " ")
             check(
                 actual == expected,
                 "\n".join(
@@ -266,11 +266,46 @@ class Terminal:
         self.start()
         self.resize(40, 14)
         self.resize(132, 43)
-        self.expect(TARGET, "1/2  main.go", "2/2  app.go")
+        self.expect(TARGET, " 1/2 ", "main.go", " 2/2 ", "app.go")
         self.resize(80, 25)
         self.expect(TARGET, "┐╔", "a.reset()")
         self.exit()
         print("PASS restore, build and resize recovery")
+
+    def desktop(self):
+        for width, height in [(80, 25), (132, 43), (40, 14)]:
+            self.repo = self.tmp / f"launch{width}"
+            self.repo.mkdir()
+            (self.repo / "go.mod").write_text("module example.org/start\ngo 1.22\n")
+            (self.repo / "main.go").write_text("package main\nfunc main() {}\n")
+            self.start(f"│. (launch{width})")
+            run(*self.tmux, "resize-window", "-x", str(width), "-y", str(height))
+            self.expect("F10 Menu", size=(width, height))
+            self.keys("C-p", "Enter", str(self.tmp / f"demo{width}"), "Enter")
+            target = [f"│. (demo{width})"] if width >= 80 else []
+            self.expect("answer += 2", *target)
+            self.keys("C-p", "Right", "Right", "Right", "Right", "b")
+            self.expect("Build successful", timeout=120)
+            self.keys("C-p", "Right", "Right", "Right", "r")
+            self.expect("Hello, Turbo Go! 42", "Program finished", timeout=120)
+            self.keys("Escape")
+            self.expect("F10 Menu", "answer += 2")
+            self.keys("C-j", "8", "Enter")
+            self.expect("8:1 ")
+            self.keys("Right", "Right", "Right", "Right", "t", "F9")
+            self.expect("undefined: fmtt", timeout=120)
+            self.keys("Enter")
+            self.expect("8:5")
+            self.keys("C-z", "F9")
+            self.expect("Build successful", timeout=120)
+            self.keys("Up", "M-d", "b", "C-F9")
+            capture(f"desktop-{width}", self.expect("▶●", "answer = 40", "Ctrl+C Stop", *target, timeout=120))
+            self.keys("M-d", "o")
+            self.expect("answer = 42", "Ctrl+C Stop", *target)
+            self.keys("C-c")
+            self.expect("Stopped")
+            self.exit()
+            print(f"PASS New Program, repair and Delve at {width}×{height}", flush=True)
 
     def literal_directory(self):
         self.repo = self.tmp / "demo[1]"
@@ -284,7 +319,7 @@ class Terminal:
         main = self.repo / "main.go"
         original = (sibling / "main.go").read_bytes()
         edited = main.read_text().replace("package main", "package main // edited")
-        target = "Target . (demo[1])"
+        target = "│. (demo[1])"
         self.start(target)
         capture("literal-directory", self.expect(target, 'println("HELLO demo[1]")'))
         self.keys("End", " // edited", "F2")
@@ -315,7 +350,7 @@ class Terminal:
         original = b'package main\r\nfunc main() { println("RECOVERED") }\n'
         main.write_bytes(original)
         main.chmod(0o444)
-        self.start("Target . (recovery)")
+        self.start("│. (recovery)")
         self.keys("End", " // edited", "C-F9")
         self.expect("Cannot save main.go", "read-only", "Save a Copy")
         check(main.read_bytes() == original, "Run replaced protected source")
@@ -359,7 +394,7 @@ class Terminal:
         src = 'package main\nimport "fmt"\nfunc main() { fmt.Println("hello") }\n'
         main = self.repo / "main.go"
         main.write_text(src)
-        self.start("Target . (language)")
+        self.start("│. (language)")
         self.keys("C-f", "fmt.Println", "Enter", "Right", "Right", "Right", "t")
         self.expect("undefined: fmtt", timeout=45)
         # Only terminate the server in this disposable unpacked archive.
@@ -369,13 +404,13 @@ class Terminal:
         os.kill(pid, signal.SIGKILL)
         self.expect("gopls restarting", "main.go *")
         self.keys("t", "C-k")
-        self.expect(" Problems ", "undefined: fmttt", timeout=45)
+        self.expect(" Live Problems ", "undefined: fmttt", timeout=45)
         check(main.read_text() == src, "Restart saved the buffer")
         self.keys("Escape")
         self.expect("F9 Build")
         self.resize(132, 43)
         self.keys("C-k")
-        capture("problems", self.expect(" Problems ", "undefined: fmttt"))
+        capture("problems", self.expect(" Live Problems ", "undefined: fmttt"))
         self.keys("Escape")
         self.expect("F9 Build")
         self.keys("C-z", "C-z", "M-g", "F9")
@@ -391,7 +426,7 @@ class Terminal:
         src = 'package main\nimport "log"\nfunc main() { log.Fatal("example") }\n'
         main = self.repo / "main.go"
         main.write_text(src)
-        self.start("Target . (documentation)")
+        self.start("│. (documentation)")
         self.keys("C-f", "log.Fatal(", "Enter", *(["Right"] * len("log.Fatal(")), "S-F1")
         page = self.expect("func log.Fatal", "equivalent to Print", "os.Exit(1).", "See also", timeout=45)
         check("file:" not in page and "[Print]" not in page, "Raw gopls reference in help")
@@ -434,7 +469,7 @@ class Terminal:
         # A printf diagnostic that still compiles and can stop in Delve.
         src = 'package helper\nimport "fmt"\nfunc Call() {\n  fmt.Printf("%d", "x")\n}\n'
         helper.write_text(src)
-        target = "Target . (marks)"
+        target = "│. (marks)"
         self.start(target)
         self.keys("F1", *(["PageDown"] * 15))
         self.expect("Bookmarks in editable source", "Undo/Redo")
@@ -446,11 +481,11 @@ class Terminal:
             self.resize(width, height)
             self.keys("F6", "C-d", "s1", "C-d", "s2", "F6")
             self.keys("C-j", "4", "Enter", "End", " //x" if attempt == 0 else "x")
-            self.expect("│ func main", "helper.go *", "//" + "x" * (attempt + 1))
+            self.expect("    func main", "helper.go *", "//" + "x" * (attempt + 1))
             self.keys("C-d", "s2")
             self.expect("Move bookmark 2?")
             self.keys("Enter", "C-d", "1")
-            self.expect("╗┌", "│ func main", target)
+            self.expect("╗┌", "    func main", target)
             self.keys("C-d", "2", "C-d", "c2")
             self.expect("Clear bookmark 2?")
             self.keys("Escape")
@@ -473,7 +508,7 @@ class Terminal:
         self.keys("C-F8", "C-F8")
         self.expect("Breakpoint cleared", "!   fmt.Printf")
         self.keys("C-F8", "C-d", "s3")
-        self.expect("● 4 !   fmt.Printf", "Bookmark 3 set")
+        self.expect("●!   fmt.Printf", "Bookmark 3 set")
         self.keys("C-d")
         self.expect("2  #2 helper.go *:4", "3  #2 helper.go *:4")
         self.keys("Escape")
@@ -483,9 +518,9 @@ class Terminal:
         self.keys("C-d")
         capture("marks-list", self.expect("1  #1 main.go:3", "2  #2 helper.go *:4", "3  Empty"))
         self.keys("Escape")
-        capture("marks-tiled", self.expect("F9 Build", "● 4 !   fmt.Printf", "Bookmark 3 cleared"))
+        capture("marks-tiled", self.expect("F9 Build", "●!   fmt.Printf", "Bookmark 3 cleared"))
         self.keys("C-F9")
-        capture("marks-paused", self.expect("▶● 4!   fmt.Printf", " Locals ", target, timeout=120))
+        capture("marks-paused", self.expect("▶●!   fmt.Printf", " Locals ", target, timeout=120))
         self.keys("C-F9")
         self.expect("Program finished", "%!d(string=x)")
         self.keys("Escape")
@@ -501,7 +536,7 @@ class Terminal:
         main.write_text(src)
         helper = self.repo / "helper.go"
         helper.write_text("package main\n// helper\n")
-        target = "Target . (editing)"
+        target = "│. (editing)"
         self.start(target)
         self.keys("F3", str(helper), "Enter", "S-F7")
         self.expect("┐╔", "helper.go")
@@ -519,22 +554,22 @@ class Terminal:
             self.keys("}")
             self.expect("3:2")
             self.keys("C-z", "C-z", "C-j", "3", "Enter", "C-F8", "S-F10")
-            self.expect("● 3 │     π := 42", "4:1 ")
+            self.expect("●      π := 42", "4:1 ")
             self.expect("π := 42", row=5)
             self.keys("C-F10", "C-j", "3", "Enter", "End", "C-F11")
             self.expect("3:10")
             self.keys("C-z", "Home", "C-F12")
-            self.expect("3:1 ", "● 3 ", "  := 42")
+            self.expect("3:1 ", "●!  := 42")
             self.keys("C-z", "Home", "S-Down", "Tab")
-            self.expect("● 3 │         π := 42")
+            self.expect("●          π := 42")
             self.keys("BTab")
-            self.expect("● 3 │     π := 42")
+            self.expect("●      π := 42")
             self.keys("C-j", "3", "Enter", "End", "BTab")
-            self.expect("● 3 │ π := 42", "3:8 ")
+            self.expect("●  π := 42", "3:8 ")
             self.keys("Home", "Tab")
-            self.expect("● 3 │     π := 42", "3:5 ")
+            self.expect("●      π := 42", "3:5 ")
             self.keys("End", "Tab", "BTab")
-            self.expect("3:12 ", "● 3 │     π := 42")
+            self.expect("3:12 ", "●      π := 42")
             self.keys("Home", "C-F8", "C-F2", "draft", "F1")
             capture(f"context-{width}", self.expect("Help • Save As", "Ctrl+F2", "F1 Shortcuts"))
             self.keys("F1")
@@ -552,9 +587,9 @@ class Terminal:
             self.keys("Escape")
             self.expect("F9 Build")
             self.keys("C-z")
-            self.expect("│     π := 42", target)
+            self.expect("        π := 42", target)
             self.keys("C-p", "Right")
-            capture(f"edit-{width}", self.expect("Duplicate Line", "Ctrl+F11", "Shift+Tab"))
+            capture(f"edit-{width}", self.expect("Duplicate (O)", "Ctrl+F11", "Shift+Tab"))
             self.keys("Escape")
             self.expect("F9 Build")
             self.keys("F6")
@@ -571,11 +606,11 @@ class Terminal:
         self.keys("Home", "M-F7")
         self.expect("Messages ", "wrapped", "4:21")
         self.keys("C-k")
-        self.expect(" Problems ", "undefined: missing", timeout=45)
+        self.expect(" Live Problems ", "undefined: missing", timeout=45)
         self.keys("Escape")
         self.expect("F9 Build")
         self.keys("M-F8")
-        self.expect("Problems ", "wrapped")
+        self.expect("Live Problems ", "wrapped")
         self.keys("C-z", "F9")
         self.expect("Build successful", timeout=120)
         check(main.read_text() == src, "Edit and repair changed source bytes")
@@ -594,7 +629,7 @@ class Terminal:
         (folder / "two.txt").write_text("second row\n")
         for i in range(17):
             (self.repo / f"item{i:02}.txt").write_text("row\n")
-        self.start("Target . (dialogs)")
+        self.start("│. (dialogs)")
         self.keys("C-j", "2")
         capture("line", self.expect("Go to Line", "▶ Line number", "Valid range", "« OK »"))
         self.keys("Enter", "F3")
@@ -696,7 +731,7 @@ class Terminal:
         main.write_text(src)
         notes = self.repo / "notes.txt"
         notes.write_text("東京 Count\n")
-        target = "Target . (search)"
+        target = "│. (search)"
         self.start(target)
         self.keys("C-p", "Right", "Right", "r", "count", "BTab")
         self.expect("▶« Help »")
@@ -772,7 +807,7 @@ func main() {
 """
         main = self.repo / "main.go"
         main.write_text(src)
-        self.start("Target . (input)")
+        self.start("│. (input)")
         self.keys("C-f", "café", "Enter", "S-Right", "S-Right", "S-Right", "S-Right")
         run(*self.tmux, "set-buffer", "東京")
         run(*self.tmux, "paste-buffer", "-p")
@@ -782,7 +817,7 @@ func main() {
         self.keys("Escape")
         self.expect("// café", "F9 Build")
         self.keys("C-f", "second :=", "Enter", "Up", "Home", "C-F8")
-        self.expect("● 7", "Breakpoint set")
+        self.expect("●  ", "Breakpoint set")
         self.keys("Home", "Down", "Right")
         self.expect("8:2")
 
@@ -790,13 +825,13 @@ func main() {
             self.keys("C-F9")
             self.expect("Enter Send", "Ctrl+D EOF", timeout=120)
             self.keys("東京", "Enter")
-            self.expect("▶● 7", " Locals ", 'name = "東京"', timeout=30)
+            self.expect("▶●  ", " Locals ", 'name = "東京"', timeout=30)
             if stop:
                 # Check Edit > Copy while Stop owns Ctrl+C, then click Step Over.
-                self.keys("M-e", "Down", "Down", "Down", "Down")
+                self.keys("M-e", "Down", "Down", "Down")
                 capture("ownership", self.expect("› Copy", "Esc Cancel", "Stop the current job first"))
                 self.keys("Escape")
-                paused = self.expect("▶● 7", " Locals ", "F8 Step Over")
+                paused = self.expect("▶●  ", " Locals ", "F8 Step Over")
                 col = paused.splitlines()[-1].index("F8 Step Over") + 1
                 self.keys("-l", f"\033[<0;{col};25M\033[<0;{col};25m")
             else:
@@ -812,7 +847,7 @@ func main() {
             self.keys("cafx", "BSpace", "é")
             capture("input", self.expect("café", "Enter Send"))
             self.keys("Enter")
-            self.expect("▶ 8", " Locals ")
+            self.expect("▶       second := s.Text()", " Locals ")
             self.keys("C-F9")
             self.expect("Enter Send")
             self.keys("C-d")
@@ -876,14 +911,16 @@ func main() {
             "Review pre-terminal breakpoint",
         )
         self.start()
+        self.keys("M-o", "l")
+        self.expect("║      1 ")
         self.word_navigation()
         self.keys("C-f", "clean :=", "Enter", "C-F8")
-        self.expect(f"●{line}", "Breakpoint set")
+        self.expect(f"●  {line:3} ", "Breakpoint set")
         self.debug(line, "main.go")
 
         self.keys("C-f", "// Command", "Enter", "End", " acceptance-main")
         self.keys("F3", str(app), "Enter")
-        self.expect("2/2  app.go", TARGET)
+        self.expect(" 2/2 ", "app.go", TARGET)
         self.keys("End", " acceptance-app")
         self.keys("C-f", "a.reset()", "Enter", "C-F8")
         self.expect("Breakpoint set", "a.reset()")
@@ -891,18 +928,18 @@ func main() {
         self.keys("-l", "\033[<0;55;1M\033[<0;55;1m")
         self.expect("2 open", "✓  2  app.go *")
         self.keys("-l", "\033[<0;51;5M\033[<0;51;5m")
-        self.expect("┐╔", "1/2  main.go *", "2/2  app.go *")
+        self.expect("┐╔", " 1/2 ", "main.go *", " 2/2 ", "app.go *")
         self.keys("-l", "\033[<65;51;8M")
-        self.expect(f"║ {app_line - 17:3} │", row=2)
+        self.expect(f"║    {app_line - 17:3} ", row=2)
         self.keys("F6", "C-f", "clean :=", "Enter", "Home", "F6")
-        self.expect(TARGET, f"●{line}", f"● {app_line}", "a.reset()", "┐╔")
+        self.expect(TARGET, f"●  {line:3} ", f"●  {app_line:3} ", "a.reset()", "┐╔")
         self.keys("F9")
         built = self.expect("Build successful", "┐╔", timeout=120)
         check(all(path.read_text() == text for path, text in edited.items()), "Missing edits")
         print("PASS edit and build both packages from app.go", flush=True)
 
         self.keys("F6", "C-f", "flags.Bool", "Enter", "x", "F6")
-        self.expect("1/2  main.go *", "xflags", "┐╔", TARGET)
+        self.expect(" 1/2 ", "main.go *", "xflags", "┐╔", TARGET)
         # Run forces a rebuild and would stop at the old breakpoint if reused.
         self.keys("C-F9")
         error = self.expect(
@@ -915,7 +952,7 @@ func main() {
         capture("messages", error)
         self.idle()
         self.keys("Enter")
-        jumped = self.expect("clean := xflags", "╗┌", f"{line}:14", f"●{line}", f"● {app_line}")
+        jumped = self.expect("clean := xflags", "╗┌", f"{line}:14", f"●! {line:3} ", f"●  {app_line:3} ")
 
         # Compare the other window's entire viewport, excluding its changed frame.
         def viewport(screen):
@@ -928,7 +965,7 @@ func main() {
         self.expect("Build successful", timeout=120)
         check(main.read_text() == edited[main], "Undo failed to repair main.go")
         print("PASS failed Run, diagnostic jump, undo and rebuild", flush=True)
-        first, small, large = self.debug(line, "2/2  app.go")
+        first, small, large = self.debug(line, "app.go")
         capture("breakpoint", first)
         capture("paused-80", small)
         capture("paused-132", large)
@@ -952,6 +989,7 @@ if __name__ == "__main__":
         terminal = Terminal(root, prepare(root))
         try:
             terminal.workflow()
+            terminal.desktop()
             terminal.literal_directory()
             terminal.save_recovery()
             terminal.language()

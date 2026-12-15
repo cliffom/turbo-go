@@ -113,7 +113,7 @@ func Add(x int) int {
 	for _, size := range [][2]int{{132, 43}, {80, 25}} {
 		a.screen.(tcell.SimulationScreen).SetSize(size[0], size[1])
 		s := screenText(a)
-		if !strings.Contains(s, "▶● 4") || !strings.Contains(s, "Locals") || !strings.Contains(s, "y = 41") || !strings.Contains(s, "Target ./cmd/app") {
+		if !strings.Contains(s, "▶●  ") || !strings.Contains(s, "Locals") || !strings.Contains(s, "y = 41") || !strings.Contains(s, "│./cmd/app") {
 			t.Fatal(s)
 		}
 	}
@@ -201,7 +201,7 @@ func TestDiagnosticLocations(t *testing.T) {
 		s.SetSize(size[0], size[1])
 		a.draw()
 		x, y, ok := s.GetCursor()
-		if x != 19 || y != 3 || !ok {
+		if x != 17 || y != 3 || !ok {
 			t.Fatal(x, y, screenText(a))
 		}
 	}

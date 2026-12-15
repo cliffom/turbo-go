@@ -101,7 +101,7 @@ func (a *app) drawProblems(w, h int) {
 		if msg == "" {
 			msg = "No problems reported"
 		}
-		a.box(x, h/2-1, width, 3, " Problems ", base, raisedFrame)
+		a.box(x, h/2-1, width, 3, " Live Problems ", base, raisedFrame)
 		a.put(x+2, h/2, width-4, msg, base)
 		return
 	}
@@ -134,7 +134,7 @@ func (a *app) drawProblems(w, h int) {
 	first := max(0, l.problem-n+1)
 	height := n + extra + 4
 	y := (h - height) / 2
-	a.box(x, y, width, height, " Problems ", base, raisedFrame)
+	a.box(x, y, width, height, " Live Problems ", base, raisedFrame)
 	header := base.Bold(true)
 	a.put(x+2, y+1, 7, "Level", header)
 	a.put(locX, y+1, locWidth, "Location", header)

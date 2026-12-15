@@ -19,6 +19,9 @@ func (a *app) cancelDialog() {
 		a.endReview("Cancelled")
 		return
 	}
+	if a.prompt == "target" && a.results != nil && a.target.Dir == "" && a.targetHint == "" {
+		a.targetHint = "Scan stopped"
+	}
 	a.interruptNavigation()
 	a.stopScan()
 	a.cancelBatch()

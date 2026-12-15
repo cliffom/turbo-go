@@ -209,7 +209,7 @@ func TestShrinkDuringAdjustment(t *testing.T) {
 func TestWindowClipping(t *testing.T) {
 	a := layoutApp(t, 80, 25, 2)
 	back, front := a.windows[0], a.windows[1]
-	back.Insert("\t界" + strings.Repeat("B", 80) + "\n" + strings.Repeat("leak\n", 30))
+	back.Insert("\t  界" + strings.Repeat("B", 80) + "\n" + strings.Repeat("leak\n", 30))
 	back.Move(0, 0)
 	front.Insert("\t" + strings.Repeat("界", 40) + "\n" + strings.Repeat("hello\n", 40))
 	front.Move(0, 0)
@@ -218,9 +218,9 @@ func TestWindowClipping(t *testing.T) {
 		front: image.Rect(12, 2, 56, 13),
 	}}
 	a.draw()
-	// The background tab ends at x=11, so 界 would straddle the top-left corner.
+	// The background tab and spaces end at x=11, so 界 would straddle the top-left corner.
 	for point, want := range map[image.Point]string{
-		{11, 2}: " ", {12, 2}: "╔", {13, 3}: " ", {19, 3}: " ", {23, 3}: "界", {55, 3}: "║", {55, 12}: "╝",
+		{11, 2}: " ", {12, 2}: "╔", {13, 3}: " ", {19, 3}: " ", {23, 3}: "界", {55, 3}: "█", {55, 12}: "╝",
 	} {
 		if got, _, _ := a.screen.Get(point.X, point.Y); got != want {
 			t.Fatalf("%v got %q want %q\n%s", point, got, want, screenText(a))

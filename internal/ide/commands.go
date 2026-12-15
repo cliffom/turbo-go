@@ -32,13 +32,12 @@ var menus = []menu{
 		{"open", "Open", 'o', tcell.KeyF3, 0, tcell.KeyCtrlO},
 		{"quick", "Quick Open", 'q', tcell.KeyCtrlT, 0, 0},
 		{"recent", "Open Recent", 'r', tcell.KeyCtrlE, 0, 0},
+		{"reopen", "Reopen Closed", 'e', tcell.KeyF12, tcell.ModShift, 0},
 		{"save", "Save", 's', tcell.KeyF2, 0, tcell.KeyCtrlS},
 		{"saveAs", "Save As", 'v', tcell.KeyF2, tcell.ModCtrl, 0},
 		{"copy", "Save a Copy", 'y', tcell.KeyF5, tcell.ModShift, 0},
-		{"reload", "Reload from Disk", 'l', tcell.KeyF4, tcell.ModCtrl, 0},
 		{"saveAll", "Save All", 'a', tcell.KeyF2, tcell.ModShift, 0},
-		{"closeAll", "Close All", 'c', tcell.KeyF3, tcell.ModShift, 0},
-		{"reopen", "Reopen Closed", 'e', tcell.KeyF12, tcell.ModShift, 0},
+		{"reload", "Reload from Disk", 'l', tcell.KeyF4, tcell.ModCtrl, 0},
 		{"openWorkspace", "Open Workspace", 'w', tcell.KeyF3, tcell.ModCtrl, 0},
 		{"closeWorkspace", "Close Workspace", 'p', tcell.KeyF4, tcell.ModShift, 0},
 		{"exit", "Exit", 'x', tcell.KeyRune, tcell.ModAlt, tcell.KeyCtrlQ},
@@ -46,12 +45,12 @@ var menus = []menu{
 	{"Edit", []command{
 		{"undo", "Undo", 'u', tcell.KeyCtrlZ, 0, 0},
 		{"redo", "Redo", 'r', tcell.KeyCtrlY, 0, 0},
-		{"format", "Format Go", 'f', tcell.KeyCtrlG, 0, 0},
 		{"cut", "Cut", 't', tcell.KeyCtrlX, 0, 0},
 		{"clipCopy", "Copy", 'c', tcell.KeyCtrlC, 0, 0},
 		{"paste", "Paste", 'p', tcell.KeyCtrlV, 0, 0},
 		{"selectAll", "Select All", 'a', tcell.KeyCtrlA, 0, 0},
 		{"completion", "Complete", 'm', tcell.KeyCtrlSpace, 0, 0},
+		{"format", "Format Go", 'f', tcell.KeyCtrlG, 0, 0},
 		{"wordLeft", "Previous Word", 'v', tcell.KeyLeft, tcell.ModCtrl | tcell.ModAlt, 0},
 		{"wordRight", "Next Word", 'n', tcell.KeyRight, tcell.ModCtrl | tcell.ModAlt, 0},
 		{"selectWordLeft", "Select Prev Word", 's', tcell.KeyLeft, tcell.ModCtrl | tcell.ModAlt | tcell.ModShift, 0},
@@ -59,7 +58,7 @@ var menus = []menu{
 		{"deleteLeft", "Delete Word Left", 'l', tcell.KeyF11, tcell.ModCtrl, 0},
 		{"deleteRight", "Delete Word Right", 'g', tcell.KeyF12, tcell.ModCtrl, 0},
 		{"deleteLine", "Delete Line", 'e', tcell.KeyF10, tcell.ModCtrl, 0},
-		{"duplicate", "Duplicate Line or Sel.", 'o', tcell.KeyF10, tcell.ModShift, 0},
+		{"duplicate", "Duplicate (O)", 'o', tcell.KeyF10, tcell.ModShift, 0},
 		{"indent", "Indent", 'i', tcell.KeyTab, 0, 0},
 		{"unindent", "Unindent", 'd', tcell.KeyBacktab, 0, 0},
 	}},
@@ -67,16 +66,16 @@ var menus = []menu{
 		{"find", "Find", 'f', tcell.KeyCtrlF, 0, 0},
 		{"findNext", "Find Next", 'n', tcell.KeyF7, tcell.ModCtrl, 0},
 		{"findPrevious", "Find Previous", 'p', tcell.KeyF11, tcell.ModShift, 0},
-		{"findFiles", "Find in Files", 'i', tcell.KeyF11, 0, 0},
 		{"replace", "Replace", 'r', tcell.KeyF6, tcell.ModCtrl, 0},
+		{"findFiles", "Find in Files", 'i', tcell.KeyF11, 0, 0},
 		{"goToLine", "Go to Line", 'l', tcell.KeyCtrlJ, 0, 0},
+		{"matchBracket", "Matching Bracket", 'm', tcell.KeyCtrlRightSq, 0, 0},
 		{"definition", "Go to Definition", 'd', tcell.KeyF12, 0, 0},
 		{"back", "Back", 'b', tcell.KeyLeft, tcell.ModAlt, 0},
 		{"forward", "Forward", 'o', tcell.KeyRight, tcell.ModAlt, 0},
 		{"jumpBookmark", "Jump to Bookmark", 'j', tcell.KeyCtrlD, 0, 0},
 		{"setBookmark", "Set Bookmark", 's', tcell.KeyRune, 0, 0},
 		{"clearBookmark", "Clear Bookmark", 'c', tcell.KeyRune, 0, 0},
-		{"matchBracket", "Matching Bracket", 'm', tcell.KeyCtrlRightSq, 0, 0},
 	}},
 	{"Run", []command{
 		{"run", "Run", 'r', tcell.KeyF9, tcell.ModCtrl, tcell.KeyCtrlR},
@@ -84,9 +83,9 @@ var menus = []menu{
 	}},
 	{"Compile", []command{
 		{"build", "Build", 'b', tcell.KeyF9, 0, tcell.KeyCtrlB},
-		{"messages", "Messages", 'm', tcell.KeyCtrlL, 0, 0},
 		{"target", "Select Target", 't', tcell.KeyF9, tcell.ModShift, 0},
-		{"problems", "Problems", 'p', tcell.KeyCtrlK, 0, 0},
+		{"messages", "Messages", 'm', tcell.KeyCtrlL, 0, 0},
+		{"problems", "Live Problems", 'p', tcell.KeyCtrlK, 0, 0},
 		{"problemDetails", "Problem Details", 'd', tcell.KeyCtrlU, 0, 0},
 		{"prevError", "Previous Error", 'v', tcell.KeyF7, tcell.ModAlt, 0},
 		{"nextError", "Next Error", 'n', tcell.KeyF8, tcell.ModAlt, 0},
@@ -98,6 +97,7 @@ var menus = []menu{
 	}},
 	{"Options", []command{
 		{"colors", "Syntax Colors", 's', tcell.KeyF4, 0, 0},
+		{"numbers", "Line Numbers", 'l', tcell.KeyRune, 0, 0},
 		{"restart", "Restart gopls", 'g', tcell.KeyRune, tcell.ModAlt, 0},
 	}},
 	{"Window", []command{
@@ -108,10 +108,11 @@ var menus = []menu{
 		{"zoom", "Maximize / Restore", 'm', tcell.KeyF5, 0, 0},
 		{"adjust", "Size / Move", 's', tcell.KeyF5, tcell.ModCtrl, 0},
 		{"close", "Close Window", 'c', tcell.KeyF3, tcell.ModAlt, tcell.KeyCtrlW},
+		{"closeAll", "Close All", 'l', tcell.KeyF3, tcell.ModShift, 0},
 		{"screen", "User Screen", 'u', tcell.KeyF5, tcell.ModAlt, 0},
 	}},
 	{"Help", []command{
-		{"help", "Help", 'h', tcell.KeyF1, 0, 0},
+		{"help", "Keyboard Help", 'h', tcell.KeyF1, 0, 0},
 		{"hover", "Go Documentation", 'g', tcell.KeyF1, tcell.ModShift, 0},
 	}},
 }
@@ -124,6 +125,9 @@ func (c command) bookmarkChoice() bool {
 }
 
 func (c command) shortcut() string {
+	if c.id == "numbers" {
+		return "Alt+O, L"
+	}
 	if c.key == tcell.KeyBacktab {
 		return "Shift+Tab"
 	}
@@ -211,6 +215,9 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 	}
 	for _, m := range menus {
 		for _, c := range m.commands {
+			if c.id == "numbers" {
+				continue
+			}
 			if c.bookmarkChoice() && a.prompt != "bookmarks" {
 				continue
 			}
@@ -259,7 +266,7 @@ func (a *app) disabled(id string) string {
 	}
 	if a.lang.preview != nil {
 		switch id {
-		case "back", "forward", "definition", "hover", "help", "restart", "exit", "colors", "run", "build", "stop", "problems", "messages", "nextWindow", "prevWindow":
+		case "back", "forward", "definition", "hover", "help", "restart", "exit", "colors", "numbers", "run", "build", "stop", "problems", "messages", "nextWindow", "prevWindow":
 		default:
 			return "Read only • return with Esc"
 		}
@@ -319,7 +326,7 @@ func (a *app) disabled(id string) string {
 		if a.lastFind.query == "" {
 			return "Use Find first"
 		}
-	case "help", "colors", "screen", "exit":
+	case "help", "numbers", "colors", "screen", "exit":
 		return ""
 	case "stop":
 		if a.job != nil && a.job.stopping {
@@ -367,11 +374,15 @@ func (a *app) label(c command) string {
 	if c.id == "run" && a.paused != nil {
 		return "Run / Continue"
 	}
-	if c.id == "colors" && a.highlight {
+	if c.id == "numbers" && a.lineNumbers || c.id == "colors" && a.highlight {
 		return c.label + " ✓"
 	}
 	if c.id == "break" && a.current().Marked(a.current().Row()+1) {
 		return "Clear Breakpoint"
+	}
+	switch c.id {
+	case "new", "newFile", "open", "quick", "recent", "saveAs", "copy", "openWorkspace", "find", "replace", "findFiles", "goToLine", "jumpBookmark", "setBookmark", "clearBookmark", "target":
+		return c.label + "…"
 	}
 	return c.label
 }
@@ -391,6 +402,9 @@ func (a *app) execute(id string) {
 		return
 	}
 	switch id {
+	case "numbers":
+		a.lineNumbers = !a.lineNumbers
+		return
 	case "restart":
 		a.startLanguage(a.lang.exe)
 		a.lang.status = "Restarting gopls…"
@@ -444,7 +458,7 @@ func (a *app) execute(id string) {
 		return
 	case "problems":
 		a.useProblems = true
-		a.view = "Problems"
+		a.view = "Live Problems"
 		return
 	case "messages":
 		a.useProblems = false

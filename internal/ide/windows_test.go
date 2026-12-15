@@ -81,7 +81,7 @@ func TestWindowMenu(t *testing.T) {
 	a.screen.(tcell.SimulationScreen).SetSize(40, 14)
 	a.key(tcell.NewEventKey(tcell.KeyRune, 'w', tcell.ModAlt))
 	press(a, tcell.KeyEnd)
-	if s := screenText(a); !strings.Contains(s, "file-15.go") || !strings.Contains(s, "Enter Switch") {
+	if s := screenText(a); !strings.Contains(s, "file-15.go") || !strings.Contains(s, "Focus this window") {
 		t.Fatal(s)
 	}
 	press(a, tcell.KeyUp, tcell.KeyEnter)

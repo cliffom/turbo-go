@@ -87,6 +87,9 @@ func decodeList[T any](ctx context.Context, data []byte) ([]T, error) {
 	return result, ctx.Err()
 }
 
+// ErrNoCommand means discovery succeeded but found no runnable package.
+var ErrNoCommand = errors.New("no main package found")
+
 // Discover asks Go which packages are commands for this platform. -find
 // avoids loading dependencies while the developer is opening a project.
 func Discover(ctx context.Context, path string, run GoCommand, sources ...Source) ([]Target, error) {
@@ -122,7 +125,7 @@ func Discover(ctx context.Context, path string, run GoCommand, sources ...Source
 		if problem != "" {
 			return nil, fmt.Errorf("no Go command: %s", problem)
 		}
-		return nil, fmt.Errorf("no main package found in %s", base.Root)
+		return nil, fmt.Errorf("%w in %s", ErrNoCommand, base.Root)
 	}
 	slices.SortFunc(targets, func(a, b Target) int { return strings.Compare(a.Label(), b.Label()) })
 	return targets, ctx.Err()

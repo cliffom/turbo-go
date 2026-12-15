@@ -2,6 +2,7 @@ package ide
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/gdamore/tcell/v2"
@@ -80,5 +81,17 @@ func benchmarkScreenEdit(b *testing.B, a *app) {
 	}
 	if a.current().snapshot.Version != version+b.N {
 		b.Fatal("expected a fresh language snapshot per edit")
+	}
+}
+
+func BenchmarkHiddenSuffix(b *testing.B) {
+	isolateState(b)
+	a := setup(b, 80, 25)
+	a.highlight = false
+	*a.current() = *newDocument("", strings.Repeat("\t", 128<<10))
+	a.draw()
+	b.ReportAllocs()
+	for b.Loop() {
+		a.draw()
 	}
 }

@@ -179,7 +179,7 @@ func (a *app) closeView() {
 }
 
 func (a *app) viewKey(key tcell.Key) {
-	if a.view == "Problems" {
+	if a.view == "Live Problems" {
 		a.problemKey(key)
 		return
 	}

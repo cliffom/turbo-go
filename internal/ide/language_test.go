@@ -48,7 +48,7 @@ func TestLanguageSnapshots(t *testing.T) {
 	d.Move(7, 1)
 	d.ToggleBreakpoint()
 	a.languageEvent(lsp.Event{Version: d.snapshot.Version, Problems: []lsp.Diagnostic{{Message: "a live error", Range: lsp.Range{Start: lsp.Position{Line: 7, Character: 1}}}}})
-	if screen := screenText(a); !strings.Contains(screen, "● 8 !") || !strings.Contains(screen, "a live error") {
+	if screen := screenText(a); !strings.Contains(screen, "●!") || !strings.Contains(screen, "a live error") {
 		t.Fatal(screen)
 	}
 	press(a, tcell.KeyCtrlK)

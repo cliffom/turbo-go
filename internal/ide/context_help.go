@@ -66,11 +66,12 @@ var effects = map[string]string{
 	"target":          "Choose the command to build and run. Selecting a target resumes a pending build or run.",
 	"problems":        "Show live diagnostics for open files and use them for error navigation. Enter jumps to source.",
 	"problemDetails":  "Read all diagnostics for this line. Scroll with arrows or Page Up and Page Down.",
-	"prevError":       "Jump to the previous usable location in Messages or Problems, wrapping at the start.",
-	"nextError":       "Jump to the next usable location in Messages or Problems, wrapping at the end.",
+	"prevError":       "Jump to the previous usable location in Messages or Live Problems, wrapping at the start.",
+	"nextError":       "Jump to the next usable location in Messages or Live Problems, wrapping at the end.",
 	"break":           "Set or clear a breakpoint on this line for debugging.",
 	"stepIn":          "Advance execution into a call and show the next stop.",
 	"next":            "Execute this line, stepping over calls, and show the next stop.",
+	"numbers":         "Show or hide line numbers in all windows and previews for this session.",
 	"colors":          "Toggle syntax highlighting without changing the text.",
 	"restart":         "Restart gopls and send the latest open text, including unsaved edits.",
 	"nextWindow":      "Focus the next file in opening order. Keep the build target.",
@@ -115,9 +116,10 @@ func (a *app) helpContent() (string, string) {
 	if menu {
 		m := menus[a.menu]
 		if a.item >= len(m.commands) {
-			text := "Enter focuses this window without changing the build target."
+			d := a.windows[a.item-len(m.commands)]
+			text := cmp.Or(d.path, d.name()) + "\n\nEnter focuses this window without changing the build target."
 			if a.job != nil {
-				text += "\nStop the current job first."
+				text = "Stop the current job first.\n" + cmp.Or(d.path, d.name())
 			}
 			return "Window", text
 		}
@@ -181,6 +183,15 @@ func (a *app) helpContent() (string, string) {
 		keys += " or " + keyName(c.alternate)
 	}
 	text := keys + "\n\n" + effects[id]
+	if tool, ok := toolHints[id]; ok {
+		text += "\n" + tool.invocation + "\n" + tool.scope
+	}
+	if id == "run" && a.paused != nil {
+		text = keys + "\n\nContinue execution until the next stop or program exit."
+	}
+	if id == "run" || id == "target" || id == "build" {
+		text += "\n\n" + a.targetHelp()
+	}
 	if !menu && id == "reload" {
 		text = a.decisionHelp(text)
 	}
@@ -202,7 +213,7 @@ func (a *app) helpContent() (string, string) {
 	}
 	if menu {
 		if reason := a.disabled(id); reason != "" {
-			text += "\n\nUnavailable • " + reason
+			text = "Unavailable • " + reason + "\n\n" + text
 		}
 	}
 	return a.label(c), text
@@ -290,7 +301,14 @@ func (a *app) contextForm() form {
 	h := a.topic
 	page := max(1, height-6)
 	title, body := a.helpTopic()
-	rows := wrapDoc(body, overlayWidth(w)-4)
+	var rows []string
+	for _, line := range strings.Split(body, "\n") {
+		sep := " "
+		if filepath.IsAbs(line) {
+			sep = "/"
+		}
+		rows = append(rows, wrapText(line, overlayWidth(w)-4, sep)...)
+	}
 	f := form{formState: &h.formState, width: overlayWidth(w), buttons: []formButton{{"Back", 'b', a.backFromHelp}}}
 	if h.shortcuts {
 		title = "Shortcuts"

@@ -271,7 +271,7 @@ func TestStaleSessionTarget(t *testing.T) {
 				}
 				press(b, tcell.KeyCtrlR)
 				wait(t, b)
-				if b.output != "" || b.target.Dir != "" || b.view != "Messages" || !strings.Contains(screenText(b), "saved target ./cmd/two unavailable") {
+				if b.output != "" || b.target.Dir != "" || b.view != "Messages" || !strings.Contains(screenText(b), "saved target unavailable: ./cmd/two") {
 					t.Fatal(screenText(b), b.items)
 				}
 				press(b, tcell.KeyEsc)
@@ -477,5 +477,35 @@ func TestRestoreKeepsRecentDeletion(t *testing.T) {
 	c := launch(t, file.path, false, 80, 25)
 	if c.recent[0].Path != file.path {
 		t.Fatal(c.recent)
+	}
+}
+
+func TestCancelRescanKeepsMissingTarget(t *testing.T) {
+	isolateState(t)
+	root := commandsFixture(t)
+	a := launch(t, root, false, 80, 25)
+	press(a, tcell.KeyF21, tcell.KeyEnd, tcell.KeyEnter)
+	waitPicker(t, a)
+	saved := a.target
+	exitSession(t, a)
+	if err := os.Rename(filepath.Join(root, "cmd/two/app.go"), filepath.Join(root, "cmd/two/app.old")); err != nil {
+		t.Fatal(err)
+	}
+	b := launch(t, root, false, 80, 25)
+	waitDiscovery(t, b)
+	requireHint(t, b, "│Missing")
+	for _, complete := range []bool{true, false} {
+		press(b, tcell.KeyF21)
+		if complete {
+			waitPicker(t, b)
+			if b.picker == nil || len(b.picker.targets) != 1 {
+				t.Fatal(screenText(b))
+			}
+		}
+		press(b, tcell.KeyEsc)
+		if b.savedTarget != saved || b.target.Dir != "" || !strings.Contains(b.targetHelp(), saved.Dir) {
+			t.Fatal("rescan lost the saved command", b.targetHelp())
+		}
+		requireHint(t, b, "│Missing")
 	}
 }

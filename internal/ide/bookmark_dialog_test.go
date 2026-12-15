@@ -257,16 +257,16 @@ func TestJoinedBookmarksInTiles(t *testing.T) {
 	}
 	for _, size := range [][2]int{{80, 25}, {40, 14}, {132, 43}, {80, 25}} {
 		a.screen.SetSize(size[0], size[1])
-		if s := screenText(a); !strings.Contains(s, "│ abcdef") {
+		if s := screenText(a); !strings.Contains(s, "    abcdef") {
 			t.Fatal(s)
 		}
 	}
-	click(a, 49, 2)
+	click(a, 47, 2)
 	x, y, shown := a.screen.(tcell.SimulationScreen).GetCursor()
-	if d.Col() != 2 || !shown || x != 49 || y != 2 {
+	if d.Col() != 2 || !shown || x != 47 || y != 2 {
 		t.Fatal(x, y, shown, screenText(a))
 	}
-	click(a, 46, 2)
+	click(a, 44, 2)
 	if d.Col() != 0 {
 		t.Fatal(screenText(a))
 	}
@@ -284,7 +284,7 @@ func TestJoinedBookmarksInTiles(t *testing.T) {
 	a.paused = &debug.Stop{Path: d.path, Line: 1}
 	for _, p := range []palette{classicPalette(), limitedPalette()} {
 		a.palette = p
-		if s := screenText(a); !strings.Contains(s, "▶● 1! abcdef") {
+		if s := screenText(a); !strings.Contains(s, "▶●! abcdef") {
 			t.Fatal(s)
 		}
 	}

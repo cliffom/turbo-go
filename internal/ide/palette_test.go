@@ -36,7 +36,7 @@ func TestPaletteChangePreservesLayout(t *testing.T) {
 	check(7, 2, keyword)
 	check(15, 2, sourceText)
 	check(14, 4, literal)
-	check(21, 7, numeric)
+	check(19, 7, numeric)
 	check(0, 1, activeFrame)
 	a.current().Move(6, 0)
 	a.current().ToggleBreakpoint()
@@ -69,7 +69,7 @@ func TestLimitedColorCues(t *testing.T) {
 	a.current().ToggleBreakpoint()
 	a.paused = &debug.Stop{Path: a.current().path, Line: 8}
 	text := screenText(a)
-	if !strings.Contains(text, "● 7") || !strings.Contains(text, "▶ 8") {
+	if !strings.Contains(text, "●      answer") || !strings.Contains(text, "▶       fmt") {
 		t.Fatal(text)
 	}
 	press(a, tcell.KeyF10)

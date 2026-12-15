@@ -66,7 +66,7 @@ func TestSelectTarget(t *testing.T) {
 	a := setup(t, 80, 25)
 	shared := openPath(t, a, filepath.Join(root, "shared/value.go"))
 	waitDiscovery(t, a)
-	if a.target.Dir != "" || !strings.Contains(screenText(a), "Choose target") {
+	if a.target.Dir != "" || !strings.Contains(screenText(a), "Choose…") {
 		t.Fatal(screenText(a))
 	}
 	shared.Insert("// draft\n")
@@ -95,7 +95,7 @@ func TestSelectTarget(t *testing.T) {
 	one.Insert("// draft\n")
 	press(a, tcell.KeyF6, tcell.KeyF9)
 	wait(t, a)
-	if !one.dirty() || a.current() != shared || a.status != "Build successful" || !strings.Contains(screenText(a), "Target ./cmd/two") {
+	if !one.dirty() || a.current() != shared || a.status != "Build successful" || !strings.Contains(screenText(a), "│./cmd/two") {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyF1, tcell.KeyPgDn)
@@ -429,5 +429,30 @@ func TestBuildThroughCaseAlias(t *testing.T) {
 	wait(t, a)
 	if a.output != "" || a.current() != lib || !lib.dirty() || !strings.Contains(screenText(a), "changed on disk") {
 		t.Fatal(screenText(a))
+	}
+}
+
+func TestDiscoveryAfterLibrary(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	lib := t.TempDir()
+	cmd, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFixture(t, lib, "go.mod", "module example.org/lib\n\ngo 1.22\n")
+	openPath(t, a, writeFixture(t, lib, "lib.go", "package lib\n"))
+	waitDiscovery(t, a)
+	if a.targetHint != "No command" {
+		t.Fatal(a.targetHint)
+	}
+	writeFixture(t, cmd, "go.mod", "module example.org/cmd\n\ngo 1.22\n")
+	openPath(t, a, writeFixture(t, cmd, "main.go", "package main\nfunc main() {}\n"))
+	if a.discovery == nil {
+		t.Fatalf("second scan blocked by %q", a.targetOrigin)
+	}
+	waitDiscovery(t, a)
+	if a.target.Dir != cmd {
+		t.Fatal(a.target, a.targetHint)
 	}
 }

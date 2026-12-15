@@ -220,7 +220,7 @@ func TestMousePasteAndFastTyping(t *testing.T) {
 	a := setup(t, 80, 25)
 	a.clip.access = func(context.Context, *string) (string, error) { return "abc", nil }
 	click(a, 8, 0)
-	click(a, 12, 7)
+	click(a, 12, 6)
 	if a.clip.reading == nil {
 		t.Fatal("mouse release cancelled Paste")
 	}

@@ -3,8 +3,6 @@ package ide
 
 import (
 	"context"
-	"fmt"
-	"slices"
 	"strings"
 	"sync"
 
@@ -36,6 +34,10 @@ type app struct {
 	savedTarget          project.Target
 	target               project.Target
 	targetHint           string
+	targetList           []project.Target
+	targetWidth          int
+	targetLabel          string
+	lineNumbers          bool
 	targetOrigin         string
 	discovery            <-chan discovery
 	cancelDiscovery      context.CancelFunc
@@ -167,17 +169,6 @@ func (a *app) sourceReadOnly() bool {
 
 func (a *app) editable() bool {
 	return a.sourceFocused() && !a.sourceReadOnly() && a.draft == nil
-}
-
-func (a *app) title(b *document) string {
-	name := a.windowName(b)
-	if len(a.windows) > 1 && a.source == nil && a.lang.preview == nil {
-		name = fmt.Sprintf("%d/%d  %s", slices.Index(a.windows, b)+1, len(a.windows), name)
-	}
-	if a.source != nil || a.lang.preview != nil {
-		name += " [read only]"
-	}
-	return fmt.Sprintf(" %s ", name)
 }
 
 // shutdown joins the worker before the terminal is restored.

@@ -181,6 +181,17 @@ func (a *app) editors() {
 	}
 }
 
+// Measure the rune prefix without converting the hidden suffix to []rune.
+func cursorWidth(line string, col int) int {
+	for i := range line {
+		if col == 0 {
+			return widthOf(line[:i])
+		}
+		col--
+	}
+	return widthOf(line)
+}
+
 func (a *app) editor(b *document, rect image.Rectangle, status string) {
 	x, top := rect.Min.X, rect.Min.Y
 	w, bottom := rect.Dx(), rect.Max.Y
@@ -192,12 +203,20 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 	if !active || !a.sourceFocused() {
 		border = a.palette[inactiveFrame]
 	}
-	a.box(x, top, w, rect.Dy(), shortName(a.title(b), w-4), border, kind)
-	digits := max(2, len(strconv.Itoa(b.Len())))
-	start := x + digits + 5
-	rows, cols := rect.Dy()-2, rect.Max.X-start-2
+	a.box(x, top, w, rect.Dy(), "", border, kind)
+	emphasis := border
+	if active {
+		emphasis = a.palette[sourceText].Bold(true)
+	}
+	a.windowTitle(b, rect, emphasis)
+	b.digits = max(3, b.digits, len(strconv.Itoa(b.Len())))
+	start := x + 5
+	if a.lineNumbers {
+		start += 1 + b.digits
+	}
+	rows, cols := rect.Dy()-2, rect.Max.X-start-1
 	first := max(0, min(b.Row(), b.Len()-rows, max(b.top, b.Row()-rows+1)))
-	cx := widthOf(string([]rune(b.Line(b.Row()))[:b.Col()]))
+	cx := cursorWidth(b.Line(b.Row()), b.Col())
 	left := max(0, min(cx, max(b.left, cx-cols+1)))
 	// A resize under a navigation dialog must not change the starting viewport.
 	if active && a.topic == nil && a.draft == nil && a.prompt == "" {
@@ -218,6 +237,7 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 		issues[diag.Range.Start.Line] = true
 	}
 	offset := 0
+	rightOverflow := false
 	for i := 0; i < b.Len(); i++ {
 		line := b.Line(i)
 		if i >= first+rows {
@@ -228,47 +248,58 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 			continue
 		}
 		y := top + 1 + i - first
-		var mark string
+		point := b.Marked(i + 1)
+		stopped := a.paused != nil && a.paused.Path == b.path && a.paused.Line == i+1
 		var bar tcell.Style
-		if b.Marked(i + 1) {
-			mark = "●"
-			bar = a.palette[breakpoint]
-		}
-		numberX := x + 2
-		if a.paused != nil && a.paused.Path == b.path && a.paused.Line == i+1 {
-			mark = "▶" + mark
-			if b.Marked(i + 1) {
-				numberX++
-			}
-			bar = a.palette[execution]
-		}
-		if mark != "" {
-			a.fill(x+1, y, w-2, bar)
-			a.put(x+1, y, 2, mark, bar)
-		}
 		number := a.palette[lineNumber]
-		if i == b.Row() {
-			number = a.palette[currentLine]
-		}
-		if mark != "" {
+		if point || stopped {
+			bar = a.palette[breakpoint]
+			if stopped {
+				bar = a.palette[execution]
+			}
+			a.fill(x+1, y, w-2, bar)
+			if stopped {
+				a.put(x+1, y, 1, "▶", bar)
+			}
+			if point {
+				a.put(x+2, y, 1, "●", bar)
+			}
 			number = bar
 		}
-		a.put(numberX, y, digits, fmt.Sprintf("%*d", digits, i+1), number)
 		if issues[i] {
-			a.put(start-2, y, 1, "!", a.palette[diagnosticText])
-		} else {
-			a.put(start-2, y, 1, "│", number)
+			a.put(x+3, y, 1, "!", a.palette[diagnosticText])
 		}
-		a.sourceLine(b, i, line, start, y, cols, left, offset, spans, bar, mark != "")
+		if active && i == b.Row() {
+			if point || stopped {
+				number = bar.Bold(true)
+			} else {
+				number = a.palette[currentLine]
+			}
+			a.put(start-1, y, 1, " ", number.Underline(true))
+		}
+		if a.lineNumbers {
+			a.put(x+5, y, b.digits, fmt.Sprintf("%*d", b.digits, i+1), number)
+		}
+		overflow := a.sourceLine(b, i, line, start, y, cols, left, offset, spans, bar, point || stopped)
+		if i == b.Row() {
+			rightOverflow = overflow
+		}
 		offset += len(line) + 1
 	}
 	a.scrollbar(v, border)
 	loc := fmt.Sprintf(" %d:%d ", b.Row()+1, cx+1)
-	a.put(rect.Max.X-len(loc)-3, bottom-1, len(loc), loc, a.palette[sourceText])
+	a.put(x+3, bottom-1, len(loc), loc, emphasis)
+	if left > 0 {
+		a.put(x+1, bottom-1, 1, "‹", border)
+	}
+	if rightOverflow {
+		a.put(rect.Max.X-2, bottom-1, 1, "›", border)
+	}
 	if !active {
 		return
 	}
 	status = a.markerNotice.fit(status, w-len(loc)-9)
+	status = fitProblemStatus(status, w-len(loc)-9)
 	if status == "" {
 		if i := b.currentProblem(); i >= 0 {
 			status = problemPreview(b.problems[i].Message, w-len(loc)-9)
@@ -285,19 +316,14 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 			status += " • " + notice
 		}
 	}
+	if status == "" && a.target.Dir == "" && a.targetHint != "" {
+		status = commandByID("target").shortcut() + " Select Target"
+	}
 	if status == "" && b.path == "" {
 		status = commandByID("new").shortcut() + " New Program   Ctrl+P Menu"
 	}
-	if target := a.targetStatus(); target != "" && a.draft == nil {
-		space := w - len(loc) - 9
-		if status == "" {
-			status = shortName(target, space)
-		} else if uniseg.StringWidth(status+" • "+target) <= space {
-			status += " • " + target
-		}
-	}
 	if status != "" {
-		a.put(x+3, bottom-1, w-len(loc)-7, " "+status+" ", a.palette[statusText])
+		a.put(x+4+len(loc), bottom-1, w-len(loc)-7, " "+prefixCells(status, w-len(loc)-9)+" ", a.palette[statusText])
 	}
 	if a.sourceFocused() {
 		a.lang.popup.cursor = image.Pt(start+cx-left, top+1+b.Row()-first)
@@ -305,13 +331,17 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 	}
 }
 
-func (a *app) sourceLine(b *document, row int, line string, start, y, cols, left, offset int, spans map[int]span, bar tcell.Style, marked bool) {
+// sourceLine reports whether any text extends past the right edge.
+func (a *app) sourceLine(b *document, row int, line string, start, y, cols, left, offset int, spans map[int]span, bar tcell.Style, marked bool) bool {
 	lo, hi, selected := b.Highlight(row)
 	var current span
 	x, col := 0, 0
 	g := uniseg.NewGraphemes(line)
 
 	for g.Next() {
+		if x >= left+cols {
+			return true
+		}
 		pos, _ := g.Positions()
 		if s, ok := spans[offset+pos]; ok {
 			current = s
@@ -343,9 +373,6 @@ func (a *app) sourceLine(b *document, row int, line string, start, y, cols, left
 			continue
 		}
 		n := max(1, g.Width())
-		if x >= left+cols {
-			break
-		}
 		if x >= left && x+n <= left+cols {
 			if unicode.IsControl(g.Runes()[0]) {
 				a.screen.Put(start+x-left, y, " ", st)
@@ -358,6 +385,7 @@ func (a *app) sourceLine(b *document, row int, line string, start, y, cols, left
 	if selected && hi > col && x >= left && x < left+cols {
 		a.screen.Put(start+x-left, y, " ", a.palette[selection])
 	}
+	return x > left+cols
 }
 
 func (a *app) panel(w, h int) {
@@ -410,7 +438,7 @@ func (a *app) overlay(w, h int) {
 		}
 		return
 	}
-	if a.view == "Problems" {
+	if a.view == "Live Problems" {
 		a.drawProblems(w, h)
 		return
 	}
@@ -485,6 +513,9 @@ func (a *app) draw() {
 	}
 	a.menuBar(w)
 	if f, ok := a.activeForm(); ok {
+		// A job can open a picker over an existing menu. Only the form
+		// may register wheel and drag handlers while it is active.
+		a.mouse.listWheel, a.mouse.listSlide = nil, nil
 		a.mouse.controls = a.mouse.controls[:0]
 		a.drawForm(w, h, f)
 	}

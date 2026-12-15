@@ -1,0 +1,134 @@
+package ide
+
+// Complete phrases also fit alongside Stop and F1 on a compact terminal.
+var briefEffects = map[string]string{
+	"new":             "Create a Go module",
+	"newFile":         "Create a file",
+	"open":            "Open file or folder",
+	"quick":           "Find a module file",
+	"recent":          "Open recent work",
+	"reopen":          "Restore closed file",
+	"save":            "Write this file",
+	"saveAs":          "Save under new name",
+	"copy":            "Write an LF copy",
+	"saveAll":         "Save changed files",
+	"reload":          "Read file from disk",
+	"openWorkspace":   "Switch workspace",
+	"closeWorkspace":  "Return to scratch",
+	"exit":            "Review and quit",
+	"undo":            "Reverse last edit",
+	"redo":            "Reapply edit",
+	"cut":             "Copy and remove text",
+	"clipCopy":        "Copy selection",
+	"paste":           "Insert clipboard",
+	"selectAll":       "Select entire file",
+	"completion":      "Suggest Go names",
+	"format":          "Format Go source",
+	"wordLeft":        "Move to word start",
+	"wordRight":       "Move to word end",
+	"selectWordLeft":  "Select to word start",
+	"selectWordRight": "Select to word end",
+	"deleteLeft":      "Delete to word start",
+	"deleteRight":     "Delete to word end",
+	"deleteLine":      "Remove lines",
+	"duplicate":       "Copy text in place",
+	"indent":          "Add indentation",
+	"unindent":        "Remove indentation",
+	"find":            "Find literal text",
+	"findNext":        "Repeat forward",
+	"findPrevious":    "Repeat backward",
+	"replace":         "Replace matches",
+	"findFiles":       "Search project files",
+	"goToLine":        "Jump to line number",
+	"matchBracket":    "Jump to paired brace",
+	"definition":      "Open definition",
+	"back":            "Return to location",
+	"forward":         "Revisit location",
+	"jumpBookmark":    "Visit a marked line",
+	"setBookmark":     "Mark this line",
+	"clearBookmark":   "Remove a mark",
+	"run":             "Build and launch",
+	"stop":            "Cancel active work",
+	"build":           "Compile the target",
+	"target":          "Choose what to run",
+	"messages":        "Review job results",
+	"problems":        "View live errors",
+	"problemDetails":  "Read line problems",
+	"prevError":       "Jump to prior error",
+	"nextError":       "Jump to next error",
+	"break":           "Set a breakpoint",
+	"stepIn":          "Step into a call",
+	"next":            "Step over a call",
+	"colors":          "Toggle highlighting",
+	"numbers":         "Toggle line numbers",
+	"restart":         "Restart Go analysis",
+	"nextWindow":      "Focus next file",
+	"prevWindow":      "Focus previous file",
+	"tile":            "Arrange side by side",
+	"cascade":         "Overlap windows",
+	"zoom":            "Maximize or restore",
+	"adjust":          "Move or resize",
+	"close":           "Close this window",
+	"closeAll":        "Close all windows",
+	"screen":          "Show program output",
+	"help":            "List shortcuts",
+	"hover":           "Read symbol docs",
+}
+
+// Tool entries can provide the actual invocation and its scope in both views.
+type toolHint struct{ invocation, scope string }
+
+var toolHints = map[string]toolHint{}
+
+func (a *app) menuEffect(compact bool) string {
+	if reason := a.menuReason(a.item); reason != "" {
+		if compact {
+			switch reason {
+			case "Stop the current job first":
+				return "Stop the job first"
+			case "Pause at a breakpoint to step":
+				return "Pause to step"
+			case "No problems on this line":
+				return "Find a marked line"
+			case "Read only • cannot select text", "Read only • return with Esc":
+				return "Read only"
+			case "Focus a source window first":
+				return "Focus source first"
+			case "Select source text first":
+				return "Select text first"
+			case "Open a project file first":
+				return "Open a project file"
+			case "No closed files in this workspace":
+				return "No closed files"
+			case "No program is running":
+				return "No active job"
+			case "Open a second file to switch windows":
+				return "Open a second file"
+			case "Copy unavailable during target discovery":
+				return "Wait for scan"
+			}
+			if widthOf(reason) > 20 {
+				return "Return to source"
+			}
+		}
+		return reason
+	}
+	cmds := menus[a.menu].commands
+	if a.item >= len(cmds) {
+		return "Focus this window"
+	}
+	id := cmds[a.item].id
+	if tool, ok := toolHints[id]; ok {
+		if !compact && widthOf(tool.invocation+" • "+tool.scope) <= 38 {
+			return tool.invocation + " • " + tool.scope
+		}
+		return tool.invocation
+	}
+	if id == "run" && a.paused != nil {
+		return "Continue execution"
+	}
+	if id == "break" && a.current().Marked(a.current().Row()+1) {
+		return "Clear breakpoint"
+	}
+	return briefEffects[id]
+}
