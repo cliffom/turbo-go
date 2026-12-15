@@ -3,9 +3,6 @@ package ide
 import (
 	"fmt"
 	"slices"
-	"unicode"
-
-	"github.com/gdamore/tcell/v2"
 
 	"github.com/cliffom/turbo-go/internal/editor"
 )
@@ -79,6 +76,7 @@ func (a *app) showProposal() {
 	r.top, r.left = d.top, d.left
 	a.raise(d)
 	r.restoreCursor = d.PreviewMatch(p.hit)
+	a.formState = formState{}
 	a.prompt = "reviewReplace"
 }
 
@@ -114,14 +112,7 @@ func (a *app) endReview(reason string) {
 	a.dialogState = dialogState{}
 }
 
-func (a *app) reviewKey(k *tcell.EventKey) {
-	if k.Key() != tcell.KeyRune || k.Modifiers()&^tcell.ModShift != 0 {
-		return
-	}
-	choice := unicode.ToLower(k.Rune())
-	if choice != 'r' && choice != 's' && choice != 'a' {
-		return
-	}
+func (a *app) reviewChoice(choice rune) {
 	r := a.review
 	p := r.pending[0]
 	a.leaveProposal()
@@ -186,6 +177,7 @@ func (a *app) allRemaining() {
 		})
 	}
 	if a.searchOptions.all {
+		a.formState = formState{}
 		a.prompt = "confirmReplace"
 		return
 	}
@@ -216,31 +208,37 @@ func (a *app) proposalTop(h, height int) int {
 	return center
 }
 
-func (a *app) drawProposal(w, h int) {
-	a.screen.HideCursor()
+func (a *app) proposalForm() form {
 	r := a.review
 	p := r.pending[0]
-	const height = 8
-	width := min(w-4, 72)
-	x, y := (w-width)/2, a.proposalTop(h, height)
-	st := a.palette[dialogText]
-	a.box(x, y, width, height, " Confirm Replacement ", st, raisedFrame)
-	x += 2
-	width -= 4
+	f := form{formState: &a.formState, width: 72, title: "Confirm Replacement", top: a.proposalTop, buttons: []formButton{a.cancelButton()}}
 	if !p.valid(a) {
-		a.put(x, y+1, width, "Source changed • Esc to cancel", st)
-		return
+		f.formState = &formState{}
+		f.lines = []string{"Source changed • Esc to cancel"}
+		f.letter = func(r rune) bool {
+			if r == 'r' || r == 's' || r == 'a' {
+				a.endReview("Source changed")
+				return true
+			}
+			return false
+		}
+		return f
 	}
+	width := a.formWidth(f.width) - 4
 	d, m := p.plan.doc, p.hit
 	loc := fmt.Sprintf(":%d:%d", m.Start.Row+1, m.Start.Col+1)
-	a.put(x, y+1, width, a.reviewName(d, width-len(loc))+loc, st.Bold(true))
 	line := []rune(d.Line(m.Start.Row))
 	left := shortName(string(line[:m.Start.Col]), width/4)
-	a.put(x, y+2, width, left+"["+m.Text+"]"+string(line[m.End.Col:]), st)
-	a.put(x, y+4, width, fmt.Sprintf("%q → %q", shortName(m.Text, width/2-5), shortName(string(a.newText.input), width/2-5)), st.Bold(true))
 	counts := fmt.Sprintf("%d replaced • %d skipped • %d pending", r.accepted, r.skipped, len(r.pending))
-	if widthOf(counts) > width {
+	if widthOf(counts) >= width {
 		counts = fmt.Sprintf("%d done  %d skipped  %d left", r.accepted, r.skipped, len(r.pending))
 	}
-	a.put(x, y+6, width, counts, st)
+	f.lines = []string{a.reviewName(d, width-len(loc)) + loc, left + "[" + m.Text + "]" + string(line[m.End.Col:]), "", fmt.Sprintf("%q → %q", shortName(m.Text, width/2-5), shortName(string(a.newText.input), width/2-5)), counts}
+	all := "All Remaining"
+	if width < 52 {
+		all = "All"
+	}
+	f.buttons = append(f.buttons, formButton{"Replace", 'r', func() { a.reviewChoice('r') }}, formButton{"Skip", 's', func() { a.reviewChoice('s') }}, formButton{all, 'a', func() { a.reviewChoice('a') }})
+	f.extra = buttonHints(f.buttons[1:])
+	return f
 }

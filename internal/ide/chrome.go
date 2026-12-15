@@ -174,20 +174,6 @@ func (a *app) hints() []hint {
 			action, other = other, action
 		}
 		return []hint{{key: "↔↕", label: action}, keyHint(tcell.KeyTab, "Tab", other), keyHint(tcell.KeyEnter, "Enter", "OK"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "Shift+arrows", label: "Resize"}}
-	case a.prompt == "scanning" || a.pending == "findFiles":
-		return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel")}
-	case a.prompt == "findFiles":
-		return []hint{keyHint(tcell.KeyEnter, "Enter", "Search"), keyHint(tcell.KeyEsc, "Esc", "Back")}
-	case a.prompt == "fileResults":
-		return []hint{keyHint(tcell.KeyEnter, "Enter", "Open"), {key: "↑↓", label: "Select"}, keyHint(tcell.KeyF11, "F11", "New search"), keyHint(tcell.KeyEsc, "Esc", "Back")}
-	case a.prompt == "reviewReplace":
-		all := "All Remaining"
-		if w, _ := a.screen.Size(); w < 47 {
-			all = "Rest"
-		}
-		return []hint{{"R", "Replace", command{key: tcell.KeyRune, mnemonic: 'r'}}, {"S", "Skip", command{key: tcell.KeyRune, mnemonic: 's'}}, {"A", all, command{key: tcell.KeyRune, mnemonic: 'a'}}, keyHint(tcell.KeyEsc, "Esc", "Cancel")}
-	case a.prompt == "confirmReplace":
-		return []hint{keyHint(tcell.KeyEnter, "Enter", "Apply"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "↑↓", label: "Scroll"}}
 	case a.menu >= 0:
 		if a.item >= len(menus[a.menu].commands) {
 			if a.job != nil {

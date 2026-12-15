@@ -142,22 +142,14 @@ func (a *app) inputEvent(ev tcell.Event) {
 			defer func() { a.pasteOwner = pasteDestination{} }()
 		}
 		if e.End() {
-			if a.pasteOwner != a.destination() || a.prompt == "bookmarks" || a.prompt == "endings" ||
-				a.prompt == "scanning" || a.prompt == "fileResults" || a.pending == "findFiles" ||
-				a.review != nil || a.prompt == "confirmReplace" || a.menu >= 0 {
+			if a.pasteOwner != a.destination() || a.menu >= 0 || a.topic != nil || a.hiddenModal() {
 				a.paste.Reset()
 				return
 			}
-			if a.prompt == "" && a.acceptingInput() {
+			if f, ok := a.activeForm(); ok {
+				f.paste(a.paste.String())
+			} else if a.acceptingInput() {
 				a.job.line.typeInput(a.paste.String())
-			} else if f, ok := a.activeForm(); ok {
-				if a.topic == nil {
-					f.paste(a.paste.String())
-				}
-			} else if a.prompt != "" && a.prompt != "discard" && a.prompt != "reload" && a.prompt != "recent" && a.prompt != "target" {
-				a.recall = 0
-				a.typeInput(a.paste.String())
-
 			} else if a.editable() {
 				a.current().Insert(a.paste.String())
 			}

@@ -27,7 +27,7 @@ type dialogState struct {
 	preview         []replacement
 	review          *replaceReview
 	promptEach      bool
-	previewTop      int
+	previewIndex    int
 	picker          *picker
 	prompt, pending string
 	textField
@@ -69,7 +69,6 @@ func (d *textField) typeInput(text string) {
 }
 
 func (a *app) activeForm() (form, bool) {
-
 	if a.picker != nil {
 		return a.pickerForm(), true
 	}
@@ -80,6 +79,14 @@ func (a *app) activeForm() (form, bool) {
 		return a.bookmarkForm(), true
 	case "discard", "reload", "endings":
 		return a.decisionForm(), true
+	case "findFiles", "scanning":
+		return a.fileSearchForm(), true
+	case "fileResults":
+		return a.resultsForm(), true
+	case "reviewReplace":
+		return a.proposalForm(), true
+	case "confirmReplace":
+		return a.previewForm(), true
 	case "find", "replace":
 		return a.searchForm(), true
 	}
@@ -87,44 +94,13 @@ func (a *app) activeForm() (form, bool) {
 }
 
 func (a *app) dialogKey(k *tcell.EventKey) {
-	if a.review != nil && k.Key() == tcell.KeyEsc {
-		a.endReview("Cancelled")
-		return
-	}
-	if a.prompt == "reviewReplace" {
-		a.reviewKey(k)
-		return
-	}
-	if a.prompt == "fileResults" && k.Key() != tcell.KeyEsc {
-		a.fileResultsKey(k)
-		return
-	}
-	if (a.prompt == "scanning" || a.pending == "findFiles") && k.Key() != tcell.KeyEsc {
-		return
-	}
 	if a.prompt == "target" && k.Key() == tcell.KeyCtrlC {
 		a.cancelDialog()
 		return
 	}
-	if f, ok := a.activeForm(); ok && f.handle(k) {
-		return
+	if f, ok := a.activeForm(); ok && !f.handle(k) {
+		a.cancelDialog()
 	}
-	if a.prompt == "findFiles" && a.recallText(&a.textField, a.queries, k.Key()) {
-		return
-	}
-	if k.Key() == tcell.KeyEsc || (a.prompt == "target" && k.Key() == tcell.KeyCtrlC) {
-		a.stopScan()
-		a.cancelBatch()
-		return
-	}
-	if a.searchKey(k) {
-		return
-	}
-	if k.Key() == tcell.KeyEnter {
-		a.submit()
-		return
-	}
-	a.edit(k)
 }
 
 func (f *textField) edit(k *tcell.EventKey) {
@@ -296,31 +272,6 @@ func (a *app) reviewName(d *document, width int) string {
 	pos := fmt.Sprintf("#%d ", slices.Index(a.windows, d)+1)
 	return pos + shortName(title, width-len(pos))
 }
-
-func (a *app) dialog(w, h int) {
-	if a.prompt == "reviewReplace" {
-		a.drawProposal(w, h)
-		return
-	}
-	if a.prompt == "fileResults" {
-		a.drawFileResults(w, h)
-		return
-	}
-	if f, ok := a.activeForm(); ok {
-		a.drawForm(w, h, f)
-		return
-	}
-	if a.prompt == "findFiles" || a.prompt == "scanning" {
-		a.drawFileSearch(w, h)
-		return
-	}
-	if a.prompt == "confirmReplace" {
-		a.drawPreview(w, h)
-		return
-	}
-}
-
-func (a *app) inputField(x, y, width int) { a.drawField(x, y, width, &a.textField) }
 
 func (a *app) drawField(x, y, width int, f *textField) { a.paintField(x, y, width, f, true) }
 func (a *app) paintField(x, y, width int, f *textField, focused bool) {

@@ -172,7 +172,7 @@ OK and individual review use the chosen origin. Change All without prompting con
 
 For individual decisions, Tab to Options and press **P** for **Prompt on replace** before starting. The confirmation dialog centers itself and shifts above or below the match when needed. On short screens, look for the match in brackets inside the dialog.
 
-**R** replaces the displayed match, **S** skips it and **A** applies all remaining changes, with the same confirmation across open files. New text is never searched again during review. **Esc** stops immediately. Before any edits it restores the original window, selection and scroll position. Accepted edits stay in memory. Undo each **R** separately and undo **All Remaining** once per affected file. No search command saves files.
+The default button stops review. **R** replaces the displayed match, **S** skips it and **A** applies all remaining changes, with the same confirmation across open files. New text is never searched again during review. **Esc** stops immediately. Before any edits it restores the original window, selection and scroll position. Accepted edits stay in memory. Undo each **R** separately and undo **All Remaining** once per affected file. No search command saves files.
 
 ### Find in Files
 

@@ -461,9 +461,9 @@ func (a *app) draw() {
 		a.drawPopup(w, h)
 	}
 	a.menuBar(w)
-	if a.prompt != "" {
+	if f, ok := a.activeForm(); ok {
 		a.mouse.controls = a.mouse.controls[:0]
-		a.dialog(w, h)
+		a.drawForm(w, h, f)
 	}
 	if a.topic != nil {
 		a.drawContext(w, h)

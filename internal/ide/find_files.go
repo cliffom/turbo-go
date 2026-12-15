@@ -41,38 +41,29 @@ func (a *app) resolveSearch() {
 	})
 }
 
-func (a *app) fileSearchKey(k *tcell.EventKey) bool {
-	if k.Key() == tcell.KeyF5 {
-		if a.files == nil {
-			a.problem = "No previous results"
-			return true
-		}
-		a.stopScan()
-		a.dialogState = dialogState{prompt: "fileResults"}
-		return true
+func (a *app) previousResults() {
+	if a.files == nil {
+		a.problem = "No previous results"
+		return
 	}
-	switch k.Key() {
-	case tcell.KeyEnter:
-		if len(a.input) == 0 {
-			a.problem = "Enter text to find"
-			return true
-		}
-		if a.results != nil {
-			a.pending = "findFiles"
-			return true
-		}
-		if a.area.Root == "" {
-			a.problem = ""
-			a.pending = "findFiles"
+	a.stopScan()
+	a.dialogState = dialogState{prompt: "fileResults"}
+}
+
+func (a *app) submitFileSearch() {
+	a.formState = formState{}
+	if len(a.input) == 0 {
+		a.problem = "Enter text to find"
+		return
+	}
+	if a.area.Root == "" || a.results != nil {
+		a.pending = "findFiles"
+		if a.results == nil {
 			a.resolveSearch()
-			return true
 		}
-		a.scanFiles()
-		return true
-	case tcell.KeyTab, tcell.KeyF4:
-		return true
+		return
 	}
-	return false
+	a.scanFiles()
 }
 
 func (a *app) scanFiles() {
@@ -150,39 +141,6 @@ func (a *app) fileListing(result listing) {
 	a.dialogState = dialogState{prompt: "fileResults", topic: a.topic}
 }
 
-func (a *app) fileResultsKey(k *tcell.EventKey) {
-	r := a.files
-	_, h := a.screen.Size()
-	if k.Key() == tcell.KeyF11 {
-		a.startFileSearch()
-		return
-	}
-	if len(r.hits) == 0 {
-		return
-	}
-	switch k.Key() {
-	case tcell.KeyHome:
-		r.index = 0
-	case tcell.KeyEnd:
-		r.index = len(r.hits) - 1
-	case tcell.KeyUp:
-		r.index--
-	case tcell.KeyDown:
-		r.index++
-	case tcell.KeyPgUp:
-		r.index -= h - 10
-	case tcell.KeyPgDn:
-		r.index += h - 10
-	case tcell.KeyEnter:
-		hit := &r.hits[r.index]
-		a.problem = "Opening…"
-		a.navigate(location{path: hit.path, line: hit.start.Row + 1, hit: hit})
-		return
-	}
-	r.index = max(0, min(r.index, len(r.hits)-1))
-	a.problem = ""
-}
-
 func (a *app) revealFileHit(n navigation, d *document, existing bool) {
 	hit := n.hit
 	if hit.start.Row >= d.Len() || sha256.Sum256([]byte(d.Line(hit.start.Row))) != hit.digest {
@@ -203,32 +161,40 @@ func (a *app) revealFileHit(n navigation, d *document, existing bool) {
 	a.view = ""
 }
 
-func (a *app) drawFileResults(w, h int) {
+func (a *app) resultsForm() form {
 	r := a.files
-	a.screen.HideCursor()
-	st := a.palette[dialogText]
-	width, rows := w-8, h-10
-	a.box(2, 1, w-4, h-3, " Find in Files ", st, raisedFrame)
-	a.put(4, 2, width, "Root: "+shortName(r.root, width-6), st)
+	w, h := a.screen.Size()
+	width := min(108, w-2)
 	summary := fmt.Sprintf("%s • %d skipped", searchCount(len(r.hits), r.files, "match", "matches"), r.stats.Skipped)
 	if r.stats.Truncated {
 		summary = "Truncated • " + summary
 	}
-	a.put(4, 3, width, summary, st.Bold(true))
-	a.put(4, 4, width, fmt.Sprintf("Find: %q", r.query), st)
-	top := max(0, min(r.index-rows/2, len(r.hits)-rows))
-	for i, hit := range r.hits[top:min(len(r.hits), top+rows)] {
-		style, prefix := st, "  "
-		if i+top == r.index {
-			style, prefix = a.palette[selection], "› "
-		}
-		y := 5 + i
-		a.fill(4, y, width, style)
-		loc := fmt.Sprintf(":%d:%d", hit.start.Row+1, hit.start.Col+1)
-		col := width / 2
-		a.put(4, y, col, prefix+shortName(hit.relative, max(2, col-len(loc)-2))+loc, style)
-		a.put(5+col, y, width-col-1, hit.excerpt, style)
-		a.control(4, y, width, func() { a.interruptNavigation(); r.index = i + top; a.problem = "" })
+	f := form{formState: &a.formState, title: "Find in Files", width: width, notice: a.problem,
+		lines: []string{"Root: " + shortName(r.root, width-10), summary, fmt.Sprintf("Find: %q", r.query)}}
+	f.list = &formList{index: &r.index, count: len(r.hits), page: max(1, h-11), title: "Matches", empty: "No matches",
+		selectRow: func(i int) { a.interruptNavigation(); a.focus, r.index, a.problem = 0, i, "" },
+		row: func(i, width int) string {
+			hit := r.hits[i]
+			loc := fmt.Sprintf(":%d:%d", hit.start.Row+1, hit.start.Col+1)
+			label := shortName(hit.relative, max(2, width/2-len(loc))) + loc
+			return label + strings.Repeat(" ", max(1, width/2+1-widthOf(label))) + hit.excerpt
+		}}
+	open := formButton{"Open", 'o', func() {
+		hit := &r.hits[r.index]
+		a.problem = "Opening…"
+		a.navigate(location{path: hit.path, line: hit.start.Row + 1, hit: hit})
+	}}
+	if len(r.hits) == 0 {
+		open.run = nil
 	}
-	a.put(4, h-4, width, a.problem, a.palette[diagnosticText].Bold(true))
+	f.buttons = []formButton{open, {"New search", 's', a.startFileSearch}, a.cancelButton()}
+	f.extra = []hint{keyHint(tcell.KeyF11, "F11", "New search")}
+	f.shortcut = func(key tcell.Key) bool {
+		if key == tcell.KeyF11 {
+			a.startFileSearch()
+			return true
+		}
+		return false
+	}
+	return f
 }
