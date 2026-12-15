@@ -444,3 +444,66 @@ func TestWrappedLiveProblemAfterResize(t *testing.T) {
 		}
 	}
 }
+
+func TestTargetPickerOwnsMenuPointer(t *testing.T) {
+	isolateState(t)
+	a := launch(t, commandsFixture(t), false, 80, 25)
+	waitDiscovery(t, a)
+	// Open File before the Build worker returns two commands.
+	press(a, tcell.KeyF9, tcell.KeyCtrlP)
+	wait(t, a)
+	if a.prompt != "target" || a.menu != 0 || a.item != 0 {
+		t.Fatal(screenText(a))
+	}
+	mouse(a, 12, 10, tcell.ButtonNone)
+	if a.item != 0 {
+		t.Errorf("hover reached File item %d", a.item)
+	}
+	mouse(a, 12, 10, tcell.WheelDown)
+	if a.item != 0 {
+		t.Errorf("wheel reached File item %d", a.item)
+	}
+	press(a, tcell.KeyEsc)
+	if a.menu != 0 || a.item != 0 {
+		t.Fatal("picker changed the menu selection")
+	}
+	mouse(a, 12, 3, tcell.ButtonNone)
+	if a.item != 1 {
+		t.Fatal("menu hover did not resume")
+	}
+}
+
+func TestLiveProblemCountInNarrowTile(t *testing.T) {
+	a := setup(t, 64, 25)
+	d := newDocument("problem.go", strings.Repeat("\n", 9)+"abcdefghiX")
+	a.add(d)
+	for _, col := range []int{0, 9, 10} {
+		d.problems = append(d.problems, lsp.Diagnostic{Range: lsp.Range{Start: lsp.Position{Line: 9, Character: col}}, Message: "check"})
+	}
+	a.execute("tile")
+	press(a, tcell.KeyCtrlK, tcell.KeyEsc, tcell.KeyF56)
+	for _, w := range []int{64, 80} {
+		a.screen.SetSize(w, 25)
+		row := strings.Split(screenText(a), "\n")[23]
+		if !strings.Contains(row, "10:10") || !strings.Contains(row, "2/3") || strings.Contains(row, "wrapped") {
+			t.Errorf("%d columns: %q", w, row)
+		}
+	}
+}
+
+func TestDiagnosticBuildDuringDiscovery(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	writeFixture(t, root, "go.mod", "module example.org/app\n\ngo 1.22\n")
+	a := setup(t, 80, 25)
+	openPath(t, a, writeFixture(t, root, "main.go", "package main\nfunc main() {}\n"))
+	a.current().problems = []lsp.Diagnostic{{Message: "check"}}
+	for _, label := range []string{"Ctrl+U Details", "Ctrl+C Stop", "Ctrl+F9 Run", "│Finding…"} {
+		requireHint(t, a, label)
+	}
+	clickHint(t, a, "F9 Build")
+	wait(t, a)
+	if a.discovery != nil || a.status != "Build successful" {
+		t.Fatal(screenText(a))
+	}
+}

@@ -244,6 +244,11 @@ func (a *app) footer(w, y int) {
 		if x+hintWidth(gap, primary...) > limit {
 			x = 0
 		}
+		// Details and Stop can both be present during discovery. Give
+		// Build priority over Save if the two no longer fit together.
+		if hintWidth(gap, primary...) > limit && build > 0 && items[build-1].binding.id == "save" {
+			items[build-1], items[build] = items[build], items[build-1]
+		}
 	}
 	if a.topic == nil && (a.prompt != "" || a.draft != nil) {
 		items = append(items, commandHint("help"))

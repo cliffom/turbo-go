@@ -101,14 +101,14 @@ func fitProblemStatus(status string, width int) string {
 	if !ok {
 		return status
 	}
-	prefix, _, _ := strings.Cut(rest, " • ")
-	if !strings.HasSuffix(prefix, " wrapped") || len(name)+len(prefix) <= width {
+	prefix, _, ok := strings.Cut(rest, " • ")
+	if !ok || len(name)+len(prefix) <= width {
 		return status
 	}
 	if len("Live ")+len(prefix) <= width {
 		return "Live " + rest
 	}
-	if len(prefix) > width {
+	if len(prefix) > width && strings.HasSuffix(prefix, " wrapped") {
 		return "wrapped " + strings.TrimSuffix(prefix, " wrapped")
 	}
 	return rest

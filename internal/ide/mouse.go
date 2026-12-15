@@ -91,7 +91,7 @@ func (a *app) enableMouse(disabled bool) {
 func (a *app) beginFrame(w, h int) {
 	m := &a.mouse
 	// Request motion only for menu inspection, avoiding editor redraws on hover.
-	if inspect := a.menu >= 0 && a.topic == nil; !m.disabled && inspect != m.trackingMenu {
+	if inspect := a.menu >= 0 && a.topic == nil && a.prompt == ""; !m.disabled && inspect != m.trackingMenu {
 		m.trackingMenu = inspect
 		if inspect {
 			a.screen.EnableMouse(tcell.MouseMotionEvents)
@@ -159,7 +159,7 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 	}
 	switch buttons {
 	case tcell.ButtonNone:
-		if !m.held && a.menu >= 0 && a.topic == nil {
+		if !m.held && m.trackingMenu {
 			a.hoverMenu(p)
 		}
 		m.held = false

@@ -513,6 +513,9 @@ func (a *app) draw() {
 	}
 	a.menuBar(w)
 	if f, ok := a.activeForm(); ok {
+		// A job can open a picker over an existing menu. Only the form
+		// may register wheel and drag handlers while it is active.
+		a.mouse.listWheel, a.mouse.listSlide = nil, nil
 		a.mouse.controls = a.mouse.controls[:0]
 		a.drawForm(w, h, f)
 	}
