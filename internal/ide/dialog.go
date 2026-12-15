@@ -76,7 +76,8 @@ func (a *app) activeForm() (form, bool) {
 	switch a.prompt {
 	case "new", "newFile", "save", "copy", "project", "openWorkspace", "goToLine":
 		return a.entryForm(), true
-
+	case "bookmarks":
+		return a.bookmarkForm(), true
 	case "discard", "reload", "endings":
 		return a.decisionForm(), true
 	case "find", "replace":
@@ -114,10 +115,6 @@ func (a *app) dialogKey(k *tcell.EventKey) {
 	if k.Key() == tcell.KeyEsc || (a.prompt == "target" && k.Key() == tcell.KeyCtrlC) {
 		a.stopScan()
 		a.cancelBatch()
-		return
-	}
-	if a.prompt == "bookmarks" {
-		a.bookmarkKey(k)
 		return
 	}
 	if a.searchKey(k) {
@@ -301,10 +298,6 @@ func (a *app) reviewName(d *document, width int) string {
 }
 
 func (a *app) dialog(w, h int) {
-	if a.prompt == "bookmarks" {
-		a.drawBookmarks(w, h)
-		return
-	}
 	if a.prompt == "reviewReplace" {
 		a.drawProposal(w, h)
 		return

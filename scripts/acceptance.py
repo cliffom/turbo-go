@@ -576,6 +576,54 @@ class Terminal:
         self.exit()
         print("PASS editing, bracket pairs, help, reopen, error navigation and repair", flush=True)
 
+    def dialogs(self):
+        # Use a separate module to keep extra files out of the search fixture.
+        self.repo = self.tmp / "dialogs"
+        self.repo.mkdir()
+        (self.repo / "go.mod").write_text("module example.org/dialogs\ngo 1.22\n")
+        (self.repo / "main.go").write_text("package main\nfunc main() {}\n")
+        folder = self.repo / "sample"
+        folder.mkdir()
+        (folder / "one.txt").write_text("first row\n")
+        (folder / "two.txt").write_text("second row\n")
+        self.start("Target . (dialogs)")
+        self.keys("C-j", "2")
+        capture("line", self.expect("Go to Line", "Line number", "«OK»"))
+        self.keys("Enter", "F3")
+        capture("open", self.expect("Folders and files", "sample/", "F4 Browse"))
+        self.keys("sample", "Tab")
+        self.expect("▶ Folders and files", "sample/", "sample")
+        run(*self.tmux, "resize-window", "-x", "29", "-y", "9")
+        self.expect("Resize to")
+        self.keys("Enter")
+        run(*self.tmux, "resize-window", "-x", "40", "-y", "14")
+        capture("open-compact", self.expect("▶ Folders and files", "[Browse]", "sample/"))
+        self.keys("F4")
+        self.expect("one.txt", "two.txt")
+        run(*self.tmux, "resize-window", "-x", "132", "-y", "43")
+        large = self.expect("one.txt", "two.txt", "[ Browse ]")
+        capture("open-132", large)
+        # Send a real SGR mouse press and release to the second file row.
+        y, line = next((i, row) for i, row in enumerate(large.splitlines(), 1) if "two.txt" in row)
+        x = line.index("two.txt") + 1
+        self.keys("-l", f"\033[<0;{x};{y}M\033[<0;{x};{y}m")
+        self.expect("› two.txt", "▶ Folders and files")
+        self.keys("Enter")
+        self.expect("second row", "F9 Build")
+        self.resize(80, 25)
+        self.keys("C-d")
+        capture("bookmarks", self.expect("Jump to Bookmark", "0  Empty"))
+        self.keys("Escape")
+        self.expect("F9 Build")
+        self.keys("End", "!", "C-w")
+        capture("unsaved", self.expect("Unsaved • two.txt", "[ Discard ]", "« Save »"))
+        self.keys("Escape")
+        self.expect("second row!", "F9 Build")
+        self.keys("C-z")
+        self.expect("second row", "F9 Build")
+        self.exit()
+        print("PASS modal focus, compact recovery, F4, PTY row selection and cancel", flush=True)
+
     def search(self):
         self.repo = self.tmp / "search"
         self.repo.mkdir()
@@ -835,6 +883,7 @@ if __name__ == "__main__":
             terminal.documentation()
             terminal.bookmarks()
             terminal.productivity()
+            terminal.dialogs()
             terminal.search()
             terminal.interactive()
         finally:

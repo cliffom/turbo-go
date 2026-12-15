@@ -174,8 +174,6 @@ func (a *app) hints() []hint {
 			action, other = other, action
 		}
 		return []hint{{key: "↔↕", label: action}, keyHint(tcell.KeyTab, "Tab", other), keyHint(tcell.KeyEnter, "Enter", "OK"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "Shift+arrows", label: "Resize"}}
-	case a.prompt == "bookmarks":
-		return a.bookmarkHints()
 	case a.prompt == "scanning" || a.pending == "findFiles":
 		return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel")}
 	case a.prompt == "findFiles":
