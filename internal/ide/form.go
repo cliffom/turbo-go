@@ -3,21 +3,30 @@ package ide
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"unicode"
 
 	"github.com/gdamore/tcell/v2"
 )
 
+const focusMarker = "▶"
+
 // A form is rebuilt from the dialog's draft for each event and frame.
 // Declaration order is tab order. Each panel is one stop, and the first
-// button is the default. Only formState survives between frames.
+// button is the default when enabled. A nil action is disabled.
 type form struct {
 	*formState
+	letter   func(rune) bool
 	title    string
 	fields   []formField
 	panels   []formPanel
 	buttons  []formButton
 	shortcut func(tcell.Key) bool
+	width    int
+	lines    []string
+	extra    []hint
+	top      func(int, int) int
+	notice   string
 }
 
 type formState struct {
@@ -86,15 +95,25 @@ func (f form) field() *textField {
 }
 
 func (f form) move(i int) {
-	f.clearProblems()
 	if i != f.focus {
 		f.recall = 0
 	}
 	f.focus = i
 }
 
+func (f form) buttonStart() int {
+	n := len(f.fields) + len(f.panels)
+	return n
+}
+
+func (f form) activate(i int) {
+	if run := f.buttons[i].run; run != nil {
+		run()
+	}
+}
+
 func (f form) button() int {
-	return max(0, f.focus-len(f.fields)-len(f.panels))
+	return max(0, f.focus-f.buttonStart())
 }
 
 func (f form) clearProblems() {
@@ -108,6 +127,7 @@ func (f form) paste(text string) {
 		f.recall = 0
 		f.clearProblems()
 		field.typeInput(text)
+
 	}
 }
 
@@ -122,7 +142,6 @@ func (f form) handle(k *tcell.EventKey) bool {
 	if k.Key() == tcell.KeyEsc {
 		return false
 	}
-	f.clearProblems()
 	if f.shortcut == nil || !f.shortcut(k.Key()) {
 		f.key(k)
 	}
@@ -132,18 +151,26 @@ func (f form) handle(k *tcell.EventKey) bool {
 func (f form) key(k *tcell.EventKey) {
 	switch k.Key() {
 	case tcell.KeyTab, tcell.KeyBacktab:
-		count := len(f.fields) + len(f.panels) + len(f.buttons)
+		count := f.buttonStart() + len(f.buttons)
 		step := 1
 		if k.Key() == tcell.KeyBacktab || k.Modifiers()&tcell.ModShift != 0 {
 			step = -1
 		}
-		f.move((f.focus + step + count) % count)
+		for i := f.focus; ; {
+			i = (i + step + count) % count
+			if i < f.buttonStart() || f.buttons[i-f.buttonStart()].run != nil {
+				f.move(i)
+				break
+			}
+		}
 		return
 	case tcell.KeyEnter:
-		f.buttons[f.button()].run()
+		f.activate(f.button())
 		return
 	}
 	if field := f.field(); field != nil {
+
+		f.clearProblems()
 		field.edit(k)
 		return
 	}
@@ -153,6 +180,9 @@ func (f form) key(k *tcell.EventKey) {
 			return
 		}
 		letter = unicode.ToLower(k.Rune())
+		if f.letter != nil && f.letter(letter) {
+			return
+		}
 	}
 	if index := f.focus - len(f.fields); index < len(f.panels) {
 		p := f.panels[index]
@@ -182,12 +212,12 @@ func (f form) key(k *tcell.EventKey) {
 				return
 			}
 		}
-	} else if letter == ' ' {
-		f.buttons[f.button()].run()
+	} else if letter == ' ' && f.focus >= f.buttonStart() {
+		f.activate(f.button())
 		return
 	}
 	for _, b := range f.buttons {
-		if b.key == letter {
+		if letter != 0 && b.key == letter && b.run != nil {
 			b.run()
 			return
 		}
@@ -225,9 +255,12 @@ func (s *formState) recallText(field *textField, list []string, key tcell.Key) b
 }
 
 func (f form) message() string {
+	if f.notice != "" {
+		return f.notice
+	}
 	for _, field := range f.fields {
 		if field.value.problem != "" {
-			return field.value.problem
+			return "! " + field.value.problem
 		}
 	}
 	if f.recall > 0 {
@@ -236,10 +269,21 @@ func (f form) message() string {
 	return ""
 }
 
+func (a *app) formWidth(preferred int) int {
+	w, _ := a.screen.Size()
+	return min(preferred, max(40, w)-2)
+}
+
 // Lay panels out in pairs, sharing the taller panel's row count.
 func (a *app) drawForm(w, h int, f form) {
-	width := min(64, w-2)
-	rows := len(f.fields) + 3
+	width := f.width
+	if width == 0 {
+		width = 64
+	}
+	width = min(width, w-2)
+	narrow := width < 56
+	actions := f.buttonRows(width-4, narrow)
+	rows := len(f.fields) + len(f.lines) + 2 + len(actions)
 	for pair := range slices.Chunk(f.panels, 2) {
 		rows += panelHeight(pair)
 	}
@@ -251,18 +295,25 @@ func (a *app) drawForm(w, h int, f form) {
 		rows += gaps
 	}
 	extra := 3 + (len(f.panels)+1)/2 // field margins, panel spacing and message
-	roomy := h >= rows+extra+2
+	roomy := h >= rows+extra+2 && f.top == nil
 	if roomy {
 		rows += extra
 	}
 	x, y := (w-width)/2, (h-rows)/2
+	if f.top != nil {
+		y = f.top(h, rows)
+	}
 	st := a.palette[dialogText]
 	a.box(x, y, width, rows, " "+f.title+" ", st, raisedFrame)
 	a.screen.HideCursor()
-	narrow := width < 56
+
 	left, inner := x+2, width-4
 	row := y + 1
 	if roomy {
+		row++
+	}
+	for _, line := range f.lines {
+		a.put(left, row, inner, line, st)
 		row++
 	}
 	for i, field := range f.fields {
@@ -274,14 +325,14 @@ func (a *app) drawForm(w, h int, f form) {
 			label, size = field.short, 10
 		}
 		if i == f.focus {
-			a.put(left, row, 1, "►", st)
+			a.put(left, row, 1, focusMarker, st)
 		}
 		a.put(left+2, row, size-2, label, st)
 		fieldWidth := inner - size
 		if field.history != nil {
 			fieldWidth -= 2
 			a.put(left+inner-2, row, 2, "▼ ", a.palette[inputText])
-			a.control(left+inner-2, row, 2, func() {
+			a.control(left+inner-2, row, 1, func() {
 				f.move(i)
 				f.recallText(field.value, *field.history, tcell.KeyUp)
 			})
@@ -291,7 +342,8 @@ func (a *app) drawForm(w, h int, f form) {
 			a.screen.Put(left+size, row, "[", a.palette[inputText])
 			a.screen.Put(left+inner-1, row, "]", a.palette[inputText])
 		}
-		a.control(left, row, size+fieldWidth, func() { f.move(i) })
+		a.control(left+2, row, widthOf(label), func() { f.move(i) })
+		a.control(left+size, row, fieldWidth, func() { f.move(i) })
 		row++
 	}
 	if roomy {
@@ -310,12 +362,21 @@ func (a *app) drawForm(w, h int, f form) {
 	}
 	msg := f.message()
 	if roomy {
-		a.put(left, row, inner, msg, a.palette[unavailable])
+		style := a.palette[unavailable]
+		if strings.HasPrefix(msg, "! ") {
+			style = a.palette[diagnosticText].Bold(true)
+		}
+		a.put(left, row, inner, msg, style)
 		row++
 	} else if msg != "" {
 		a.put(left, y+rows-1, inner, msg, st)
 	}
-	a.drawFormButtons(f, left, row, inner, narrow)
+	offset := 0
+	for _, buttons := range actions {
+		a.drawFormButtons(f, left, row, inner, buttons, offset)
+		offset += len(buttons)
+		row++
+	}
 }
 
 func panelHeight(pair []formPanel) int {
@@ -345,53 +406,80 @@ func (a *app) drawFormPanel(f form, p formPanel, stop, px, row int, narrow bool)
 
 		if f.focus == stop && j == p.current() {
 			base, accent = a.palette[selection], a.palette[selectedMnemonic]
-			a.put(px, yy, 2, "► ", base)
+			a.put(px, yy, 2, focusMarker+" ", base)
 		}
 		if c.disabled {
 			a.put(px+2, yy, widthOf(label), label, a.palette[unavailable])
 			continue
 		}
 		a.mnemonic(px+2, yy, label, c.key, base, accent)
-		a.control(px, yy, widthOf(label)+2, func() { f.move(stop); p.selectChoice(j, true) })
+		a.control(px+2, yy, widthOf(label), func() { f.move(stop); p.selectChoice(j, true) })
 	}
 }
 
-func (a *app) drawFormButtons(f form, x, y, width int, narrow bool) {
-	labels := make([]string, len(f.buttons))
-	total := 0
+// Wrap complete actions, including a reserved focus cell, before drawing.
+func (f form) buttonRows(width int, narrow bool) [][]string {
+	rows := [][]string{{}}
+	used := 0
 	for i, b := range f.buttons {
 		label := b.label
 		if !narrow {
 			label = " " + label + " "
 		}
-		if i == 0 {
+		if i == 0 && b.run != nil {
 			label = "«" + label + "»"
 		} else {
 			label = "[" + label + "]"
 		}
-		labels[i] = label
+		n := widthOf(label) + 1
+		if used+n > width {
+			rows = append(rows, []string{})
+			used = 0
+		}
+		rows[len(rows)-1] = append(rows[len(rows)-1], label)
+		used += n
+	}
+	return rows
+}
+
+func (a *app) drawFormButtons(f form, x, y, width int, labels []string, offset int) {
+	total := 0
+	for _, label := range labels {
 		total += widthOf(label) + 1
 	}
 	gap := (width - total) / (len(labels) + 1)
 	x += (width - total - gap*(len(labels)-1)) / 2
-	for i, b := range f.buttons {
-		size := widthOf(labels[i]) + 1
-		stop := len(f.fields) + len(f.panels) + i
+	for j, label := range labels {
+		i := offset + j
+		b := f.buttons[i]
+		size := widthOf(label) + 1
+		stop := f.buttonStart() + i
 		base := a.palette[selection]
 		start := x + 1
-		if f.focus == stop {
-			base = a.palette[inputText]
-			a.put(x, y, 1, "►", base)
-			start = x
+		if b.run == nil {
+			a.put(start, y, size-1, label, a.palette[unavailable])
+		} else {
+			if f.focus == stop {
+				base = a.palette[inputText]
+				a.put(x, y, 1, focusMarker, base)
+				start = x
+			}
+			a.mnemonic(x+1, y, label, b.key, base, a.palette[selectedMnemonic])
+			a.control(start, y, x+size-start, func() { f.move(stop); b.run() })
 		}
-		a.mnemonic(x+1, y, labels[i], b.key, base, a.palette[selectedMnemonic])
-		a.control(start, y, x+size-start, func() { f.move(stop); b.run() })
 		x += size + gap
 	}
 }
 
 func (f form) hints() []hint {
 	h := []hint{keyHint(tcell.KeyTab, "Tab", "Next"), keyHint(tcell.KeyBacktab, "Shift+Tab", "Back"), keyHint(tcell.KeyEnter, "Enter", f.buttons[f.button()].label), keyHint(tcell.KeyEsc, "Esc", "Cancel")}
+	if f.buttons[f.button()].run == nil {
+		h = slices.Delete(h, 2, 3)
+	}
+	if len(f.extra) > 0 {
+		// Put Escape immediately after the dialog-specific keys on narrow screens.
+		h = slices.Concat(f.extra, h[len(h)-1:], h[:len(h)-1])
+	}
 	if f.field() != nil {
 		if f.fields[f.focus].history == nil {
 			return h

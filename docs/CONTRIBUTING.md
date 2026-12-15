@@ -100,9 +100,15 @@ The linter configuration in `.golangci.yml` checks package imports in production
 
 ### Dialog forms
 
-For a modal with text fields, options and actions, register its builder in `activeForm` in `internal/ide/dialog.go`. Follow `searchForm` in `search_dialog.go`. Keep draft values in `dialogState` and build controls from them on each event and draw. Commit preferences and edits only after validation and confirmation.
+Use the [dialog inventory](DIALOGS.md) to check direct and indirect entry points.
 
-`form.go` owns the frame, tab order, history, paste, focus markers, footer and mouse targets. Declare fields first, then panels in left-to-right pairs, then buttons with the default first. Give checkbox panels a cursor and radio panels one checked choice. Use unique letters within each panel and keep button letters distinct from all panel letters. Check short labels at 40×14, full labels at 80×25 and focus after resize. Test both tab directions, literal input, help and cancellation.
+For every modal, register its builder in `activeForm` in `internal/ide/dialog.go`. Follow `searchForm` in `search_dialog.go`. Keep draft values in `dialogState` and build controls from them on each event and draw. Commit preferences and edits only after validation and confirmation.
+
+`form.go` owns the frame, tab order, history, paste, focus markers, footer and mouse targets. Declare fields first, then paired panels or a list, then buttons with a safe default first. A nil button action disables it. Reserve destructive actions for explicit confirmation. Explain unavailable choices in the F1 topic. Keep button and shortcut callbacks on the same feature path.
+
+Use static lines for instructions and the notice for transient feedback. For lists, supply the selection, number of visible rows, and a formatter that fits the available cells. Keep scanning, ranking and pending operations with the feature. Use the change callback for live queries so paste and typing refresh the same results. Reset form focus when changing the control set, and cancel outstanding work on dismissal. Contextual help has its own form state so its controls never change the underlying draft.
+
+Give checkbox panels a cursor and radio panels one checked choice. Use unique letters within each panel and keep button letters distinct from all panel letters. Check short labels at 40×14, full labels at 80×25 and focus after resize. Test both tab directions, literal input, help and cancellation.
 
 ## Language intelligence
 

@@ -70,6 +70,9 @@ func (d *textField) typeInput(text string) {
 
 func (a *app) activeForm() (form, bool) {
 	switch a.prompt {
+	case "new", "newFile", "save", "copy", "project", "openWorkspace", "goToLine":
+		return a.entryForm(), true
+
 	case "find", "replace":
 		return a.searchForm(), true
 	}

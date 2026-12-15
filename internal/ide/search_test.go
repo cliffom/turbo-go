@@ -475,13 +475,13 @@ func TestSearchFormFocus(t *testing.T) {
 	a.palette = limitedPalette()
 	press(a, tcell.KeyF30)
 	for _, key := range []tcell.Key{tcell.KeyTab, tcell.KeyBacktab} {
-		stops := []string{"► Text to find", "► New text", "► [x] Case sensitive", "► (•) Forward", "► (•) Current file", "► (•) From cursor", "►« OK »", "►[ Change All ]", "►[ Cancel ]", "►[ Help ]"}
+		stops := []string{"▶ Text to find", "▶ New text", "▶ [x] Case sensitive", "▶ (•) Forward", "▶ (•) Current file", "▶ (•) From cursor", "▶« OK »", "▶[ Change All ]", "▶[ Cancel ]", "▶[ Help ]"}
 		for i := range stops {
 			want := i
 			if key == tcell.KeyBacktab {
 				want = (len(stops) - i) % len(stops)
 			}
-			if screen := screenText(a); !strings.Contains(screen, stops[want]) || strings.Count(screen, "►") != 1 || a.searchOptions != (search{}) || a.promptEach {
+			if screen := screenText(a); !strings.Contains(screen, stops[want]) || strings.Count(screen, "▶") != 1 || a.searchOptions != (search{}) || a.promptEach {
 				t.Fatalf("want %q\n%s", stops[want], screen)
 			}
 			_, _, visible := a.screen.(tcell.SimulationScreen).GetCursor()
@@ -541,7 +541,7 @@ func TestSearchFormDraft(t *testing.T) {
 		a.draw()
 	}
 	const value = "cwpfbsaeognh東京 pgh"
-	if string(a.input) != value || string(a.newText.input) != value || a.caret != len([]rune(value))-1 || a.newText.caret != a.caret || !strings.Contains(screenText(a), "► [x] Prompt on replace") {
+	if string(a.input) != value || string(a.newText.input) != value || a.caret != len([]rune(value))-1 || a.newText.caret != a.caret || !strings.Contains(screenText(a), "▶ [x] Prompt on replace") {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyEsc)

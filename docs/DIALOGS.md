@@ -1,0 +1,28 @@
+# Dialog inventory
+
+[Issue #124](https://github.com/cliffom/turbo-go/issues/124) covers the modal layer. Use [the contribution guide](CONTRIBUTING.md#dialog-forms) for the implementation pattern. Find and Replace define the visual baseline. Compare the focus marker, action row, input boundaries and palette at 80×25 before testing compact layouts.
+
+| Entry points | Form and interaction | Regression coverage in internal/ide |
+| --- | --- | --- |
+| Ctrl+J and Search menu | Go to Line shows the live range and keeps invalid input editable | TestGoToLineValidation, TestGoToLinePasteSeparators |
+| Ctrl+N, Ctrl+F1, Ctrl+F3 | New Program, New File and Open Workspace accept paths. Workspace changes can lead to batch review | TestModalResizeRecovery, TestBatchReview |
+| F2, Ctrl+F2, Shift+F5, Save All and unnamed buffers during close | Save As and Save a Copy distinguish changing identity from writing a separate file | TestScratchSaveAll, TestSaveAsRespectsOpenPath, TestContextHelp |
+| Build or Run on an unnamed starter | Save Program creates a module and resumes the pending command on success | TestScratchRun, TestModalResizeRecovery |
+| Close, Close All, workspace changes and Exit | Unsaved changes reviews one file at a time. Pending discards wait for completion | TestBatchReview, TestExitReviewKeepsRunningDocument, TestLongDiscardNamesRemainDistinct |
+| Ctrl+F4 with edits and F2 on mixed endings | Reload and line ending decisions default to Cancel. Copy opens a path field | TestModalDecisions, TestChooseLineEndings, packaged recovery |
+| F3 and Ctrl+O | Open combines a path field and directory list. F4 browses a typed path | TestBrowseAndDirectPath, TestOpenFormMouseAndPaste |
+| Ctrl+T and Ctrl+E | Quick Open filters a scan. Open Recent removes history with Delete and can enter Open | TestQueuedPickerSelection, TestRecentModuleWithoutRootSource |
+| Shift+F9 and pending Build or Run | Select Target marks the active command separately from the candidate | TestSelectTarget, TestTargetQueuedBoundaries, TestCancelImplicitSelectorRestoresView |
+| Ctrl+D and Search menu | Bookmark list, digit selection, move and clear confirmation | TestBookmarkDialog, TestBookmarkRoutes |
+| Ctrl+F and Ctrl+F6 | Find and Replace have separate histories, grouped options and limited selection scope | TestSearchFormFocus, TestSearchFormDraft, TestCompactReplaceButtonGap |
+| F11, F5 in search and F11 in results | Find in Files resolves the root, scans, then shows navigable results. Cancel keeps earlier results | TestFindFiles, TestFindFilesHelpDuringScan, TestFindFilesChangedPath |
+| Prompt on replace, Change All across files and All Remaining | Per-match review moves around source. The file preview counts in-memory edits before applying | TestReviewPlacement, TestReviewReplace, TestClippedReplacePreview |
+| F1 in a dialog, menu or Size/Move, then F1 again | Contextual help and nested shortcuts scroll independently and restore focus | TestContextHelp, TestContextStop, TestContextHelpEndsWithPicker |
+
+## Other input layers
+
+Messages, Problems, standalone Help and User Screen are views with their own selection, scroll or program input. They allow IDE commands and can sit behind a dialog. Locals and source previews belong to the debugger or editor. Completion, documentation and diagnostic details are editor popups that permit editing or global shortcuts. Menus dispatch commands. Size/Move edits window geometry directly. Workspace loading blocks navigation while waiting for a worker and has no form controls. Keep these paths independent. See TestMouseModalOwnership, TestWorkspaceScreen and TestModalFocus.
+
+## Terminal evidence
+
+Run the [packaged workflow](CONTRIBUTING.md#multi-file-acceptance-on-turbo-go-itself). Compare the local acceptance captures for line entry, Open, bookmarks, unsaved changes, mixed endings, Find, replacement review, file results and help. Open exercises a real mouse press and release at 132×43 after recovery from below minimum and 40×14. Keep captures outside commits and redact local paths in reviews.

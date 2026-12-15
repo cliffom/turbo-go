@@ -58,6 +58,14 @@ func (a *app) menuKey(k *tcell.EventKey) {
 	}
 }
 
+func (a *app) hiddenModal() bool {
+	if a.prompt == "" && a.topic == nil {
+		return false
+	}
+	w, h := a.screen.Size()
+	return w < 40 || h < 14
+}
+
 // Input goes to exactly one owner, from the top modal layer down. Paste
 // contents never reach mnemonic or shortcut dispatch.
 func (a *app) key(k *tcell.EventKey) {
@@ -98,6 +106,10 @@ func (a *app) key(k *tcell.EventKey) {
 				a.paste.WriteByte('\n')
 			}
 		}
+		return
+	}
+	// Never activate a hidden control while the resize warning owns the screen.
+	if a.hiddenModal() && key != tcell.KeyCtrlC && key != tcell.KeyEsc {
 		return
 	}
 	if a.contextKey(k) {

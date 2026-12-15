@@ -25,6 +25,8 @@ The `tgo`, `dlv` and `gopls` binaries are ad-hoc signed. The SDK’s `go` and `g
 
 ## Keyboard guide
 
+In dialogs, **▶** marks focus and **« »** marks the default action. **Tab** and **Shift+Tab** cycle through enabled controls. **Enter** runs the focused button or the default. Use arrows within a list or option group and **Space** to toggle a checkbox. In a field, letters and pasted text enter the draft. Outside fields, use underlined letters for quick actions. **Esc** cancels without submitting.
+
 **F10** or **Ctrl+P** opens the menus. Use arrows and Enter, or press **Alt** with an underlined menu letter and then the underlined command letter. For example, **Alt+D**, then **B** toggles a breakpoint. **F1** in the editor lists shortcuts. In a menu or dialog, **F1** explains the highlighted action, including why it may be unavailable. Press **F1** again for the shortcut list. **Esc** returns one level at a time, keeping your draft and selection. During a job, **Ctrl+C** still stops it from help. With a completion highlighted, **F1** shows its documentation. **Esc** returns to the previous view.
 
 | Action | Turbo key | Alternative |
@@ -142,7 +144,7 @@ Bookmarks follow their lines as you edit. Deleting a whole line removes its mark
 
 Press **Ctrl+F** for Find or **Ctrl+F6** for Replace. You can also press **Ctrl+P**, **Right** twice for Search, then **F** or **R**. Type a single line of literal text in **Text to find**. In Replace, press **Tab** to enter **New text**. An empty replacement deletes the match. Dollar signs and backslashes are literal.
 
-**►** marks keyboard focus. **Tab** and **Shift+Tab** move between fields, panels and buttons, wrapping without changing any values. **Enter** runs the focused button or the default **« OK »**. **Help** or **F1** explains the controls. **Esc** returns from help or cancels the dialog.
+**▶** marks keyboard focus. **Tab** and **Shift+Tab** move between fields, panels and buttons, wrapping without changing any values. **Enter** runs the focused button or the default **« OK »**. **Help** or **F1** explains the controls. **Esc** returns from help or cancels the dialog.
 
 | Control | Keyboard |
 | --- | --- |

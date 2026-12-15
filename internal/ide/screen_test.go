@@ -75,7 +75,7 @@ func TestWorkspaceScreen(t *testing.T) {
 			press(a, tcell.KeyF6, tcell.KeyCtrlF)
 			typeText(a, "draft")
 			row(h/2-8, " Find ")
-			row(h/2-6, "► Text to find", "draft", "▼")
+			row(h/2-6, "▶ Text to find", "draft", "▼")
 			row(h/2-4, "Options", "Direction")
 			row(h/2-3, "[x] Case sensitive", "(•) Forward")
 			row(h/2-2, "[ ] Whole words only", "( ) Backward")
