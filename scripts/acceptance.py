@@ -617,20 +617,40 @@ class Terminal:
         self.keys("Enter")
         self.expect("second row", "F9 Build")
         self.resize(80, 25)
+
+        def position(screen, label):
+            y, row = next((i, row) for i, row in enumerate(screen.splitlines(), 1) if label in row)
+            return f"{row.index(label) + 1};{y}"
+
+        self.keys("F3")
+        pos = position(self.expect("Folders and files", "one.txt"), "one.txt")
+        self.keys("-l", f"\033[<0;{pos}M\033[<0;{pos}m" * 2)
+        self.expect("first row", "F9 Build")
+        self.keys("C-w")
+        self.expect("two.txt", "second row")
         self.keys("C-d")
         capture("bookmarks", self.expect("Jump to Bookmark", "0  Empty"))
         self.keys("Escape")
         self.expect("F9 Build")
         self.keys("End", "!", "C-w")
-        capture("unsaved", self.expect("Unsaved • two.txt", "[ Discard ]", "« Save »"))
+        decision = self.expect("Unsaved • two.txt", "[ Discard ]▄", "« Save »")
+        capture("unsaved", decision)
+        pos = position(decision, "Discard")
+        self.keys("-l", f"\033[<0;{pos}M")
+        held = self.expect("Unsaved • two.txt", "[ Discard ] ")
+        check("[ Discard ]▄" not in held, "Discard retained its shadow while pressed")
+        capture("pressed", held)
+        self.keys("-l", "\033[<32;2;2M\033[<0;2;2m")
+        self.expect("Unsaved • two.txt", "[ Discard ]▄", "« Save »")
         self.keys("Tab")
         capture("discard-focused", self.expect("▶« Discard »", "[ Save ]", "Enter Discard"))
-        self.keys("Escape")
+        close = position(self.expect("[■]", "Enter Discard"), "[■]")
+        self.keys("-l", f"\033[<0;{close}M\033[<0;{close}m")
         self.expect("second row!", "F9 Build")
         self.keys("C-z")
         self.expect("second row", "F9 Build")
         self.exit()
-        print("PASS modal focus, compact recovery, F4, PTY row selection and cancel", flush=True)
+        print("PASS modal focus, compact recovery, F4, PTY double-click, drag-off and close box", flush=True)
 
     def search(self):
         self.repo = self.tmp / "search"

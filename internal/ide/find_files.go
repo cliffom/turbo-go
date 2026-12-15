@@ -186,14 +186,18 @@ func (a *app) resultsForm() form {
 	if r.stats.Truncated {
 		summary = "Truncated • " + summary
 	}
-	f := form{formState: &a.formState, title: "Find in Files", width: width, notice: a.problem,
+	notice := a.problem
+	if a.navigation != nil {
+		notice = "Opening…"
+	}
+	f := form{formState: &a.formState, title: "Find in Files", width: width, notice: notice,
 		lines: []string{"Root: " + shortName(r.root, width-10), summary, fmt.Sprintf("Find: %q", r.query)}}
 	f.list = &formList{index: &r.index, count: len(r.hits), page: listPage(h, 3, max(4, len(r.hits))), title: "Matches", empty: "No matches",
 		selectRow: func(i int) { a.interruptNavigation(); a.focus, r.index, a.problem = 0, i, "" },
 		row: func(i, width int) string {
 			hit := r.hits[i]
 			loc := fmt.Sprintf(":%d:%d", hit.start.Row+1, hit.start.Col+1)
-			label := shortName(hit.relative, max(2, width/2-len(loc))) + loc
+			label := listPath(hit.relative, max(2, width/2-len(loc)), len(r.hits), func(j int) string { return r.hits[j].relative }) + loc
 			label += strings.Repeat(" ", max(1, width/2+1-widthOf(label)))
 			space := width - widthOf(label)
 			left := shortName(hit.before, space/3)
@@ -201,12 +205,13 @@ func (a *app) resultsForm() form {
 		}}
 	open := formButton{"Open", 'o', func() {
 		hit := &r.hits[r.index]
-		a.problem = "Opening…"
+		a.problem = ""
 		a.navigate(location{path: hit.path, line: hit.start.Row + 1, hit: hit})
 	}}
 	if len(r.hits) == 0 {
 		open.run = nil
 	}
+	f.list.open = open.run
 	f.buttons = []formButton{open, {"New search", 's', a.startFileSearch}, a.cancelButton()}
 	f.extra = []hint{keyHint(tcell.KeyF11, "F11", "New search")}
 	f.shortcut = func(key tcell.Key) bool {

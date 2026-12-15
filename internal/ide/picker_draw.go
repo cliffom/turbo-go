@@ -28,6 +28,9 @@ func (a *app) pickerForm() form {
 	f.lines = []string{shortName(p.root, a.formWidth(f.width)-4)}
 	l := &formList{index: &p.index, count: len(p.rows), page: a.pickerPage(), row: a.pickerRow, navigate: a.pickerMove}
 	f.list = l
+	if a.prompt != "target" {
+		l.open = a.pick
+	}
 	l.selectRow = func(i int) {
 		p.index, p.useRow, p.accept = i, true, false
 		a.problem = ""
@@ -134,7 +137,19 @@ func (a *app) pickerRow(i, width int) string {
 			prefix = "Project "
 		}
 	}
-	return prefix + shortName(name, width-widthOf(prefix))
+	rows := p.rows
+	if a.prompt == "open" {
+		// Directory listings are sorted within each kind and can be very
+		// large. The closest prefix must be on one side or the other.
+		rows = rows[max(0, i-1):min(len(rows), i+2)]
+	}
+	return prefix + listPath(name, width-widthOf(prefix), len(rows), func(j int) string {
+		row := rows[j]
+		if row.Dir {
+			return row.Path + string(filepath.Separator)
+		}
+		return row.Path
+	})
 }
 
 func (a *app) browsePath() {

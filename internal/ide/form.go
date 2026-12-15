@@ -34,6 +34,7 @@ type form struct {
 
 type formState struct {
 	focus      int
+	listTop    int
 	recall     int
 	draftField textField
 	history    *formList
@@ -312,6 +313,14 @@ func (a *app) formWidth(preferred int) int {
 	return min(preferred, max(40, w)-2)
 }
 
+func (a *app) closeBox(x, y int) {
+	style := a.palette[dialogText]
+	if a.actionControl(x, y, 3, "close", func() { a.key(tcell.NewEventKey(tcell.KeyEsc, 0, 0)) }, nil) {
+		style = a.palette[selection]
+	}
+	a.put(x, y, 3, "[■]", style)
+}
+
 // Lay panels out in pairs, sharing the taller panel's row count.
 func (a *app) drawForm(w, h int, f form) {
 	width := f.width
@@ -362,7 +371,12 @@ func (a *app) drawForm(w, h int, f form) {
 		y = f.top(h, rows)
 	}
 	st := a.palette[dialogText]
-	a.box(x, y, width, rows, " "+f.title+" ", st, raisedFrame)
+	a.box(x, y, width, rows, "", st, raisedFrame)
+	title := " " + f.title + " "
+	a.put(x+max(6, (width-widthOf(title))/2), y, width-8, title, st)
+	if f.history == nil && (a.topic == nil || f.formState == &a.topic.formState) {
+		a.closeBox(x+2, y)
+	}
 	a.screen.HideCursor()
 
 	left, inner := x+2, width-4
@@ -497,7 +511,11 @@ func (a *app) drawFormPanel(f form, p formPanel, stop, px, row int, narrow bool)
 			a.put(px+2, yy, widthOf(label), label, a.palette[unavailable])
 			continue
 		}
-		a.mnemonic(px+2, yy, label, c.key, base, accent)
+		if f.focus == stop && f.history == nil && a.topic == nil {
+			a.mnemonic(px+2, yy, label, c.key, base, accent)
+		} else {
+			a.put(px+2, yy, widthOf(label), label, base)
+		}
 		a.control(px+2, yy, widthOf(label), func() { f.move(stop); p.selectChoice(j, true) })
 	}
 }
@@ -549,7 +567,16 @@ func (a *app) drawFormButtons(f form, x, y, width int, labels []string, offset i
 				a.put(x, y, 1, focusMarker, base)
 				start = x
 			}
-			if shadows {
+			pressed := a.actionControl(start, y, x+size-start, "button:"+f.title+"/"+b.label, func() { f.move(stop); b.run() }, nil)
+			at := x + 1
+			if pressed {
+				base = a.palette[inputText]
+				if gap > 0 {
+					at++
+				} else {
+					base = base.Reverse(true)
+				}
+			} else if shadows {
 				if gap > 0 {
 					a.put(x+size, y, 1, "▄", a.palette[dialogText])
 				}
@@ -557,8 +584,11 @@ func (a *app) drawFormButtons(f form, x, y, width int, labels []string, offset i
 			}
 			accent := a.palette[selectedMnemonic]
 			_, bg, _ := base.Decompose()
-			a.mnemonic(x+1, y, label, b.key, base, accent.Background(bg))
-			a.control(start, y, x+size-start, func() { f.move(stop); b.run() })
+			if f.field() == nil && f.history == nil && (a.topic == nil || f.formState == &a.topic.formState) {
+				a.mnemonic(at, y, label, b.key, base, accent.Background(bg))
+			} else {
+				a.put(at, y, size-1, label, base)
+			}
 		}
 		x += size + gap
 	}

@@ -25,7 +25,7 @@ The `tgo`, `dlv` and `gopls` binaries are ad-hoc signed. The SDK’s `go` and `g
 
 ## Keyboard guide
 
-In dialogs, **▶** marks focus and **« »** marks the action Enter will run. The marks follow button focus and return to the default when you leave the buttons. **Tab** and **Shift+Tab** cycle through enabled controls. **Enter** runs the focused button or the default. Use arrows within a list or option group and **Space** to toggle a checkbox. In a field, letters and pasted text enter the draft. Outside fields, use underlined letters for quick actions. **Esc** cancels without submitting.
+In dialogs, **▶** marks focus and **« »** marks the action Enter will run. The marks follow button focus and return to the default when you leave the buttons. **Tab** and **Shift+Tab** cycle through enabled controls. **Enter** runs the focused button or the default. Use arrows within a list or option group and **Space** to toggle a checkbox. In a field, letters and pasted text enter the draft. Outside fields, use underlined letters for quick actions. Only the focused option group shows its letter shortcuts. **Esc** or the **[■]** close box backs out one level.
 
 **F10** or **Ctrl+P** opens the menus. Use arrows and Enter, or press **Alt** with an underlined menu letter and then the underlined command letter. For example, **Alt+D**, then **B** toggles a breakpoint. **F1** in the editor lists shortcuts. In a menu or dialog, **F1** explains the highlighted action, including why it may be unavailable. Press **F1** again for the shortcut list. **Esc** returns one level at a time, keeping your draft and selection. During a job, **Ctrl+C** still stops it from help. With a completion highlighted, **F1** shows its documentation. **Esc** returns to the previous view.
 
@@ -166,7 +166,7 @@ Fresh dialogs start in Current file with From cursor selected. Confirmed matchin
 
 ### Reviewing replacements
 
-Use **OK** to replace one match or **Change All** (**Ctrl+A** from New text) to replace across the scope. With All open files, Change All first lists the affected files and actual change counts. Press **Enter** to apply or **Esc** to cancel. Undo once per changed file with **Ctrl+Z**.
+Use **OK** to replace one match or **Change All** (**Ctrl+A** from New text) to replace across the scope. With All open files, Change All first lists the affected files and actual change counts. **Delete** indicates removal. Quoted replacement text is literal, including `"(delete)"`. Long previews keep the changed part visible. Press **F1** to read the full values. Press **Enter** to apply or **Esc** to cancel. Undo once per changed file with **Ctrl+Z**.
 
 OK and individual review use the chosen origin. Change All without prompting considers each line from the left in Forward mode and from the right in Backward mode. When matches overlap, the first one that would change the text wins.
 
@@ -204,7 +204,9 @@ After a crash, Turbo Go retries after 1, 2 and 4 seconds and sends the latest op
 
 ## Using a mouse
 
-In terminals that report mouse events, click a menu heading and then a command or a file in **Window**. Click outside to dismiss the menu. You can also click a shortcut or its label along the bottom, including the current dialog’s actions. Click a field to focus it or a dialog row to select it. In long lists, use the wheel, click the scrollbar arrows or track, or drag the thumb. Use Enter or the action button to accept the selection.
+In terminals that report mouse events, click a menu heading and then a command or a file in **Window**. Click outside to dismiss the menu. You can also click a shortcut or its label along the bottom, including the current dialog’s actions. Click a field to focus it or a dialog row to select it. In long lists, use the wheel, click the scrollbar arrows or track, or drag the thumb. Use Enter or the action button to accept the selection. Double-click a file or folder in Open, Quick Open or Open Recent, or a match in Find in Files, to open it directly.
+
+Pressing a dialog button hides its shadow. Release on the same button to activate it. Drag off and release to cancel the click, including on Discard and Reload. Dialog shortcuts in the footer also wait for release.
 
 - Click visible source to focus that window and place the cursor. Clicking a line number or marker goes to the start of the line. **Ctrl+F8** still toggles the breakpoint.
 - Wheel over a source window to focus it and scroll three lines. Long files have a scrollbar just inside the right edge. Click the track to page or drag the solid block. The cursor stays on its line until it reaches the edge, then moves with the page.
@@ -218,7 +220,7 @@ For native terminal selection, start with `tgo --no-mouse .` (also works with `-
 
 You can also type or paste a path. Relative paths start in the displayed folder. Press **F4** or choose **Browse** to list a typed folder’s contents. **Enter** opens its Go entry file. **Tab** moves focus to the list. Selecting a row makes it the Open target. Click Path or tab back to the field to use the typed path again. **Ctrl+U** clears it from anywhere in Open.
 
-In file and project dialogs, **Base** shows where relative paths start. When a field scrolls, click **‹** or **›** to reach the start or end of the text.
+In file and project dialogs, **Base** shows where relative paths start. For a clipped path in a file list, search results or Select Target, press **F1** to inspect the full selection. When a field scrolls, click **‹** or **›** to reach the start or end of the text.
 
 Turbo Go treats folder names literally, including `[`, `*` and `?`. When choosing an entry file, it looks for `main.go` first, then `main.go` in the first matching subfolder of `cmd`, then the first `.go` file in the folder. Ties follow filename order.
 
@@ -257,7 +259,7 @@ Use **Shift+F7** to tile files side by side or **Shift+F8** to cascade them. The
 
 Press **Ctrl+F5** to adjust the active window. Arrow keys move it and **Shift+arrows** resize it. **Tab** switches between moving and resizing with plain arrows. The bottom border shows the size and position. Press **Enter** to accept or **Esc** to cancel. Tile or Cascade resets manual adjustments.
 
-**Shift+F2** saves all modified documents. **Shift+F3** and Exit ask about each modified file. Press **Enter** or **S** to save, **D** to discard, or **Esc** to cancel. No windows close until the whole review succeeds. Cancelling preserves pending discards. Files already saved stay saved. A save conflict stops the operation and shows the affected file.
+**Shift+F2** saves all modified documents. **Shift+F3** and Exit ask about each modified file. Press **Enter** or **S** to save, **D** to discard, or **Esc** to cancel. If an unnamed draft needs a filename, **Esc** in Save As returns to its Unsaved Changes question. Press **Esc** again to cancel the review. No windows close until the whole review succeeds. Cancelling preserves pending discards. Files already saved stay saved. A save conflict stops the operation and shows the affected file.
 
 ### Creating files and recovering edits
 

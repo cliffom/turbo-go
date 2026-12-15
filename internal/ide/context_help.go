@@ -2,6 +2,7 @@ package ide
 
 import (
 	"fmt"
+	"path/filepath"
 
 	"github.com/gdamore/tcell/v2"
 )
@@ -11,9 +12,9 @@ import (
 var effects = map[string]string{
 	"new":             "Create a module in a new directory and select it for Build and Run.",
 	"newFile":         "Create an empty file at an unused path and open a new window.",
-	"open":            "Open a file or folder. F4 browses a typed folder. Browse needs a path. Tab moves focus. With an empty path, Backspace or [../] goes up. Select a row to open it or return to Path to use the typed value. Ctrl+U clears the path.",
-	"quick":           "Type letters in order to find a file in this module.",
-	"recent":          "Open a recent file or project. Delete removes only its history entry.",
+	"open":            "Open a file or folder. F4 browses a typed folder. Browse needs a path. Tab moves focus. With an empty path, Backspace or [../] goes up. Select a row and press Enter or double-click it. Return to Path to use the typed value. Ctrl+U clears the path.",
+	"quick":           "Type letters in order to find a file in this module. Enter or double-click opens the selected file.",
+	"recent":          "Enter or double-click opens a recent file or project. Delete removes only its history entry.",
 	"save":            "Write this file, checking for changes on disk. An unnamed file needs a path.",
 	"saveAs":          "Write to an unused path and continue editing there. The original stays on disk.",
 	"copy":            "Write an LF copy at an unused path. Keep editing the original.",
@@ -110,6 +111,9 @@ func (a *app) helpTopic() (string, string) {
 		case "":
 			id = "adjust"
 		case "save":
+			if a.parent != nil {
+				return "Save As", "Choose a new file to save this draft and continue closing. Esc returns to the unsaved changes decision."
+			}
 			id = "saveAs"
 		case "bookmarks":
 			if a.bookmarkConfirm {
@@ -123,7 +127,7 @@ func (a *app) helpTopic() (string, string) {
 		case "project":
 			return prompts[id].title, "Choose a new directory under an existing parent to save this program as a module and resume the pending command. Esc keeps the draft."
 		case "find", "replace":
-			text := "Tab and Shift+Tab move between fields, panels and buttons. In a field, Up recalls text, Down opens history and Esc restores the draft. In a panel, use arrows or an underlined letter. Space toggles a checkbox. Enter runs the focused button or OK. Esc cancels. Ctrl+R or F6 resets options.\n\nSelect text before opening to limit the scope. From cursor wraps once. Entire scope starts at the first match forward or last backward. Ctrl+F7 repeats forward and Shift+F11 backward."
+			text := "Tab and Shift+Tab move between fields, panels and buttons. In a field, Up recalls text, Down opens history and Esc restores the draft. Only the active panel shows its letter shortcuts. Use those letters or the arrows. Space toggles a checkbox. Enter runs the focused button or OK. Esc cancels. Ctrl+R or F6 resets options.\n\nSelect text before opening to limit the scope. From cursor wraps once. Entire scope starts at the first match forward or last backward. Ctrl+F7 repeats forward and Shift+F11 backward."
 			if id == "replace" {
 				text += "\n\nTab to New text. Empty deletes. OK replaces one. Change All (Ctrl+A) covers the scope with confirmation across files. Prompt on replace reviews each match."
 			}
@@ -131,11 +135,16 @@ func (a *app) helpTopic() (string, string) {
 		case "scanning":
 			return "Find in Files", "Esc cancels the scan and keeps earlier results."
 		case "fileResults":
-			return "Find in Files", "Open needs a match. ↑↓ and PgUp/PgDn select a match. Enter opens the current source after checking the line. F11 starts another search. From source use F11 then F5 to return. Esc closes without saving."
+			text := "Open needs a match. ↑↓ and PgUp/PgDn select a match. Enter or a double-click opens the current source after checking the line. F11 starts another search. From source use F11 then F5 to return. Esc closes without saving."
+			if r := a.files; r != nil && len(r.hits) > 0 {
+				hit := r.hits[r.index]
+				text = fmt.Sprintf("Selected: %s:%d:%d\n\n%s", hit.path, hit.start.Row+1, hit.start.Col+1, text)
+			}
+			return "Find in Files", text
 		case "reviewReplace":
 			return "Confirm Replacement", "R replaces this match. S skips it. A applies the remaining changes, after confirmation across files. Esc stops now and keeps accepted edits. Undo each R separately and undo All Remaining once per changed window. Nothing is saved."
 		case "confirmReplace":
-			return "Replace All", "Enter applies the listed changes in memory. Esc cancels. Undo separately in each window."
+			return "Replace All", "Enter applies the listed changes in memory. Delete removes the matches. Quoted text is literal. Esc cancels. Undo separately in each window." + fmt.Sprintf("\n\nFind: %q\nNew text: %q", a.searchOptions.query, string(a.newText.input))
 		}
 	}
 	c := commandByID(id)
@@ -144,6 +153,15 @@ func (a *app) helpTopic() (string, string) {
 		keys += " or " + keyName(c.alternate)
 	}
 	text := keys + "\n\n" + effects[id]
+	if p := a.picker; !menu && p != nil && a.results == nil && len(p.rows) > 0 && (id != "open" || len(a.input) == 0 || p.useRow) {
+		name := p.rows[p.index].Path
+		if id == "target" {
+			name = p.targets[p.index].Dir
+		} else if !filepath.IsAbs(name) {
+			name = filepath.Join(p.root, name)
+		}
+		text = "Selected: " + name + "\n\n" + text
+	}
 	if !menu && a.picker != nil && a.results == nil && len(a.picker.rows) == 0 {
 		if id == "open" {
 			text += "\nThere are no entries to select. Type a path to open it."

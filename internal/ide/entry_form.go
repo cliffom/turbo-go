@@ -56,6 +56,9 @@ func (a *app) entryForm() form {
 		label, verb, key = "Path", "Open", 'o'
 		f.lines = []string{"Review unsaved edits before switching workspaces."}
 	default:
+		if a.prompt == "save" && a.parent != nil {
+			spec.hint = "Save to a new file before closing. Esc returns to review."
+		}
 		if a.prompt == "newFile" {
 			verb, key = "Create", 'c'
 		}
@@ -91,7 +94,7 @@ func (a *app) entryForm() form {
 func (a *app) decisionForm() form {
 	spec := prompts[a.prompt]
 	f := form{formState: &a.formState, title: spec.title, lines: []string{spec.hint}}
-	name := a.reviewName(a.dialogDocument(), a.formWidth(64)-16)
+	name := a.reviewName(a.dialogDocument(), a.formWidth(64)-20)
 	copyButton := formButton{"Save a Copy", 'c', func() {
 		parent := a.dialogState
 		a.dialogState = dialogState{prompt: "copy", parent: &parent}

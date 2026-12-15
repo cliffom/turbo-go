@@ -105,6 +105,7 @@ func (a *app) matchFiles() {
 
 func (a *app) applyListing(result listing) {
 	a.stopScan()
+	a.mouse.cancelAction()
 	if a.prompt == "findFiles" || a.prompt == "scanning" {
 		a.fileListing(result)
 		return

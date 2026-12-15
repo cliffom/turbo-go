@@ -297,6 +297,10 @@ func TestCancelCloseRestoresView(t *testing.T) {
 	press(a, tcell.KeyCtrlW)
 	typeText(a, "s")
 	press(a, tcell.KeyEsc)
+	if a.prompt != "discard" || a.view != "Help" {
+		t.Fatal("lost close decision over Help")
+	}
+	press(a, tcell.KeyEsc)
 	if a.view != "Help" || screenText(a) != before {
 		t.Fatal("cancel lost previous Help page")
 	}

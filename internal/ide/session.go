@@ -106,12 +106,14 @@ func (a *app) inputEvent(ev tcell.Event) {
 		return
 	case *tcell.EventFocus:
 		if !e.Focused {
+			a.mouse.cancelAction()
 			a.mouse.thumbOffset = 0
 			a.dismissLanguage()
 			a.cancelDrag()
 		}
 		return
 	case *tcell.EventPaste:
+		a.mouse.cancelAction()
 		a.cancelDrag()
 	}
 	if a.loading {

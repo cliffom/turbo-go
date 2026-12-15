@@ -17,6 +17,7 @@ type formList struct {
 	selectRow            func(int)
 	navigate             func(tcell.Key) bool
 	parent               func()
+	open                 func()
 }
 
 // Leave two rows for each frame, one each for the notice, buttons and
@@ -97,10 +98,17 @@ func (a *app) drawFormList(l *formList, x, y, width int, f form, stop int) {
 			a.put(end, y, 5, "[../]", a.palette[selection])
 			a.control(end, y, 5, l.parent)
 		}
-		a.put(x, y, end-x, label+" ", st.Bold(true))
+		if f.history == l && a.topic == nil {
+			a.closeBox(x, y)
+			a.put(x+4, y, end-x-4, label+" ", st.Bold(true))
+		} else {
+			a.put(x, y, end-x, label+" ", st.Bold(true))
+		}
 		y++
 	}
-	first := max(0, min(index-l.page/2, l.count-l.page))
+	// Keep a clicked row under the pointer for the second click.
+	first := max(0, min(index, l.count-l.page, max(f.listTop, index-l.page+1)))
+	f.listTop = first
 	if l.count > l.page {
 		a.mouse.listArea = image.Rect(x, y, x+width+1, y+l.page)
 		a.mouse.listWheel = func(key tcell.Key) { f.move(stop); l.move(key) }
@@ -123,7 +131,12 @@ func (a *app) drawFormList(l *formList, x, y, width int, f form, stop int) {
 			a.put(x, row, 1, marker, base)
 		}
 		a.put(x+2, row, width-2, l.row(i, width-2), base)
-		a.control(x, row, width, func() { f.move(stop); l.selectIndex(i) })
+		choose := func() { f.move(stop); l.selectIndex(i) }
+		if l.open == nil {
+			a.control(x, row, width, choose)
+		} else {
+			a.actionControl(x, row, width, fmt.Sprintf("row:%d", i), choose, func() { choose(); l.open() })
+		}
 	}
 }
 

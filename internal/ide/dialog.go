@@ -137,9 +137,12 @@ func (f *textField) edit(k *tcell.EventKey) {
 func (a *app) confirm(choice rune) {
 	switch choice {
 	case 's':
+		parent := a.dialogState
 		a.dialogState = dialogState{}
 		if a.save(a.dialogDocument()) {
 			a.advanceBatch()
+		} else if a.prompt == "save" {
+			a.parent = &parent
 		}
 	case 'd':
 		a.dialogState = dialogState{}

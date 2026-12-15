@@ -166,6 +166,12 @@ func TestPickerUsesAvailableRows(t *testing.T) {
 
 func clickModalText(t *testing.T, a *app, label string) {
 	t.Helper()
+	x, y := modalPosition(t, a, label)
+	click(a, x, y)
+}
+
+func modalPosition(t *testing.T, a *app, label string) (int, int) {
+	t.Helper()
 	a.draw()
 	w, h := a.screen.Size()
 	for y := range h {
@@ -177,11 +183,11 @@ func clickModalText(t *testing.T, a *app, label string) {
 		}
 		line := row.String()
 		if i := strings.Index(line, label); i >= 0 {
-			click(a, widthOf(line[:i]), y)
-			return
+			return widthOf(line[:i]), y
 		}
 	}
 	t.Fatal(label, screenText(a))
+	return 0, 0
 }
 
 func TestDecisionDefaultAndReturn(t *testing.T) {

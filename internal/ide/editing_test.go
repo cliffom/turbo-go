@@ -255,6 +255,10 @@ func TestInputAndModals(t *testing.T) {
 		t.Fatal("paste missed save prompt")
 	}
 	press(a, tcell.KeyEsc)
+	if a.prompt != "discard" || a.view != "User Screen" || !d.dirty() {
+		t.Fatal("lost exit decision over program input")
+	}
+	press(a, tcell.KeyEsc)
 	a.clip.access = func(context.Context, *string) (string, error) { return "value", nil }
 	press(a, tcell.KeyCtrlV, tcell.KeyEnter, tcell.KeyCtrlD)
 	if a.clip.reading == nil {

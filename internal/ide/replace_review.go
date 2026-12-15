@@ -233,7 +233,7 @@ func (a *app) proposalForm() form {
 	if widthOf(counts) >= width {
 		counts = fmt.Sprintf("%d done  %d skipped  %d left", r.accepted, r.skipped, len(r.pending))
 	}
-	f.lines = []string{a.reviewName(d, width-len(loc)) + loc, left + "[" + m.Text + "]" + string(line[m.End.Col:]), "", fmt.Sprintf("%q → %q", shortName(m.Text, width/2-5), shortName(string(a.newText.input), width/2-5)), counts}
+	f.lines = []string{a.reviewName(d, width-len(loc)) + loc, left + "[" + m.Text + "]" + string(line[m.End.Col:]), "", replacementSummary(m.Text, string(a.newText.input), width), counts}
 	all := "All Remaining"
 	if width < 52 {
 		all = "All"

@@ -3,6 +3,7 @@ package ide
 import (
 	"image"
 	"slices"
+	"time"
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/uniseg"
@@ -11,20 +12,57 @@ import (
 // Keep only the last frame's painted cells. Windows are in paint order,
 // including the effective viewport of unfocused documents.
 type pointer struct {
-	disabled, held bool
-	size           image.Point
-	controls       []control
-	windows        []viewport
-	drag           *drag
-	listArea       image.Rectangle
-	listWheel      func(tcell.Key)
-	listSlide      func(int)
-	thumbOffset    int // one-based grab position, zero when released
+	disabled, held     bool
+	size               image.Point
+	controls           []control
+	windows            []viewport
+	drag               *drag
+	listArea           image.Rectangle
+	listWheel          func(tcell.Key)
+	listSlide          func(int)
+	thumbOffset        int // one-based grab position, zero when released
+	pressed, lastClick actionTarget
+	inside             bool
+	lastWhen           time.Time
+}
+
+// Identify an action across redraws without retaining its callback. Only a
+// matching control on the current top layer can handle a release.
+type actionTarget struct {
+	rect image.Rectangle
+	name string
 }
 
 type control struct {
-	rect   image.Rectangle
+	actionTarget
 	invoke func()
+	double func()
+}
+
+func (m *pointer) cancelAction() {
+	m.pressed, m.lastClick = actionTarget{}, actionTarget{}
+}
+
+func (m *pointer) releaseAction(p image.Point, when time.Time) {
+	target, last := m.pressed, m.lastClick
+	m.cancelAction()
+	if target.name == "" || !p.In(target.rect) {
+		return
+	}
+	for _, c := range m.controls {
+		if c.actionTarget != target {
+			continue
+		}
+		if c.double != nil {
+			if last == target && when.Sub(m.lastWhen) <= 400*time.Millisecond {
+				c.double()
+				return
+			}
+			m.lastClick, m.lastWhen = target, when
+		}
+		c.invoke()
+		return
+	}
 }
 
 type viewport struct {
@@ -52,6 +90,7 @@ func (a *app) beginFrame(w, h int) {
 	size := image.Pt(w, h)
 	m.listWheel, m.listSlide = nil, nil
 	if m.size != size {
+		m.cancelAction()
 		m.thumbOffset = 0
 	}
 	if m.size != size || !a.sourceFocused() || a.job != nil {
@@ -66,7 +105,16 @@ func (a *app) beginFrame(w, h int) {
 
 func (a *app) control(x, y, width int, invoke func()) {
 	r := image.Rect(x, y, x+width, y+1)
-	a.mouse.controls = append(a.mouse.controls, control{r, invoke})
+	a.mouse.controls = append(a.mouse.controls, control{actionTarget: actionTarget{rect: r}, invoke: invoke})
+}
+
+// Buttons and actionable rows wait for release. Scrollbars, text fields
+// and window drags still take ownership on mouse-down.
+func (a *app) actionControl(x, y, width int, name string, invoke, double func()) bool {
+	m := &a.mouse
+	target := actionTarget{image.Rect(x, y, x+width, y+1), name}
+	m.controls = append(m.controls, control{target, invoke, double})
+	return m.pressed == target && m.inside
 }
 
 // A press owns the entire gesture, even if it closes a modal layer.
@@ -89,6 +137,7 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 		a.interruptPaste()
 	}
 	if m.size != image.Pt(a.screen.Size()) || a.loading || a.pasting {
+		m.cancelAction()
 		a.cancelDrag()
 		m.thumbOffset = 0
 		if buttons == 0 || buttons == tcell.Button1 {
@@ -99,6 +148,10 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 	switch buttons {
 	case tcell.ButtonNone:
 		m.held = false
+		if m.pressed.name != "" {
+			m.releaseAction(p, e.When())
+			return
+		}
 		m.thumbOffset = 0
 		if m.drag != nil {
 			a.dragTo(p)
@@ -109,6 +162,7 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 		}
 	case tcell.Button1:
 		if m.held {
+			m.inside = p.In(m.pressed.rect)
 			if m.thumbOffset != 0 && m.listSlide != nil && a.topic == nil {
 				m.listSlide(p.Y - m.thumbOffset + 1)
 			}
@@ -119,7 +173,11 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 		}
 		m.held = true
 		a.mousePress(p)
+		if m.pressed.name == "" {
+			m.cancelAction()
+		}
 	case tcell.WheelUp, tcell.WheelDown:
+		m.cancelAction()
 		if !m.held && a.topic == nil && m.listWheel != nil && p.In(m.listArea) {
 			key := tcell.KeyDown
 			if buttons == tcell.WheelUp {
@@ -134,6 +192,7 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 			a.wheel(p, buttons)
 		}
 	default:
+		m.cancelAction()
 		a.cancelDrag()
 	}
 }
@@ -143,9 +202,13 @@ func (a *app) mousePress(p image.Point) {
 	if !p.In(image.Rectangle{Max: m.size}) || m.size.X < 40 || m.size.Y < 14 {
 		return
 	}
-	if (a.topic != nil || a.prompt != "") && p.Y != m.size.Y-1 {
+	if a.topic != nil || a.prompt != "" {
 		for _, c := range m.controls {
 			if p.In(c.rect) {
+				if c.name != "" {
+					m.pressed, m.inside = c.actionTarget, true
+					return
+				}
 				c.invoke()
 				break
 			}
@@ -168,9 +231,6 @@ func (a *app) mousePress(p image.Point) {
 			c.invoke()
 			return
 		}
-	}
-	if a.topic != nil {
-		return
 	}
 	if a.menu >= 0 {
 		a.menu = -1
@@ -279,7 +339,12 @@ func (a *app) dragTo(p image.Point) {
 // pending picker actions and the unsaved-changes review.
 func (a *app) hintControl(x, y, size int, h hint) {
 	bind := func(x, n int, c command) {
-		a.control(x, y, n, func() { a.key(tcell.NewEventKey(c.key, c.mnemonic, c.mod)) })
+		run := func() { a.key(tcell.NewEventKey(c.key, c.mnemonic, c.mod)) }
+		if a.prompt != "" || a.topic != nil {
+			a.actionControl(x, y, n, "hint:"+h.key+" "+h.label, run, nil)
+			return
+		}
+		a.control(x, y, n, run)
 	}
 	if h.binding.key != 0 {
 		bind(x, size, h.binding)
