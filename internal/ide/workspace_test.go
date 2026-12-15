@@ -314,9 +314,19 @@ func TestLongDiscardNamesRemainDistinct(t *testing.T) {
 		typeText(a, "// draft")
 	}
 	press(a, tcell.KeyF15)
-	first := strings.Split(screenText(a), "\n")[3]
+	title := func() string {
+		t.Helper()
+		for _, row := range strings.Split(screenText(a), "\n") {
+			if strings.Contains(row, "Unsaved • #") {
+				return row
+			}
+		}
+		t.Fatal(screenText(a))
+		return ""
+	}
+	first := title()
 	typeText(a, "d")
-	second := strings.Split(screenText(a), "\n")[3]
+	second := title()
 	if first == second {
 		t.Fatal("indistinguishable discard questions", first)
 	}

@@ -16,6 +16,10 @@ type pointer struct {
 	controls       []control
 	windows        []viewport
 	drag           *drag
+	listArea       image.Rectangle
+	listWheel      func(tcell.Key)
+	listSlide      func(int)
+	thumbOffset    int // one-based grab position, zero when released
 }
 
 type control struct {
@@ -46,6 +50,10 @@ func (a *app) enableMouse(disabled bool) {
 func (a *app) beginFrame(w, h int) {
 	m := &a.mouse
 	size := image.Pt(w, h)
+	m.listWheel, m.listSlide = nil, nil
+	if m.size != size {
+		m.thumbOffset = 0
+	}
 	if m.size != size || !a.sourceFocused() || a.job != nil {
 		a.cancelDrag()
 	}
@@ -82,6 +90,7 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 	}
 	if m.size != image.Pt(a.screen.Size()) || a.loading || a.pasting {
 		a.cancelDrag()
+		m.thumbOffset = 0
 		if buttons == 0 || buttons == tcell.Button1 {
 			m.held = buttons != 0
 		}
@@ -90,6 +99,7 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 	switch buttons {
 	case tcell.ButtonNone:
 		m.held = false
+		m.thumbOffset = 0
 		if m.drag != nil {
 			a.dragTo(p)
 			if a.draft != nil && a.draft.rect != m.drag.rect {
@@ -99,6 +109,9 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 		}
 	case tcell.Button1:
 		if m.held {
+			if m.thumbOffset != 0 && m.listSlide != nil && a.topic == nil {
+				m.listSlide(p.Y - m.thumbOffset + 1)
+			}
 			if m.drag != nil {
 				a.dragTo(p)
 			}
@@ -107,6 +120,14 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 		m.held = true
 		a.mousePress(p)
 	case tcell.WheelUp, tcell.WheelDown:
+		if !m.held && a.topic == nil && m.listWheel != nil && p.In(m.listArea) {
+			key := tcell.KeyDown
+			if buttons == tcell.WheelUp {
+				key = tcell.KeyUp
+			}
+			m.listWheel(key)
+			return
+		}
 		if !m.held && a.editable() {
 			a.interruptNavigation()
 			a.dismissLanguage()

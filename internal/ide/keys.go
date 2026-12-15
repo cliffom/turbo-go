@@ -70,6 +70,7 @@ func (a *app) hiddenModal() bool {
 // contents never reach mnemonic or shortcut dispatch.
 func (a *app) key(k *tcell.EventKey) {
 	a.lang.restarted = false
+	a.mouse.thumbOffset = 0
 	key := k.Key()
 	if a.clip.reading != nil {
 		if a.queueAfterPaste(k) {

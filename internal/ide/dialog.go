@@ -15,6 +15,9 @@ import (
 )
 
 type dialogState struct {
+	parent          *dialogState
+	progress        <-chan int
+	scanned         int
 	topic           *contextHelp // Closing or replacing a picker also closes its help.
 	bookmarkAction  string
 	bookmarkDigit   int
@@ -43,11 +46,11 @@ var prompts = map[string]struct{ title, hint string }{
 	"newFile":       {"New File", "Enter a new path for an empty file"},
 	"copy":          {"Save a Copy", "Enter a new path. Keep editing the original."},
 	"openWorkspace": {"Open Workspace", "Enter a project directory or file path"},
-	"reload":        {"Reload from Disk", "Replace unsaved edits?"},
+	"reload":        {"Reload from Disk", "Reload and lose unsaved edits?"},
 	"endings":       {"Mixed line endings", "Convert all lines and save?"},
-	"new":           {"New Program", "Enter a new directory, e.g. ~/turbo-hello"},
-	"project":       {"Save Program", "Enter a new directory for main.go and go.mod"},
-	"save":          {"Save As", "Enter a new file path, e.g. ~/main.go"},
+	"new":           {"New Program", "Use a new directory in an existing folder, e.g. ~/hello"},
+	"project":       {"Save Program", "New directory for main.go and go.mod. Parent must exist."},
+	"save":          {"Save As", "Save to a new file and edit it instead."},
 	"findFiles":     {"Find in Files", ""},
 	"find":          {"Find", ""},
 	"goToLine":      {"Go to Line", ""},
@@ -274,8 +277,9 @@ func (a *app) reviewName(d *document, width int) string {
 }
 
 func (a *app) drawField(x, y, width int, f *textField) { a.paintField(x, y, width, f, true) }
-func (a *app) paintField(x, y, width int, f *textField, focused bool) {
+func (a *app) paintField(x, y, width int, f *textField, focused bool) (bool, bool) {
 	input := string(f.input)
+	fullLength := len(input)
 	before := string(f.input[:f.caret])
 	col := uniseg.StringWidth(before)
 	// Advance by whole grapheme clusters so the caret stays in the field.
@@ -284,9 +288,17 @@ func (a *app) paintField(x, y, width int, f *textField, focused bool) {
 		col -= g.Width()
 		input = input[len(g.Str()):]
 	}
+	hiddenLeft, hiddenRight := len(input) < fullLength, widthOf(input) > width-2
 	a.fill(x, y, width, a.palette[inputText])
+	if hiddenLeft {
+		a.put(x, y, 1, "‹", a.palette[inputText])
+	}
+	if hiddenRight {
+		a.put(x+width-1, y, 1, "›", a.palette[inputText])
+	}
 	a.put(x+1, y, width-2, input, a.palette[inputText])
 	if focused {
 		a.screen.ShowCursor(x+1+col, y)
 	}
+	return hiddenLeft, hiddenRight
 }

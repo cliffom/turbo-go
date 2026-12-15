@@ -336,8 +336,12 @@ func (a *app) previewForm() form {
 	for _, r := range a.preview {
 		total += len(r.matches)
 	}
-	return form{formState: &a.formState, title: "Replace All",
-		lines: []string{shortName(a.searchOptions.query, n) + " → " + shortName(string(a.newText.input), n), searchCount(total, len(a.preview), "replacement", "replacements")},
+	with := string(a.newText.input)
+	if with == "" {
+		with = "(delete)"
+	}
+	return form{formState: &a.formState, title: "Replace All", notice: "In memory • Undo in each window",
+		lines: []string{shortName(a.searchOptions.query, n) + " → " + shortName(with, n), searchCount(total, len(a.preview), "replacement", "replacements")},
 		list: &formList{index: &a.previewIndex, page: max(1, min(len(a.preview), h-9)), count: len(a.preview), title: "Changes by file", row: func(i, width int) string {
 			r := a.preview[i]
 			return fmt.Sprintf("%6d  %s", len(r.matches), a.reviewName(r.doc, width-8))

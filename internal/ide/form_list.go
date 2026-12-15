@@ -2,7 +2,7 @@ package ide
 
 import (
 	"fmt"
-	"strings"
+	"image"
 
 	"github.com/gdamore/tcell/v2"
 )
@@ -16,6 +16,7 @@ type formList struct {
 	row                  func(index, width int) string
 	selectRow            func(int)
 	navigate             func(tcell.Key) bool
+	parent               func()
 }
 
 func listIndex(key tcell.Key, index, page, count int) int {
@@ -66,13 +67,25 @@ func (a *app) drawFormList(l *formList, x, y, width int, f form, stop int) {
 		if status == "" {
 			status = fmt.Sprintf("%d / %d", min(index+1, l.count), l.count)
 		}
-		n := widthOf(status)
-		a.put(x, y, width, strings.Repeat("─", width), st)
-		a.put(x, y, width-n-1, label+" ", st.Bold(true))
-		a.put(x+width-n-1, y, n+1, " "+status, st)
+		a.box(x, y, width, l.page+2, "", st, singleFrame)
+		x++
+		width -= 2
+		end := x + width - widthOf(status) - 1
+		a.put(end, y, width, " "+status, st)
+		if l.parent != nil {
+			end -= 6
+			a.put(end, y, 6, "[../] ", a.palette[selection])
+			a.control(end, y, 5, l.parent)
+		}
+		a.put(x, y, end-x, label+" ", st.Bold(true))
 		y++
 	}
 	first := max(0, min(index-l.page/2, l.count-l.page))
+	if l.count > l.page {
+		a.mouse.listArea = image.Rect(x, y, x+width+1, y+l.page)
+		a.mouse.listWheel = func(key tcell.Key) { f.move(stop); l.move(key) }
+		a.drawListScroll(l, x+width, y, first, f, stop)
+	}
 	if l.count == 0 {
 		a.put(x+2, y, width-2, l.empty, st)
 		return
@@ -91,5 +104,40 @@ func (a *app) drawFormList(l *formList, x, y, width int, f form, stop int) {
 		}
 		a.put(x+2, row, width-2, l.row(i, width-2), base)
 		a.control(x, row, width, func() { f.move(stop); l.selectIndex(i) })
+	}
+}
+
+// The two end cells step a row. The track above and below the thumb pages.
+func (a *app) drawListScroll(l *formList, x, y, first int, f form, stop int) {
+	track := l.page - 2
+	size := max(1, min(track-1, track*l.page/l.count))
+	top := 1 + first*(track-size)/(l.count-l.page)
+	if track > size {
+		a.mouse.listSlide = func(row int) {
+			offset := max(0, min(track-size, row-y-1))
+			l.selectIndex(offset * (l.count - 1) / (track - size))
+		}
+	}
+	for i := range l.page {
+		ch, key := "░", tcell.KeyPgUp
+		switch {
+		case i == 0:
+			ch, key = "▲", tcell.KeyUp
+		case i == l.page-1:
+			ch, key = "▼", tcell.KeyDown
+		case i >= top+size:
+			key = tcell.KeyPgDn
+		case i >= top:
+			ch = "█"
+		}
+		a.put(x, y+i, 1, ch, a.palette[dialogText])
+		a.control(x, y+i, 1, func() {
+			f.move(stop)
+			if ch == "█" {
+				a.mouse.thumbOffset = i - top + 1
+				return
+			}
+			l.move(key)
+		})
 	}
 }

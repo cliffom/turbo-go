@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/gdamore/tcell/v2"
 
@@ -16,9 +17,10 @@ import (
 )
 
 type fileHit struct {
-	path, relative, excerpt string
-	start, end              editor.Position
-	digest                  [sha256.Size]byte
+	path, relative       string
+	before, match, after string
+	start, end           editor.Position
+	digest               [sha256.Size]byte
 }
 
 type fileResults struct {
@@ -29,6 +31,8 @@ type fileResults struct {
 }
 
 func (a *app) startFileSearch() {
+	// Mouse buttons can start another search before a result finishes loading.
+	a.interruptNavigation()
 	a.dialogState = dialogState{prompt: "findFiles", searchOptions: a.defaults}
 	a.resolveSearch()
 }
@@ -42,10 +46,6 @@ func (a *app) resolveSearch() {
 }
 
 func (a *app) previousResults() {
-	if a.files == nil {
-		a.problem = "No previous results"
-		return
-	}
 	a.stopScan()
 	a.dialogState = dialogState{prompt: "fileResults"}
 }
@@ -77,16 +77,28 @@ func (a *app) scanFiles() {
 			open = append(open, project.Source{Path: d.path, Text: d.Text()})
 		}
 	}
+	progress := make(chan int, 1)
+	a.progress, a.scanned = progress, 0
 	a.scan(func(ctx context.Context) listing {
-		result, err := searchFiles(ctx, area, s, open)
+		result, err := searchFiles(ctx, area, s, open, progress)
 		return listing{files: result, err: err}
 	})
 }
 
-func searchFiles(ctx context.Context, area project.SearchArea, s search, open []project.Source) (*fileResults, error) {
+func searchFiles(ctx context.Context, area project.SearchArea, s search, open []project.Source, progress chan<- int) (*fileResults, error) {
 	result := &fileResults{root: area.Root, query: s.query}
 	matcher := editor.Literal(s.query, s.fold, s.whole)
+	last := time.Now()
+	visited := 0
 	stats, err := area.ScanText(ctx, open, func(path, relative, text string) bool {
+		visited++
+		if time.Since(last) >= 100*time.Millisecond {
+			select {
+			case progress <- visited:
+			default:
+			}
+			last = time.Now()
+		}
 		found := false
 		row := 0
 		for line := range strings.SplitSeq(text, "\n") {
@@ -110,8 +122,12 @@ func searchFiles(ctx context.Context, area project.SearchArea, s search, open []
 					runes = []rune(line)
 					digest = sha256.Sum256([]byte(line))
 				}
-				excerpt := string(runes[max(0, hit.Start.Col-10):min(len(runes), hit.Start.Col+96)])
-				result.hits = append(result.hits, fileHit{path, relative, excerpt, hit.Start, hit.End, digest})
+				start, end := hit.Start.Col, hit.End.Col
+				result.hits = append(result.hits, fileHit{
+					path: path, relative: relative, start: hit.Start, end: hit.End, digest: digest,
+					before: string(runes[max(0, start-10):start]), match: string(runes[start:min(end, start+96)]),
+					after: string(runes[end:min(len(runes), end+48)]),
+				})
 			}
 			row++
 		}
@@ -123,6 +139,7 @@ func searchFiles(ctx context.Context, area project.SearchArea, s search, open []
 }
 
 func (a *app) fileListing(result listing) {
+	a.progress = nil
 	if result.err != nil {
 		a.pending = ""
 		a.prompt = "findFiles"
@@ -177,7 +194,10 @@ func (a *app) resultsForm() form {
 			hit := r.hits[i]
 			loc := fmt.Sprintf(":%d:%d", hit.start.Row+1, hit.start.Col+1)
 			label := shortName(hit.relative, max(2, width/2-len(loc))) + loc
-			return label + strings.Repeat(" ", max(1, width/2+1-widthOf(label))) + hit.excerpt
+			label += strings.Repeat(" ", max(1, width/2+1-widthOf(label)))
+			space := width - widthOf(label)
+			left := shortName(hit.before, space/3)
+			return label + left + "[" + shortName(hit.match, space-widthOf(left)-2) + "]" + hit.after
 		}}
 	open := formButton{"Open", 'o', func() {
 		hit := &r.hits[r.index]

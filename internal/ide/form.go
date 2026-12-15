@@ -16,25 +16,27 @@ const focusMarker = "▶"
 // button is the default when enabled. A nil action is disabled.
 type form struct {
 	*formState
-	letter   func(rune) bool
-	title    string
-	fields   []formField
-	panels   []formPanel
-	buttons  []formButton
-	shortcut func(tcell.Key) bool
-	width    int
-	lines    []string
-	list     *formList
-	extra    []hint
-	changed  func()
-	top      func(int, int) int
-	notice   string
+	letter     func(rune) bool
+	title      string
+	fields     []formField
+	panels     []formPanel
+	buttons    []formButton
+	shortcut   func(tcell.Key) bool
+	width      int
+	lines      []string
+	list       *formList
+	extra      []hint
+	changed    func()
+	focusField func()
+	top        func(int, int) int
+	notice     string
 }
 
 type formState struct {
 	focus      int
 	recall     int
 	draftField textField
+	history    *formList
 }
 
 type formField struct {
@@ -97,6 +99,9 @@ func (f form) field() *textField {
 }
 
 func (f form) move(i int) {
+	if i < len(f.fields) && f.focusField != nil {
+		f.focusField()
+	}
 	if i != f.focus {
 		f.recall = 0
 	}
@@ -128,6 +133,9 @@ func (f form) clearProblems() {
 }
 
 func (f form) paste(text string) {
+	if f.history != nil {
+		return
+	}
 	if field := f.field(); field != nil {
 		f.recall = 0
 		f.clearProblems()
@@ -140,8 +148,16 @@ func (f form) paste(text string) {
 
 // Let the dialog owner handle Escape unless it unwinds history recall.
 func (f form) handle(k *tcell.EventKey) bool {
+	if f.history != nil {
+		f.historyKey(k.Key())
+		return true
+	}
 	if field := f.field(); field != nil {
 		history := f.fields[f.focus].history
+		if history != nil && k.Key() == tcell.KeyDown && f.recall == 0 {
+			f.showHistory()
+			return true
+		}
 		if history != nil && f.recallText(field, *history, k.Key()) {
 			return true
 		}
@@ -309,7 +325,7 @@ func (a *app) drawForm(w, h int, f form) {
 	if f.list != nil {
 		rows += f.list.page
 		if f.list.title != "" {
-			rows++
+			rows += 2
 		}
 	}
 	for pair := range slices.Chunk(f.panels, 2) {
@@ -324,14 +340,24 @@ func (a *app) drawForm(w, h int, f form) {
 	}
 	extra := 3 + (len(f.panels)+1)/2 // field margins, panel spacing and message
 	roomy := h >= rows+extra+2 && f.list == nil && f.top == nil
+	// Leave a row between the controls and actions. A short entry with
+	// a range already has that row, as does a decision without fields.
+	spacer := len(f.panels) > 0 || len(f.fields) > 0 && len(f.lines) > 0
 	if roomy {
 		rows += extra
+		if !spacer {
+			rows--
+		}
 	}
 	messageRow := !roomy && f.list != nil && rows < h-2
 	if messageRow {
 		rows++
 	}
+	shadows := len(actions) == 1 && rows+3 <= h && f.top == nil
 	x, y := (w-width)/2, (h-rows)/2
+	if shadows {
+		rows++
+	}
 	if f.top != nil {
 		y = f.top(h, rows)
 	}
@@ -348,6 +374,7 @@ func (a *app) drawForm(w, h int, f form) {
 		a.put(left, row, inner, line, st)
 		row++
 	}
+	var historyX, historyY int
 	for i, field := range f.fields {
 		if i > 0 && !bracketed {
 			row++
@@ -357,7 +384,10 @@ func (a *app) drawForm(w, h int, f form) {
 			label, size = field.short, 10
 		}
 		if i == f.focus {
-			a.put(left, row, 1, focusMarker, st)
+			if f.history == nil {
+				a.put(left, row, 1, focusMarker, st)
+			}
+			historyX, historyY = left+size, row+1
 		}
 		a.put(left+2, row, size-2, label, st)
 		fieldWidth := inner - size
@@ -366,19 +396,27 @@ func (a *app) drawForm(w, h int, f form) {
 			a.put(left+inner-2, row, 2, "▼ ", a.palette[inputText])
 			a.control(left+inner-2, row, 1, func() {
 				f.move(i)
-				f.recallText(field.value, *field.history, tcell.KeyUp)
+				f.showHistory()
 			})
 		}
-		a.paintField(left+size, row, fieldWidth, field.value, i == f.focus)
+		clippedLeft, clippedRight := a.paintField(left+size, row, fieldWidth, field.value, i == f.focus && f.history == nil)
 		if bracketed {
-			a.screen.Put(left+size, row, "[", a.palette[inputText])
+			if !clippedLeft {
+				a.screen.Put(left+size, row, "[", a.palette[inputText])
+			}
 			a.screen.Put(left+inner-1, row, "]", a.palette[inputText])
+		}
+		if clippedLeft {
+			a.control(left+size, row, 1, func() { f.move(i); field.value.caret = 0 })
+		}
+		if clippedRight {
+			a.control(left+size+fieldWidth-1, row, 1, func() { f.move(i); field.value.caret = len(field.value.input) })
 		}
 		a.control(left+2, row, widthOf(label), func() { f.move(i) })
 		a.control(left+size, row, fieldWidth, func() { f.move(i) })
 		row++
 	}
-	if roomy {
+	if roomy && spacer {
 		row++
 	}
 	stop := len(f.fields)
@@ -397,7 +435,7 @@ func (a *app) drawForm(w, h int, f form) {
 		a.drawFormList(l, left, row, inner, f, stop)
 		row += l.page
 		if l.title != "" {
-			row++
+			row += 2
 		}
 	}
 	msg := f.message()
@@ -413,9 +451,16 @@ func (a *app) drawForm(w, h int, f form) {
 	}
 	offset := 0
 	for _, buttons := range actions {
-		a.drawFormButtons(f, left, row, inner, buttons, offset)
+		a.drawFormButtons(f, left, row, inner, buttons, offset, shadows)
 		offset += len(buttons)
 		row++
+	}
+	if l := f.history; l != nil {
+		a.mouse.controls = a.mouse.controls[:0]
+		historyY = min(historyY, h-l.page-3)
+		size := left + inner - historyX
+		a.box(historyX, historyY, size, l.page+2, "", st, raisedFrame)
+		a.drawFormList(l, historyX, historyY, size, f, f.focus)
 	}
 }
 
@@ -466,7 +511,7 @@ func (f form) buttonRows(width int, narrow bool) [][]string {
 		if !narrow {
 			label = " " + label + " "
 		}
-		if i == 0 && b.run != nil {
+		if i == f.button() && b.run != nil {
 			label = "«" + label + "»"
 		} else {
 			label = "[" + label + "]"
@@ -482,7 +527,7 @@ func (f form) buttonRows(width int, narrow bool) [][]string {
 	return rows
 }
 
-func (a *app) drawFormButtons(f form, x, y, width int, labels []string, offset int) {
+func (a *app) drawFormButtons(f form, x, y, width int, labels []string, offset int, shadows bool) {
 	total := 0
 	for _, label := range labels {
 		total += widthOf(label) + 1
@@ -504,7 +549,15 @@ func (a *app) drawFormButtons(f form, x, y, width int, labels []string, offset i
 				a.put(x, y, 1, focusMarker, base)
 				start = x
 			}
-			a.mnemonic(x+1, y, label, b.key, base, a.palette[selectedMnemonic])
+			if shadows {
+				if gap > 0 {
+					a.put(x+size, y, 1, "▄", a.palette[dialogText])
+				}
+				a.put(x+2, y+1, size-1, strings.Repeat("▀", size-1), a.palette[dialogText])
+			}
+			accent := a.palette[selectedMnemonic]
+			_, bg, _ := base.Decompose()
+			a.mnemonic(x+1, y, label, b.key, base, accent.Background(bg))
 			a.control(start, y, x+size-start, func() { f.move(stop); b.run() })
 		}
 		x += size + gap
@@ -522,7 +575,13 @@ func buttonHints(buttons []formButton) []hint {
 }
 
 func (f form) hints() []hint {
+	if f.history != nil {
+		return []hint{keyHint(tcell.KeyEnter, "Enter", "Select"), keyHint(tcell.KeyEsc, "Esc", "Back"), {key: "↑↓", label: "Move"}, {key: "PgUp/Dn", label: "Page"}}
+	}
 	traversal := []hint{keyHint(tcell.KeyTab, "Tab", "Next"), keyHint(tcell.KeyBacktab, "Shift+Tab", "Back")}
+	if len(f.buttons)+f.buttonStart() == 1 {
+		traversal = nil
+	}
 	escape := keyHint(tcell.KeyEsc, "Esc", "Cancel")
 	var action []hint
 	if b := f.buttons[f.button()]; b.run != nil {
@@ -531,10 +590,13 @@ func (f form) hints() []hint {
 	h := slices.Concat(traversal, action, []hint{escape})
 	if len(f.extra) > 0 {
 		// Keep the current action and the way out ahead of traversal hints.
-		h = slices.Concat(f.extra, []hint{escape}, action, traversal)
+		h = slices.Concat(action, []hint{escape}, f.extra, traversal)
 	}
-	if f.list != nil && f.focus < f.buttonStart() {
-		h = append(h, hint{key: "↑↓", label: "Select"}, hint{key: "PgUp/Dn", label: "Page"})
+	if f.list != nil && f.focus < f.buttonStart() && f.list.count > 1 {
+		h = append(h, hint{key: "↑↓", label: "Select"})
+		if f.list.count > f.list.page {
+			h = append(h, hint{key: "PgUp/Dn", label: "Page"})
+		}
 	}
 	if f.field() != nil {
 		if f.fields[f.focus].history == nil {
@@ -549,4 +611,37 @@ func (f form) hints() []hint {
 		}
 	}
 	return h
+}
+
+// Browse a snapshot of the active field's history without touching its draft.
+func (f form) showHistory() {
+	items := *f.fields[f.focus].history
+	if len(items) == 0 {
+		f.field().problem = "No history yet"
+		return
+	}
+	index := max(0, f.recall-1)
+	f.history = &formList{index: &index, count: len(items), page: min(5, len(items)), title: "History",
+		row: func(i, width int) string {
+			if items[i] == "" {
+				return "(empty)"
+			}
+			return shortName(items[i], width)
+		}}
+}
+
+func (f form) historyKey(key tcell.Key) {
+	switch key {
+	case tcell.KeyEsc:
+		f.history = nil
+	case tcell.KeyEnter:
+		text := (*f.fields[f.focus].history)[*f.history.index]
+		f.history = nil
+		f.recall = 0
+		f.clearProblems()
+		*f.field() = textField{input: []rune(text)}
+		f.field().caret = len(f.field().input)
+	case tcell.KeyHome, tcell.KeyEnd, tcell.KeyUp, tcell.KeyDown, tcell.KeyPgUp, tcell.KeyPgDn:
+		f.history.move(key)
+	}
 }

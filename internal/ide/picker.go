@@ -144,6 +144,9 @@ func (a *app) applyListing(result listing) {
 		}
 	}
 	p.rows, p.total = result.rows, result.total
+	if len(p.rows) == 0 {
+		p.useRow = false
+	}
 	p.index = 0
 	if len(p.rows) == 0 && a.focus == a.pickerForm().buttonStart() {
 		a.focus = 0
@@ -166,6 +169,9 @@ func pathError(err error) string {
 func (a *app) inputChanged() {
 	a.picker.accept = false
 	a.picker.useRow = false
+	if a.prompt == "open" {
+		a.picker.index = 0
+	}
 	a.picker.queuedMoves = nil
 	if a.prompt == "quick" && a.picker.files != nil {
 		a.matchFiles()
@@ -186,8 +192,13 @@ func (a *app) pickerMove(key tcell.Key) bool {
 	p.accept = false
 	a.problem = ""
 	if a.prompt == "open" && len(a.input) > 0 && !p.useRow {
+		if a.results == nil && len(p.rows) == 0 {
+			return true
+		}
 		p.useRow = true
-		return true
+		if key == tcell.KeyUp || key == tcell.KeyDown {
+			return true
+		}
 	}
 	if a.results != nil {
 		// Navigate the incoming query, never rows from superseded work.
@@ -212,7 +223,7 @@ func (a *app) pick() {
 		return
 	}
 	var path string
-	if a.prompt == "open" && len(a.input) > 0 && !p.useRow {
+	if a.prompt == "open" && len(a.input) > 0 && (!p.useRow || len(p.rows) == 0 && a.results == nil) {
 		var err error
 		path, err = a.typedPath()
 		if err != nil {

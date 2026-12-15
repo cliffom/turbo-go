@@ -47,6 +47,9 @@ func (a *app) fileSearchForm() form {
 	if a.prompt == "scanning" || a.pending == "findFiles" {
 		f.title += " • Scanning…"
 		f.lines = append(f.lines, fmt.Sprintf("Find: %q", string(a.input)))
+		if a.scanned > 0 {
+			f.lines = append(f.lines, fmt.Sprintf("%d files scanned", a.scanned))
+		}
 		f.buttons = []formButton{a.cancelButton()}
 		return f
 	}
@@ -57,11 +60,16 @@ func (a *app) fileSearchForm() form {
 		previous.run = nil
 	}
 	f.buttons = []formButton{{"Search", 's', a.submitFileSearch}, previous, a.cancelButton(), a.helpButton()}
-	f.extra = []hint{keyHint(tcell.KeyF5, "F5", "Previous results"), keyHint(tcell.KeyF6, "F6", "Reset")}
+	if previous.run != nil {
+		f.extra = append(f.extra, keyHint(tcell.KeyF5, "F5", previous.label))
+	}
+	f.extra = append(f.extra, keyHint(tcell.KeyF6, "F6", "Reset"))
 	f.shortcut = func(key tcell.Key) bool {
 		switch key {
 		case tcell.KeyF5:
-			a.previousResults()
+			if previous.run != nil {
+				previous.run()
+			}
 			return true
 		case tcell.KeyF2, tcell.KeyF3, tcell.KeyF6, tcell.KeyCtrlR:
 			return a.searchShortcut(key)

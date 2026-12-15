@@ -11,13 +11,13 @@ import (
 var effects = map[string]string{
 	"new":             "Create a module in a new directory and select it for Build and Run.",
 	"newFile":         "Create an empty file at an unused path and open a new window.",
-	"open":            "Open a file or folder. F4 browses a typed folder. Browse needs a path. Tab moves focus. With an empty path, Backspace goes up one folder.",
+	"open":            "Open a file or folder. F4 browses a typed folder. Browse needs a path. Tab moves focus. With an empty path, Backspace or [../] goes up. Select a row to open it or return to Path to use the typed value. Ctrl+U clears the path.",
 	"quick":           "Type letters in order to find a file in this module.",
 	"recent":          "Open a recent file or project. Delete removes only its history entry.",
 	"save":            "Write this file, checking for changes on disk. An unnamed file needs a path.",
 	"saveAs":          "Write to an unused path and continue editing there. The original stays on disk.",
 	"copy":            "Write an LF copy at an unused path. Keep editing the original.",
-	"reload":          "Read the file from disk. R replaces unsaved text after confirmation. C saves a copy instead.",
+	"reload":          "Read the file from disk. In the confirmation dialog, R immediately replaces unsaved text. Enter initially cancels. C saves a copy instead.",
 	"saveAll":         "Save modified files in turn. Completed saves stand if you cancel or a save fails.",
 	"closeAll":        "Review unsaved files before closing all windows. Esc during review keeps the windows open.",
 	"openWorkspace":   "Review unsaved files and switch to the layout for another directory or file.",
@@ -44,7 +44,7 @@ var effects = map[string]string{
 	"unindent":        "Remove one leading tab or up to four spaces from each selected line. With no selection, remove a tab just before the cursor or unindent the current line.",
 	"find":            "Find literal text. Ctrl+F7 repeats forward and Shift+F11 backward in the last valid scope.",
 	"findPrevious":    "Repeat backward in the last scope, wrapping once.",
-	"findFiles":       "Search UTF-8 text in go.work members, the module or folder. Unsaved text wins. F2 toggles case, F3 whole words, F6 resets, ↑↓ recalls text. F5 returns to results after a completed search. Esc cancels. Hidden entries, symlinks, vendor and node_modules are excluded. Limits: 2 MiB per file, 10,000 files, 50,000 entries and 1,000 results.",
+	"findFiles":       "Search UTF-8 text in go.work members, the module or folder. Unsaved text wins. F2 toggles case, F3 whole words, F6 resets, Up recalls text, Down opens history. F5 returns to results after a completed search. Esc cancels. Hidden entries, symlinks, vendor and node_modules are excluded. Limits: 2 MiB per file, 10,000 files, 50,000 entries and 1,000 results.",
 	"findNext":        "Repeat forward in the last scope, wrapping once.",
 	"replace":         "Tab to New text. OK replaces one match. Change All replaces across the chosen scope.",
 	"goToLine":        "Enter a line number to jump to its first column, including unsaved lines.",
@@ -90,6 +90,9 @@ type contextHelp struct {
 }
 
 func (a *app) helpTopic() (string, string) {
+	if a.history != nil {
+		return "History", "Use arrows or PgUp/PgDn to select an entry. Enter copies it to the field for editing. Esc returns to your draft."
+	}
 	id := a.prompt
 	menu := a.menu >= 0 && id == "" && a.draft == nil
 	if menu {
@@ -110,7 +113,7 @@ func (a *app) helpTopic() (string, string) {
 			id = "saveAs"
 		case "bookmarks":
 			if a.bookmarkConfirm {
-				return a.bookmarkVerb() + " Bookmark", "Enter confirms the change. Esc leaves the bookmark in place."
+				return a.bookmarkVerb() + " Bookmark", "Enter confirms the change. Esc returns to the same slot without changing the bookmark."
 			}
 			id = a.bookmarkAction
 		case "discard":
@@ -118,9 +121,9 @@ func (a *app) helpTopic() (string, string) {
 		case "endings":
 			return prompts[id].title, "L saves all lines as LF. W saves as CRLF. C writes a separate copy. Esc keeps the edits unsaved."
 		case "project":
-			return prompts[id].title, "Enter a new directory to save this program as a module and resume the pending command. Esc keeps the draft."
+			return prompts[id].title, "Choose a new directory under an existing parent to save this program as a module and resume the pending command. Esc keeps the draft."
 		case "find", "replace":
-			text := "Tab and Shift+Tab move between fields, panels and buttons. In a field, ↑↓ recalls history and Esc restores the draft. In a panel, use arrows or an underlined letter. Space toggles a checkbox. Enter runs the focused button or OK. Esc cancels. Ctrl+R or F6 resets options.\n\nSelect text before opening to limit the scope. From cursor wraps once. Entire scope starts at the first match forward or last backward. Ctrl+F7 repeats forward and Shift+F11 backward."
+			text := "Tab and Shift+Tab move between fields, panels and buttons. In a field, Up recalls text, Down opens history and Esc restores the draft. In a panel, use arrows or an underlined letter. Space toggles a checkbox. Enter runs the focused button or OK. Esc cancels. Ctrl+R or F6 resets options.\n\nSelect text before opening to limit the scope. From cursor wraps once. Entire scope starts at the first match forward or last backward. Ctrl+F7 repeats forward and Shift+F11 backward."
 			if id == "replace" {
 				text += "\n\nTab to New text. Empty deletes. OK replaces one. Change All (Ctrl+A) covers the scope with confirmation across files. Prompt on replace reviews each match."
 			}
@@ -210,7 +213,10 @@ func (a *app) contextForm() form {
 	f := form{formState: &h.formState, width: overlayWidth(w), buttons: []formButton{{"Back", 'b', a.backFromHelp}}}
 	if h.shortcuts {
 		title = "Shortcuts"
-		rows = a.helpRows(w)
+		rows = nil
+		for _, line := range a.helpRows(w) {
+			rows = append(rows, wrapDoc(line, overlayWidth(w)-4)...)
+		}
 	} else {
 		f.buttons = append(f.buttons, formButton{"Shortcuts", 's', h.openShortcuts})
 	}

@@ -475,7 +475,7 @@ func TestSearchFormFocus(t *testing.T) {
 	a.palette = limitedPalette()
 	press(a, tcell.KeyF30)
 	for _, key := range []tcell.Key{tcell.KeyTab, tcell.KeyBacktab} {
-		stops := []string{"▶ Text to find", "▶ New text", "▶ [x] Case sensitive", "▶ (•) Forward", "▶ (•) Current file", "▶ (•) From cursor", "▶« OK »", "▶[ Change All ]", "▶[ Cancel ]", "▶[ Help ]"}
+		stops := []string{"▶ Text to find", "▶ New text", "▶ [x] Case sensitive", "▶ (•) Forward", "▶ (•) Current file", "▶ (•) From cursor", "▶« OK »", "▶« Change All »", "▶« Cancel »", "▶« Help »"}
 		for i := range stops {
 			want := i
 			if key == tcell.KeyBacktab {
@@ -583,7 +583,15 @@ func TestSearchFormKeyboard(t *testing.T) {
 	}
 	press(a, tcell.KeyF30)
 	click(a, 68, 5)
+	if a.history == nil {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEnter)
 	click(a, 68, 7)
+	if a.history == nil {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEnter)
 	if string(a.input) != "count" || string(a.newText.input) != "total" {
 		t.Fatal(screenText(a))
 	}

@@ -132,6 +132,8 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, 
 			a.showLocation(result)
 		case result := <-a.discovery:
 			a.discovered(result)
+		case n := <-a.progress:
+			a.scanned = n
 		case result := <-a.results:
 			a.applyListing(result)
 		case ev, ok := <-events:

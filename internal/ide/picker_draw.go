@@ -49,22 +49,34 @@ func (a *app) pickerForm() form {
 			a.chooseTarget()
 		}}}
 	case "recent":
-		f.lines = []string{"Recent files and projects"}
+		f.lines = nil
 		l.title, l.empty = "Last opened", "No recent files or projects"
-		f.extra = []hint{keyHint(tcell.KeyDelete, "Del", "Remove")}
+		if l.count > 0 {
+			f.extra = []hint{keyHint(tcell.KeyDelete, "Del", "Remove")}
+		}
 		f.notice = "Del removes only the history entry"
 	case "quick":
 		f.fields = []formField{{"Find", "Find", &a.textField, nil}}
 		l.title, l.empty = "Project files", "No matches"
-		if p.total > l.count {
+		switch {
+		case p.total > l.count && p.skipped > 0:
+			f.notice = fmt.Sprintf("Top 100 • %d folders skipped", p.skipped)
+		case p.total > l.count:
 			f.notice = "Top 100 shown • type more to narrow"
-		}
-		if p.skipped > 0 {
+		case p.skipped > 0:
 			f.notice = fmt.Sprintf("%d unreadable folders skipped", p.skipped)
 		}
 	case "open":
 		f.fields = []formField{{"Path", "Path", &a.textField, nil}}
 		l.title, l.empty = "Folders and files", "Empty folder"
+		if a.formWidth(f.width) < 46 && widthOf(l.status) > 6 {
+			l.title = "Files"
+		}
+		f.focusField = func() {
+			if len(a.input) > 0 {
+				p.useRow = false
+			}
+		}
 		if len(a.input) > 0 && !p.useRow {
 			none := -1
 			l.index = &none
@@ -75,11 +87,14 @@ func (a *app) pickerForm() form {
 			browse.run = nil
 		}
 		f.buttons = append(f.buttons, browse)
-		f.extra = []hint{keyHint(tcell.KeyF4, "F4", "Browse")}
-		if len(a.input) == 0 {
-			f.extra = append(f.extra, keyHint(tcell.KeyBackspace, "Bksp", "Parent"))
-		} else {
-			f.extra = append(f.extra, keyHint(tcell.KeyCtrlU, "Ctrl+U", "Clear"))
+		if browse.run != nil {
+			f.extra = []hint{keyHint(tcell.KeyF4, "F4", browse.label), keyHint(tcell.KeyCtrlU, "Ctrl+U", "Clear")}
+			if p.useRow {
+				f.notice = "Open uses the highlighted row"
+			}
+		} else if filepath.Dir(p.root) != p.root {
+			l.parent = a.parentDir
+			f.extra = []hint{keyHint(tcell.KeyBackspace, "Bksp", "Parent")}
 		}
 	}
 	if a.results != nil {
@@ -135,13 +150,24 @@ func (a *app) browsePath() {
 	a.listDir(path)
 }
 
+func (a *app) parentDir() {
+	a.focus = 0
+	a.listDir(filepath.Dir(a.picker.root))
+}
+
 func (a *app) pickerShortcut(key tcell.Key) bool {
 	p := a.picker
 	switch key {
-	case tcell.KeyBackspace, tcell.KeyBackspace2:
-		if a.prompt == "open" && len(a.input) == 0 {
+	case tcell.KeyCtrlU:
+		if a.prompt == "open" && len(a.input) > 0 {
 			a.focus = 0
-			a.listDir(filepath.Dir(p.root))
+			a.textField = textField{}
+			a.inputChanged()
+			return true
+		}
+	case tcell.KeyBackspace, tcell.KeyBackspace2:
+		if a.prompt == "open" && len(a.input) == 0 && filepath.Dir(p.root) != p.root {
+			a.parentDir()
 			return true
 		}
 	case tcell.KeyF4:

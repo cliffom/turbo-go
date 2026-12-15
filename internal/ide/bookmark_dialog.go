@@ -17,6 +17,8 @@ func (a *app) chooseBookmark() {
 	}
 	if d != nil && a.bookmarkAction != "jumpBookmark" && !a.bookmarkConfirm {
 		a.problem = ""
+		parent := a.dialogState
+		a.parent = &parent
 		a.bookmarkConfirm = true
 		a.focus = 0
 		return
@@ -55,12 +57,11 @@ func (a *app) bookmarkForm() form {
 	}
 	if a.bookmarkConfirm {
 		f.title = fmt.Sprintf("%s bookmark %d?", verb, a.bookmarkDigit)
-		for digit := range a.bookmarks {
-			prefix := "  "
-			if digit == a.bookmarkDigit {
-				prefix = "› "
-			}
-			f.lines = append(f.lines, prefix+a.bookmarkRow(digit, a.formWidth(f.width)-6))
+		width := a.formWidth(f.width) - 10
+		d, line := a.bookmarkLocation(a.bookmarkDigit)
+		f.lines = []string{"From  " + a.bookmarkAddress(d, line, width)}
+		if a.bookmarkAction == "setBookmark" {
+			f.lines = append(f.lines, "To    "+a.bookmarkAddress(a.current(), a.current().Row()+1, width))
 		}
 		return f
 	}
@@ -104,9 +105,13 @@ func (a *app) bookmarkForm() form {
 func (a *app) bookmarkRow(digit, width int) string {
 	label := "Empty"
 	if d, line := a.bookmarkLocation(digit); d != nil {
-		prefix := fmt.Sprintf("#%d ", slices.Index(a.windows, d)+1)
-		suffix := fmt.Sprintf(":%d", line)
-		label = prefix + shortName(a.windowName(d), width-3-len(prefix)-len(suffix)) + suffix
+		label = a.bookmarkAddress(d, line, width-3)
 	}
 	return fmt.Sprintf("%d  %s", digit, label)
+}
+
+func (a *app) bookmarkAddress(d *document, line, width int) string {
+	prefix := fmt.Sprintf("#%d ", slices.Index(a.windows, d)+1)
+	suffix := fmt.Sprintf(":%d", line)
+	return prefix + shortName(a.windowName(d), width-len(prefix)-len(suffix)) + suffix
 }

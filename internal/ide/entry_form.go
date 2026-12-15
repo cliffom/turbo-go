@@ -2,6 +2,7 @@ package ide
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 
 	"github.com/gdamore/tcell/v2"
@@ -10,6 +11,10 @@ import (
 )
 
 func (a *app) cancelDialog() {
+	if a.parent != nil {
+		a.dialogState = *a.parent
+		return
+	}
 	if a.review != nil {
 		a.endReview("Cancelled")
 		return
@@ -26,7 +31,8 @@ func (a *app) helpButton() formButton {
 
 func (a *app) entryForm() form {
 	spec := prompts[a.prompt]
-	f := form{formState: &a.formState, title: spec.title, lines: []string{spec.hint}}
+	f := form{formState: &a.formState, title: spec.title}
+	base := ""
 	short := "Path"
 	label, verb, key := "File name", "Save", 's'
 	d := a.dialogDocument()
@@ -35,14 +41,20 @@ func (a *app) entryForm() form {
 		f.width = 44
 		short = "Line"
 		label, verb, key = "Line number", "OK", 'o'
-		f.lines = []string{fmt.Sprintf("Line number (1 to %d)", d.Len())}
+		if a.problem == "" {
+			f.notice = fmt.Sprintf("Valid range 1 to %d", d.Len())
+		}
 	case "new", "project":
 		label = "Directory"
 		if a.prompt == "new" {
 			verb, key = "Create", 'c'
+			f.lines = []string{"Selects the new module for Build and Run."}
+		} else if a.pending != "" {
+			f.lines = []string{"Saving resumes " + commandByID(a.pending).label + "."}
 		}
 	case "openWorkspace":
 		label, verb, key = "Path", "Open", 'o'
+		f.lines = []string{"Review unsaved edits before switching workspaces."}
 	default:
 		if a.prompt == "newFile" {
 			verb, key = "Create", 'c'
@@ -51,14 +63,25 @@ func (a *app) entryForm() form {
 			verb, key = "Copy", 'c'
 		}
 		if d.path != "" {
-			f.lines = append(f.lines, shortName(filepath.Dir(d.path), a.formWidth(64)-4))
+			base = filepath.Dir(d.path)
 		}
 		if a.prompt != "newFile" && d.saved.Endings == project.Mixed {
 			f.lines = append(f.lines, "New file will use LF endings")
 		}
 	}
-	if width := a.formWidth(64) - 4; widthOf(f.lines[0]) > width {
-		f.lines = append(wrapDoc(f.lines[0], width), f.lines[1:]...)
+	if a.prompt != "goToLine" {
+		width := a.formWidth(64) - 4
+		if base == "" {
+			base, _ = os.Getwd()
+			if base == "" {
+				base = "Unavailable • use an absolute path"
+			}
+		}
+		lines := wrapDoc(spec.hint, width)
+		for _, line := range f.lines {
+			lines = append(lines, wrapDoc(line, width)...)
+		}
+		f.lines = append(lines, "Base: "+shortName(base, width-6))
 	}
 	f.fields = []formField{{label, short, &a.textField, nil}}
 	f.buttons = []formButton{{verb, key, func() { a.focus = 0; a.submit() }}, a.cancelButton(), a.helpButton()}
@@ -69,7 +92,10 @@ func (a *app) decisionForm() form {
 	spec := prompts[a.prompt]
 	f := form{formState: &a.formState, title: spec.title, lines: []string{spec.hint}}
 	name := a.reviewName(a.dialogDocument(), a.formWidth(64)-16)
-	copyButton := formButton{"Save a Copy", 'c', func() { a.dialogState = dialogState{prompt: "copy"} }}
+	copyButton := formButton{"Save a Copy", 'c', func() {
+		parent := a.dialogState
+		a.dialogState = dialogState{prompt: "copy", parent: &parent}
+	}}
 	switch a.prompt {
 	case "discard":
 		f.title = "Unsaved • " + name
@@ -78,7 +104,7 @@ func (a *app) decisionForm() form {
 		f.title = "Reload • " + name
 		f.buttons = []formButton{a.cancelButton(), {"Reload", 'r', a.reload}, copyButton}
 	case "endings":
-		f.lines = append([]string{name}, f.lines...)
+		f.lines = []string{name, spec.hint, "Save a Copy writes LF."}
 		save := func(e project.LineEnding) func() {
 			return func() {
 				a.dialogState = dialogState{}
