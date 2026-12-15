@@ -2,6 +2,36 @@ package editor
 
 import "testing"
 
+func TestIndentEmptyFinalLine(t *testing.T) {
+	for _, reverse := range []bool{false, true} {
+		const src = "\ta\n\t"
+		b := New(src)
+		a, z := Position{}, Position{1, 1}
+		if reverse {
+			a, z = z, a
+		}
+		b.Move(z.Row, z.Col)
+		b.SelectFrom(a)
+		b.Indent(true)
+		b.Indent(true) // A no-op must keep the same block.
+		b.Indent(false)
+		if b.Text() != src || b.Selection() != src || b.Anchor() != a {
+			t.Fatalf("reverse=%v: got %q, anchor %v", reverse, b.Text(), b.Anchor())
+		}
+		b.Undo()
+		if b.Text() != "a\n" {
+			t.Fatal(b.Text())
+		}
+		// A fresh selection ending at column zero excludes the last line.
+		b.Move(1, 0)
+		b.SelectFrom(Position{})
+		b.Indent(false)
+		if b.Text() != "\ta\n" {
+			t.Fatal(b.Text())
+		}
+	}
+}
+
 func TestIndentBlock(t *testing.T) {
 	for _, reverse := range []bool{false, true} {
 		b := New("\tab\n  c\n\nlast")

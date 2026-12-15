@@ -246,7 +246,7 @@ On a failed build, select a diagnostic in Messages with ↑/↓ and press **Ente
 
 From source, press **Alt+F7** for the previous error or **Alt+F8** for the next. For the keyboard menu route, press **Ctrl+P**, **Right** four times for Compile, then **V** or **N**. A failed build selects Messages. Open Problems with **Ctrl+K** or Messages with **Ctrl+L** to choose a list, then return to source. Each list remembers its own selection.
 
-The status line shows the list, row number and whether the jump wrapped. Turbo Go skips unusable locations and leaves you in place if none are available. Problems follows current diagnostics for open files. **Esc** cancels a pending file lookup.
+The status line shows the list, row number and whether the jump wrapped. Turbo Go skips unusable locations and leaves you in place if none are available. Problems follows the selected diagnostic as the list changes. If you fix it, Next Error visits the row that took its place and Previous Error visits the row before it. **Esc** cancels a pending file lookup.
 
 Press **Ctrl+F8** to toggle breakpoints on executable lines in the command and its imported packages. **Ctrl+F9** starts debugging from any source window. Breakpoints in other commands, tests and files excluded by build constraints stay in their windows. If Delve rejects a breakpoint, execution stops before the program runs. Press Enter on the message, clear the breakpoint with Ctrl+F8, choose an executable line and run again.
 

@@ -8,6 +8,48 @@ import (
 	"github.com/rivo/uniseg"
 )
 
+func (selected problem) uniqueMessageIndex(rows []problem) int {
+	match := -1
+	for i, p := range rows {
+		if p.doc != selected.doc || p.diagnostic.Message != selected.diagnostic.Message || p.diagnostic.Severity != selected.diagnostic.Severity {
+			continue
+		}
+		if match >= 0 {
+			return -1
+		}
+		match = i
+	}
+	return match
+}
+
+// A publication can insert, move or remove diagnostics before the selected
+// row. Follow a changed range only for a message unique in both versions.
+// If the problem vanished, return the gap where it used to be.
+func (l *language) problemIndex(rows []problem) (int, bool) {
+	selected := l.selectedProblem
+	if selected.doc == nil {
+		return min(l.problem, len(rows)-1), true
+	}
+	if i := slices.Index(rows, selected); i >= 0 {
+		return i, true
+	}
+	if l.uniqueProblem {
+		if i := selected.uniqueMessageIndex(rows); i >= 0 {
+			return i, true
+		}
+	}
+	return min(l.problem, len(rows)), false
+}
+
+func (l *language) selectProblem(rows []problem, index int) {
+	l.problem = min(index, len(rows)-1)
+	if l.selectedProblem != rows[l.problem] {
+		l.offset = 0
+	}
+	l.selectedProblem = rows[l.problem]
+	l.uniqueProblem = l.selectedProblem.uniqueMessageIndex(rows) >= 0
+}
+
 func (p problem) level() string {
 	switch p.diagnostic.Severity {
 	case 1:
@@ -54,7 +96,7 @@ func (a *app) drawProblems(w, h int) {
 	x := (w - width) / 2
 	base := a.palette[dialogText]
 	if len(items) == 0 {
-		l.problem, l.offset, l.problemLimit = 0, 0, 0
+		l.offset, l.problemLimit = 0, 0
 		msg := l.status
 		if msg == "" {
 			msg = "No problems reported"
@@ -63,7 +105,8 @@ func (a *app) drawProblems(w, h int) {
 		a.put(x+2, h/2, width-4, msg, base)
 		return
 	}
-	l.problem = min(l.problem, len(items)-1)
+	index, _ := l.problemIndex(items)
+	l.selectProblem(items, index)
 	locations := make([]string, len(items))
 	locWidth := len("Location")
 	for i, item := range items {

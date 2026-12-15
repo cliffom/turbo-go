@@ -10,6 +10,65 @@ import (
 	"github.com/cliffom/turbo-go/internal/lsp"
 )
 
+func TestStepRefreshedProblems(t *testing.T) {
+	isolateState(t)
+	for _, tc := range []struct {
+		name      string
+		remaining string
+		key       tcell.Key
+		want      string
+	}{
+		{"earlier removed", "BC", tcell.KeyF56, "C"},
+		{"earlier inserted", "XABC", tcell.KeyF55, "A"},
+		{"current removed", "AC", tcell.KeyF56, "C"},
+		{"current removed backwards", "AC", tcell.KeyF55, "A"},
+		{"last removed", "A", tcell.KeyF55, "A"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := setup(t, 80, 25)
+			d := newDocument("main.go", "ABCX")
+			a.add(d)
+			publish := func(names string) {
+				file := a.lang.snapshotFile(d)
+				e := lsp.Event{Path: file.Path, Version: file.Version}
+				for _, name := range names {
+					pos := lsp.Position{Character: strings.IndexRune(d.Line(0), name)}
+					e.Problems = append(e.Problems, lsp.Diagnostic{Message: string(name), Range: lsp.Range{Start: pos}})
+				}
+				a.languageEvent(e)
+			}
+			publish("ABC")
+			press(a, tcell.KeyCtrlK, tcell.KeyDown, tcell.KeyEnter)
+			press(a, tcell.KeyHome)
+			typeText(a, " ")
+			publish(tc.remaining)
+			press(a, tc.key)
+			if d.lastProblem.Message != tc.want || d.Col() != strings.Index(d.Line(0), tc.want) {
+				t.Fatalf("want %s, got %s", tc.want, a.status)
+			}
+		})
+	}
+}
+
+func TestStepAfterRemovingRepeatedProblem(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("main.go", "xxz")
+	a.add(d)
+	first := lsp.Diagnostic{Message: "undefined: x"}
+	second := first
+	second.Range.Start.Character = 1
+	last := lsp.Diagnostic{Message: "undefined: z"}
+	last.Range.Start.Character = 2
+	d.problems = []lsp.Diagnostic{first, second, last}
+	press(a, tcell.KeyCtrlK, tcell.KeyEnter)
+	d.problems = []lsp.Diagnostic{second, last}
+	press(a, tcell.KeyF56)
+	if d.Col() != 1 {
+		t.Fatal(a.status)
+	}
+}
+
 func TestStepErrors(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)

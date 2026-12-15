@@ -101,11 +101,17 @@ func (a *app) stepDiagnostic(step int) {
 		return
 	}
 	rows := a.problems()
-	w := diagnosticWalk{index: min(a.lang.problem, len(rows)-1), step: step, remaining: len(rows)}
+	index, found := a.lang.problemIndex(rows)
+	if !found && step > 0 {
+		// Advancing from the gap should visit the row that replaced it.
+		index--
+	}
+	w := diagnosticWalk{index: index, step: step, remaining: len(rows)}
 	for w.advance(len(rows)) {
 		entry := rows[w.index]
 		if a.landProblem(entry) {
-			a.lang.problem, a.lang.offset = w.index, 0
+			a.lang.selectProblem(rows, w.index)
+			a.lang.offset = 0
 			a.status = w.status("Problems", len(rows), entry.diagnostic.Message)
 			return
 		}

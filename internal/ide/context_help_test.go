@@ -1,6 +1,7 @@
 package ide
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -8,6 +9,21 @@ import (
 
 	"github.com/cliffom/turbo-go/internal/debug"
 )
+
+func TestContextHelpEndsWithPicker(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.dialogState = dialogState{prompt: "target", picker: &picker{}}
+	press(a, tcell.KeyF1, tcell.KeyF1)
+	a.applyListing(listing{err: errors.New("discovery failed")})
+	if s := screenText(a); a.topic != nil || !strings.Contains(s, "discovery failed") {
+		t.Fatal(s)
+	}
+	press(a, tcell.KeyEsc)
+	if !a.editable() {
+		t.Fatal(screenText(a))
+	}
+}
 
 func TestContextHelp(t *testing.T) {
 	isolateState(t)

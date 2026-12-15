@@ -189,6 +189,7 @@ func (a *app) applyStartup(r startup) error {
 			return nil
 		}
 		a.lang.preview, a.lang.back, a.lang.forward = nil, nil, nil
+		a.lang.selectedProblem = problem{}
 		if a.lang.exe != "" {
 			a.startLanguage(a.lang.exe)
 		}

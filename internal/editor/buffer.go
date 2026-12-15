@@ -33,7 +33,7 @@ type Buffer struct {
 	undo, redo []snapshot
 	source     string
 	cached     bool
-	anchor     *Position
+	anchor     *selectionAnchor
 	match      int
 }
 

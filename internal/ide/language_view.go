@@ -383,7 +383,8 @@ func (a *app) problemKey(key tcell.Key) {
 	if len(rows) == 0 {
 		return
 	}
-	l.problem = min(l.problem, len(rows)-1)
+	index, _ := l.problemIndex(rows)
+	l.selectProblem(rows, index)
 	switch key {
 	case tcell.KeyEnter:
 		a.landProblem(rows[l.problem])
@@ -402,7 +403,7 @@ func (a *app) problemKey(key tcell.Key) {
 		l.offset = min(l.problemLimit, l.offset+1)
 		return
 	}
-	l.problem = max(0, min(l.problem, len(rows)-1))
+	l.selectProblem(rows, max(0, l.problem))
 	l.offset = 0
 }
 

@@ -21,7 +21,6 @@ type app struct {
 	clip        clipboard
 	pasteOwner  pasteDestination
 	lastFind    search
-	topic       *contextHelp
 	priorView   string
 	priorScroll int
 	screen      tcell.Screen

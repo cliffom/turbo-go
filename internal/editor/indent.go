@@ -90,6 +90,9 @@ func (b *Buffer) Indent(out bool) {
 		}
 	}
 	first, last := b.touchedLines()
+	if selected && b.anchor.includeEmptyLast {
+		last = b.Len() - 1
+	}
 	reverse := comparePosition(b.Anchor(), Position{b.row, b.col}) > 0
 	col := b.col
 	changed := false
@@ -129,4 +132,5 @@ func (b *Buffer) Indent(out bool) {
 	}
 	b.Move(z.Row, z.Col)
 	b.SelectFrom(a)
+	b.anchor.includeEmptyLast = last == b.Len()-1 && b.lines[last] == ""
 }
