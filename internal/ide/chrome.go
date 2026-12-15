@@ -23,6 +23,24 @@ type hint struct {
 	binding    command
 }
 
+func (h hint) width() int {
+	n := uniseg.StringWidth(h.label)
+	if h.key != "" {
+		n += uniseg.StringWidth(h.key) + 1
+	}
+	return n
+}
+
+const hintGap = 2
+
+func hintWidth(items ...hint) int {
+	n := (len(items) - 1) * hintGap
+	for _, item := range items {
+		n += item.width()
+	}
+	return n
+}
+
 func keyHint(key tcell.Key, name, label string) hint {
 	return hint{name, label, command{key: key}}
 }
@@ -35,7 +53,7 @@ func commandHint(id string) hint {
 	return hint{c.shortcut(), c.label, c}
 }
 
-func (a *app) hints() []hint {
+func (a *app) hints(available int) []hint {
 	back := keyHint(tcell.KeyEsc, "Esc", "Back")
 	menuKey := keyHint(tcell.KeyF10, "F10", "Menu")
 	if a.topic != nil {
@@ -106,7 +124,18 @@ func (a *app) hints() []hint {
 		}
 		return append(h, keyHint(tcell.KeyEsc, "Esc", "Cancel"), hint{key: "↑↓", label: "Select"})
 	case a.acceptingInput():
-		return []hint{keyHint(tcell.KeyEnter, "Enter", "Send"), keyHint(tcell.KeyCtrlD, "Ctrl+D", "EOF"), commandHint("stop"), keyHint(tcell.KeyEsc, "Esc", "Editor"), {label: a.status}}
+		send := keyHint(tcell.KeyEnter, "Enter", "Send")
+		eof := keyHint(tcell.KeyCtrlD, "Ctrl+D", "EOF")
+		stop := commandHint("stop")
+		editor := keyHint(tcell.KeyEsc, "Esc", "Editor")
+		status := hint{label: a.status}
+		if a.status != "" && a.status != "Running" {
+			if available < hintWidth(send, eof, stop, status) {
+				return []hint{stop, status, send, eof, editor}
+			}
+			return []hint{send, eof, stop, status, editor}
+		}
+		return []hint{send, eof, stop, editor, status}
 	case a.view == "User Screen":
 		h := []hint{keyHint(tcell.KeyEsc, "Esc", "Editor"), {key: "↑↓", label: "Scroll"}}
 		if a.job != nil && a.disabled("stop") == "" {
@@ -144,7 +173,11 @@ func (a *app) hints() []hint {
 	case a.paused != nil:
 		run := commandHint("run")
 		run.label = "Continue"
-		return []hint{commandHint("stepIn"), commandHint("next"), run, commandHint("stop"), menuKey}
+		step, next, stop := commandHint("stepIn"), commandHint("next"), commandHint("stop")
+		if available < hintWidth(step, next, run, stop, menuKey) {
+			return []hint{stop, next, menuKey, run, step}
+		}
+		return []hint{step, next, run, stop, menuKey}
 	case a.job != nil:
 		stop := commandHint("stop")
 		if reason := a.disabled("stop"); reason != "" {
@@ -180,11 +213,7 @@ func (a *app) hints() []hint {
 
 func (a *app) footer(w, y int) {
 	a.fill(0, y, w, a.palette[menuText])
-	items := a.hints()
-	if a.topic == nil && (a.prompt != "" || a.draft != nil) {
-		items = append(items, commandHint("help"))
-	}
-	x, gap := 1, 2
+	x, gap := 1, hintGap
 	if a.menu >= 0 || a.paused != nil {
 		x = 0
 	}
@@ -203,20 +232,17 @@ func (a *app) footer(w, y int) {
 		limit = w - 1 - uniseg.StringWidth(label)
 		a.put(limit, y, w-limit, "│"+label, a.palette[menuText])
 	}
-	if w < 65 && a.paused != nil && a.menu < 0 && a.prompt == "" && a.topic == nil && a.view == "" {
-		items = []hint{commandHint("stop"), commandHint("next"), keyHint(tcell.KeyF10, "F10", "Menu"), commandHint("stepIn")}
+	items := a.hints(limit - x)
+	if a.topic == nil && (a.prompt != "" || a.draft != nil) {
+		items = append(items, commandHint("help"))
 	}
 	for _, item := range items {
-		n := uniseg.StringWidth(item.key)
-		size := n + uniseg.StringWidth(item.label)
-		if n != 0 {
-			size++
-		}
+		size := item.width()
 		if x+size > limit {
 			continue
 		}
 		a.hintControl(x, y, size, item)
-		if n > 0 {
+		if n := uniseg.StringWidth(item.key); n > 0 {
 			a.put(x, y, n, item.key, a.palette[mnemonicText].Bold(true))
 			x += n + 1
 		}

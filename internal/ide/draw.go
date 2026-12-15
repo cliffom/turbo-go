@@ -181,6 +181,17 @@ func (a *app) editors() {
 	}
 }
 
+// Measure the rune prefix without converting the hidden suffix to []rune.
+func cursorWidth(line string, col int) int {
+	for i := range line {
+		if col == 0 {
+			return widthOf(line[:i])
+		}
+		col--
+	}
+	return widthOf(line)
+}
+
 func (a *app) editor(b *document, rect image.Rectangle, status string) {
 	x, top := rect.Min.X, rect.Min.Y
 	w, bottom := rect.Dx(), rect.Max.Y
@@ -205,7 +216,7 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 	}
 	rows, cols := rect.Dy()-2, rect.Max.X-start-1
 	first := max(0, min(b.Row(), b.Len()-rows, max(b.top, b.Row()-rows+1)))
-	cx := widthOf(string([]rune(b.Line(b.Row()))[:b.Col()]))
+	cx := cursorWidth(b.Line(b.Row()), b.Col())
 	left := max(0, min(cx, max(b.left, cx-cols+1)))
 	// A resize under a navigation dialog must not change the starting viewport.
 	if active && a.topic == nil && a.draft == nil && a.prompt == "" {
@@ -226,6 +237,7 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 		issues[diag.Range.Start.Line] = true
 	}
 	offset := 0
+	rightOverflow := false
 	for i := 0; i < b.Len(); i++ {
 		line := b.Line(i)
 		if i >= first+rows {
@@ -268,7 +280,10 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 		if a.lineNumbers {
 			a.put(x+5, y, b.digits, fmt.Sprintf("%*d", b.digits, i+1), number)
 		}
-		a.sourceLine(b, i, line, start, y, cols, left, offset, spans, bar, point || stopped)
+		overflow := a.sourceLine(b, i, line, start, y, cols, left, offset, spans, bar, point || stopped)
+		if i == b.Row() {
+			rightOverflow = overflow
+		}
 		offset += len(line) + 1
 	}
 	a.scrollbar(v, border)
@@ -277,7 +292,7 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 	if left > 0 {
 		a.put(x+1, bottom-1, 1, "‹", border)
 	}
-	if widthOf(b.Line(b.Row())) > left+cols {
+	if rightOverflow {
 		a.put(rect.Max.X-2, bottom-1, 1, "›", border)
 	}
 	if !active {
@@ -315,13 +330,17 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 	}
 }
 
-func (a *app) sourceLine(b *document, row int, line string, start, y, cols, left, offset int, spans map[int]span, bar tcell.Style, marked bool) {
+// sourceLine reports whether any text extends past the right edge.
+func (a *app) sourceLine(b *document, row int, line string, start, y, cols, left, offset int, spans map[int]span, bar tcell.Style, marked bool) bool {
 	lo, hi, selected := b.Highlight(row)
 	var current span
 	x, col := 0, 0
 	g := uniseg.NewGraphemes(line)
 
 	for g.Next() {
+		if x >= left+cols {
+			return true
+		}
 		pos, _ := g.Positions()
 		if s, ok := spans[offset+pos]; ok {
 			current = s
@@ -353,9 +372,6 @@ func (a *app) sourceLine(b *document, row int, line string, start, y, cols, left
 			continue
 		}
 		n := max(1, g.Width())
-		if x >= left+cols {
-			break
-		}
 		if x >= left && x+n <= left+cols {
 			if unicode.IsControl(g.Runes()[0]) {
 				a.screen.Put(start+x-left, y, " ", st)
@@ -368,6 +384,7 @@ func (a *app) sourceLine(b *document, row int, line string, start, y, cols, left
 	if selected && hi > col && x >= left && x < left+cols {
 		a.screen.Put(start+x-left, y, " ", a.palette[selection])
 	}
+	return x > left+cols
 }
 
 func (a *app) panel(w, h int) {

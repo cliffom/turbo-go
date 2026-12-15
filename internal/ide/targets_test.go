@@ -431,3 +431,28 @@ func TestBuildThroughCaseAlias(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 }
+
+func TestDiscoveryAfterLibrary(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	lib := t.TempDir()
+	cmd, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFixture(t, lib, "go.mod", "module example.org/lib\n\ngo 1.22\n")
+	openPath(t, a, writeFixture(t, lib, "lib.go", "package lib\n"))
+	waitDiscovery(t, a)
+	if a.targetHint != "No command" {
+		t.Fatal(a.targetHint)
+	}
+	writeFixture(t, cmd, "go.mod", "module example.org/cmd\n\ngo 1.22\n")
+	openPath(t, a, writeFixture(t, cmd, "main.go", "package main\nfunc main() {}\n"))
+	if a.discovery == nil {
+		t.Fatalf("second scan blocked by %q", a.targetOrigin)
+	}
+	waitDiscovery(t, a)
+	if a.target.Dir != cmd {
+		t.Fatal(a.target, a.targetHint)
+	}
+}

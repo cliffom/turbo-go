@@ -375,3 +375,14 @@ func TestLiveProblemWrapFitsTile(t *testing.T) {
 		t.Fatal(s)
 	}
 }
+
+func TestFrameOverflowUsesPaintedCells(t *testing.T) {
+	a := setup(t, 40, 14)
+	for _, line := range []string{"\x01" + strings.Repeat("x", 34), strings.Repeat("x", 33) + "界", strings.Repeat("x", 33) + "\t", strings.Repeat("\t", 8192)} {
+		a.add(newDocument("test.go", line))
+		if !strings.HasSuffix(strings.Split(screenText(a), "\n")[12], "›╝") {
+			t.Errorf("missing overflow marker for %q", line[:4])
+		}
+		a.closeCurrent()
+	}
+}

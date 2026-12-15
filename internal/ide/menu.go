@@ -189,7 +189,8 @@ func (a *app) menuRow(x, y, w, item int) {
 	if active {
 		base, accent = a.palette[selection], a.palette[selectedMnemonic]
 	}
-	if a.menuReason(item) != "" {
+	disabled := a.menuReason(item) != ""
+	if disabled {
 		base = a.palette[unavailable]
 		if active {
 			base = a.palette[selectedUnavailable]
@@ -201,6 +202,11 @@ func (a *app) menuRow(x, y, w, item int) {
 		a.put(x, y, 1, "›", base)
 	}
 	name := fmt.Sprintf("menu/%d/%d", a.menu, item)
+	// A disabled row can be inspected, but a job finishing during a
+	// press must not turn that press into a command on release.
+	if disabled {
+		name += "/disabled"
+	}
 	if item >= len(commands) {
 		i := item - len(commands)
 		d := a.windows[i]

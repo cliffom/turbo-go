@@ -54,6 +54,10 @@ func (a *app) discovered(result discovery) {
 		return
 	}
 	a.targetHint = scanHint(result.err)
+	if result.err != nil && a.savedTarget.Dir == "" {
+		// A failed scan must not pin future opens to this directory.
+		a.targetOrigin = ""
+	}
 }
 
 func scanHint(err error) string {

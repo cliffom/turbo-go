@@ -586,3 +586,68 @@ func TestReadOnlyWordMenu(t *testing.T) {
 		})
 	}
 }
+
+func TestDisabledRunPressDuringBuild(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	j := simulatedJob(t, a)
+	j.action, j.running = "build", false
+	press(a, tcell.KeyF10, tcell.KeyRight, tcell.KeyRight, tcell.KeyRight)
+	a.draw()
+	x := a.mouse.listArea.Min.X + 3
+	mouse(a, x, 2, tcell.Button1)
+	a.update(update{done: true})
+	mouse(a, x, 2, tcell.ButtonNone)
+	if a.menu != 3 || a.job != nil || a.prompt != "" {
+		t.Fatal("release activated Run after Build finished", screenText(a))
+	}
+}
+
+func TestPausedStopWithTarget(t *testing.T) {
+	isolateState(t)
+	for w := 40; w <= 80; w++ {
+		a := setup(t, w, 25)
+		j := simulatedJob(t, a)
+		a.paused = &debug.Stop{Line: 1}
+		a.source = a.current()
+		a.setTarget(project.Target{Root: "/p", Dir: "/p/abcdefghij"})
+		row := footerText(a)
+		if !strings.Contains(row, "Ctrl+C Stop") || w >= 65 && !strings.HasSuffix(row, "│./abcdefghij") {
+			t.Fatalf("%d columns: %q", w, row)
+		}
+		clickHint(t, a, "Ctrl+C Stop")
+		if !j.stopping {
+			t.Fatalf("Stop inactive at %d columns", w)
+		}
+	}
+}
+
+func TestProgramInputFeedbackWithTarget(t *testing.T) {
+	isolateState(t)
+	for _, w := range []int{80, 40} {
+		a := setup(t, w, 25)
+		a.setTarget(project.Target{Root: "/p", Dir: "/p/long-command-name"})
+		j := simulatedJob(t, a)
+		a.view = "User Screen"
+		typeText(a, "draft")
+		for range cap(j.input) {
+			j.input <- "pending"
+		}
+		check := func(key tcell.Key, want string) {
+			t.Helper()
+			press(a, key)
+			row := footerText(a)
+			if string(j.line.input) != "draft" || j.eof {
+				t.Fatal("failed input changed the draft or closed stdin")
+			}
+			if !strings.Contains(row, want) || !strings.Contains(row, "Ctrl+C Stop") {
+				t.Errorf("%d columns: want %q and Stop, got %q", w, want, row)
+			}
+			if w == 80 && !strings.HasSuffix(row, "│./long-command-name") {
+				t.Errorf("missing target in %q", row)
+			}
+		}
+		check(tcell.KeyCtrlD, "Send or clear first")
+		check(tcell.KeyEnter, "Input busy, retry")
+	}
+}
