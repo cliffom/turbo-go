@@ -302,3 +302,40 @@ func TestSearchSessionPrivacy(t *testing.T) {
 		t.Fatal("exit retained history")
 	}
 }
+
+func TestReviewPlacement(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 147, 28)
+	d := newDocument("main.go", strings.Repeat("// line\n", 7)+"Hello\n"+strings.Repeat("// line\n", 6)+"Hello\n"+strings.Repeat("// tail\n", 15))
+	a.add(d)
+	press(a, tcell.KeyF30, tcell.KeyF5)
+	typeText(a, "Hello")
+	press(a, tcell.KeyEnter)
+	typeText(a, "answer")
+	press(a, tcell.KeyEnter)
+	check := func(w, h, top int) {
+		t.Helper()
+		a.screen.(tcell.SimulationScreen).SetSize(w, h)
+		rows := strings.Split(screenText(a), "\n")
+		if !strings.Contains(rows[top], " Confirm Replacement ") || !strings.Contains(rows[top+2], "[Hello]") ||
+			!strings.Contains(rows[h-1], "R Replace") {
+			t.Fatalf("%dx%d: expected confirmation at row %d\n%s", w, h, top, strings.Join(rows, "\n"))
+		}
+		if h >= 25 && !strings.Contains(rows[d.Row()-d.top+2], "Hello") {
+			t.Fatalf("dialog or shadow covered the match: %q", rows[d.Row()-d.top+2])
+		}
+	}
+	check(147, 28, 10)
+	check(132, 43, 17)
+	check(80, 25, 10) // Move below line 8.
+	check(40, 14, 3)  // Only the inline excerpt fits.
+	check(80, 25, 10)
+	typeText(a, "s")
+	check(80, 25, 7) // Keep the shadow above line 15.
+	d.top = 7
+	check(80, 25, 10) // The same line now appears near the top.
+	press(a, tcell.KeyEsc)
+	if a.current() != d || d.Row() != 0 || d.top != 0 || d.dirty() {
+		t.Fatal("review moved the original view")
+	}
+}

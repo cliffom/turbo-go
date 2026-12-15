@@ -161,7 +161,9 @@ Fresh dialogs always start in Current file. Confirmed matching options and direc
 
 Press **Enter** in the replacement field to change one match or **Ctrl+A** to replace all. With All open files, Replace All first lists the affected files and actual change counts. Press **Enter** to apply or **Esc** to cancel. Undo once per changed file with **Ctrl+Z**.
 
-For individual decisions, turn on **F5 Prompt on replace** in either Replace field before starting. **R** replaces the displayed match, **S** skips it and **A** applies all remaining changes, with the same confirmation across open files. New text is never searched again during review. **Esc** stops immediately. Before any edits it restores the original window, selection and scroll position. Accepted edits stay in memory. Undo each **R** separately and undo **All Remaining** once per affected file. No search command saves files.
+For individual decisions, turn on **F5 Prompt on replace** in either Replace field before starting. The confirmation dialog centers itself and shifts above or below the match when needed. On short screens, look for the match in brackets inside the dialog.
+
+**R** replaces the displayed match, **S** skips it and **A** applies all remaining changes, with the same confirmation across open files. New text is never searched again during review. **Esc** stops immediately. Before any edits it restores the original window, selection and scroll position. Accepted edits stay in memory. Undo each **R** separately and undo **All Remaining** once per affected file. No search command saves files.
 
 ### Find in Files
 

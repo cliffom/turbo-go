@@ -188,14 +188,39 @@ func (a *app) allRemaining() {
 	a.applyReplacements()
 }
 
+// Prefer the center. If the box or its one-row shadow would cover the
+// match, use the nearer clear side of the painted source row. On short
+// screens the dialog's own excerpt may be the only place the match fits.
+func (a *app) proposalTop(h, height int) int {
+	center := (h - height) / 2
+	for _, v := range a.mouse.windows {
+		if v.doc != a.current() {
+			continue
+		}
+		row := v.rect.Min.Y + 1 + v.doc.Row() - v.first
+		if row < center || row > center+height {
+			break
+		}
+		above, below := row-height-1, row+1
+		if below+height < h-2 && (above < 1 || below-center <= center-above) {
+			return below
+		}
+		if above >= 1 {
+			return above
+		}
+	}
+	return center
+}
+
 func (a *app) drawProposal(w, h int) {
 	a.screen.HideCursor()
 	r := a.review
 	p := r.pending[0]
+	const height = 8
 	width := min(w-4, 72)
-	x, y := (w-width)/2, h-10
+	x, y := (w-width)/2, a.proposalTop(h, height)
 	st := a.palette[dialogText]
-	a.box(x, y, width, 8, " Confirm Replacement ", st, raisedFrame)
+	a.box(x, y, width, height, " Confirm Replacement ", st, raisedFrame)
 	x += 2
 	width -= 4
 	if !p.valid(a) {
