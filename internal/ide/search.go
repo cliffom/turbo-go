@@ -342,7 +342,7 @@ func (a *app) previewForm() form {
 	}
 	return form{formState: &a.formState, title: "Replace All", notice: "In memory • Undo in each window",
 		lines: []string{shortName(a.searchOptions.query, n) + " → " + shortName(with, n), searchCount(total, len(a.preview), "replacement", "replacements")},
-		list: &formList{index: &a.previewIndex, page: max(1, min(len(a.preview), h-9)), count: len(a.preview), title: "Changes by file", row: func(i, width int) string {
+		list: &formList{index: &a.previewIndex, page: listPage(h, 2, len(a.preview)), count: len(a.preview), title: "Changes by file", row: func(i, width int) string {
 			r := a.preview[i]
 			return fmt.Sprintf("%6d  %s", len(r.matches), a.reviewName(r.doc, width-8))
 		}},

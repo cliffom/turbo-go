@@ -239,7 +239,7 @@ func TestHistoryDropdown(t *testing.T) {
 		press(a, tcell.KeyF30)
 		typeText(a, "draft")
 		press(a, tcell.KeyLeft, tcell.KeyDown, tcell.KeyEnd)
-		if s := screenText(a); !strings.Contains(s, "› 東京") || !strings.Contains(s, "7 / 7") {
+		if s := screenText(a); !strings.Contains(s, "› 東京") || !strings.Contains(s, "7 / 7") || strings.Contains(s, "«") {
 			t.Fatal(s)
 		}
 		press(a, tcell.KeyF1, tcell.KeyEsc)
@@ -284,7 +284,7 @@ func TestListMouseAndDisabledHints(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 	clickModalText(t, a, "▼")
-	if p.index != 1 {
+	if p.index != 1 || !strings.Contains(screenText(a), "▀▀") {
 		t.Fatal(screenText(a))
 	}
 	for y, row := range strings.Split(screenText(a), "\n") {

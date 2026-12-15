@@ -355,7 +355,7 @@ func TestReviewPlacement(t *testing.T) {
 	check(40, 14, 3)  // Only the inline excerpt fits.
 	check(80, 25, 10)
 	typeText(a, "s")
-	check(80, 25, 7) // Keep the shadow above line 15.
+	check(80, 25, 6) // Keep both button and frame shadows above line 15.
 	d.top = 7
 	check(80, 25, 10) // The same line now appears near the top.
 	press(a, tcell.KeyEsc)

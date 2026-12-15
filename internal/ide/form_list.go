@@ -19,6 +19,26 @@ type formList struct {
 	parent               func()
 }
 
+// Leave two rows for each frame, one each for the notice, buttons and
+// shadows, and two for IDE chrome. Compact screens can omit button shadows.
+func listPage(height, contextRows, requested int) int {
+	available := height - 8 - contextRows
+	if height > 14 {
+		available--
+	}
+	return max(1, min(available, requested))
+}
+
+func (l *formList) hints(h []hint, verb string) []hint {
+	if l.count > 1 {
+		h = append(h, hint{key: "↑↓", label: verb})
+	}
+	if l.count > l.page {
+		h = append(h, hint{key: "PgUp/Dn", label: "Page"})
+	}
+	return h
+}
+
 func listIndex(key tcell.Key, index, page, count int) int {
 	switch key {
 	case tcell.KeyHome:
@@ -74,7 +94,7 @@ func (a *app) drawFormList(l *formList, x, y, width int, f form, stop int) {
 		a.put(end, y, width, " "+status, st)
 		if l.parent != nil {
 			end -= 6
-			a.put(end, y, 6, "[../] ", a.palette[selection])
+			a.put(end, y, 5, "[../]", a.palette[selection])
 			a.control(end, y, 5, l.parent)
 		}
 		a.put(x, y, end-x, label+" ", st.Bold(true))

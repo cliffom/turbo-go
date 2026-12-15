@@ -353,7 +353,7 @@ func (a *app) drawForm(w, h int, f form) {
 	if messageRow {
 		rows++
 	}
-	shadows := len(actions) == 1 && rows+3 <= h && f.top == nil
+	shadows := len(actions) == 1 && rows+3 <= h && (f.top == nil || h >= 25)
 	x, y := (w-width)/2, (h-rows)/2
 	if shadows {
 		rows++
@@ -511,7 +511,7 @@ func (f form) buttonRows(width int, narrow bool) [][]string {
 		if !narrow {
 			label = " " + label + " "
 		}
-		if i == f.button() && b.run != nil {
+		if f.history == nil && i == f.button() && b.run != nil {
 			label = "«" + label + "»"
 		} else {
 			label = "[" + label + "]"
@@ -576,7 +576,8 @@ func buttonHints(buttons []formButton) []hint {
 
 func (f form) hints() []hint {
 	if f.history != nil {
-		return []hint{keyHint(tcell.KeyEnter, "Enter", "Select"), keyHint(tcell.KeyEsc, "Esc", "Back"), {key: "↑↓", label: "Move"}, {key: "PgUp/Dn", label: "Page"}}
+		h := []hint{keyHint(tcell.KeyEnter, "Enter", "Select"), keyHint(tcell.KeyEsc, "Esc", "Back")}
+		return f.history.hints(h, "Move")
 	}
 	traversal := []hint{keyHint(tcell.KeyTab, "Tab", "Next"), keyHint(tcell.KeyBacktab, "Shift+Tab", "Back")}
 	if len(f.buttons)+f.buttonStart() == 1 {
@@ -592,11 +593,8 @@ func (f form) hints() []hint {
 		// Keep the current action and the way out ahead of traversal hints.
 		h = slices.Concat(action, []hint{escape}, f.extra, traversal)
 	}
-	if f.list != nil && f.focus < f.buttonStart() && f.list.count > 1 {
-		h = append(h, hint{key: "↑↓", label: "Select"})
-		if f.list.count > f.list.page {
-			h = append(h, hint{key: "PgUp/Dn", label: "Page"})
-		}
+	if f.list != nil && f.focus < f.buttonStart() {
+		h = f.list.hints(h, "Select")
 	}
 	if f.field() != nil {
 		if f.fields[f.focus].history == nil {

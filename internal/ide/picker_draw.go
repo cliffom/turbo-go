@@ -19,7 +19,7 @@ func (a *app) pickerPage() int {
 	case "quick":
 		rows = max(8, len(a.picker.files))
 	}
-	return max(1, min(h-10, rows))
+	return listPage(h, 2, rows)
 }
 
 func (a *app) pickerForm() form {
@@ -69,12 +69,12 @@ func (a *app) pickerForm() form {
 	case "open":
 		f.fields = []formField{{"Path", "Path", &a.textField, nil}}
 		l.title, l.empty = "Folders and files", "Empty folder"
-		if a.formWidth(f.width) < 46 && widthOf(l.status) > 6 {
+		if a.formWidth(f.width) < 46 && len(a.input) == 0 {
 			l.title = "Files"
 		}
 		f.focusField = func() {
 			if len(a.input) > 0 {
-				p.useRow = false
+				p.useRow, p.accept, p.queuedMoves = false, false, nil
 			}
 		}
 		if len(a.input) > 0 && !p.useRow {
