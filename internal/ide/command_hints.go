@@ -119,6 +119,9 @@ func (a *app) menuEffect(compact bool) string {
 	}
 	id := cmds[a.item].id
 	if tool, ok := toolHints[id]; ok {
+		if !compact && widthOf(tool.invocation+" • "+tool.scope) <= 38 {
+			return tool.invocation + " • " + tool.scope
+		}
 		return tool.invocation
 	}
 	if id == "run" && a.paused != nil {

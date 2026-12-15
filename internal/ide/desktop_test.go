@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
 	"slices"
 	"strings"
 	"testing"
@@ -266,7 +267,111 @@ func TestMenuDescriptions(t *testing.T) {
 	toolHints["build"] = toolHint{"go vet ./pkg", "Module /demo"}
 	defer delete(toolHints, "build")
 	_, body := a.helpTopic()
-	if !strings.Contains(footerText(a), "go vet ./pkg") || !strings.Contains(body, "Module /demo") {
+	if !strings.Contains(footerText(a), "go vet ./pkg") || !strings.Contains(body, "Module /demo") || !strings.Contains(a.menuEffect(false), "Module /demo") {
 		t.Fatal(body)
+	}
+}
+
+func TestMenuPointerInspection(t *testing.T) {
+	a := setup(t, 40, 14)
+	press(a, tcell.KeyCtrlP, tcell.KeyRight)
+	mouse(a, 10, 3, tcell.ButtonNone)
+	if a.item != 1 || !strings.HasPrefix(footerText(a), "Nothing to redo") {
+		t.Fatal(screenText(a))
+	}
+	mouse(a, 10, 3, tcell.WheelDown)
+	if a.item != 2 || !strings.HasPrefix(footerText(a), "Select text first") {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyF1, tcell.KeyF1)
+	a.screen.SetSize(132, 43)
+	press(a, tcell.KeyEsc, tcell.KeyEsc)
+	if a.item != 2 || a.menu != 1 {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc, tcell.KeyCtrlP)
+	mouse(a, 6, 2, tcell.Button1)
+	a.screen.SetSize(40, 14)
+	mouse(a, 6, 2, tcell.ButtonNone)
+	if a.prompt != "" || a.menu != 0 {
+		t.Fatal("resize activated a stale menu item")
+	}
+}
+
+func TestWindowIdentityAtMinimumWidth(t *testing.T) {
+	a := setup(t, 80, 25)
+	for i := range 9 {
+		a.add(newDocument(fmt.Sprintf("/test/%d.go", i), ""))
+	}
+	for _, dir := range []string{"east", "west"} {
+		d := newDocument("/"+dir+"/日本語/common/subdirectory/main.go", "")
+		d.Insert("draft")
+		a.add(d)
+	}
+	for _, d := range a.windows[10:] {
+		a.raise(d)
+		a.draw()
+		title := strings.Split(screenText(a), "\n")[1]
+		if !strings.Contains(title, "main.go *") || !strings.Contains(title, strings.Split(d.path, "/")[1]) {
+			t.Fatal(title)
+		}
+		a.menu = 7
+		a.item = len(menus[a.menu].commands) + slices.Index(a.windows, d)
+		_, text := a.helpTopic()
+		if !strings.Contains(text, d.path) {
+			t.Fatal(text)
+		}
+		a.menu = -1
+		a.windowTitle(d, image.Rect(0, 1, 32, 8), a.palette[sourceText])
+		var cells strings.Builder
+		for x := 0; x < 32; x++ {
+			s, _, _ := a.screen.Get(x, 1)
+			cells.WriteString(s)
+		}
+		if !strings.Contains(cells.String(), fmt.Sprintf(" %d/12 ", slices.Index(a.windows, d)+1)) || !strings.Contains(cells.String(), "main.go *") {
+			t.Fatal(cells.String())
+		}
+	}
+}
+
+func TestSameNameTargetAcrossWindows(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	writeFixture(t, root, "go.mod", "module example.org/apps\ngo 1.22\n")
+	for _, dir := range []string{"east", "west"} {
+		writeFixture(t, root, "commands/"+dir+"/server/main.go", "package main\nfunc main(){println(\""+dir+"\")}\n")
+	}
+	a := setup(t, 80, 25)
+	east := openPath(t, a, root+"/commands/east/server/main.go")
+	waitDiscovery(t, a)
+	press(a, tcell.KeyF21, tcell.KeyEnd, tcell.KeyEnter)
+	waitPicker(t, a)
+	east.Insert("// unsaved\n")
+	a.status = strings.Repeat("notice", 20)
+	if s := footerText(a); !strings.Contains(s, "w") || !strings.HasSuffix(s, "/server") {
+		t.Fatal(s)
+	}
+	press(a, tcell.KeyF21, tcell.KeyEsc)
+	a.screen.SetSize(40, 14)
+	if strings.Contains(footerText(a), "│") {
+		t.Fatal(footerText(a))
+	}
+	a.screen.SetSize(132, 43)
+	if !strings.HasSuffix(footerText(a), "│./commands/west/server") {
+		t.Fatal(footerText(a))
+	}
+	press(a, tcell.KeyCtrlR)
+	wait(t, a)
+	if a.output != "west\n" || !east.dirty() || a.current() != east {
+		t.Fatal(a.output, screenText(a))
+	}
+}
+
+func TestLiveProblemWrapFitsTile(t *testing.T) {
+	a := setup(t, 40, 14)
+	a.current().Move(0, 10)
+	a.status = diagnosticWalk{wrapped: true}.status("Live Problems", 1, "undefined: missing")
+	if s := strings.Split(screenText(a), "\n")[12]; !strings.Contains(s, "Live Problems 1/1 wrapped") {
+		t.Fatal(s)
 	}
 }

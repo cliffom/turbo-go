@@ -114,11 +114,11 @@ func (a *app) shortTarget(limit int) string {
 	index := slices.Index(a.targetList, a.target)
 	if index >= 0 {
 		for i, t := range a.targetList {
-			context := 0
+			difference := 0
 			if filepath.Base(t.Dir) == base {
-				context = at
+				difference = at
 			}
-			if i != index && compactTarget(t, limit, context) == short {
+			if i != index && compactTarget(t, limit, difference) == short {
 				suffix := fmt.Sprintf(" #%d", index+1)
 				return prefixCells(filepath.Base(a.target.Dir), limit-1-len(suffix)) + "…" + suffix
 			}

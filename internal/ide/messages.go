@@ -89,7 +89,8 @@ func (w *diagnosticWalk) advance(n int) bool {
 func (w diagnosticWalk) status(name string, n int, msg string) string {
 	prefix := fmt.Sprintf("%s %d/%d", name, w.index+1, n)
 	if w.wrapped {
-		prefix += " (wrapped)"
+		// Leave room for the complete wrap notice beside a position such as 4:21 in a tile.
+		prefix += " wrapped"
 	}
 	return prefix + " • " + strings.SplitN(msg, "\n", 2)[0]
 }
