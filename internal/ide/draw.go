@@ -466,7 +466,8 @@ func (a *app) draw() {
 		a.drawForm(w, h, f)
 	}
 	if a.topic != nil {
-		a.drawContext(w, h)
+		a.mouse.controls = a.mouse.controls[:0]
+		a.drawForm(w, h, a.contextForm())
 	}
 	a.footer(w, h-1)
 	s.Show()

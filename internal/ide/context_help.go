@@ -1,6 +1,8 @@
 package ide
 
 import (
+	"fmt"
+
 	"github.com/gdamore/tcell/v2"
 )
 
@@ -42,7 +44,7 @@ var effects = map[string]string{
 	"unindent":        "Remove one leading tab or up to four spaces from each selected line. With no selection, remove a tab just before the cursor or unindent the current line.",
 	"find":            "Find literal text. Ctrl+F7 repeats forward and Shift+F11 backward in the last valid scope.",
 	"findPrevious":    "Repeat backward in the last scope, wrapping once.",
-	"findFiles":       "Search UTF-8 text in go.work members, the module or folder. Unsaved text wins. F2 toggles case, F3 whole words, F6 resets, ↑↓ recalls text. F5 returns to results. Esc cancels. Hidden entries, symlinks, vendor and node_modules are excluded. Limits: 2 MiB per file, 10,000 files, 50,000 entries and 1,000 results.",
+	"findFiles":       "Search UTF-8 text in go.work members, the module or folder. Unsaved text wins. F2 toggles case, F3 whole words, F6 resets, ↑↓ recalls text. F5 returns to results after a completed search. Esc cancels. Hidden entries, symlinks, vendor and node_modules are excluded. Limits: 2 MiB per file, 10,000 files, 50,000 entries and 1,000 results.",
 	"findNext":        "Repeat forward in the last scope, wrapping once.",
 	"replace":         "Tab to New text. OK replaces one match. Change All replaces across the chosen scope.",
 	"goToLine":        "Enter a line number to jump to its first column, including unsaved lines.",
@@ -81,6 +83,8 @@ var effects = map[string]string{
 
 // Keep the underlying input owner intact, even across a second F1.
 type contextHelp struct {
+	formState
+	priorFocus    int
 	shortcuts     bool
 	scroll, prior int
 }
@@ -157,45 +161,67 @@ func (a *app) contextKey(k *tcell.EventKey) bool {
 		a.topic = &contextHelp{}
 		return true
 	}
-	switch k.Key() {
-	case tcell.KeyCtrlC:
-		if a.disabled("stop") == "" {
-			a.topic = nil
-			a.execute("stop")
-		}
-	case tcell.KeyEsc:
-		if h.shortcuts {
-			h.shortcuts = false
-			h.scroll = h.prior
-		} else {
-			a.topic = nil
-		}
-	case tcell.KeyF1:
-		if !h.shortcuts && a.shortcut(k) == "help" {
-			h.shortcuts = true
-			h.prior, h.scroll = h.scroll, 0
-		}
-	case tcell.KeyUp:
-		h.scroll--
-	case tcell.KeyDown:
-		h.scroll++
-	case tcell.KeyPgUp:
-		h.scroll -= 8
-	case tcell.KeyPgDn:
-		h.scroll += 8
+	if k.Key() == tcell.KeyCtrlC && a.disabled("stop") == "" {
+		a.topic = nil
+		a.execute("stop")
+		return true
+	}
+	if k.Key() == tcell.KeyF1 && a.shortcut(k) == "help" {
+		h.openShortcuts()
+		return true
+	}
+	if !a.contextForm().handle(k) {
+		a.backFromHelp()
 	}
 	return true
 }
 
-func (a *app) drawContext(w, h int) {
-	a.screen.HideCursor()
+func (h *contextHelp) openShortcuts() {
+	if !h.shortcuts {
+		h.shortcuts = true
+		h.prior, h.priorFocus = h.scroll, h.focus
+		h.scroll, h.focus = 0, 0
+	}
+}
+
+func (a *app) backFromHelp() {
+	h := a.topic
+	if h.shortcuts {
+		h.shortcuts = false
+		h.scroll, h.focus = h.prior, h.priorFocus
+		return
+	}
+	a.topic = nil
+}
+
+func (a *app) contextForm() form {
+	w, height := a.screen.Size()
+	w = max(40, w)
+	h := a.topic
 	title, body := a.helpTopic()
-	text := body + "\n\nEsc returns to the previous screen. Esc again cancels."
-	rows := wrapDoc(text, overlayWidth(w)-4)
-	if a.topic.shortcuts {
+	rows := wrapDoc(body, overlayWidth(w)-4)
+	f := form{formState: &h.formState, width: overlayWidth(w), buttons: []formButton{{"Back", 'b', a.backFromHelp}}}
+	if h.shortcuts {
 		title = "Shortcuts"
 		rows = a.helpRows(w)
+	} else {
+		f.buttons = append(f.buttons, formButton{"Shortcuts", 's', h.openShortcuts})
 	}
-	a.topic.scroll = max(0, min(a.topic.scroll, len(rows)-(h-6)))
-	a.drawRows(w, h, "Help • "+title, rows, false, 0, 0, a.topic.scroll)
+	f.title = "Help • " + title
+	page := max(1, height-6)
+	h.scroll = max(0, min(h.scroll, len(rows)-page))
+	end := min(len(rows), h.scroll+page)
+	f.lines = rows[h.scroll:end]
+	if len(rows) > page {
+		f.lines = append(f.lines, fmt.Sprintf("%d–%d / %d", h.scroll+1, end, len(rows)))
+	}
+	f.shortcut = func(key tcell.Key) bool {
+		switch key {
+		case tcell.KeyHome, tcell.KeyEnd, tcell.KeyUp, tcell.KeyDown, tcell.KeyPgUp, tcell.KeyPgDn:
+			h.scroll = listIndex(key, h.scroll, page, len(rows)-page+1)
+			return true
+		}
+		return false
+	}
+	return f
 }
