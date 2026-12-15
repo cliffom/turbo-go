@@ -151,6 +151,9 @@ func (a *app) contextKey(k *tcell.EventKey) bool {
 		if k.Key() != tcell.KeyF1 || (a.menu < 0 && a.prompt == "" && a.draft == nil) || a.shortcut(k) != "help" {
 			return false
 		}
+		if a.prompt == "fileResults" && a.interruptNavigation() {
+			a.problem = ""
+		}
 		a.topic = &contextHelp{}
 		return true
 	}

@@ -248,8 +248,9 @@ func (a *app) searchKey(k *tcell.EventKey) bool {
 			a.previewReplacements()
 			return true
 		}
+		with := string(a.input)
 		for d, hit := range a.candidates(a.searchOptions, true) {
-			if hit.Text == string(a.input) {
+			if hit.Text == with {
 				continue
 			}
 			a.raise(d)
@@ -269,8 +270,17 @@ func (a *app) searchKey(k *tcell.EventKey) bool {
 	return true
 }
 
+func overlaps(x, y editor.Match) bool {
+	return x.Start.Row == y.Start.Row && x.Start.Col < y.End.Col && y.Start.Col < x.End.Col
+}
+
 func (a *app) previewReplacements() {
+	if a.promptEach {
+		a.beginReview()
+		return
+	}
 	s := a.searchOptions
+	with := string(a.input)
 	m := editor.Literal(s.query, s.fold, s.whole)
 	docs := a.windows
 	if !s.all {
@@ -280,15 +290,19 @@ func (a *app) previewReplacements() {
 	for _, d := range docs {
 		r := replacement{doc: d, version: d.Version()}
 		for row := 0; row < d.Len(); row++ {
-			end := 0
-			for hit := range m.Matches(row, d.Line(row)) {
-				if hit.Start.Col < end || !s.contains(hit) {
+			start := len(r.matches)
+			for hit := range lineMatches(m, d, row, s.backward) {
+				if hit.Text == with || !s.contains(hit) {
 					continue
 				}
-				end = hit.End.Col
-				if hit.Text != string(a.input) {
-					r.matches = append(r.matches, hit)
+				if n := len(r.matches); n > start && overlaps(r.matches[n-1], hit) {
+					continue
 				}
+				r.matches = append(r.matches, hit)
+			}
+			// ReplaceMatches expects source order, even for a backward search.
+			if s.backward {
+				slices.Reverse(r.matches[start:])
 			}
 		}
 		if len(r.matches) > 0 {
@@ -297,10 +311,6 @@ func (a *app) previewReplacements() {
 	}
 	if len(a.preview) == 0 {
 		a.problem = "No changes"
-		return
-	}
-	if a.promptEach {
-		a.beginReview()
 		return
 	}
 	if s.all {

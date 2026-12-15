@@ -146,3 +146,101 @@ func TestFindFilesSingular(t *testing.T) {
 		t.Fatal(s)
 	}
 }
+
+func TestFindFilesChangedPath(t *testing.T) {
+	for _, change := range []string{"symlink", "oversize"} {
+		t.Run(change, func(t *testing.T) {
+			isolateState(t)
+			root, err := filepath.EvalSymlinks(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			path := writeFixture(t, root, "file", "match\n")
+			a := setup(t, 80, 25)
+			a.workspacePath = root
+			d := newDocument("other", "draft")
+			a.add(d)
+			press(a, tcell.KeyF11)
+			typeText(a, "match")
+			press(a, tcell.KeyEnter)
+			waitFileSearch(t, a)
+			if a.files == nil || len(a.files.hits) != 1 {
+				t.Fatal(screenText(a))
+			}
+			if change == "symlink" {
+				dest := writeFixture(t, t.TempDir(), "other", "match\n")
+				if err := os.Rename(path, path+".old"); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(dest, path); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				writeFixture(t, root, "file", "match\n"+strings.Repeat("x", 2<<20))
+			}
+			press(a, tcell.KeyEnter)
+			select {
+			case n := <-a.navigation:
+				a.showLocation(n)
+			case <-time.After(5 * time.Second):
+				t.Fatal("open timed out")
+			}
+			if a.current() != d || a.prompt != "fileResults" || a.problem == "" {
+				t.Fatalf("opened %q, prompt %q, problem %q", a.current().path, a.prompt, a.problem)
+			}
+		})
+	}
+}
+
+func TestFindFilesRemovedLaunchFile(t *testing.T) {
+	isolateState(t)
+	path := writeFixture(t, t.TempDir(), "main.go", "package main\n")
+	a := setup(t, 80, 25)
+	if err := a.applyStartup(loadStartup(t.Context(), path, true)); err != nil {
+		t.Fatal(err)
+	}
+	a.stopDiscovery()
+	d := a.current()
+	d.Insert("// unsaved\n")
+	if err := os.Rename(path, path+".old"); err != nil {
+		t.Fatal(err)
+	}
+	press(a, tcell.KeyF11)
+	typeText(a, "unsaved")
+	press(a, tcell.KeyEnter)
+	waitFileSearch(t, a)
+	if a.files == nil || len(a.files.hits) != 1 || a.files.hits[0].path != d.path {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEnter)
+	if a.current() != d || !d.dirty() || d.Col() != 3 {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestFindFilesHelpDuringScan(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.workspacePath = t.TempDir()
+	writeFixture(t, a.workspacePath, "file", "needle")
+	press(a, tcell.KeyF11)
+	waitFileSearch(t, a)
+	typeText(a, "needle")
+	press(a, tcell.KeyEnter, tcell.KeyF1)
+	waitFileSearch(t, a)
+	if a.topic == nil {
+		t.Fatal("scan closed help")
+	}
+	press(a, tcell.KeyEsc, tcell.KeyEnter)
+	if a.navigation == nil {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyF1)
+	if a.topic == nil || a.navigation != nil || a.problem != "" {
+		t.Fatal("opening a result can interrupt help")
+	}
+	press(a, tcell.KeyEsc)
+	if a.prompt != "fileResults" {
+		t.Fatal(screenText(a))
+	}
+}

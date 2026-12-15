@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"path/filepath"
 	"slices"
 	"time"
 
@@ -239,7 +240,12 @@ func (a *app) applyStartup(r startup) error {
 	}
 	a.workspace = workspace{layout: layout{tiled: s.Tiled, maximized: s.Maximized || s.Version == 0}}
 	depth := make(map[*document]int)
+	a.workspacePath = r.path
 	for _, w := range r.windows {
+		// An explicitly opened file may disappear while its buffer stays open.
+		if w.Opened && w.OpenedFrom == "" {
+			a.workspacePath = filepath.Dir(w.Path)
+		}
 		d := loadedDocument(w.Path, w.Revision)
 		d.openedFrom = w.OpenedFrom
 		d.Move(w.Row, w.Col)
@@ -257,7 +263,6 @@ func (a *app) applyStartup(r startup) error {
 	}
 	slices.SortStableFunc(a.stack, func(a, b *document) int { return cmp.Compare(depth[a], depth[b]) })
 	a.savedTarget = s.Target
-	a.workspacePath = r.path
 	a.autoTarget(r.path)
 	a.replay()
 	return nil

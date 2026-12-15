@@ -52,7 +52,11 @@ func (a *app) navigate(loc location) {
 	persistent := a.paused == nil && (loc.jump == nil || !loc.jump.preview)
 	recent := slices.Clone(a.recent)
 	a.scans.Go(func() {
-		file, err := project.LocateSource(ctx, loc.path, paths)
+		locate := project.LocateSource
+		if loc.hit != nil {
+			locate = project.LocateSearchResult
+		}
+		file, err := locate(ctx, loc.path, paths)
 		if err == nil && persistent && ctx.Err() == nil {
 			recent.Remember(file.Path)
 		}

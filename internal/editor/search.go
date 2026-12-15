@@ -92,6 +92,18 @@ func (b *Buffer) ShowMatch(m Match) {
 	b.match = m.End.Col - m.Start.Col
 }
 
+// PreviewMatch temporarily reveals a proposal. The returned function restores
+// the complete selection or previous highlight if the text is still current.
+func (b *Buffer) PreviewMatch(m Match) func() {
+	row, col, anchor, match, version := b.row, b.col, b.anchor, b.match, b.version
+	b.ShowMatch(m)
+	return func() {
+		if b.version == version {
+			b.row, b.col, b.anchor, b.match = row, col, anchor, match
+		}
+	}
+}
+
 // ReplaceMatches applies sorted, non-overlapping ranges as one undo entry.
 // Build each changed line once, validating the entire plan before recording.
 func (b *Buffer) ReplaceMatches(matches []Match, replacement string) bool {

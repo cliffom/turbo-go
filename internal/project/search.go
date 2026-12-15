@@ -37,6 +37,11 @@ func ResolveSearchArea(ctx context.Context, path string, run GoCommand) (SearchA
 	return area, nil
 }
 
+// LocateSearchResult keeps the scan's symlink and size limits when opening a hit.
+func LocateSearchResult(ctx context.Context, path string, open []string) (Source, error) {
+	return locateSource(ctx, path, open, maxSearchSize)
+}
+
 // ScanStats distinguishes unreadable or unsupported files from an early stop.
 type ScanStats struct {
 	Skipped   int
@@ -86,7 +91,7 @@ func (area SearchArea) ScanText(ctx context.Context, open []Source, visit func(p
 		var text string
 		if src != nil {
 			text = src.Text
-			if len(text) > maxSearchSize {
+			if len(text) > maxSearchSize || !validSourceText(text) {
 				stats.Skipped++
 				return
 			}

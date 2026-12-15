@@ -96,11 +96,15 @@ func (a *app) drawSearch(w, h int) {
 		a.control(x+dx, y+dy, n, func() { a.key(tcell.NewEventKey(key, 0, 0)) })
 	}
 	right := width / 2
-	if width < 44 {
-		right = 16
+	matchCase, whole, prompt := "Match case", "Whole words", "Prompt on replace"
+	if right < 19 {
+		matchCase, whole = "Case", "Words"
 	}
-	option(0, 4, "F2 "+checkOption("Match case", !s.fold), tcell.KeyF2)
-	option(right, 4, "F3 "+checkOption("Whole words", s.whole), tcell.KeyF3)
+	if width-right < 24 {
+		prompt = "Prompt"
+	}
+	option(0, 4, "F2 "+checkOption(matchCase, !s.fold), tcell.KeyF2)
+	option(right, 4, "F3 "+checkOption(whole, s.whole), tcell.KeyF3)
 	if a.prompt == "findFiles" || a.prompt == "scanning" {
 		root := "Resolving search root…"
 		if a.area.Root != "" {
@@ -118,7 +122,7 @@ func (a *app) drawSearch(w, h int) {
 	} else {
 		option(0, 5, "F4 "+s.direction(), tcell.KeyF4)
 		if a.prompt != "find" {
-			option(right, 5, "F5 "+checkOption("Prompt on replace", a.promptEach), tcell.KeyF5)
+			option(right, 5, "F5 "+checkOption(prompt, a.promptEach), tcell.KeyF5)
 		}
 		option(0, 6, "Tab "+s.scopeName(), tcell.KeyTab)
 	}

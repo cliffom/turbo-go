@@ -147,7 +147,7 @@ func (a *app) fileListing(result listing) {
 	}
 	a.files = result.files
 	a.rememberSearch(false)
-	a.dialogState = dialogState{prompt: "fileResults"}
+	a.dialogState = dialogState{prompt: "fileResults", topic: a.topic}
 }
 
 func (a *app) fileResultsKey(k *tcell.EventKey) {

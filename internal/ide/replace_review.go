@@ -19,37 +19,44 @@ type replaceReview struct {
 	pending           []proposal
 	accepted, skipped int
 	stack             []*document
-	cursor            cursorState
+	restoreCursor     func()
+	top, left         int
 	view              string
 }
 
-// Rotate the original non-overlapping plan at the cursor. No decision can
-// add matches, even when the replacement contains the query.
+// Freeze the review in Replace One order so inserted text is never rescanned.
 func (a *app) beginReview() {
 	r := &replaceReview{view: a.view}
-	a.review = r
-	d := a.current()
-	at := editor.Position{Row: d.Row(), Col: d.Col()}
-	start := slices.Index(a.windows, d)
-	split := 0
-	for i := range a.preview {
-		p := &a.preview[i]
-		index := slices.Index(a.windows, p.doc)
-		for _, hit := range p.matches {
-			if index < start || index == start && (before(hit.Start, at) || a.searchOptions.backward && hit.Start == at) {
-				split++
-			}
-			r.pending = append(r.pending, proposal{p, hit})
+	plans := make(map[*document]*replacement)
+	with := string(a.input)
+	for d, hit := range a.candidates(a.searchOptions, true) {
+		if hit.Text == with {
+			continue
 		}
-		p.matches = nil
+		plan := plans[d]
+		if plan == nil {
+			plan = &replacement{doc: d, version: d.Version()}
+			plans[d] = plan
+		}
+		p := proposal{plan, hit}
+		// Candidates are ordered except for one wrap at the cursor.
+		// A match can overlap its predecessor or the first match after wrapping.
+		if n := len(r.pending); n > 0 && (p.overlaps(r.pending[n-1]) || p.overlaps(r.pending[0])) {
+			continue
+		}
+		r.pending = append(r.pending, p)
 	}
-	r.pending = append(r.pending[split:], r.pending[:split]...)
-	if a.searchOptions.backward {
-		slices.Reverse(r.pending)
+	if len(r.pending) == 0 {
+		a.problem = "No changes"
+		return
 	}
-	a.preview = nil
+	a.review = r
 	a.view = ""
 	a.showProposal()
+}
+
+func (p proposal) overlaps(other proposal) bool {
+	return p.plan == other.plan && overlaps(p.hit, other.hit)
 }
 
 func (p proposal) valid(a *app) bool {
@@ -69,9 +76,9 @@ func (a *app) showProposal() {
 	}
 	d := p.plan.doc
 	r.stack = slices.Clone(a.stack)
-	r.cursor = cursorState{d, d.Row(), d.Col(), d.top, d.left, d.Anchor()}
+	r.top, r.left = d.top, d.left
 	a.raise(d)
-	d.ShowMatch(p.hit)
+	r.restoreCursor = d.PreviewMatch(p.hit)
 	a.prompt = "reviewReplace"
 }
 
@@ -81,14 +88,11 @@ func (a *app) leaveProposal() {
 	if r.stack == nil {
 		return
 	}
-	c := r.cursor
-	if r.pending[0].valid(a) {
-		c.doc.Move(c.row, c.col)
-		if c.anchor.Row != c.row || c.anchor.Col != c.col {
-			c.doc.SelectFrom(c.anchor)
-		}
-		c.doc.top, c.doc.left = c.top, c.left
+	if p := r.pending[0]; p.valid(a) {
+		r.restoreCursor()
+		p.plan.doc.top, p.plan.doc.left = r.top, r.left
 	}
+	r.restoreCursor = nil
 	if len(r.stack) == len(a.stack) {
 		a.stack = r.stack
 	}
@@ -234,5 +238,9 @@ func (a *app) drawProposal(w, h int) {
 	left := shortName(string(line[:m.Start.Col]), width/4)
 	a.put(x, y+2, width, left+"["+m.Text+"]"+string(line[m.End.Col:]), st)
 	a.put(x, y+4, width, fmt.Sprintf("%q → %q", shortName(m.Text, width/2-5), shortName(string(a.input), width/2-5)), st.Bold(true))
-	a.put(x, y+6, width, fmt.Sprintf("%d replaced • %d skipped • %d pending", r.accepted, r.skipped, len(r.pending)), st)
+	counts := fmt.Sprintf("%d replaced • %d skipped • %d pending", r.accepted, r.skipped, len(r.pending))
+	if widthOf(counts) > width {
+		counts = fmt.Sprintf("%d done  %d skipped  %d left", r.accepted, r.skipped, len(r.pending))
+	}
+	a.put(x, y+6, width, counts, st)
 }

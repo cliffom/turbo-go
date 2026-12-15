@@ -339,3 +339,107 @@ func TestReviewPlacement(t *testing.T) {
 		t.Fatal("review moved the original view")
 	}
 }
+
+func TestReplacementOverlap(t *testing.T) {
+	for _, tc := range []struct {
+		name, source, with, want string
+		col                      int
+		options                  []tcell.Key
+		action                   tcell.Key
+	}{
+		{"cursor", "aaa", "x", "ax", 1, []tcell.Key{tcell.KeyF5}, tcell.KeyEnter},
+		{"wrap", "aaaaa", "x", "axx", 1, []tcell.Key{tcell.KeyF5}, tcell.KeyEnter},
+		{"backward", "aaaaa", "x", "axx", 5, []tcell.Key{tcell.KeyF4}, tcell.KeyCtrlA},
+		{"unchanged", "aaA", "aa", "aaa", 0, []tcell.Key{tcell.KeyF2}, tcell.KeyCtrlA},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			isolateState(t)
+			a := setup(t, 80, 25)
+			d := newDocument("a", tc.source)
+			a.add(d)
+			d.Move(0, tc.col)
+			press(a, tcell.KeyF30)
+			press(a, tc.options...)
+			typeText(a, "aa")
+			press(a, tcell.KeyEnter)
+			typeText(a, tc.with)
+			press(a, tc.action)
+			if tc.action == tcell.KeyEnter {
+				if a.review == nil || d.Col() != tc.col {
+					t.Fatal(screenText(a))
+				}
+				typeText(a, "a")
+			}
+			if d.Text() != tc.want || a.prompt != "" {
+				t.Fatal(d.Text(), screenText(a))
+			}
+			d.Undo()
+			if d.Text() != tc.source {
+				t.Fatal(d.Text())
+			}
+		})
+	}
+}
+
+func TestCancelSearchResize(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 132, 43)
+	d := newDocument("a", strings.Repeat(strings.Repeat("z", 160)+"\n", 100))
+	a.add(d)
+	d.Move(36, 110)
+	anchor := d.Anchor()
+	d.Move(32, 100)
+	d.SelectFrom(anchor)
+	d.top, d.left = 5, 2
+	a.draw()
+	origin := a.bookmark()
+	press(a, tcell.KeyF30, tcell.KeyTab)
+	typeText(a, "zzzz")
+	press(a, tcell.KeyEnter, tcell.KeyCtrlA)
+	if a.prompt != "confirmReplace" {
+		t.Fatal(screenText(a))
+	}
+	screen := a.screen.(tcell.SimulationScreen)
+	screen.SetSize(40, 14)
+	a.draw()
+	screen.SetSize(132, 43)
+	press(a, tcell.KeyEsc)
+	a.draw()
+	if got := a.bookmark(); got != origin {
+		t.Fatalf("after cancel %+v, want %+v", got, origin)
+	}
+}
+
+func TestCompactSearch(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 40, 14)
+	a.add(newDocument("a", "hello"))
+	press(a, tcell.KeyF30, tcell.KeyF5)
+	if s := screenText(a); !strings.Contains(s, "F2 [x] Case") || !strings.Contains(s, "F3 [ ] Words") || !strings.Contains(s, "F5 [x] Prompt") {
+		t.Fatal(s)
+	}
+	typeText(a, "hello")
+	press(a, tcell.KeyEnter, tcell.KeyEnter)
+	if s := screenText(a); !strings.Contains(s, "1 left") || !strings.Contains(s, "Esc Cancel") {
+		t.Fatal(s)
+	}
+}
+
+func TestCancelReviewRestoresHighlight(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("a", "first second")
+	a.add(d)
+	press(a, tcell.KeyCtrlF)
+	typeText(a, "first")
+	press(a, tcell.KeyEnter, tcell.KeyF30, tcell.KeyF5)
+	typeText(a, "second")
+	press(a, tcell.KeyEnter, tcell.KeyEnter)
+	if d.Col() != 6 {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc)
+	if start, end, selected := d.Highlight(0); start != 0 || end != 5 || selected {
+		t.Fatal(start, end, selected)
+	}
+}

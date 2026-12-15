@@ -161,6 +161,8 @@ Fresh dialogs always start in Current file. Confirmed matching options and direc
 
 Press **Enter** in the replacement field to change one match or **Ctrl+A** to replace all. With All open files, Replace All first lists the affected files and actual change counts. Press **Enter** to apply or **Esc** to cancel. Undo once per changed file with **Ctrl+Z**.
 
+Replace One and individual review start at the cursor and wrap once. Replace All considers each line from the left in Forward mode and from the right in Backward mode. When matches overlap, the first one that would change the text wins.
+
 For individual decisions, turn on **F5 Prompt on replace** in either Replace field before starting. The confirmation dialog centers itself and shifts above or below the match when needed. On short screens, look for the match in brackets inside the dialog.
 
 **R** replaces the displayed match, **S** skips it and **A** applies all remaining changes, with the same confirmation across open files. New text is never searched again during review. **Esc** stops immediately. Before any edits it restores the original window, selection and scroll position. Accepted edits stay in memory. Undo each **R** separately and undo **All Remaining** once per affected file. No search command saves files.
@@ -171,7 +173,7 @@ Press **F11**, check the displayed root, type text and press **Enter**. **F2**, 
 
 Use arrows, Home, End or Page Up/Down to select a result. Rows show a relative path, line, rune column and excerpt. **Enter** checks that the line still matches and opens or reuses its window. **F11**, then **F5** returns to the last results. **F11** from the list starts a fresh search. **Esc** cancels a scan or leaves the list. This search is read-only and keeps your build target, Messages and Problems.
 
-The scan excludes hidden entries, symlinks, `vendor` and `node_modules`. It counts unreadable entries, binary or invalid UTF-8 files and files over 2 MiB as skipped. It reports truncation if it reaches more than 1,000 results, 10,000 files or 50,000 directory entries.
+Opening a result from disk rechecks the path for symlinks and enforces the same file size limit as the scan. The scan excludes hidden entries, symlinks, `vendor` and `node_modules`. It counts unreadable entries, binary or invalid UTF-8 files and files over 2 MiB as skipped. It reports truncation if it reaches more than 1,000 results, 10,000 files or 50,000 directory entries.
 
 If a shortcut is intercepted, press **Ctrl+P**, **Right** twice for Search, then **F** for Find, **N** for Find Next, **P** for Find Previous, **R** for Replace or **I** for Find in Files.
 
