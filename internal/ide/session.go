@@ -157,7 +157,7 @@ func (a *app) inputEvent(ev tcell.Event) {
 			} else if a.prompt != "" && a.prompt != "discard" && a.prompt != "reload" && a.prompt != "recent" && a.prompt != "target" {
 				a.recall = 0
 				a.typeInput(a.paste.String())
-				a.inputChanged()
+
 			} else if a.editable() {
 				a.current().Insert(a.paste.String())
 			}

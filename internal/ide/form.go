@@ -24,7 +24,9 @@ type form struct {
 	shortcut func(tcell.Key) bool
 	width    int
 	lines    []string
+	list     *formList
 	extra    []hint
+	changed  func()
 	top      func(int, int) int
 	notice   string
 }
@@ -103,6 +105,9 @@ func (f form) move(i int) {
 
 func (f form) buttonStart() int {
 	n := len(f.fields) + len(f.panels)
+	if f.list != nil {
+		n++
+	}
 	return n
 }
 
@@ -127,7 +132,9 @@ func (f form) paste(text string) {
 		f.recall = 0
 		f.clearProblems()
 		field.typeInput(text)
-
+		if f.changed != nil {
+			f.changed()
+		}
 	}
 }
 
@@ -168,10 +175,25 @@ func (f form) key(k *tcell.EventKey) {
 		f.activate(f.button())
 		return
 	}
+	if f.list != nil && f.focus < f.buttonStart() {
+		switch k.Key() {
+		case tcell.KeyHome, tcell.KeyEnd:
+			if f.field() == nil {
+				f.list.move(k.Key())
+				return
+			}
+		case tcell.KeyUp, tcell.KeyDown, tcell.KeyPgUp, tcell.KeyPgDn:
+			f.list.move(k.Key())
+			return
+		}
+	}
 	if field := f.field(); field != nil {
-
+		before := len(field.input)
 		f.clearProblems()
 		field.edit(k)
+		if f.changed != nil && len(field.input) != before {
+			f.changed()
+		}
 		return
 	}
 	letter := rune(0)
@@ -284,6 +306,12 @@ func (a *app) drawForm(w, h int, f form) {
 	narrow := width < 56
 	actions := f.buttonRows(width-4, narrow)
 	rows := len(f.fields) + len(f.lines) + 2 + len(actions)
+	if f.list != nil {
+		rows += f.list.page
+		if f.list.title != "" {
+			rows++
+		}
+	}
 	for pair := range slices.Chunk(f.panels, 2) {
 		rows += panelHeight(pair)
 	}
@@ -295,9 +323,13 @@ func (a *app) drawForm(w, h int, f form) {
 		rows += gaps
 	}
 	extra := 3 + (len(f.panels)+1)/2 // field margins, panel spacing and message
-	roomy := h >= rows+extra+2 && f.top == nil
+	roomy := h >= rows+extra+2 && f.list == nil && f.top == nil
 	if roomy {
 		rows += extra
+	}
+	messageRow := !roomy && f.list != nil && rows < h-2
+	if messageRow {
+		rows++
 	}
 	x, y := (w-width)/2, (h-rows)/2
 	if f.top != nil {
@@ -321,7 +353,7 @@ func (a *app) drawForm(w, h int, f form) {
 			row++
 		}
 		label, size := field.label, 17
-		if narrow {
+		if narrow || f.list != nil {
 			label, size = field.short, 10
 		}
 		if i == f.focus {
@@ -360,8 +392,16 @@ func (a *app) drawForm(w, h int, f form) {
 			row++
 		}
 	}
+	if f.list != nil {
+		l := f.list
+		a.drawFormList(l, left, row, inner, f, stop)
+		row += l.page
+		if l.title != "" {
+			row++
+		}
+	}
 	msg := f.message()
-	if roomy {
+	if roomy || messageRow {
 		style := a.palette[unavailable]
 		if strings.HasPrefix(msg, "! ") {
 			style = a.palette[diagnosticText].Bold(true)
@@ -489,6 +529,9 @@ func (f form) hints() []hint {
 	if len(f.extra) > 0 {
 		// Put Escape immediately after the dialog-specific keys on narrow screens.
 		h = slices.Concat(f.extra, h[len(h)-1:], h[:len(h)-1])
+	}
+	if f.list != nil && f.focus < f.buttonStart() {
+		h = append(h, hint{key: "↑↓", label: "Select"}, hint{key: "PgUp/Dn", label: "Page"})
 	}
 	if f.field() != nil {
 		if f.fields[f.focus].history == nil {

@@ -190,23 +190,6 @@ func (a *app) hints() []hint {
 		return []hint{{"R", "Replace", command{key: tcell.KeyRune, mnemonic: 'r'}}, {"S", "Skip", command{key: tcell.KeyRune, mnemonic: 's'}}, {"A", all, command{key: tcell.KeyRune, mnemonic: 'a'}}, keyHint(tcell.KeyEsc, "Esc", "Cancel")}
 	case a.prompt == "confirmReplace":
 		return []hint{keyHint(tcell.KeyEnter, "Enter", "Apply"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "↑↓", label: "Scroll"}}
-	case a.prompt == "target":
-		if a.results != nil {
-			return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel scan")}
-		}
-		return []hint{keyHint(tcell.KeyEnter, "Enter", "Select"), {key: "↑↓", label: "Move"}, {key: "PgUp/Dn", label: "Page"}, keyHint(tcell.KeyEsc, "Esc", "Cancel")}
-	case a.picker != nil:
-		h := []hint{keyHint(tcell.KeyEnter, "Enter", "Open"), {key: "↑↓", label: "Select"}, keyHint(tcell.KeyEsc, "Esc", "Back")}
-		switch a.prompt {
-		case "open":
-			return append(h, keyHint(tcell.KeyBackspace, "Bksp", "Parent"), keyHint(tcell.KeyTab, "Tab", "Browse path"), keyHint(tcell.KeyCtrlU, "Ctrl+U", "Clear"))
-		case "recent":
-			return append(h, keyHint(tcell.KeyDelete, "Del", "Remove"))
-		default:
-			return append(h, keyHint(tcell.KeyCtrlU, "Ctrl+U", "Clear"), hint{key: "PgUp/Dn", label: "Page"})
-		}
-	case a.prompt != "":
-		return []hint{keyHint(tcell.KeyEnter, "Enter", "Accept"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "←→", label: "Move"}, keyHint(tcell.KeyCtrlU, "Ctrl+U", "Clear")}
 	case a.menu >= 0:
 		if a.item >= len(menus[a.menu].commands) {
 			if a.job != nil {
@@ -337,7 +320,7 @@ func (a *app) helpRows(w int) []string {
 		"Reopen Closed restores positions, never discarded edits.",
 		"Shift+arrows select text. Ctrl+C copies or stops an active job.",
 		"Enter sends a line. Ctrl+D ends input. Alt+F5 shows output.",
-		"Open accepts paths. Tab browses a folder. Backspace goes up.",
+		"Open: F4 browses a typed folder. Tab moves focus. Bksp goes up.",
 		"Quick Open matches letters in order across the module.",
 		"Open Recent lists files and projects. Del removes a row.",
 		"Drag a title to move or the lower right corner to size.",

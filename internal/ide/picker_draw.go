@@ -3,122 +3,154 @@ package ide
 import (
 	"fmt"
 	"path/filepath"
-	"strings"
+	"slices"
 
-	"github.com/rivo/uniseg"
+	"github.com/gdamore/tcell/v2"
 )
 
-func pickerRows(h int) int { return max(1, min(15, h-10)) }
-
-func (a *app) drawPicker(w, h int) {
+func (a *app) pickerForm() form {
 	p := a.picker
-	rows := pickerRows(h)
-	width := min(w-6, 74)
-	if a.prompt == "target" {
-		rows = min(rows, max(1, len(p.rows)))
-	}
-	x, y := (w-width)/2, (h-rows-6)/2
-	base := a.palette[dialogText]
-	a.box(x, y, width, rows+6, " "+commandByID(a.prompt).label+" ", base, raisedFrame)
-	label, heading := "Path", "Folders and files"
-	if a.prompt == "quick" {
-		label, heading = "Find", "Project files"
-	}
-	switch a.prompt {
-	case "target":
-		a.screen.HideCursor()
-		a.put(x+2, y+1, width-4, shortName(p.root, width-4), base)
-		a.put(x+2, y+2, width-4, "Use this target in all windows", base)
-		heading = "Go commands"
-	case "recent":
-		a.screen.HideCursor()
-		a.put(x+2, y+1, width-4, "Recent files and projects", base.Bold(true))
-		a.put(x+2, y+2, width-4, "Del removes a history entry", base)
-		heading = "Last opened"
-	default:
-		a.put(x+2, y+1, width-4, shortName(p.root, width-4), base)
-		a.put(x+2, y+2, 4, label, base.Bold(true))
-		a.inputField(x+7, y+2, width-9)
-	}
-	count := fmt.Sprintf("%d", p.total)
-	if len(p.rows) > 0 {
-		count = fmt.Sprintf("%d / %d", p.index+1, p.total)
-	}
-	if a.results != nil {
-		count = "Scanning…"
-		if a.prompt == "quick" && p.files != nil {
-			count = "Matching…"
-		}
-	}
-	a.put(x+1, y+3, width-2, strings.Repeat("─", width-2), base)
-	a.put(x+2, y+3, width-16, " "+heading+" ", base)
-	cells := uniseg.StringWidth(count)
-	a.put(x+width-cells-4, y+3, cells+2, " "+count+" ", base)
-	first := max(0, p.index-rows+1)
-	for i, item := range p.rows[first:min(len(p.rows), first+rows)] {
-		row := y + 4 + i
-		st := base
-		if first+i == p.index && (a.prompt != "open" || len(a.input) == 0 || p.useRow) {
-			st = a.palette[selection]
-			a.fill(x+1, row, width-2, st)
-			a.put(x+1, row, 1, "›", st)
-		}
-		name := item.Path
-		if item.Dir {
-			name += string(filepath.Separator)
-		}
-		start := x + 3
-		if a.prompt == "target" {
-			start += 2
-			if p.targets[first+i] == a.target {
-				a.put(x+3, row, 1, "✓", st)
-			}
-		}
-		if a.prompt == "recent" {
-			kind := "File"
-			if item.Dir {
-				kind = "Project"
-			}
-			a.put(start, row, 7, kind, st.Bold(item.Dir))
-			start += 8
-		}
-		size := x + width - 2 - start
-		a.put(start, row, size, shortName(name, size), st.Bold(item.Dir))
-	}
-	if len(p.rows) == 0 && a.results == nil && a.problem == "" {
-		message := "Empty folder"
-		switch a.prompt {
-		case "quick":
-			message = "No matches"
-		case "recent":
-			message = "No recent files or projects"
-		}
-		a.put(x+3, y+4, width-6, message, base)
-	}
-	note := "Type or paste a path, or select a row"
-	switch a.prompt {
-	case "target":
-		note = "Enter selects • Esc cancels"
+	_, h := a.screen.Size()
+	f := form{formState: &a.formState, width: 74, title: commandByID(a.prompt).label, changed: a.inputChanged, shortcut: a.pickerShortcut}
+	f.lines = []string{shortName(p.root, a.formWidth(f.width)-4)}
+	l := &formList{index: &p.index, count: len(p.rows), page: max(1, h-10), row: a.pickerRow, navigate: a.pickerMove}
+	f.list = l
+	l.selectRow = func(i int) {
 		if a.results != nil {
-			note = "Esc cancels discovery"
+			return
 		}
+
+		p.index, p.useRow, p.accept = i, true, false
+		a.problem = ""
+	}
+	l.status = fmt.Sprintf("%d / %d", min(p.index+1, len(p.rows)), p.total)
+	f.buttons = []formButton{{"Open", 'o', a.pick}}
+	switch a.prompt {
+	case "target":
+		l.title, l.empty = "Go commands", "No commands"
+		l.page = min(l.page, max(1, l.count))
+		f.notice = "Use this target in all windows"
 		if a.pending != "" {
-			note = "Enter selects and starts " + commandByID(a.pending).label
+			f.notice = "Enter selects and starts " + commandByID(a.pending).label
 		}
+		f.buttons = []formButton{{"Select", 's', func() {
+			if a.results != nil {
+				p.accept = true
+				return
+			}
+			a.chooseTarget()
+		}}}
+	case "recent":
+		f.lines = []string{"Recent files and projects"}
+		l.title, l.empty = "Last opened", "No recent files or projects"
+		l.page = min(l.page, max(1, l.count))
+		f.extra = []hint{keyHint(tcell.KeyDelete, "Del", "Remove")}
+		f.notice = "Del removes only the history entry"
 	case "quick":
-		note = "Type letters in order to match a path"
-		if p.total > len(p.rows) {
-			note = "Top 100 shown • type more to narrow"
+		f.fields = []formField{{"Find", "Find", &a.textField, nil}}
+		l.title, l.empty = "Project files", "No matches"
+		if p.total > l.count {
+			f.notice = "Top 100 shown • type more to narrow"
 		}
 		if p.skipped > 0 {
-			note = fmt.Sprintf("%d unreadable folders skipped", p.skipped)
+			f.notice = fmt.Sprintf("%d unreadable folders skipped", p.skipped)
 		}
-	case "recent":
-		note = "Enter reopens the selected file or project"
+	case "open":
+		f.fields = []formField{{"Path", "Path", &a.textField, nil}}
+		l.title, l.empty = "Folders and files", "Empty folder"
+		if len(a.input) > 0 && !p.useRow {
+			none := -1
+			l.index = &none
+			l.status = fmt.Sprintf("%d items", len(p.rows))
+		}
+		browse := formButton{"Browse", 'b', a.browsePath}
+		if len(a.input) == 0 {
+			browse.run = nil
+		}
+		f.buttons = append(f.buttons, browse)
+		f.extra = []hint{keyHint(tcell.KeyF4, "F4", "Browse")}
+		if len(a.input) == 0 {
+			f.extra = append(f.extra, keyHint(tcell.KeyBackspace, "Bksp", "Parent"))
+		} else {
+			f.extra = append(f.extra, keyHint(tcell.KeyCtrlU, "Ctrl+U", "Clear"))
+		}
+	}
+	if a.results != nil {
+		l.status = "Scanning…"
+		if a.prompt == "quick" && p.files != nil {
+			l.status = "Matching…"
+		}
+		l.count = 0
+		l.empty = ""
+	} else if l.count == 0 && (a.prompt != "open" || len(a.input) == 0) {
+		f.buttons[0].run = nil
 	}
 	if a.problem != "" {
-		note = "! " + a.problem
-		base = a.palette[diagnosticText].Bold(true)
+		f.notice = "! " + a.problem
 	}
-	a.put(x+2, y+rows+4, width-4, note, base)
+	f.buttons = append(f.buttons, a.cancelButton(), a.helpButton())
+	return f
+}
+
+func (a *app) pickerRow(i, width int) string {
+	p := a.picker
+	item := p.rows[i]
+	name := item.Path
+	if item.Dir {
+		name += string(filepath.Separator)
+	}
+	prefix := ""
+	switch a.prompt {
+	case "target":
+		prefix = "  "
+		if p.targets[i] == a.target {
+			prefix = "✓ "
+		}
+	case "recent":
+		prefix = "File    "
+		if item.Dir {
+			prefix = "Project "
+		}
+	}
+	return prefix + shortName(name, width-widthOf(prefix))
+}
+
+func (a *app) browsePath() {
+	if len(a.input) == 0 {
+		return
+	}
+	path, err := a.typedPath()
+	if err != nil {
+		a.problem = pathError(err)
+		return
+	}
+	a.focus = 0
+	a.listDir(path)
+}
+
+func (a *app) pickerShortcut(key tcell.Key) bool {
+	p := a.picker
+	switch key {
+	case tcell.KeyBackspace, tcell.KeyBackspace2:
+		if a.prompt == "open" && len(a.input) == 0 {
+			a.focus = 0
+			a.listDir(filepath.Dir(p.root))
+			return true
+		}
+	case tcell.KeyF4:
+		if a.prompt == "open" {
+			a.browsePath()
+			return true
+		}
+	case tcell.KeyDelete:
+		if a.prompt == "recent" && len(p.rows) > 0 {
+			a.recent = slices.Delete(a.recent, p.index, p.index+1)
+			p.rows, p.total = a.recent, len(a.recent)
+			p.index = max(0, min(p.index, len(p.rows)-1))
+			a.focus = 0
+			a.problem = ""
+			return true
+		}
+	}
+	return false
 }

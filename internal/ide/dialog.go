@@ -69,6 +69,10 @@ func (d *textField) typeInput(text string) {
 }
 
 func (a *app) activeForm() (form, bool) {
+
+	if a.picker != nil {
+		return a.pickerForm(), true
+	}
 	switch a.prompt {
 	case "new", "newFile", "save", "copy", "project", "openWorkspace", "goToLine":
 		return a.entryForm(), true
@@ -97,6 +101,10 @@ func (a *app) dialogKey(k *tcell.EventKey) {
 	if (a.prompt == "scanning" || a.pending == "findFiles") && k.Key() != tcell.KeyEsc {
 		return
 	}
+	if a.prompt == "target" && k.Key() == tcell.KeyCtrlC {
+		a.cancelDialog()
+		return
+	}
 	if f, ok := a.activeForm(); ok && f.handle(k) {
 		return
 	}
@@ -112,9 +120,6 @@ func (a *app) dialogKey(k *tcell.EventKey) {
 		a.bookmarkKey(k)
 		return
 	}
-	if a.picker != nil && a.pickerKey(k) {
-		return
-	}
 	if a.searchKey(k) {
 		return
 	}
@@ -122,11 +127,7 @@ func (a *app) dialogKey(k *tcell.EventKey) {
 		a.submit()
 		return
 	}
-	before := len(a.input)
 	a.edit(k)
-	if len(a.input) != before {
-		a.inputChanged()
-	}
 }
 
 func (f *textField) edit(k *tcell.EventKey) {
@@ -324,11 +325,6 @@ func (a *app) dialog(w, h int) {
 		a.drawPreview(w, h)
 		return
 	}
-	if a.picker != nil {
-		a.drawPicker(w, h)
-		return
-	}
-
 }
 
 func (a *app) inputField(x, y, width int) { a.drawField(x, y, width, &a.textField) }

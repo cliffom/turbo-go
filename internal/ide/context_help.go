@@ -9,7 +9,7 @@ import (
 var effects = map[string]string{
 	"new":             "Create a module in a new directory and select it for Build and Run.",
 	"newFile":         "Create an empty file at an unused path and open a new window.",
-	"open":            "Open a file or folder. Use Tab to browse a typed folder.",
+	"open":            "Open a file or folder. F4 browses a typed folder. Browse needs a path. Tab moves focus. With an empty path, Backspace goes up one folder.",
 	"quick":           "Type letters in order to find a file in this module.",
 	"recent":          "Open a recent file or project. Delete removes only its history entry.",
 	"save":            "Write this file, checking for changes on disk. An unnamed file needs a path.",

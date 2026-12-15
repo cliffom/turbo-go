@@ -204,7 +204,7 @@ After a crash, Turbo Go retries after 1, 2 and 4 seconds and sends the latest op
 
 ## Using a mouse
 
-In terminals that report mouse events, click a menu heading and then a command or a file in **Window**. Click outside to dismiss the menu. You can also click a shortcut or its label along the bottom, including the current dialog’s actions. Use the keyboard for text fields and list navigation.
+In terminals that report mouse events, click a menu heading and then a command or a file in **Window**. Click outside to dismiss the menu. You can also click a shortcut or its label along the bottom, including the current dialog’s actions. Click a field to focus it or a dialog row to select it. Use Enter or the action button to accept the selection.
 
 - Click visible source to focus that window and place the cursor. Clicking a line number or marker goes to the start of the line. **Ctrl+F8** still toggles the breakpoint.
 - Wheel over a source window to focus it and scroll three lines. Long files have a scrollbar just inside the right edge. Click the track to page or drag the solid block. The cursor stays on its line until it reaches the edge, then moves with the page.
@@ -216,7 +216,7 @@ For native terminal selection, start with `tgo --no-mouse .` (also works with `-
 
 **F3** starts in the active file’s folder or the launch directory for an unnamed program. Use ↑/↓ or Page Up/Down to select a row. Enter opens a file or descends into a folder. Backspace with an empty field goes up one level. Esc returns to your previous view.
 
-You can also type or paste a path. Relative paths start in the displayed folder. Use **Tab** to browse a typed folder, or **Enter** to open its Go entry file. Ctrl+U clears the field.
+You can also type or paste a path. Relative paths start in the displayed folder. Press **F4** or choose **Browse** to list a typed folder’s contents. **Enter** opens its Go entry file. **Tab** moves focus to the list. Ctrl+U clears the field.
 
 Turbo Go treats folder names literally, including `[`, `*` and `?`. When choosing an entry file, it looks for `main.go` first, then `main.go` in the first matching subfolder of `cmd`, then the first `.go` file in the folder. Ties follow filename order.
 

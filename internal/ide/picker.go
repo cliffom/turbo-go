@@ -5,7 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
+
 	"strings"
 
 	"github.com/gdamore/tcell/v2"
@@ -22,8 +22,8 @@ type picker struct {
 	accept                bool
 	useRow                bool
 	navigating            bool
-	queuedIndex           int
-	queuedMoves           []tcell.Key
+
+	queuedMoves []tcell.Key
 }
 
 type listing struct {
@@ -86,7 +86,7 @@ func (a *app) listDir(dir string) {
 	typed := string(a.input)
 	p := a.picker
 	p.navigating = dir != p.root || typed != ""
-	p.accept, p.useRow, p.queuedIndex = false, false, 0
+	p.accept, p.useRow, p.queuedMoves = false, false, nil
 	a.input, a.caret = nil, 0
 	a.problem = ""
 	a.scan(func(ctx context.Context) listing {
@@ -118,16 +118,15 @@ func (a *app) applyListing(result listing) {
 			return
 		}
 		a.showTargets(result.targets)
-		for _, key := range p.queuedMoves {
-			a.moveTarget(key)
-		}
-		p.queuedMoves = nil
+		a.applyMoves()
 		if p.accept {
 			a.chooseTarget()
 		}
 		return
 	}
 	if result.err != nil {
+		a.focus = 0
+		p.queuedMoves = nil
 		p.accept = false
 		if len(a.input) == 0 {
 			a.input = []rune(result.typed)
@@ -145,8 +144,11 @@ func (a *app) applyListing(result listing) {
 		}
 	}
 	p.rows, p.total = result.rows, result.total
-	p.index = max(0, min(p.queuedIndex, len(p.rows)-1))
-	p.queuedIndex = 0
+	p.index = 0
+	if len(p.rows) == 0 && a.focus == 2 {
+		a.focus = 0
+	}
+	a.applyMoves()
 	if p.accept {
 		p.accept = false
 		a.pick()
@@ -162,111 +164,38 @@ func pathError(err error) string {
 }
 
 func (a *app) inputChanged() {
-	if a.picker == nil {
-		return
-	}
 	a.picker.accept = false
 	a.picker.useRow = false
-	a.picker.queuedIndex = 0
+	a.picker.queuedMoves = nil
 	if a.prompt == "quick" && a.picker.files != nil {
 		a.matchFiles()
 	}
 }
 
-func (a *app) moveTarget(key tcell.Key) {
+func (a *app) applyMoves() {
 	p := a.picker
 	_, h := a.screen.Size()
-	switch key {
-	case tcell.KeyHome:
-		p.index = 0
-	case tcell.KeyEnd:
-		p.index = len(p.rows) - 1
-	case tcell.KeyUp:
-		p.index--
-	case tcell.KeyDown:
-		p.index++
-	case tcell.KeyPgUp:
-		p.index -= pickerRows(h)
-	case tcell.KeyPgDn:
-		p.index += pickerRows(h)
+	for _, key := range p.queuedMoves {
+		p.index = listIndex(key, p.index, max(1, h-10), len(p.rows))
 	}
-	p.index = max(0, min(p.index, len(p.rows)-1))
+	p.queuedMoves = nil
 }
 
-func (a *app) pickerKey(k *tcell.EventKey) bool {
+func (a *app) pickerMove(key tcell.Key) bool {
 	p := a.picker
-	_, h := a.screen.Size()
-	page := pickerRows(h)
-	if a.prompt == "target" {
-		switch k.Key() {
-		case tcell.KeyEnter:
-			if a.results != nil {
-				p.accept = true
-			} else {
-				a.chooseTarget()
-			}
-		case tcell.KeyUp, tcell.KeyDown, tcell.KeyHome, tcell.KeyEnd, tcell.KeyPgUp, tcell.KeyPgDn:
-			p.accept = false
-			if a.results != nil {
-				p.queuedMoves = append(p.queuedMoves, k.Key())
-			} else {
-				a.moveTarget(k.Key())
-			}
-		}
-		return true
-	}
-	delta := 0
-	switch k.Key() {
-	case tcell.KeyEnter:
-		a.pick()
-		return true
-	case tcell.KeyUp:
-		delta = -1
-	case tcell.KeyDown:
-		delta = 1
-	case tcell.KeyPgUp:
-		delta = -page
-	case tcell.KeyPgDn:
-		delta = page
-	case tcell.KeyBackspace, tcell.KeyBackspace2:
-		if a.prompt == "open" && len(a.input) == 0 {
-			a.listDir(filepath.Dir(p.root))
-			return true
-		}
-		return a.prompt == "recent"
-	case tcell.KeyTab:
-		if a.prompt == "open" && len(a.input) > 0 {
-			path, err := a.typedPath()
-			if err != nil {
-				a.problem = pathError(err)
-				return true
-			}
-			a.listDir(path)
-		}
-		return true
-	case tcell.KeyDelete:
-		if a.prompt != "recent" {
-			return false
-		}
-		if len(p.rows) > 0 {
-			a.recent = slices.Delete(a.recent, p.index, p.index+1)
-			p.rows, p.total = a.recent, len(a.recent)
-		}
-	default:
-		return a.prompt == "recent"
-	}
 	p.accept = false
+	a.problem = ""
 	if a.prompt == "open" && len(a.input) > 0 && !p.useRow {
 		p.useRow = true
 		return true
 	}
 	if a.results != nil {
-		// Apply navigation to incoming results, never to the previous query.
-		p.queuedIndex = max(0, p.queuedIndex+delta)
-	} else {
-		p.index = max(0, min(len(p.rows)-1, p.index+delta))
+		// Navigate the incoming query, never rows from superseded work.
+		p.queuedMoves = append(p.queuedMoves, key)
+		return true
 	}
-	a.problem = ""
+	_, h := a.screen.Size()
+	p.index = listIndex(key, p.index, max(1, h-10), len(p.rows))
 	return true
 }
 
@@ -305,12 +234,14 @@ func (a *app) pick() {
 		if a.prompt != "recent" {
 			path = filepath.Join(p.root, path)
 			if item.Dir {
+				a.focus = 0
 				a.listDir(path)
 				return
 			}
 		}
 	}
 	if err := a.open(path); err != nil {
+		a.focus = 0
 		if a.prompt == "recent" && errors.Is(err, project.ErrNoSource) {
 			a.dialogState = dialogState{prompt: "open", picker: &picker{root: path}}
 			a.listDir(path)

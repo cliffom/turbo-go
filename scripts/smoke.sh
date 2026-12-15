@@ -244,12 +244,12 @@ expect 'third/alpha 你好/main.go'
 keys Enter
 expect 'main.go' 50 1
 keys F3
-expect 'alpha 你好' 50 3
+expect 'alpha 你好' 50 2
 keys BSpace
 expect 'beta/'
 terminal capture-pane -p
 keys Enter
-expect 'alpha 你好' 50 3
+expect 'alpha 你好' 50 2
 keys Escape
 sleep 0.15
 keys C-t mng
