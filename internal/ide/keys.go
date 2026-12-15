@@ -100,6 +100,9 @@ func (a *app) key(k *tcell.EventKey) {
 		}
 		return
 	}
+	if a.contextKey(k) {
+		return
+	}
 	if a.interruptNavigation() && key == tcell.KeyEsc && a.sourceFocused() {
 		// Cancel only the file load. A second Esc may leave the preview.
 		return
@@ -128,12 +131,15 @@ func (a *app) key(k *tcell.EventKey) {
 		a.menuKey(k)
 		return
 	}
-	if key == tcell.KeyF10 || key == tcell.KeyCtrlP {
+	if key == tcell.KeyF10 && k.Modifiers() == 0 || key == tcell.KeyCtrlP {
 		a.menu = 0
 		a.item = 0
 		return
 	}
 	if id := a.shortcut(k); id != "" {
+		if (id == "indent" || id == "unindent") && !a.editable() {
+			return
+		}
 		// Modified arrows still belong to the focused view or program input.
 		if dir, _ := wordMotion(id); dir == 0 || a.view == "" {
 			a.execute(id)
@@ -246,11 +252,16 @@ func (a *app) editorKey(k *tcell.EventKey) {
 			b.Erase(false)
 		case tcell.KeyEnter:
 			b.Newline()
-		case tcell.KeyTab:
-			b.Insert("\t")
+		case tcell.KeyTab, tcell.KeyBacktab:
+			// Queued clipboard edits replay here without dispatching commands.
+			b.Indent(key == tcell.KeyBacktab)
 		case tcell.KeyRune:
 			if k.Modifiers()&(tcell.ModCtrl|tcell.ModAlt) == 0 {
-				b.Insert(string(k.Rune()))
+				if k.Rune() == '}' {
+					b.TypeBrace()
+				} else {
+					b.Insert(string(k.Rune()))
+				}
 				if k.Rune() == '.' {
 					a.askLanguage("completion", true)
 				}

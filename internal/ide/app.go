@@ -46,11 +46,13 @@ type app struct {
 	markerNotice         markerNotice
 	menu, item           int
 	dialogState
+	closed                          []closedLocation
 	recent                          project.History
 	scans                           sync.WaitGroup
 	results                         <-chan listing
 	cancelScan                      context.CancelFunc
 	items                           []string
+	useProblems                     bool
 	messageDir, failedPath          string
 	switching, switchCanceled       bool
 	skippingPaste                   bool
@@ -150,7 +152,7 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, 
 }
 
 func (a *app) sourceFocused() bool {
-	return !a.switching && a.prompt == "" && a.view == "" && a.menu < 0
+	return a.topic == nil && !a.switching && a.prompt == "" && a.view == "" && a.menu < 0
 }
 
 func (a *app) sourceReadOnly() bool {

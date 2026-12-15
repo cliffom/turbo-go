@@ -220,6 +220,15 @@ recovery. It uses a deliberate Printf format mismatch so gopls can flag an
 executable line during a real Delve stop. Check the bookmark locations in the
 80×25 Ctrl+D capture. The tiled and paused captures should show a gap after
 the diagnostic and keep the breakpoint and execution arrow before the line number.
+The editing fixture checks word and line edits, Tab and Shift+Tab, typed braces,
+bracket matching and reopening a tiled file at both sizes after compact recovery.
+It opens contextual help during Save As and unsaved-file review, then jumps
+between build and live diagnostics and checks the repaired bytes. Inspect the
+Edit menu and Save As help captures. The self-hosting debugger check opens
+help for a disabled command at a real breakpoint and verifies Stop stays visible.
+Keep the command effects in `internal/ide/context_help.go` in sync with the
+catalog. Test every new prompt with F1, including Esc back to the same draft.
+
 Another disposable module exercises Unicode selection and replacement review, then reads input under Delve and during a normal run. At a breakpoint it checks why Copy is disabled and steps over a silent read using the clickable F8 hint. After Stop and restart it repeats the step by keyboard and checks EOF and cursor restoration. Use an injected clipboard in automated tests because a private HOME still shares the host pasteboard. Inspect
 `dist/acceptance-*.txt` after a successful run for the terminal captures.
 

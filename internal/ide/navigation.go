@@ -11,6 +11,8 @@ import (
 
 type location struct {
 	jump          *jump
+	walk          *diagnosticWalk
+	reopen        *closedLocation
 	path          string
 	line, byteCol int
 	status        string
@@ -79,7 +81,16 @@ func (a *app) interruptNavigation() bool {
 
 func (a *app) showLocation(n navigation) {
 	a.stopNavigation()
+	// A missing file should not block older entries. A cancelled request
+	// never reaches this point, so the next Reopen can retry it.
+	if n.reopen != nil {
+		a.closed = slices.Delete(a.closed, len(a.closed)-1, len(a.closed))
+	}
 	if n.err != nil {
+		if n.walk != nil {
+			a.stepMessage(*n.walk)
+			return
+		}
 		if j := n.jump; j != nil && j.target != nil {
 			// A dependency may have disappeared since the last visit.
 			a.lang.popVisit(j.forward)
@@ -94,6 +105,19 @@ func (a *app) showLocation(n navigation) {
 	if !existing {
 		d = loadedDocument(n.file.Path, n.file.Saved)
 	}
+	if v := n.reopen; v != nil {
+		if existing {
+			a.raise(d)
+		} else {
+			a.addOpened(d)
+			a.pruneHistory()
+			a.recent = n.recent
+		}
+		d.Move(v.row, v.col)
+		d.top, d.left = v.top, v.left
+		a.view, a.status = "", ""
+		return
+	}
 	if n.jump != nil {
 		if a.job != nil || !a.land(d, n.jump) {
 			return
@@ -104,8 +128,19 @@ func (a *app) showLocation(n navigation) {
 		return
 	}
 	if !d.Jump(n.line, n.byteCol) {
+		if n.walk != nil {
+			a.stepMessage(*n.walk)
+			return
+		}
 		a.status = fmt.Sprintf("Invalid position in %s at %d:%d", d.name(), n.line, n.byteCol)
 		return
+	}
+	a.finishLocation(n, d, existing)
+}
+
+func (a *app) finishLocation(n navigation, d *document, existing bool) {
+	if n.walk != nil {
+		a.selected, a.messageOffset = n.walk.index, 0
 	}
 	a.status = n.status
 	if a.paused != nil {

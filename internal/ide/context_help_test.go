@@ -1,0 +1,121 @@
+package ide
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/cliffom/turbo-go/internal/debug"
+)
+
+func TestContextHelpEndsWithPicker(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.dialogState = dialogState{prompt: "target", picker: &picker{}}
+	press(a, tcell.KeyF1, tcell.KeyF1)
+	a.applyListing(listing{err: errors.New("discovery failed")})
+	if s := screenText(a); a.topic != nil || !strings.Contains(s, "discovery failed") {
+		t.Fatal(s)
+	}
+	press(a, tcell.KeyEsc)
+	if !a.editable() {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestContextHelp(t *testing.T) {
+	isolateState(t)
+	for _, size := range [][2]int{{80, 25}, {132, 43}} {
+		a := setup(t, size[0], size[1])
+		d := newDocument("main.go", strings.Repeat("line\n", 120))
+		a.add(d)
+		d.Move(60, 0)
+		d.Insert("draft")
+		d.top = 49
+		a.key(tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModShift))
+		before := a.bookmark()
+		press(a, tcell.KeyF26)
+		typeText(a, "partial")
+		press(a, tcell.KeyLeft)
+		dialog := screenText(a)
+		press(a, tcell.KeyF1)
+		if s := screenText(a); !strings.Contains(s, "Help • Save As") || !strings.Contains(s, "Ctrl+F2") {
+			t.Fatal(s)
+		}
+		a.inputEvent(tcell.NewEventPaste(true))
+		typeText(a, "ignored")
+		a.inputEvent(tcell.NewEventPaste(false))
+		press(a, tcell.KeyEnter, tcell.KeyTab)
+		clickHint(t, a, "F1 Shortcuts")
+		if !strings.Contains(screenText(a), "Ctrl+P") {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyPgDn, tcell.KeyEsc)
+		clickHint(t, a, "Esc Back")
+		if dialog != screenText(a) || string(a.input) != "partial" || a.caret != 6 || a.bookmark() != before {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyEsc, tcell.KeyCtrlW)
+		clickHint(t, a, "F1 Help")
+		typeText(a, "d")
+		press(a, tcell.KeyEnter)
+		if a.prompt != "discard" || !strings.Contains(screenText(a), "Earlier saves stand") {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyEsc, tcell.KeyEsc)
+		if a.batch != nil || a.bookmark() != before || !d.dirty() {
+			t.Fatal("lost review state")
+		}
+		press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyDown, tcell.KeyF1)
+		click(a, 12, 2)
+		if !strings.Contains(screenText(a), "Nothing to redo") || a.item != 1 || a.menu != 1 {
+			t.Fatal(screenText(a))
+		}
+		screen := a.screen.(tcell.SimulationScreen)
+		screen.SetSize(40, 14)
+		press(a, tcell.KeyPgDn)
+		a.draw()
+		screen.SetSize(size[0], size[1])
+		press(a, tcell.KeyEsc, tcell.KeyEsc)
+		if a.bookmark() != before || !a.editable() {
+			t.Fatal(screenText(a))
+		}
+	}
+}
+
+func TestContextStop(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	j := simulatedJob(t, a)
+	a.paused = &debug.Stop{Line: 1}
+	a.source = a.current()
+	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyF1)
+	if !strings.Contains(screenText(a), "Stop the current job first") {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyF1)
+	clickHint(t, a, "Ctrl+C Stop")
+	if a.topic != nil || a.menu >= 0 || !j.stopping || a.paused != nil {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestPromptTopics(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.bookmarkAction = "setBookmark"
+	check := func(id string) {
+		a.prompt = id
+		if title, text := a.helpTopic(); title == "" || text == "" {
+			t.Fatal(id)
+		}
+	}
+	for id := range prompts {
+		check(id)
+	}
+	for _, id := range []string{"bookmarks", "target", "confirmReplace", "open", "quick", "recent"} {
+		check(id)
+	}
+}

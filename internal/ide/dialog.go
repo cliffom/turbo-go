@@ -15,6 +15,7 @@ import (
 )
 
 type dialogState struct {
+	topic           *contextHelp // Closing or replacing a picker also closes its help.
 	bookmarkAction  string
 	bookmarkDigit   int
 	bookmarkConfirm bool

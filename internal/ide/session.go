@@ -88,9 +88,9 @@ func (a *app) stopStartup() {
 // Buffer input for an explicit launch until the destination is known.
 // Scratch launches accept edits immediately, even before history arrives.
 func (a *app) inputEvent(ev tcell.Event) {
-	// Ignore the entire paste if it began during a switch, including
+	// Ignore a paste that began during a switch or contextual help, including
 	// any keys still in flight when the new workspace becomes active.
-	if a.skippingPaste || a.switching {
+	if a.skippingPaste || a.switching || a.topic != nil {
 		if paste, ok := ev.(*tcell.EventPaste); ok {
 			a.skippingPaste = paste.Start()
 			return
@@ -189,12 +189,15 @@ func (a *app) applyStartup(r startup) error {
 			return nil
 		}
 		a.lang.preview, a.lang.back, a.lang.forward = nil, nil, nil
+		a.lang.selectedProblem = problem{}
 		if a.lang.exe != "" {
 			a.startLanguage(a.lang.exe)
 		}
 		a.setTarget(project.Target{})
 		a.reset()
+		a.closed = nil
 		a.recent, a.items = nil, nil
+		a.useProblems = false
 		a.messageDir, a.failedPath, a.output, a.priorView = "", "", "", ""
 		a.selected, a.scroll, a.messageOffset, a.priorScroll = 0, 0, 0, 0
 		a.status = ""

@@ -85,6 +85,11 @@ func (w *workspace) open(path string) error {
 	if err != nil {
 		return err
 	}
+	w.addOpened(loadedDocument(path, src))
+	return nil
+}
+
+func (w *workspace) addOpened(doc *document) {
 	// Replace only the untouched welcome buffer. Preserve an undone edit's redo history.
 	if len(w.windows) == 1 {
 		d := w.current()
@@ -94,8 +99,7 @@ func (w *workspace) open(path string) error {
 			w.stack = nil
 		}
 	}
-	w.add(loadedDocument(path, src))
-	return nil
+	w.add(doc)
 }
 
 // exactPath is safe on the event loop after a worker has matched aliases.
@@ -185,6 +189,7 @@ func (a *app) advanceBatch() {
 	case "saveAll":
 		a.status = "All changes saved"
 	case "close":
+		a.rememberClosed(a.current())
 		a.closeCurrent()
 		a.pruneHistory()
 		if len(a.windows) == 1 && a.current().path == "" {
@@ -192,6 +197,9 @@ func (a *app) advanceBatch() {
 		}
 		a.status = ""
 	case "closeAll":
+		for _, d := range a.stack {
+			a.rememberClosed(d)
+		}
 		a.reset()
 		a.pruneHistory()
 		a.setTarget(project.Target{})
@@ -258,4 +266,22 @@ func (a *app) reload() {
 	d.ReplaceText(saved.Text)
 	a.replacementStatus("Reloaded", d, digits, points)
 	d.saved = saved
+}
+
+// Keep positions only, never a reference to discarded text or undo records.
+// Closing the last window resets the desktop but stays in this workspace.
+type closedLocation struct {
+	path                string
+	row, col, top, left int
+}
+
+func (a *app) rememberClosed(d *document) {
+	if d.path == "" {
+		return
+	}
+	const limit = 20
+	if len(a.closed) == limit {
+		a.closed = slices.Delete(a.closed, 0, 1)
+	}
+	a.closed = append(a.closed, closedLocation{d.path, d.Row(), d.Col(), d.top, d.left})
 }

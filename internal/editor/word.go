@@ -11,6 +11,14 @@ func WordRune(r rune) bool {
 // direction) or right. Extending keeps the anchor even when crossing it.
 func (b *Buffer) MoveWord(direction int, extend bool) {
 	anchor := b.Anchor()
+	end := b.wordBoundary(direction)
+	b.Move(end.Row, end.Col)
+	if extend {
+		b.SelectFrom(anchor)
+	}
+}
+
+func (b *Buffer) wordBoundary(direction int) Position {
 	row, col := b.row, b.col
 	for {
 		line := []rune(b.lines[row])
@@ -40,8 +48,5 @@ func (b *Buffer) MoveWord(direction int, extend bool) {
 			col = 0
 		}
 	}
-	b.Move(row, col)
-	if extend {
-		b.SelectFrom(anchor)
-	}
+	return Position{row, col}
 }

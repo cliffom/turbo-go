@@ -29,6 +29,8 @@ type language struct {
 	preview         *document
 	back, forward   []visit
 	problem, offset int
+	selectedProblem problem
+	uniqueProblem   bool
 	problemLimit    int // Last wrapped line that can start the selected problem.
 }
 

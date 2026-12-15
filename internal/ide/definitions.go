@@ -47,6 +47,9 @@ func (a *app) definition(e lsp.Event) {
 
 // Window lifetime is independent of gopls. Keep path-only preview visits.
 func (a *app) pruneHistory() {
+	if d := a.lang.selectedProblem.doc; d != nil && !slices.Contains(a.windows, d) {
+		a.lang.selectedProblem = problem{}
+	}
 	closed := func(v visit) bool { return v.doc != nil && !slices.Contains(a.windows, v.doc) }
 	a.lang.back = slices.DeleteFunc(a.lang.back, closed)
 	a.lang.forward = slices.DeleteFunc(a.lang.forward, closed)

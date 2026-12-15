@@ -33,7 +33,7 @@ type Buffer struct {
 	undo, redo []snapshot
 	source     string
 	cached     bool
-	anchor     *Position
+	anchor     *selectionAnchor
 	match      int
 }
 
@@ -141,7 +141,7 @@ func (b *Buffer) Newline() {
 	start, _ := b.bounds()
 	prefix := string([]rune(b.lines[start.Row])[:start.Col])
 	indent := prefix[:len(prefix)-len(strings.TrimLeft(prefix, " \t"))]
-	if strings.HasSuffix(prefix, "{") {
+	if strings.Contains(prefix, "{") && b.opensBlock(start.Row, prefix) {
 		indent += "\t"
 	}
 	b.Insert("\n" + indent)

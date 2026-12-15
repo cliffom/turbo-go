@@ -1,0 +1,186 @@
+package ide
+
+import (
+	"github.com/gdamore/tcell/v2"
+)
+
+// Look up effects by catalog ID. Labels, keys and availability come from
+// the live command so a topic cannot advertise a different binding.
+var effects = map[string]string{
+	"new":             "Create a module in a new directory and select it for Build and Run.",
+	"newFile":         "Create an empty file at an unused path and open a new window.",
+	"open":            "Open a file or folder. Use Tab to browse a typed folder.",
+	"quick":           "Type letters in order to find a file in this module.",
+	"recent":          "Open a recent file or project. Delete removes only its history entry.",
+	"save":            "Write this file, checking for changes on disk. An unnamed file needs a path.",
+	"saveAs":          "Write to an unused path and continue editing there. The original stays on disk.",
+	"copy":            "Write an LF copy at an unused path. Keep editing the original.",
+	"reload":          "Read the file from disk. R replaces unsaved text after confirmation. C saves a copy instead.",
+	"saveAll":         "Save modified files in turn. Completed saves stand if you cancel or a save fails.",
+	"closeAll":        "Review unsaved files before closing all windows. Esc during review keeps the windows open.",
+	"openWorkspace":   "Review unsaved files and switch to the layout for another directory or file.",
+	"closeWorkspace":  "Save the current layout and return to scratch after reviewing edits.",
+	"reopen":          "Restore the last closed file and position. Discarded edits stay discarded.",
+	"exit":            "Review unsaved files and save this workspace layout before quitting.",
+	"undo":            "Reverse the last edit in this window.",
+	"redo":            "Reapply the last edit undone in this window.",
+	"format":          "Format Go source in one edit. Changed text clears breakpoints.",
+	"cut":             "Copy the selection and remove it in one edit.",
+	"clipCopy":        "Copy the selection without changing the file. During a job Ctrl+C stops it.",
+	"paste":           "Insert clipboard text at the cursor or replace the selection.",
+	"selectAll":       "Select the entire document.",
+	"completion":      "Ask gopls for suggestions. F1 shows documentation and Enter accepts the selection.",
+	"wordLeft":        "Skip separators and move to the start of the previous word.",
+	"wordRight":       "Skip separators and move to the end of the next word.",
+	"selectWordLeft":  "Extend or shrink the selection toward the previous word.",
+	"selectWordRight": "Extend or shrink the selection toward the next word.",
+	"deleteLeft":      "Delete the selection or delete back to the previous word boundary.",
+	"deleteRight":     "Delete the selection or delete through the next word boundary.",
+	"deleteLine":      "Remove the current line or all lines touched by the selection.",
+	"duplicate":       "Copy selected text after itself or duplicate this line below. The clipboard stays unchanged.",
+	"indent":          "Add a tab to each selected line. With no selection Tab inserts a tab.",
+	"unindent":        "Remove one leading tab or up to four spaces from each selected line. With no selection, remove a tab just before the cursor or unindent the current line.",
+	"find":            "Find literal text. Tab switches between the current file and all open files.",
+	"findNext":        "Repeat the last search, wrapping at the end.",
+	"replace":         "Enter the search text, then its replacement. Tab changes the search scope.",
+	"goToLine":        "Enter a line number to jump to its first column, including unsaved lines.",
+	"definition":      "Open the definition or preview library code. Esc cancels a pending lookup.",
+	"back":            "Return to the previous source position and selection.",
+	"forward":         "Revisit a source position after going back.",
+	"jumpBookmark":    "Choose a digit to jump to a marked line in an open window.",
+	"setBookmark":     "Choose a digit for this line. Moving a used digit needs confirmation.",
+	"clearBookmark":   "Choose a digit to clear, then confirm with Enter.",
+	"matchBracket":    "Jump to the partner of the Go delimiter under the cursor or immediately before it.",
+	"run":             "Save relevant edits, build and run the selected command. Breakpoints start Delve. When paused, continue execution.",
+	"stop":            "Cancel discovery, building, running or debugging.",
+	"build":           "Save relevant edits and compile the selected command without running it.",
+	"messages":        "Show the last messages and use this list for error navigation. Enter jumps to a source location.",
+	"target":          "Choose the command to build and run. Enter resumes a pending build or run.",
+	"problems":        "Show live diagnostics for open files and use them for error navigation. Enter jumps to source.",
+	"problemDetails":  "Read all diagnostics for this line. Scroll with arrows or Page Up and Page Down.",
+	"prevError":       "Jump to the previous usable location in Messages or Problems, wrapping at the start.",
+	"nextError":       "Jump to the next usable location in Messages or Problems, wrapping at the end.",
+	"break":           "Set or clear a breakpoint on this line for debugging.",
+	"stepIn":          "Advance execution into a call and show the next stop.",
+	"next":            "Execute this line, stepping over calls, and show the next stop.",
+	"colors":          "Toggle syntax highlighting without changing the text.",
+	"restart":         "Restart gopls and send the latest open text, including unsaved edits.",
+	"nextWindow":      "Focus the next file in opening order. Keep the build target.",
+	"prevWindow":      "Focus the previous file in opening order. Keep the build target.",
+	"tile":            "Arrange windows side by side, replacing manual adjustments.",
+	"cascade":         "Overlap windows in opening order, replacing manual adjustments.",
+	"zoom":            "Expand the active window or restore the previous layout.",
+	"adjust":          "Move with arrows or resize with Shift and arrows. Enter accepts and Esc cancels.",
+	"close":           "Close this window after reviewing any unsaved changes.",
+	"screen":          "Show or hide program output. During a run Enter sends a line of input.",
+	"help":            "Open the shortcut list. F1 in a menu or dialog explains the current action.",
+	"hover":           "Read Go documentation for the symbol or call at the cursor.",
+}
+
+// Keep the underlying input owner intact, even across a second F1.
+type contextHelp struct {
+	shortcuts     bool
+	scroll, prior int
+}
+
+func (a *app) helpTopic() (string, string) {
+	id := a.prompt
+	menu := a.menu >= 0 && id == "" && a.draft == nil
+	if menu {
+		m := menus[a.menu]
+		if a.item >= len(m.commands) {
+			text := "Enter focuses this window without changing the build target."
+			if a.job != nil {
+				text += "\nStop the current job first."
+			}
+			return "Window", text
+		}
+		id = m.commands[a.item].id
+	} else {
+		switch id {
+		case "":
+			id = "adjust"
+		case "save":
+			id = "saveAs"
+		case "bookmarks":
+			if a.bookmarkConfirm {
+				return a.bookmarkVerb() + " Bookmark", "Enter confirms the change. Esc leaves the bookmark in place."
+			}
+			id = a.bookmarkAction
+		case "discard":
+			return prompts[id].title, "S saves this file. D marks it for discard. Esc cancels the review and keeps pending edits. Earlier saves stand."
+		case "endings":
+			return prompts[id].title, "L saves all lines as LF. W saves as CRLF. C writes a separate copy. Esc keeps the edits unsaved."
+		case "project":
+			return prompts[id].title, "Enter a new directory to save this program as a module and resume the pending command. Esc keeps the draft."
+		case "with":
+			return prompts[id].title, "Enter replaces one match. Leave the field empty to delete. Ctrl+A replaces all matches, with review across files."
+		case "confirmReplace":
+			return "Replace All", "Enter applies the listed changes in memory. Esc cancels. Undo separately in each window."
+		}
+	}
+	c := commandByID(id)
+	keys := c.shortcut()
+	if c.alternate != 0 {
+		keys += " or " + keyName(c.alternate)
+	}
+	text := keys + "\n\n" + effects[id]
+	if menu {
+		if reason := a.disabled(id); reason != "" {
+			text += "\n\nUnavailable • " + reason
+		}
+	}
+	return a.label(c), text
+}
+
+func (a *app) contextKey(k *tcell.EventKey) bool {
+	h := a.topic
+	if h == nil {
+		if k.Key() != tcell.KeyF1 || (a.menu < 0 && a.prompt == "" && a.draft == nil) || a.shortcut(k) != "help" {
+			return false
+		}
+		a.topic = &contextHelp{}
+		return true
+	}
+	switch k.Key() {
+	case tcell.KeyCtrlC:
+		if a.disabled("stop") == "" {
+			a.topic = nil
+			a.execute("stop")
+		}
+	case tcell.KeyEsc:
+		if h.shortcuts {
+			h.shortcuts = false
+			h.scroll = h.prior
+		} else {
+			a.topic = nil
+		}
+	case tcell.KeyF1:
+		if !h.shortcuts && a.shortcut(k) == "help" {
+			h.shortcuts = true
+			h.prior, h.scroll = h.scroll, 0
+		}
+	case tcell.KeyUp:
+		h.scroll--
+	case tcell.KeyDown:
+		h.scroll++
+	case tcell.KeyPgUp:
+		h.scroll -= 8
+	case tcell.KeyPgDn:
+		h.scroll += 8
+	}
+	return true
+}
+
+func (a *app) drawContext(w, h int) {
+	a.screen.HideCursor()
+	title, body := a.helpTopic()
+	text := body + "\n\nEsc returns to the previous screen. Esc again cancels."
+	rows := wrapDoc(text, overlayWidth(w)-4)
+	if a.topic.shortcuts {
+		title = "Shortcuts"
+		rows = a.helpRows(w)
+	}
+	a.topic.scroll = max(0, min(a.topic.scroll, len(rows)-(h-6)))
+	a.drawRows(w, h, "Help • "+title, rows, false, 0, 0, a.topic.scroll)
+}

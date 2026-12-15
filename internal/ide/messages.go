@@ -1,6 +1,7 @@
 package ide
 
 import (
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -12,6 +13,8 @@ import (
 var diagnostic = regexp.MustCompile(`^(?i)(.+?\.go):(\d+)(?::(-?\d+))?:\s*(.*)$`)
 
 func (a *app) messages(msg string) {
+	a.interruptNavigation()
+	a.useProblems = false
 	a.failedPath = ""
 	a.view = "Messages"
 	a.messageDir = filepath.Dir(a.current().path)
@@ -39,10 +42,18 @@ func (a *app) gotoMessage() {
 	if a.job != nil || a.selected < 0 || a.selected >= len(a.items) {
 		return
 	}
-	m := diagnostic.FindStringSubmatch(a.items[a.selected])
-	if m == nil {
-		a.status = "Select a source location or press Esc"
+	loc, reason := a.messageLocation(a.selected)
+	if reason != "" {
+		a.status = reason
 		return
+	}
+	a.navigate(loc)
+}
+
+func (a *app) messageLocation(index int) (location, string) {
+	m := diagnostic.FindStringSubmatch(a.items[index])
+	if m == nil {
+		return location{}, "Select a source location or press Esc"
 	}
 	line, err := strconv.Atoi(m[2])
 	col := 1
@@ -50,8 +61,81 @@ func (a *app) gotoMessage() {
 		col, err = strconv.Atoi(m[3])
 	}
 	if err != nil || line < 1 || col < 1 {
-		a.status = "Invalid source position"
+		return location{}, "Invalid source position"
+	}
+	return location{path: project.LocationPath(a.messageDir, m[1]), line: line, byteCol: col, status: m[4]}, ""
+}
+
+// A single pass may span multiple file reads. Commit the list selection
+// only after landing on a usable position.
+type diagnosticWalk struct {
+	index, step, remaining int
+	wrapped                bool
+}
+
+func (w *diagnosticWalk) advance(n int) bool {
+	if w.remaining <= 0 {
+		return false
+	}
+	w.remaining--
+	w.index += w.step
+	if w.index < 0 || w.index >= n {
+		w.wrapped = true
+		w.index = (w.index + n) % n
+	}
+	return true
+}
+
+func (w diagnosticWalk) status(name string, n int, msg string) string {
+	prefix := fmt.Sprintf("%s %d/%d", name, w.index+1, n)
+	if w.wrapped {
+		prefix += " (wrapped)"
+	}
+	return prefix + " • " + strings.SplitN(msg, "\n", 2)[0]
+}
+
+func (a *app) stepDiagnostic(step int) {
+	a.interruptNavigation()
+	if !a.useProblems {
+		a.stepMessage(diagnosticWalk{index: a.selected, step: step, remaining: len(a.items)})
 		return
 	}
-	a.navigate(location{path: project.LocationPath(a.messageDir, m[1]), line: line, byteCol: col, status: m[4]})
+	rows := a.problems()
+	index, found := a.lang.problemIndex(rows)
+	if !found && step > 0 {
+		// Advancing from the gap should visit the row that replaced it.
+		index--
+	}
+	w := diagnosticWalk{index: index, step: step, remaining: len(rows)}
+	for w.advance(len(rows)) {
+		entry := rows[w.index]
+		if a.landProblem(entry) {
+			a.lang.selectProblem(rows, w.index)
+			a.lang.offset = 0
+			a.status = w.status("Problems", len(rows), entry.diagnostic.Message)
+			return
+		}
+	}
+	a.status = "Problems • No usable location"
+}
+
+func (a *app) stepMessage(w diagnosticWalk) {
+	for w.advance(len(a.items)) {
+		loc, reason := a.messageLocation(w.index)
+		if reason != "" {
+			continue
+		}
+		loc.status = w.status("Messages", len(a.items), loc.status)
+		loc.walk = &w
+		if d := a.exactPath(loc.path); d != nil {
+			if !d.Jump(loc.line, loc.byteCol) {
+				continue
+			}
+			a.finishLocation(navigation{location: loc}, d, true)
+			return
+		}
+		a.navigate(loc)
+		return
+	}
+	a.status = "Messages • No usable location"
 }

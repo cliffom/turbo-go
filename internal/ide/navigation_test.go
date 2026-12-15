@@ -25,6 +25,9 @@ func TestCommandCatalog(t *testing.T) {
 			if c.key == tcell.KeyRune && c.mod&tcell.ModAlt != 0 && c.alternate == 0 && c.id != "restart" {
 				t.Errorf("%s needs a direct shortcut without Alt", c.label)
 			}
+			if effects[c.id] == "" {
+				t.Errorf("no help for %s", c.id)
+			}
 			binding := c.shortcut()
 			if c.id == "stop" {
 				if binding != "Ctrl+C" || !keys[binding] {
@@ -195,6 +198,13 @@ func TestPasteNeverDispatchesCommands(t *testing.T) {
 	}
 }
 
+func focusSelectNextWord(a *app) {
+	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyEnd)
+	for menus[a.menu].commands[a.item].id != "selectWordRight" && a.item > 0 {
+		press(a, tcell.KeyUp)
+	}
+}
+
 func TestWordCommands(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)
@@ -206,7 +216,7 @@ func TestWordCommands(t *testing.T) {
 	for _, size := range [][2]int{{80, 25}, {40, 14}, {132, 43}} {
 		screen.SetSize(size[0], size[1])
 		d.Move(0, 4)
-		press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyEnd)
+		focusSelectNextWord(a)
 		if s := screenText(a); !strings.Contains(s, "Select Next Word Ctrl+Opt+Shift+→") {
 			t.Fatal(s)
 		}

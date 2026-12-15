@@ -25,7 +25,7 @@ The `tgo`, `dlv` and `gopls` binaries are ad-hoc signed. The SDK’s `go` and `g
 
 ## Keyboard guide
 
-**F10** or **Ctrl+P** opens the menus. Use arrows and Enter, or press **Alt** with an underlined menu letter and then the underlined command letter. For example, **Alt+D**, then **B** toggles a breakpoint. **F1** shows all shortcuts unless the completion list is open. **Esc** returns to the previous view.
+**F10** or **Ctrl+P** opens the menus. Use arrows and Enter, or press **Alt** with an underlined menu letter and then the underlined command letter. For example, **Alt+D**, then **B** toggles a breakpoint. **F1** in the editor lists shortcuts. In a menu or dialog, **F1** explains the highlighted action, including why it may be unavailable. Press **F1** again for the shortcut list. **Esc** returns one level at a time, keeping your draft and selection. During a job, **Ctrl+C** still stops it from help. With a completion highlighted, **F1** shows its documentation. **Esc** returns to the previous view.
 
 | Action | Turbo key | Alternative |
 | --- | --- | --- |
@@ -34,6 +34,7 @@ The `tgo`, `dlv` and `gopls` binaries are ad-hoc signed. The SDK’s `go` and `g
 | Open | F3 | Ctrl+O |
 | Quick Open | Ctrl+T | Alt+F, Q |
 | Open Recent | Ctrl+E | Alt+F, R |
+| Reopen Closed | Shift+F12 | Alt+F, E |
 | Save | F2 | Ctrl+S |
 | Save As | Ctrl+F2 | Alt+F, V |
 | Save a Copy | Shift+F5 | Alt+F, Y |
@@ -50,9 +51,14 @@ The `tgo`, `dlv` and `gopls` binaries are ad-hoc signed. The SDK’s `go` and `g
 | Close workspace | Shift+F4 | Alt+F, P |
 | Previous / next word | Ctrl+Option+Left / Ctrl+Option+Right | Edit → Previous Word / Next Word |
 | Select by word | Ctrl+Option+Shift+Left / Ctrl+Option+Shift+Right | Edit → Select Prev Word / Select Next Word |
+| Delete Word Left / Right | Ctrl+F11 / Ctrl+F12 | Edit → Delete Word Left / Right |
+| Delete Line | Ctrl+F10 | Alt+E, E |
+| Duplicate line or selection | Shift+F10 | Alt+E, O |
+| Indent / Unindent | Tab / Shift+Tab | Edit → Indent / Unindent |
 | Select all | Ctrl+A | Edit → Select All |
 | Cut / copy / paste | Ctrl+X / Ctrl+C / Ctrl+V | Edit menu |
 | Complete | Ctrl+Space | Edit → Complete |
+| Matching Bracket | Ctrl+] | Alt+S, M |
 | Go to Line | Ctrl+J | Search → Go to Line |
 | Jump to Bookmark | Ctrl+D | Search → Jump to Bookmark |
 | Set Bookmark | Ctrl+D, S | Search → Set Bookmark |
@@ -66,6 +72,7 @@ The `tgo`, `dlv` and `gopls` binaries are ad-hoc signed. The SDK’s `go` and `g
 | Build | F9 | Ctrl+B |
 | Problems | Ctrl+K | Compile → Problems |
 | Problem Details | Ctrl+U | Compile → Problem Details |
+| Previous / Next Error | Alt+F7 / Alt+F8 | Compile → Previous Error / Next Error |
 | Messages | Ctrl+L | Alt+C, M |
 | Select Target | Shift+F9 | Alt+C, T |
 | Run or continue | Ctrl+F9 | Ctrl+R |
@@ -90,6 +97,23 @@ In read-only source, the Edit menu disables both word selection commands. The sh
 The Edit menu abbreviates Option as **Opt**. The same shortcuts also work without Option if your terminal forwards them. If macOS or your terminal intercepts these keys, press **Ctrl+P**, then **Right** for Edit. Press **V** or **N** to move left or right, or **S** or **X** to select left or right.
 
 Hold **Shift** with the arrows, Home, End or Page Up/Down to select text. Esc clears a selection. Typing, pasting or deleting replaces the selection in one undoable edit. Use **Ctrl+X**, **Ctrl+C** and **Ctrl+V** across windows and macOS apps. During discovery, Build, Run or debugging, **Ctrl+C** takes priority as Stop. While a job is stopping, pressing **Ctrl+C** again leaves the current view and clipboard unchanged.
+
+### Editing words and lines
+
+Press **Ctrl+P**, then **Right** for Edit. The letters below work even when macOS intercepts a function key.
+
+- **L** or **G** deletes to the previous or next word boundary, following the same rules as word movement. With a selection, either command deletes exactly that text.
+- **E** deletes the current line or every line touched by a selection, including partially selected lines. Deleting the only line leaves an empty editor.
+- **O** duplicates the current line below it, keeping breakpoints and bookmarks on the original. Duplicating a last line without a final newline adds a separator between the lines and leaves the copy unterminated. With a selection, the command inserts an exact copy immediately after it and selects the copy.
+- **I** or **D** shifts the selected lines in or out, just like **Tab** or **Shift+Tab**. Indent adds a tab to each line, including blank lines. Unindent removes one initial tab or up to four leading spaces. The block stays selected for another shift. Without a selection, **Tab** inserts a tab at the cursor. **Shift+Tab** removes a tab immediately before the cursor, even in the middle of a line. Otherwise it unindents the current line by one level. If there’s no indentation to remove, nothing changes.
+
+Delete Line, Indent and Unindent leave the last line alone if the selection ends at its first column. These editing commands leave the clipboard untouched. Each change takes one **Ctrl+Z** to undo. **Ctrl+Y** redoes it.
+
+**Enter** copies leading whitespace and adds a tab after a Go opening brace, even with trailing spaces or a comment. Typing a closing brace on a blank line aligns it with the matching opener. Pasted text keeps its indentation. **Ctrl+G** still formats the file explicitly.
+
+In editable source, **Ctrl+]** jumps between matching Go parentheses, brackets or braces. Turbo Go checks the character under the cursor first, then the one just before it, including at the end of a line. It ignores comments, strings and rune literals and works without gopls. Try **Ctrl+P**, **Right** twice, then **M**. If no pair is found, the cursor and selection stay put. **Alt+Left** returns from a successful jump.
+
+### Clipboard and navigation
 
 If macOS clipboard access fails, Turbo Go reports it and uses its internal copy. After a failed Cut or Copy, Paste keeps using that copy until a successful Cut or Copy updates macOS. Terminal paste still works.
 
@@ -176,6 +200,10 @@ A damaged layout is ignored and can be replaced with `--clean`. Newer versions a
 
 Press **F3** to open another file without losing the current one. **F6** and **Shift+F6** cycle in opening order. The title shows the window position and an asterisk for unsaved changes. **Alt+W** lists open windows, with a check mark on the active file. Use arrows and Enter or press a digit from 1 to 9. Duplicate filenames include their parent directories.
 
+Press **Shift+F12** or **Ctrl+P**, then **E** to reopen the last closed file at its previous position. Repeat to go further back. After Close All, the last focused file comes back first. Turbo Go keeps up to 20 positions in this workspace until you switch workspaces or exit. Open Recent has its own history.
+
+Reopen uses an existing window, including unsaved edits, or reads the current file from disk. It adjusts the position if the file or terminal is smaller. A missing file gives an error. Repeat to try the next entry. **Esc** cancels a pending read and keeps the entry. Reopen keeps the selected command. It cannot restore discarded text, unnamed drafts or temporary previews.
+
 Each window keeps its cursor, scroll position, undo and redo history, and breakpoints. Opening a path again brings its existing window forward. Closing a window returns to the most recently focused one. Closing the last window leaves an editable starter.
 
 Use **Shift+F7** to tile files side by side or **Shift+F8** to cascade them. The double frame marks the active window. **F5** maximizes the active window and restores the previous arrangement on the next press. If the terminal becomes too small to tile, Turbo Go temporarily shows the active file. Enlarge the terminal to see the tiles again.
@@ -215,6 +243,10 @@ Before a build, Turbo Go checks open Go sources in the command and its dependenc
 ## Following errors and execution
 
 On a failed build, select a diagnostic in Messages with ↑/↓ and press **Enter**. Turbo Go opens the file at the reported token or brings its existing window forward. **Ctrl+L** (Compile → Messages) recalls the last list and selection, even after switching targets. Relative paths still use the original build directory. Use ←/→ to read long messages. If a file or position is unavailable, choose another row or press Esc.
+
+From source, press **Alt+F7** for the previous error or **Alt+F8** for the next. For the keyboard menu route, press **Ctrl+P**, **Right** four times for Compile, then **V** or **N**. A failed build selects Messages. Open Problems with **Ctrl+K** or Messages with **Ctrl+L** to choose a list, then return to source. Each list remembers its own selection.
+
+The status line shows the list, row number and whether the jump wrapped. Turbo Go skips unusable locations and leaves you in place if none are available. Problems follows the selected diagnostic as the list changes. If you fix it, Next Error visits the row that took its place and Previous Error visits the row before it. **Esc** cancels a pending file lookup.
 
 Press **Ctrl+F8** to toggle breakpoints on executable lines in the command and its imported packages. **Ctrl+F9** starts debugging from any source window. Breakpoints in other commands, tests and files excluded by build constraints stay in their windows. If Delve rejects a breakpoint, execution stops before the program runs. Press Enter on the message, clear the breakpoint with Ctrl+F8, choose an executable line and run again.
 

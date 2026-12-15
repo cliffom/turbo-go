@@ -383,16 +383,11 @@ func (a *app) problemKey(key tcell.Key) {
 	if len(rows) == 0 {
 		return
 	}
-	l.problem = min(l.problem, len(rows)-1)
+	index, _ := l.problemIndex(rows)
+	l.selectProblem(rows, index)
 	switch key {
 	case tcell.KeyEnter:
-		entry := rows[l.problem]
-		if pos, ok := bufferPosition(entry.doc, entry.diagnostic.Range.Start); ok {
-			a.raise(entry.doc)
-			entry.doc.Move(pos.Row, pos.Col)
-			entry.doc.lastProblem = entry.diagnostic
-			a.view, a.status = "", ""
-		}
+		a.landProblem(rows[l.problem])
 	case tcell.KeyUp:
 		l.problem--
 	case tcell.KeyDown:
@@ -408,6 +403,22 @@ func (a *app) problemKey(key tcell.Key) {
 		l.offset = min(l.problemLimit, l.offset+1)
 		return
 	}
-	l.problem = max(0, min(l.problem, len(rows)-1))
+	l.selectProblem(rows, max(0, l.problem))
 	l.offset = 0
+}
+
+func (a *app) landProblem(entry problem) bool {
+	d := entry.doc
+	if d.snapshot.Version != 0 && (d.snapshot.Text != d.Text() || d.snapshot.Path != d.path) {
+		return false
+	}
+	pos, ok := bufferPosition(d, entry.diagnostic.Range.Start)
+	if !ok {
+		return false
+	}
+	a.raise(d)
+	d.Move(pos.Row, pos.Col)
+	d.lastProblem = entry.diagnostic
+	a.view, a.status = "", ""
+	return true
 }

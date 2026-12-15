@@ -9,10 +9,17 @@ import (
 // Position names a zero-based row and rune column.
 type Position struct{ Row, Col int }
 
+type selectionAnchor struct {
+	Position
+	// A block shift can empty the last line. Its endpoint then looks
+	// identical to a fresh selection that stops just before that line.
+	includeEmptyLast bool
+}
+
 // Anchor returns the fixed end of a selection or the cursor.
 func (b *Buffer) Anchor() Position {
 	if b.anchor != nil {
-		return *b.anchor
+		return b.anchor.Position
 	}
 	return Position{b.row, b.col}
 }
@@ -21,7 +28,7 @@ func (b *Buffer) Anchor() Position {
 func (b *Buffer) SelectFrom(p Position) {
 	p.Row = max(0, min(p.Row, b.Len()-1))
 	p.Col = max(0, min(p.Col, utf8.RuneCountInString(b.lines[p.Row])))
-	b.anchor = &p
+	b.anchor = &selectionAnchor{Position: p}
 	b.match = 0
 }
 

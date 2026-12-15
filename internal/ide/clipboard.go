@@ -59,7 +59,7 @@ func (a *app) queueAfterPaste(k *tcell.EventKey) bool {
 	switch k.Key() {
 	case tcell.KeyRune:
 		return k.Modifiers()&tcell.ModAlt == 0
-	case tcell.KeyEnter, tcell.KeyCtrlV, tcell.KeyBackspace, tcell.KeyBackspace2, tcell.KeyDelete, tcell.KeyTab:
+	case tcell.KeyEnter, tcell.KeyCtrlV, tcell.KeyBackspace, tcell.KeyBackspace2, tcell.KeyDelete, tcell.KeyTab, tcell.KeyBacktab:
 		return true
 	case tcell.KeyCtrlD, tcell.KeyCtrlU, tcell.KeyHome, tcell.KeyEnd, tcell.KeyLeft, tcell.KeyRight:
 		return a.acceptingInput()
