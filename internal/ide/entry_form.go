@@ -73,7 +73,7 @@ func (a *app) entryForm() form {
 		}
 	}
 	if a.prompt != "goToLine" {
-		width := a.formWidth(64) - 4
+		width := a.formInner(64)
 		if base == "" {
 			base, _ = os.Getwd()
 			if base == "" {
@@ -94,7 +94,7 @@ func (a *app) entryForm() form {
 func (a *app) decisionForm() form {
 	spec := prompts[a.prompt]
 	f := form{formState: &a.formState, title: spec.title, lines: []string{spec.hint}}
-	name := a.reviewName(a.dialogDocument(), a.formWidth(64)-20)
+	name := a.reviewName(a.dialogDocument(), a.formInner(64)-16)
 	copyButton := formButton{"Save a Copy", 'c', func() {
 		parent := a.dialogState
 		a.dialogState = dialogState{prompt: "copy", parent: &parent}

@@ -224,16 +224,16 @@ func (a *app) proposalForm() form {
 		}
 		return f
 	}
-	width := a.formWidth(f.width) - 4
+	width := a.formInner(f.width)
 	d, m := p.plan.doc, p.hit
 	loc := fmt.Sprintf(":%d:%d", m.Start.Row+1, m.Start.Col+1)
 	line := []rune(d.Line(m.Start.Row))
-	left := shortName(string(line[:m.Start.Col]), width/4)
+	context := matchExcerpt(string(line[:m.Start.Col]), m.Text, string(line[m.End.Col:]), width)
 	counts := fmt.Sprintf("%d replaced • %d skipped • %d pending", r.accepted, r.skipped, len(r.pending))
 	if widthOf(counts) >= width {
 		counts = fmt.Sprintf("%d done  %d skipped  %d left", r.accepted, r.skipped, len(r.pending))
 	}
-	f.lines = []string{a.reviewName(d, width-len(loc)) + loc, left + "[" + m.Text + "]" + string(line[m.End.Col:]), "", replacementSummary(m.Text, string(a.newText.input), width), counts}
+	f.lines = []string{a.reviewName(d, width-len(loc)) + loc, context, "", replacementSummary(m.Text, string(a.newText.input), width), counts}
 	all := "All Remaining"
 	if width < 52 {
 		all = "All"

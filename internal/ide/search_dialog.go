@@ -41,12 +41,12 @@ func checkOption(label string, on bool) string {
 func (a *app) fileSearchForm() form {
 	root := "Resolving search root…"
 	if a.area.Root != "" {
-		root = "Root: " + shortName(a.area.Root, a.formWidth(64)-10)
+		root = "Root: " + shortName(a.area.Root, a.formInner(64)-6)
 	}
 	f := form{formState: &a.formState, title: prompts["findFiles"].title, lines: []string{root}}
 	if a.prompt == "scanning" || a.pending == "findFiles" {
 		f.title += " • Scanning…"
-		f.lines = append(f.lines, fmt.Sprintf("Find: %q", string(a.input)))
+		f.lines = append(f.lines, queryLine(string(a.input), a.formInner(64)))
 		if a.scanned > 0 {
 			f.lines = append(f.lines, fmt.Sprintf("%d files scanned", a.scanned))
 		}

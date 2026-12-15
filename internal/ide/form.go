@@ -103,7 +103,7 @@ func (f form) field() *textField {
 }
 
 func (f form) move(i int) {
-	if i < len(f.fields) && f.focusField != nil {
+	if f.history == nil && i < len(f.fields) && f.focusField != nil {
 		f.focusField()
 	}
 	if i != f.focus {
@@ -158,12 +158,19 @@ func (f form) handle(k *tcell.EventKey) bool {
 	}
 	if field := f.field(); field != nil {
 		history := f.fields[f.focus].history
-		if history != nil && k.Key() == tcell.KeyDown && f.recall == 0 {
-			f.showHistory()
-			return true
-		}
-		if history != nil && f.recallText(field, *history, k.Key()) {
-			return true
+		if history != nil {
+			// Leave Up and Down for the file list in Open.
+			if f.list != nil {
+				if k.Key() == tcell.KeyF2 {
+					f.showHistory()
+					return true
+				}
+			} else if k.Key() == tcell.KeyDown && f.recall == 0 {
+				f.showHistory()
+				return true
+			} else if f.recallText(field, *history, k.Key()) {
+				return true
+			}
 		}
 	}
 	if k.Key() == tcell.KeyEsc {
@@ -173,6 +180,10 @@ func (f form) handle(k *tcell.EventKey) bool {
 		f.key(k)
 	}
 	return true
+}
+
+func (f form) typingInList() bool {
+	return f.list != nil && f.list.typeRune != nil && f.focus == f.buttonStart()-1
 }
 
 func (f form) key(k *tcell.EventKey) {
@@ -219,6 +230,10 @@ func (f form) key(k *tcell.EventKey) {
 	letter := rune(0)
 	if k.Key() == tcell.KeyRune {
 		if k.Modifiers()&^tcell.ModShift != 0 {
+			return
+		}
+		if f.typingInList() {
+			f.list.typeRune(k.Rune())
 			return
 		}
 		letter = unicode.ToLower(k.Rune())
@@ -313,7 +328,19 @@ func (f form) message() string {
 
 func (a *app) formWidth(preferred int) int {
 	w, _ := a.screen.Size()
-	return min(preferred, max(40, w)-2)
+	return floatingWidth(w, preferred)
+}
+
+// On compact screens trade the padding inside the frame for usable cells.
+func formContent(width int) int {
+	if width < 38 {
+		return width - 2
+	}
+	return width - 4
+}
+
+func (a *app) formInner(preferred int) int {
+	return formContent(a.formWidth(preferred))
 }
 
 func (a *app) closeBox(x, y int) {
@@ -331,10 +358,11 @@ func (a *app) drawForm(w, h int, f form) {
 	if preferred == 0 {
 		preferred = 64
 	}
-	width := min(preferred, w-2)
+	width := floatingWidth(w, preferred)
+	inner := formContent(width)
 	// A small single-field form can use its regular labels at full size.
 	narrow := width < 56 && (len(f.fields) != 1 || width < preferred)
-	actions := f.buttonRows(width-4, narrow)
+	actions := f.buttonRows(inner, narrow)
 	rows := len(f.fields) + len(f.lines) + 2 + len(actions)
 	if f.list != nil {
 		rows += f.list.page
@@ -354,8 +382,8 @@ func (a *app) drawForm(w, h int, f form) {
 	}
 	extra := 3 + (len(f.panels)+1)/2 // field margins, panel spacing and message
 	roomy := h >= rows+extra+2 && f.list == nil && f.top == nil
-	// Leave a row between the controls and actions. A short entry with
-	// a range already has that row, as does a decision without fields.
+	// Separate instructions from entry fields or fields from option panels.
+	// The message row already separates the last control from the actions.
 	spacer := len(f.panels) > 0 || len(f.fields) > 0 && len(f.lines) > 0
 	if roomy {
 		rows += extra
@@ -368,7 +396,7 @@ func (a *app) drawForm(w, h int, f form) {
 		rows++
 	}
 	shadows := len(actions) == 1 && rows+3 <= h && (f.top == nil || h >= 25)
-	x, y := (w-width)/2, (h-rows)/2
+	x, y := floatingX(w, width, (w-width)/2), (h-rows)/2
 	if shadows {
 		rows++
 	}
@@ -388,13 +416,16 @@ func (a *app) drawForm(w, h int, f form) {
 	}
 	a.screen.HideCursor()
 
-	left, inner := x+2, width-4
+	left := x + (width-inner)/2
 	row := y + 1
 	if roomy {
 		row++
 	}
 	for _, line := range f.lines {
 		a.put(left, row, inner, line, st)
+		row++
+	}
+	if roomy && spacer && len(f.panels) == 0 {
 		row++
 	}
 	var historyX, historyY int
@@ -439,7 +470,7 @@ func (a *app) drawForm(w, h int, f form) {
 		a.control(left+size, row, fieldWidth, func() { f.move(i) })
 		row++
 	}
-	if roomy && spacer {
+	if roomy && len(f.panels) > 0 {
 		row++
 	}
 	stop := len(f.fields)
@@ -461,7 +492,7 @@ func (a *app) drawForm(w, h int, f form) {
 			row += 2
 		}
 	}
-	msg := f.message()
+	msg := excerpt(f.message(), 0, inner, false)
 	if roomy || messageRow {
 		style := a.palette[unavailable]
 		if msg == "" && f.detail != "" {
@@ -483,6 +514,7 @@ func (a *app) drawForm(w, h int, f form) {
 	}
 	if l := f.history; l != nil {
 		a.mouse.controls = a.mouse.controls[:0]
+		a.mouse.listWheel, a.mouse.listSlide = nil, nil
 		historyY = min(historyY, h-l.page-3)
 		size := left + inner - historyX
 		a.box(historyX, historyY, size, l.page+2, "", st, raisedFrame)
@@ -563,6 +595,7 @@ func (a *app) drawFormButtons(f form, x, y, width int, labels []string, offset i
 	for _, label := range labels {
 		total += widthOf(label) + 1
 	}
+	right := x + width
 	gap := (width - total) / (len(labels) + 1)
 	x += (width - total - gap*(len(labels)-1)) / 2
 	for j, label := range labels {
@@ -593,11 +626,11 @@ func (a *app) drawFormButtons(f form, x, y, width int, labels []string, offset i
 				if gap > 0 {
 					a.put(x+size, y, 1, "▄", a.palette[dialogText])
 				}
-				a.put(x+2, y+1, size-1, strings.Repeat("▀", size-1), a.palette[dialogText])
+				a.put(x+2, y+1, min(size-1, right-x-2), strings.Repeat("▀", size-1), a.palette[dialogText])
 			}
 			accent := a.palette[selectedMnemonic]
 			_, bg, _ := base.Decompose()
-			if !f.inactive && f.field() == nil {
+			if !f.inactive && f.field() == nil && !f.typingInList() {
 				a.mnemonic(at, y, label, b.key, base, accent.Background(bg))
 			} else {
 				a.put(at, y, size-1, label, base)
@@ -632,6 +665,9 @@ func (f form) hints() []hint {
 		action = []hint{keyHint(tcell.KeyEnter, "Enter", b.label)}
 	}
 	h := slices.Concat(traversal, action, []hint{escape})
+	if f.field() != nil && f.list != nil && f.fields[f.focus].history != nil {
+		f.extra = append([]hint{keyHint(tcell.KeyF2, "F2", "History")}, f.extra...)
+	}
 	if len(f.extra) > 0 {
 		// Keep the current action and the way out ahead of traversal hints.
 		h = slices.Concat(action, []hint{escape}, f.extra, traversal)
@@ -640,7 +676,7 @@ func (f form) hints() []hint {
 		h = f.list.hints(h, "Select")
 	}
 	if f.field() != nil {
-		if f.fields[f.focus].history == nil {
+		if f.list != nil || f.fields[f.focus].history == nil {
 			return h
 		}
 		return append(h, hint{key: "↑↓", label: "History"})
@@ -657,7 +693,7 @@ func (f form) hints() []hint {
 // Browse a snapshot of the active field's history without touching its draft.
 func (f form) showHistory() {
 	field := f.fields[f.focus]
-	items := *field.history
+	items := slices.Clone(*field.history)
 	if len(items) == 0 {
 		f.field().problem = "No history yet"
 		return
@@ -675,6 +711,9 @@ func (f form) showHistory() {
 			f.clearProblems()
 			*field.value = textField{input: []rune(text)}
 			field.value.caret = len(field.value.input)
+			if f.changed != nil {
+				f.changed()
+			}
 		}}
 }
 

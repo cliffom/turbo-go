@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
+	"time"
 
 	"github.com/gdamore/tcell/v2"
 
@@ -26,6 +28,8 @@ type picker struct {
 	useRow                bool
 	navigating            bool
 
+	prefix      string
+	prefixAt    time.Time
 	queuedMoves []tcell.Key
 }
 
@@ -89,6 +93,7 @@ type listing struct {
 	targets        []project.Target
 	dir            string
 	typed          string
+	browse         bool
 	rows           []project.Item
 	total, skipped int
 	err            error
@@ -117,7 +122,7 @@ func (a *app) startPicker(id string) {
 		}
 	}
 	p.root = dir
-	a.listDir(dir)
+	a.listDir(dir, false)
 }
 
 // Every request gets its own result channel. Dropping it on cancellation
@@ -138,18 +143,19 @@ func (a *app) stopScan() {
 	}
 }
 
-func (a *app) listDir(dir string) {
+func (a *app) listDir(dir string, browse bool) {
 	recursive := a.prompt == "quick"
 	typed := string(a.input)
 	p := a.picker
 	p.info = fileInfo{}
+	p.prefix = ""
 	p.navigating = dir != p.root || typed != ""
 	p.accept, p.useRow, p.queuedMoves = false, false, nil
 	a.input, a.caret = nil, 0
 	a.problem = ""
 	a.scan(func(ctx context.Context) listing {
 		rows, skipped, err := project.List(ctx, dir, recursive)
-		return listing{dir: dir, typed: typed, rows: rows, total: len(rows), skipped: skipped, err: err}
+		return listing{dir: dir, typed: typed, browse: browse, rows: rows, total: len(rows), skipped: skipped, err: err}
 	})
 }
 
@@ -206,6 +212,9 @@ func (a *app) applyListing(result listing) {
 	}
 	if result.dir != "" {
 		p.root, p.skipped = result.dir, result.skipped
+		if result.browse {
+			a.openHistory = rememberText(a.openHistory, result.dir)
+		}
 		if a.prompt == "quick" {
 			p.files = result.rows
 			a.matchFiles()
@@ -218,6 +227,9 @@ func (a *app) applyListing(result listing) {
 		p.useRow = false
 	}
 	p.index = 0
+	if p.prefix != "" {
+		a.selectPrefix()
+	}
 	if len(p.rows) == 0 && a.focus == a.pickerForm().buttonStart() {
 		a.focus = 0
 	}
@@ -241,6 +253,7 @@ func (a *app) inputChanged() {
 	a.picker.useRow = false
 	if a.prompt == "open" {
 		a.picker.index = 0
+		a.picker.prefix = ""
 	}
 	a.picker.queuedMoves = nil
 	if a.prompt == "quick" && a.picker.files != nil {
@@ -257,8 +270,41 @@ func (a *app) applyMoves() {
 	p.queuedMoves = nil
 }
 
+// project.List sorts folders and files separately by their exact names.
+// Search both runs without walking the directory on every keystroke.
+func (a *app) selectPrefix() {
+	p := a.picker
+	split := sort.Search(len(p.rows), func(i int) bool { return !p.rows[i].Dir })
+	start := 0
+	for _, end := range []int{split, len(p.rows)} {
+		i := start + sort.Search(end-start, func(j int) bool { return p.rows[start+j].Path >= p.prefix })
+		if i < end && strings.HasPrefix(p.rows[i].Path, p.prefix) {
+			p.index, p.useRow, a.problem = i, true, ""
+			return
+		}
+		start = end
+	}
+	p.accept = false
+	a.problem = "No name starts with " + p.prefix
+}
+
+func (a *app) typeOpenName(ch rune) {
+	p := a.picker
+	now := time.Now()
+	if now.Sub(p.prefixAt) > time.Second {
+		p.prefix = ""
+	}
+	p.prefixAt = now
+	p.prefix += string(ch)
+	p.accept, p.queuedMoves = false, nil
+	if a.results == nil {
+		a.selectPrefix()
+	}
+}
+
 func (a *app) pickerMove(key tcell.Key) bool {
 	p := a.picker
+	p.prefix = ""
 	p.accept = false
 	a.problem = ""
 	if a.prompt == "open" && len(a.input) > 0 && !p.useRow {
@@ -293,7 +339,8 @@ func (a *app) pick() {
 		return
 	}
 	var path string
-	if a.prompt == "open" && len(a.input) > 0 && (!p.useRow || len(p.rows) == 0 && a.results == nil) {
+	typed := a.prompt == "open" && len(a.input) > 0 && (!p.useRow || len(p.rows) == 0 && a.results == nil)
+	if typed {
 		var err error
 		path, err = a.typedPath()
 		if err != nil {
@@ -314,7 +361,7 @@ func (a *app) pick() {
 			path = filepath.Join(p.root, path)
 			if item.Dir {
 				a.focus = 0
-				a.listDir(path)
+				a.listDir(path, false)
 				return
 			}
 		}
@@ -323,7 +370,7 @@ func (a *app) pick() {
 		a.focus = 0
 		if a.prompt == "recent" && errors.Is(err, project.ErrNoSource) {
 			a.dialogState = dialogState{prompt: "open", picker: &picker{root: path}}
-			a.listDir(path)
+			a.listDir(path, false)
 			return
 		}
 		if a.prompt == "recent" && errors.Is(err, os.ErrNotExist) {
@@ -332,6 +379,9 @@ func (a *app) pick() {
 			a.problem = "Cannot open • " + pathError(err)
 		}
 		return
+	}
+	if typed {
+		a.openHistory = rememberText(a.openHistory, path)
 	}
 	a.stopScan()
 	a.dialogState = dialogState{}

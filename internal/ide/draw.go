@@ -46,6 +46,8 @@ const (
 )
 
 func (a *app) box(x, y, w, h int, title string, st tcell.Style, kind frame) {
+	screenWidth, screenHeight := a.screen.Size()
+	shadow := shadowWidth(screenWidth)
 	corners := []rune("╔═╗║╚╝")
 	if kind == singleFrame || kind == raisedFrame {
 		corners = []rune("┌─┐│└┘")
@@ -59,7 +61,9 @@ func (a *app) box(x, y, w, h int, title string, st tcell.Style, kind frame) {
 			}
 		}
 		if kind == raisedFrame || kind == dialogFrame {
-			a.fill(x+2, y+i+1, w, a.palette[dropShadow])
+			if y+i+1 < screenHeight-2 {
+				a.fill(x+shadow, y+i+1, w, a.palette[dropShadow])
+			}
 			a.fill(x, y+i, w, st)
 		}
 		a.screen.Put(x, y+i, string(corners[3]), st)
@@ -368,7 +372,25 @@ func (a *app) panel(w, h int) {
 	}
 }
 
-func overlayWidth(w int) int { return min(w-6, 74) }
+// Keep the whole raised surface, including its shadow, between the
+// window frame and the scrollbar. A one-cell shadow at minimum width
+// leaves 36 columns for the frame, its content and keyboard shortcuts.
+func shadowWidth(w int) int {
+	if w <= 40 {
+		return 1
+	}
+	return 2
+}
+
+func floatingWidth(w, preferred int) int {
+	return min(preferred, max(40, w)-3-shadowWidth(w))
+}
+
+func floatingX(w, width, preferred int) int {
+	return max(1, min(preferred, w-2-shadowWidth(w)-width))
+}
+
+func overlayWidth(w int) int { return floatingWidth(w, 74) }
 
 func (a *app) overlay(w, h int) {
 	a.screen.HideCursor()
@@ -407,7 +429,7 @@ func (a *app) overlay(w, h int) {
 func (a *app) drawRows(w, h int, title string, rows []string, list bool, selected, offset, scroll int) {
 	n := min(h-6, len(rows))
 	width := overlayWidth(w)
-	x, y := (w-width)/2, (h-n-2)/2
+	x, y := floatingX(w, width, (w-width)/2), (h-n-2)/2
 	a.box(x, y, width, n+2, " "+title+" ", a.palette[dialogText], raisedFrame)
 	start := 0
 	if list {

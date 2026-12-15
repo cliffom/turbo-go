@@ -93,7 +93,7 @@ func TestOpenFilenameGroups(t *testing.T) {
 			p.info = fileInfo{path: a.selectedOpenPath(), details: "1 byte  2026-12-15 10:40"}
 			fields := strings.Split(item.Path, "-")
 			f := a.pickerForm()
-			cells := a.formWidth(f.width) - 8
+			cells := a.formInner(f.width) - 4
 			row := f.list.row(i, cells)
 			for _, label := range []string{row, f.detail} {
 				if !strings.Contains(label, fields[0]) || !strings.Contains(label, fields[5]) || !strings.Contains(label, ".json") {

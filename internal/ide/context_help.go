@@ -15,7 +15,7 @@ import (
 var effects = map[string]string{
 	"new":             "Create a module in a new directory and select it for Build and Run.",
 	"newFile":         "Create an empty file at an unused path and open a new window.",
-	"open":            "Open a file or folder. F4 browses a typed folder. Browse needs a path. Tab moves focus. With an empty path, Backspace or [../] goes up. The line below the list shows the selected path and, when space permits, size and modification time. Enter or double-click opens the selection. Return to Path to use the typed value. Ctrl+U clears the path.",
+	"open":            "Open a file or folder. F4 browses a typed folder. Browse needs a path. F2 or ▼ in Path recalls successful typed paths from this session. Tab to the list and type the start of a name, matching case. Pause for a second to start over. With an empty path, Backspace or [../] goes up. The line below the list shows the selected path and, when space permits, size and modification time. Enter or double-click opens the selection. Return to Path to use the typed value. Ctrl+U clears the path.",
 	"quick":           "Type letters in order to find a file in this module. Enter or double-click opens the selected file.",
 	"recent":          "Enter or double-click opens a recent file or project. Delete removes only its history entry.",
 	"save":            "Write this file, checking for changes on disk. An unnamed file needs a path.",
@@ -63,7 +63,7 @@ var effects = map[string]string{
 	"stop":            "Cancel discovery, building, running or debugging.",
 	"build":           "Save relevant edits and compile the selected command without running it.",
 	"messages":        "Show the last messages and use this list for error navigation. Enter jumps to a source location.",
-	"target":          "Choose the command to build and run. Enter resumes a pending build or run.",
+	"target":          "Choose the command to build and run. Selecting a target resumes a pending build or run.",
 	"problems":        "Show live diagnostics for open files and use them for error navigation. Enter jumps to source.",
 	"problemDetails":  "Read all diagnostics for this line. Scroll with arrows or Page Up and Page Down.",
 	"prevError":       "Jump to the previous usable location in Messages or Problems, wrapping at the start.",
@@ -99,6 +99,14 @@ func (a *app) decisionHelp(text string) string {
 }
 
 func (a *app) helpTopic() (string, string) {
+	title, body := a.helpContent()
+	if a.prompt != "" && a.history == nil && a.problem != "" {
+		body = "! " + a.problem + "\n\n" + body
+	}
+	return title, body
+}
+
+func (a *app) helpContent() (string, string) {
 	if l := a.history; l != nil {
 		return "History", "Selected: " + l.row(*l.index, math.MaxInt) + "\n\nUse arrows or PgUp/PgDn to select an entry. Enter or a double-click copies it to the field for editing. Esc returns to your draft."
 	}
@@ -144,15 +152,26 @@ func (a *app) helpTopic() (string, string) {
 			return "Find in Files", "Esc cancels the scan and keeps earlier results."
 		case "fileResults":
 			text := "Open needs a match. ↑↓ and PgUp/PgDn select a match. Enter or a double-click opens the current source after checking the line. F11 starts another search. From source use F11 then F5 to return. Esc closes without saving."
+			if a.files != nil {
+				text = fmt.Sprintf("Find: %q\n\n%s", a.files.query, text)
+			}
 			if r := a.files; r != nil && len(r.hits) > 0 {
 				hit := r.hits[r.index]
 				text = fmt.Sprintf("Selected: %s:%d:%d\n\n%s", hit.path, hit.start.Row+1, hit.start.Col+1, text)
 			}
 			return "Find in Files", text
 		case "reviewReplace":
-			return "Confirm Replacement", "R replaces this match. S skips it. A applies the remaining changes, after confirmation across files. Esc stops now and keeps accepted edits. Undo each R separately and undo All Remaining once per changed window. Nothing is saved."
+			change := ""
+			if r := a.review; r != nil && len(r.pending) > 0 {
+				change = replacementSummary(r.pending[0].hit.Text, string(a.newText.input), math.MaxInt) + "\n\n"
+			}
+			return "Confirm Replacement", change + "R replaces this match. S skips it. A applies the remaining changes, after confirmation across files. Esc stops now and keeps accepted edits. Undo each R separately and undo All Remaining once per changed window. Nothing is saved."
 		case "confirmReplace":
 			change := strings.Join(a.previewChange(math.MaxInt), "\n")
+			if a.previewIndex < len(a.preview) {
+				d := a.preview[a.previewIndex].doc
+				change = "File: " + cmp.Or(d.path, d.name()) + "\n" + change
+			}
 			return "Replace All", change + fmt.Sprintf("\nFind: %q\n\n", a.searchOptions.query) + "Enter applies the listed changes in memory. Delete removes the matches. Quoted text is literal. Esc cancels. Undo separately in each window."
 		}
 	}
@@ -236,16 +255,24 @@ func (a *app) backFromHelp() {
 
 // Keep each key with its action. On the smallest page leave room for
 // the menu shortcut and the first two commands, Run and Stop.
-func (a *app) shortcutRows(w int) []string {
+func (a *app) shortcutRows(w, page int) []string {
+	width := overlayWidth(w) - 4
 	if w >= 60 {
-		return a.helpRows(w)
+		full := a.helpRows(w)
+		needed := 0
+		for _, line := range full[:len(helpIntro)+2] {
+			needed += len(wrapDoc(line, width))
+		}
+		if needed <= page {
+			return full
+		}
 	}
 	var rows []string
 	if f, ok := a.activeForm(); ok {
 		for _, h := range f.hints() {
 			binding := h.key + " " + h.label
 			last := len(rows) - 1
-			if last >= 0 && widthOf(rows[last]+"  "+binding) <= overlayWidth(w)-4 {
+			if last >= 0 && widthOf(rows[last]+"  "+binding) <= width {
 				rows[last] += "  " + binding
 			} else {
 				rows = append(rows, binding)
@@ -253,7 +280,7 @@ func (a *app) shortcutRows(w int) []string {
 		}
 	}
 	rows = append(rows, "F10 / Ctrl+P       Menus")
-	rows = append(rows, a.shortcutCatalog(w)...)
+	rows = append(rows, a.shortcutCatalog(w, true)...)
 	return append(rows, helpIntro...)
 }
 
@@ -261,20 +288,20 @@ func (a *app) contextForm() form {
 	w, height := a.screen.Size()
 	w = max(40, w)
 	h := a.topic
+	page := max(1, height-6)
 	title, body := a.helpTopic()
 	rows := wrapDoc(body, overlayWidth(w)-4)
 	f := form{formState: &h.formState, width: overlayWidth(w), buttons: []formButton{{"Back", 'b', a.backFromHelp}}}
 	if h.shortcuts {
 		title = "Shortcuts"
 		rows = nil
-		for _, line := range a.shortcutRows(w) {
+		for _, line := range a.shortcutRows(w, page) {
 			rows = append(rows, wrapDoc(line, overlayWidth(w)-4)...)
 		}
 	} else {
 		f.buttons = append(f.buttons, formButton{"Shortcuts", 's', h.openShortcuts})
 	}
 	f.title = "Help • " + title
-	page := max(1, height-6)
 	h.scroll = max(0, min(h.scroll, len(rows)-page))
 	end := min(len(rows), h.scroll+page)
 	f.lines = rows[h.scroll:end]

@@ -740,11 +740,12 @@ func TestCompactReplaceButtonGap(t *testing.T) {
 	if !strings.Contains(before, "«OK» [Change All]") {
 		t.Fatal(before)
 	}
-	click(a, 8, 11) // Blank cell immediately before [Change All].
+	x, y := modalPosition(t, a, "[Change All]")
+	click(a, x-1, y) // Blank cell immediately before [Change All].
 	if d.Text() != "x x" || screenText(a) != before {
 		t.Fatal("button gap activated a control", screenText(a))
 	}
-	click(a, 9, 11) // Opening bracket.
+	click(a, x, y) // Opening bracket.
 	if d.Text() != "y y" || a.prompt != "" {
 		t.Fatal(screenText(a))
 	}

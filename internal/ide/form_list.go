@@ -17,6 +17,8 @@ type formList struct {
 	distinct             bool
 	selectRow            func(int)
 	navigate             func(tcell.Key) bool
+	typeRune             func(rune)
+	historyTop           int // History can scroll independently of the list beneath it.
 	parent               func()
 	open                 func()
 }
@@ -131,8 +133,12 @@ func (a *app) drawFormList(l *formList, x, y, width int, f form, stop int) {
 		y++
 	}
 	// Keep a clicked row under the pointer for the second click.
-	first := max(0, min(index, l.count-l.page, max(f.listTop, index-l.page+1)))
-	f.listTop = first
+	viewport := &f.listTop
+	if l == f.history {
+		viewport = &l.historyTop
+	}
+	first := max(0, min(index, l.count-l.page, max(*viewport, index-l.page+1)))
+	*viewport = first
 	// Use the same inset surface as input fields, including unused rows.
 	st = a.palette[inputText]
 	for i := range l.page {
@@ -141,7 +147,7 @@ func (a *app) drawFormList(l *formList, x, y, width int, f form, stop int) {
 	if l.count > l.page {
 		a.mouse.listArea = image.Rect(x, y, x+width+1, y+l.page)
 		a.mouse.listWheel = func(key tcell.Key) { f.move(stop); l.move(key) }
-		a.drawListScroll(l, x+width, y, first, f, stop)
+		a.drawListScroll(l, x+width, y, viewport, f, stop)
 	}
 	if l.count == 0 {
 		a.put(x+2, y, width-2, l.empty, st)
@@ -170,17 +176,17 @@ func (a *app) drawFormList(l *formList, x, y, width int, f form, stop int) {
 }
 
 // The two end cells step a row. The track above and below the thumb pages.
-func (a *app) drawListScroll(l *formList, x, y, first int, f form, stop int) {
+func (a *app) drawListScroll(l *formList, x, y int, viewport *int, f form, stop int) {
 	track := l.page - 2
 	size := max(1, min(track-1, track*l.page/l.count))
 	travel, extent := track-size, l.count-l.page
-	top := 1 + (first*travel+extent/2)/extent
+	top := 1 + (*viewport*travel+extent/2)/extent
 	if track > size {
 		a.mouse.listSlide = func(row int) {
 			offset := max(0, min(travel, row-y-1))
 			// Drag the viewport, preserving the point grabbed on the thumb.
 			// Interpolate selection separately so either endpoint remains reachable.
-			f.listTop = (offset*extent + travel/2) / travel
+			*viewport = (offset*extent + travel/2) / travel
 			l.selectIndex(offset * (l.count - 1) / travel)
 		}
 	}

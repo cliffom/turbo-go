@@ -244,6 +244,7 @@ func (a *app) previewReplacements() {
 		docs = []*document{a.current()}
 	}
 	a.preview = nil
+	a.previewLabels = pathLabels{}
 	for _, d := range docs {
 		r := replacement{doc: d, version: d.Version()}
 		for row := 0; row < d.Len(); row++ {
@@ -348,7 +349,7 @@ func (a *app) previewChange(width int) []string {
 
 func (a *app) previewForm() form {
 	_, h := a.screen.Size()
-	width := a.formWidth(64) - 4
+	width := a.formInner(64)
 	total := 0
 	for _, r := range a.preview {
 		total += len(r.matches)
@@ -357,8 +358,11 @@ func (a *app) previewForm() form {
 	return form{formState: &a.formState, title: "Replace All", notice: "In memory • Undo in each window",
 		lines: lines,
 		list: &formList{index: &a.previewIndex, page: listPage(h, len(lines), len(a.preview)), count: len(a.preview), title: "Changes by file", row: func(i, width int) string {
-			r := a.preview[i]
-			return fmt.Sprintf("%6d  %s", len(r.matches), a.reviewName(r.doc, width-8))
+			label := a.previewLabels.label(i, len(a.preview), width-8, func(j int) (string, string, string) {
+				d := a.preview[j].doc
+				return fmt.Sprintf("#%d ", slices.Index(a.windows, d)+1), a.windowName(d), ""
+			})
+			return fmt.Sprintf("%6d  %s", len(a.preview[i].matches), label)
 		}},
 		buttons: []formButton{{"Apply", 0, a.applyReplacements}, a.cancelButton(), a.helpButton()}}
 }

@@ -50,7 +50,8 @@ func (a *app) menuBar(w int) {
 	if m.name == "Edit" {
 		width = 38
 	}
-	start = min(start, w-width-2)
+	width = floatingWidth(w, width)
+	start = floatingX(w, width, start)
 	title := ""
 	if w < 65 {
 		title = " " + m.name + " "
@@ -91,10 +92,14 @@ func (a *app) menuBar(w int) {
 		if active {
 			a.put(start+1, 2+i, 1, "›", base)
 		}
-		a.mnemonic(start+3, 2+i, a.label(c), c.mnemonic, base, accent)
+		padding := 1
+		if m.name == "Edit" && width < 38 {
+			padding = 0
+		}
+		a.mnemonic(start+2+padding, 2+i, a.label(c), c.mnemonic, base, accent)
 		key := c.shortcut()
 		cells := uniseg.StringWidth(key)
-		a.put(start+width-cells-2, 2+i, cells, key, base)
+		a.put(start+width-cells-1-padding, 2+i, cells, key, base)
 	}
 }
 
@@ -275,10 +280,10 @@ var helpIntro = []string{
 }
 
 func (a *app) helpRows(w int) []string {
-	return slices.Concat(helpIntro, a.shortcutCatalog(w))
+	return slices.Concat(helpIntro, a.shortcutCatalog(w, w < 60))
 }
 
-func (a *app) shortcutCatalog(w int) []string {
+func (a *app) shortcutCatalog(w int, compact bool) []string {
 	var rows []string
 	// Keep Run and Stop on the first Help page even on short terminals.
 	groups := slices.Clone(menus)
@@ -294,7 +299,7 @@ func (a *app) shortcutCatalog(w int) []string {
 			if c.alternate != 0 {
 				key += "  /  " + keyName(c.alternate)
 			}
-			if w < 60 {
+			if compact {
 				rows = append(rows, fmt.Sprintf("%-18s %s", a.label(c), c.shortcut()))
 			} else {
 				group := ""

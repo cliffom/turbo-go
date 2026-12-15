@@ -49,6 +49,7 @@ type app struct {
 	dialogState
 	closed                          []closedLocation
 	recent                          project.History
+	openHistory                     []string
 	scans                           sync.WaitGroup
 	results                         <-chan listing
 	cancelScan                      context.CancelFunc

@@ -145,7 +145,7 @@ func TestMouseWindowList(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyUp)
-	click(a, 36, 11)
+	click(a, 34, 11)
 	if a.current() != a.windows[1] || a.menu >= 0 {
 		t.Fatal(screenText(a))
 	}

@@ -80,20 +80,20 @@ type pathLabels struct {
 	rows  []string
 }
 
-func (l *pathLabels) label(index, count, width int, item func(int) (path, location string)) string {
+func (l *pathLabels) label(index, count, width int, item func(int) (prefix, path, location string)) string {
 	if l.width == width && len(l.rows) == count {
 		return l.rows[index]
 	}
 	l.width, l.rows = width, make([]string, count)
 	type entry struct {
-		name, suffix, base string
+		prefix, name, suffix, base string
 	}
 	entries := make([]entry, count)
 	groups := make(map[string][]string)
 	for i := range count {
-		name, suffix := item(i)
+		prefix, name, suffix := item(i)
 		dir, base := filepath.Split(name)
-		entries[i] = entry{name, suffix, base}
+		entries[i] = entry{prefix, name, suffix, base}
 		parts := strings.Split(dir, "/")
 		common, ok := groups[base]
 		if !ok {
@@ -110,7 +110,10 @@ func (l *pathLabels) label(index, count, width int, item func(int) (path, locati
 	}
 	owners := make(map[string]string)
 	for i, e := range entries {
-		label := compactPath(e.name, groups[e.base], width-len(e.suffix))
+		label := e.name
+		if widthOf(label)+len(e.suffix) > width {
+			label = e.prefix + compactPath(e.name, groups[e.base], width-len(e.suffix)-len(e.prefix))
+		}
 		l.rows[i] = label
 		if prev, ok := owners[label]; ok && prev != e.name {
 			owners[label] = ""
@@ -170,6 +173,20 @@ func replacementHistory(items []string) func(int, int) string {
 		}
 		return `"` + excerpt(values[i], diff[i], width-2, false) + `"`
 	}
+}
+
+func queryLine(query string, width int) string {
+	q := strconv.Quote(query)
+	return `Find: "` + excerpt(q[1:len(q)-1], 0, width-8, false) + `"`
+}
+
+// Reserve the closing bracket even when the match alone fills the row.
+func matchExcerpt(before, match, after string, width int) string {
+	left := shortName(before, width/4)
+	value := excerpt(match, 0, width-widthOf(left)-2, false)
+	line := left + "[" + value + "]"
+	end, _ := leadingCells(after, width-widthOf(line))
+	return line + after[:end]
 }
 
 func replacementSummary(from, to string, width int) string {

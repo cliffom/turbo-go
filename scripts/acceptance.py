@@ -636,6 +636,14 @@ class Terminal:
         run(*self.tmux, "resize-window", "-x", "132", "-y", "43")
         large = self.expect("one.txt", "two.txt", "[ Browse ]", "Open: ", "10 bytes")
         capture("open-132", large)
+        self.keys("F2")
+        capture("open-history", self.expect("▶ History", "sample", "Enter Select"))
+        self.keys("Escape")
+        self.expect("▶ Path", "F2 History")
+        self.keys("Tab", "two")
+        capture("open-prefix", self.expect("▶ Folders and files", "› two.txt", "11 bytes"))
+        self.keys("Home")
+        self.expect("› one.txt", "10 bytes")
         # Send a real SGR mouse press and release to the second file row.
         y, line = next((i, row) for i, row in enumerate(large.splitlines(), 1) if "two.txt" in row)
         x = line.index("two.txt") + 1
@@ -677,7 +685,7 @@ class Terminal:
         self.keys("C-z")
         self.expect("second row", "F9 Build")
         self.exit()
-        print("PASS modal focus, compact recovery, F4, PTY double-click, drag-off and close box", flush=True)
+        print("PASS modal focus, compact recovery, F4, path history, name lookup, PTY double-click, drag-off and close box", flush=True)
 
     def search(self):
         self.repo = self.tmp / "search"
@@ -696,9 +704,12 @@ class Terminal:
         self.keys("total")
         self.expect("▶ New text", "total")
         run(*self.tmux, "resize-window", "-x", "40", "-y", "14")
-        capture("replace-compact", self.expect("▶ New ", "count", "total", "[Change All]"))
+        compact = self.expect("▶ New ", "count", "total", "«OK» [Change All]")
+        capture("replace-compact", compact)
         # Click the gap before Change All, then send Alt+G from Options.
-        self.keys("-l", "\033[<0;9;12M\033[<0;9;12m")
+        y, row = next((i, row) for i, row in enumerate(compact.splitlines(), 1) if "[Change All]" in row)
+        x = row.index("[Change All]")  # SGR columns start at 1.
+        self.keys("-l", f"\033[<0;{x};{y}M\033[<0;{x};{y}m")
         self.keys("Tab", "M-g", "w")
         self.expect("▶ [x] Words", "count", "total")
         self.keys("w", "BTab")

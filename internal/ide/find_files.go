@@ -124,9 +124,13 @@ func searchFiles(ctx context.Context, area project.SearchArea, s search, open []
 					digest = sha256.Sum256([]byte(line))
 				}
 				start, end := hit.Start.Col, hit.End.Col
+				match := string(runes[start:min(end, start+96)])
+				if end-start > 96 {
+					match += "…"
+				}
 				result.hits = append(result.hits, fileHit{
 					path: path, relative: relative, start: hit.Start, end: hit.End, digest: digest,
-					before: string(runes[max(0, start-10):start]), match: string(runes[start:min(end, start+96)]),
+					before: string(runes[max(0, start-10):start]), match: match,
 					after: string(runes[end:min(len(runes), end+48)]),
 				})
 			}
@@ -182,7 +186,8 @@ func (a *app) revealFileHit(n navigation, d *document, existing bool) {
 func (a *app) resultsForm() form {
 	r := a.files
 	w, h := a.screen.Size()
-	width := min(108, w-2)
+	width := floatingWidth(w, 108)
+	inner := formContent(width)
 	summary := fmt.Sprintf("%s • %d skipped", searchCount(len(r.hits), r.files, "match", "matches"), r.stats.Skipped)
 	if r.stats.Truncated {
 		summary = "Truncated • " + summary
@@ -192,19 +197,17 @@ func (a *app) resultsForm() form {
 		notice = "Opening…"
 	}
 	f := form{formState: &a.formState, title: "Find in Files", width: width, notice: notice,
-		lines: []string{"Root: " + shortName(r.root, width-10), summary, fmt.Sprintf("Find: %q", r.query)}}
+		lines: []string{"Root: " + shortName(r.root, inner-6), summary, queryLine(r.query, inner)}}
 	f.list = &formList{index: &r.index, count: len(r.hits), page: listPage(h, 3, max(4, len(r.hits))), title: "Matches", empty: "No matches",
 		selectRow: func(i int) { a.interruptNavigation(); a.focus, r.index, a.problem = 0, i, "" },
 		row: func(i, width int) string {
 			hit := r.hits[i]
-			label := r.labels.label(i, len(r.hits), width/2, func(j int) (string, string) {
+			label := r.labels.label(i, len(r.hits), width/2, func(j int) (string, string, string) {
 				h := r.hits[j]
-				return h.relative, fmt.Sprintf(":%d:%d", h.start.Row+1, h.start.Col+1)
+				return "", h.relative, fmt.Sprintf(":%d:%d", h.start.Row+1, h.start.Col+1)
 			})
 			label += strings.Repeat(" ", max(1, width/2+1-widthOf(label)))
-			space := width - widthOf(label)
-			left := shortName(hit.before, space/3)
-			return label + left + "[" + shortName(hit.match, space-widthOf(left)-2) + "]" + hit.after
+			return label + matchExcerpt(hit.before, hit.match, hit.after, width-widthOf(label))
 		}}
 	open := formButton{"Open", 'o', func() {
 		hit := &r.hits[r.index]

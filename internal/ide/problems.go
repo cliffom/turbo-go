@@ -92,8 +92,8 @@ func problemColumn(lines []string, offset, height int) []string {
 
 func (a *app) drawProblems(w, h int) {
 	items, l := a.problems(), &a.lang
-	width := max(38, min(w-6, 104))
-	x := (w - width) / 2
+	width := floatingWidth(w, 104)
+	x := floatingX(w, width, (w-width)/2)
 	base := a.palette[dialogText]
 	if len(items) == 0 {
 		l.offset, l.problemLimit = 0, 0
@@ -113,9 +113,13 @@ func (a *app) drawProblems(w, h int) {
 		locations[i] = a.problemLocation(item)
 		locWidth = max(locWidth, uniseg.StringWidth(locations[i]))
 	}
-	locWidth = min(locWidth, width/3, width-27)
-	locX := x + 11
-	msgX := locX + locWidth + 2
+	locWidth = min(locWidth, width/3, width-25)
+	gap := 2
+	if width < 38 {
+		gap = 1
+	}
+	locX := x + 9 + gap
+	msgX := locX + locWidth + gap
 	msgWidth := x + width - 2 - msgX
 	text := strings.ReplaceAll(items[l.problem].diagnostic.Message, "\r\n", "\n")
 	messages := wrapDoc(text, msgWidth)

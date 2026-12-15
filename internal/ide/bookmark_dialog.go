@@ -57,7 +57,7 @@ func (a *app) bookmarkForm() form {
 	}
 	if a.bookmarkConfirm {
 		f.title = fmt.Sprintf("%s bookmark %d?", verb, a.bookmarkDigit)
-		width := a.formWidth(f.width) - 10
+		width := a.formInner(f.width) - 6
 		d, line := a.bookmarkLocation(a.bookmarkDigit)
 		f.lines = []string{"From  " + a.bookmarkAddress(d, line, width)}
 		if a.bookmarkAction == "setBookmark" {

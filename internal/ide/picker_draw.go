@@ -26,13 +26,14 @@ func (a *app) pickerPage() int {
 func (a *app) pickerForm() form {
 	p := a.picker
 	f := form{formState: &a.formState, width: 74, title: commandByID(a.prompt).label, changed: a.inputChanged, shortcut: a.pickerShortcut}
-	f.lines = []string{shortName(p.root, a.formWidth(f.width)-4)}
+	f.lines = []string{shortName(p.root, a.formInner(f.width))}
 	l := &formList{index: &p.index, count: len(p.rows), page: a.pickerPage(), row: a.pickerRow, navigate: a.pickerMove}
 	f.list = l
 	if a.prompt != "target" {
 		l.open = a.pick
 	}
 	l.selectRow = func(i int) {
+		p.prefix = ""
 		p.index, p.useRow, p.accept = i, true, false
 		a.problem = ""
 	}
@@ -43,7 +44,7 @@ func (a *app) pickerForm() form {
 		l.title, l.empty = "Go commands", "No commands"
 		f.notice = "Use this target in all windows"
 		if a.pending != "" {
-			f.notice = "Enter selects and starts " + commandByID(a.pending).label
+			f.notice = "Selecting a target starts " + commandByID(a.pending).label
 		}
 		f.buttons = []formButton{{"Select", 's', func() {
 			if a.results != nil {
@@ -72,12 +73,17 @@ func (a *app) pickerForm() form {
 		}
 	case "open":
 		f.fields = []formField{{label: "Path", short: "Path", value: &a.textField}}
+		if len(a.openHistory) > 0 {
+			f.fields[0].history = &a.openHistory
+		}
+		l.typeRune = a.typeOpenName
 		l.distinct = true
 		l.title, l.empty = "Folders and files", "Empty folder"
 		if a.formWidth(f.width) < 46 && len(a.input) == 0 {
 			l.title = "Files"
 		}
 		f.focusField = func() {
+			p.prefix = ""
 			if len(a.input) > 0 {
 				p.useRow, p.accept, p.queuedMoves = false, false, nil
 			}
@@ -99,7 +105,7 @@ func (a *app) pickerForm() form {
 			f.extra = []hint{keyHint(tcell.KeyBackspace, "Bksp", "Parent")}
 		}
 		if path := a.selectedOpenPath(); path != "" {
-			f.detail = p.openDetail(path, a.formWidth(f.width)-4)
+			f.detail = p.openDetail(path, a.formInner(f.width))
 		}
 	}
 	if a.results != nil {
@@ -163,8 +169,8 @@ func (a *app) pickerRow(i, width int) string {
 			prefix = "Project "
 		}
 	}
-	return prefix + p.labels.label(i, len(p.rows), width-widthOf(prefix), func(j int) (string, string) {
-		return p.rowName(j), ""
+	return prefix + p.labels.label(i, len(p.rows), width-widthOf(prefix), func(j int) (string, string, string) {
+		return "", p.rowName(j), ""
 	})
 }
 
@@ -194,12 +200,12 @@ func (a *app) browsePath() {
 		return
 	}
 	a.focus = 0
-	a.listDir(path)
+	a.listDir(path, true)
 }
 
 func (a *app) parentDir() {
 	a.focus = 0
-	a.listDir(filepath.Dir(a.picker.root))
+	a.listDir(filepath.Dir(a.picker.root), false)
 }
 
 func (a *app) pickerShortcut(key tcell.Key) bool {

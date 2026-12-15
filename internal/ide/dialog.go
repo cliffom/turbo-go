@@ -31,6 +31,7 @@ type dialogState struct {
 	review          *replaceReview
 	promptEach      bool
 	previewIndex    int
+	previewLabels   pathLabels
 	picker          *picker
 	prompt, pending string
 	textField
@@ -172,7 +173,7 @@ func (a *app) submit() {
 		return
 	}
 	if input == "" {
-		a.problem = "Enter a value or press Esc to cancel"
+		a.problem = "Enter a value or press Esc"
 		return
 	}
 	if a.prompt == "openWorkspace" {
@@ -221,7 +222,7 @@ func (a *app) submitPath(path string) error {
 	var reserved []string
 	if file {
 		if a.lookup(path) != nil {
-			return fmt.Errorf("%s is already open", filepath.Base(path))
+			return fmt.Errorf("file already open • %s", filepath.Base(path))
 		}
 		for _, open := range a.windows {
 			reserved = append(reserved, open.path)
@@ -229,7 +230,7 @@ func (a *app) submitPath(path string) error {
 	} else {
 		for _, name := range []string{"main.go", "go.mod"} {
 			if a.lookup(filepath.Join(path, name)) != nil {
-				return fmt.Errorf("%s is already open", name)
+				return fmt.Errorf("file already open • %s", name)
 			}
 		}
 	}
