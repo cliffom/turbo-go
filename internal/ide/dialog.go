@@ -155,7 +155,7 @@ func (a *app) goToLine(input string) {
 	line, err := strconv.ParseUint(input, 10, strconv.IntSize-1)
 	origin := a.bookmark()
 	if err != nil || !d.Jump(int(line), 1) {
-		a.problem = fmt.Sprintf("Enter a line number from 1 to %d", d.Len())
+		a.problem = fmt.Sprintf("Enter a line from 1 to %d", d.Len())
 		return
 	}
 	if a.bookmark() != origin {

@@ -267,8 +267,19 @@ func (a *app) footer(w, y int) {
 	}
 }
 
+var helpIntro = []string{
+	"F10 or Ctrl+P opens the menus. Alt + letter opens one directly.",
+	"Use the underlined letter to choose an action.",
+	"F1 explains a menu item or dialog. F1 again lists shortcuts.",
+	"In dialogs, [■] works like Esc. Release outside a button to cancel the click.",
+}
+
 func (a *app) helpRows(w int) []string {
-	rows := []string{"F10 or Ctrl+P opens the menus. Alt + letter opens one directly.", "Use the underlined letter to choose an action.", "F1 explains a menu item or dialog. F1 again lists shortcuts.", "In dialogs, [■] works like Esc. Release outside a button to cancel the click."}
+	return slices.Concat(helpIntro, a.shortcutCatalog(w))
+}
+
+func (a *app) shortcutCatalog(w int) []string {
+	var rows []string
 	// Keep Run and Stop on the first Help page even on short terminals.
 	groups := slices.Clone(menus)
 	run := slices.IndexFunc(groups, func(m menu) bool { return m.name == "Run" })

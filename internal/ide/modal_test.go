@@ -354,6 +354,10 @@ func TestModalOverflowAndShadows(t *testing.T) {
 		t.Fatal("shadow activated button")
 	}
 	press(a, tcell.KeyF1, tcell.KeyF1)
+	if s := screenText(a); !strings.Contains(s, "Enter Save") || !strings.Contains(s, "Ctrl+C") {
+		t.Fatal(s)
+	}
+	press(a, tcell.KeyEnd)
 	if s := screenText(a); !strings.Contains(s, "choose an action.") || !strings.Contains(s, "dialog.") {
 		t.Fatal(s)
 	}

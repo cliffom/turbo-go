@@ -14,6 +14,7 @@ type formList struct {
 	count, page          int
 	title, status, empty string
 	row                  func(index, width int) string
+	distinct             bool
 	selectRow            func(int)
 	navigate             func(tcell.Key) bool
 	parent               func()
@@ -75,6 +76,29 @@ func (l *formList) move(key tcell.Key) {
 	}
 }
 
+// When even the distinguishing text has to be clipped, number the
+// collisions on this page. Never scan the whole directory during paint.
+func (l *formList) visibleRows(first, width int) []string {
+	rows := make([]string, min(l.page, l.count-first))
+	for i := range rows {
+		rows[i] = l.row(first+i, width)
+	}
+	if !l.distinct {
+		return rows
+	}
+	counts := make(map[string]int)
+	for _, label := range rows {
+		counts[label]++
+	}
+	for i, label := range rows {
+		if counts[label] > 1 {
+			id := fmt.Sprintf("#%d ", first+i+1)
+			rows[i] = id + l.row(first+i, width-len(id))
+		}
+	}
+	return rows
+}
+
 func (a *app) drawFormList(l *formList, x, y, width int, f form, stop int) {
 	focused := !f.inactive && f.focus == stop
 	st := a.palette[dialogText]
@@ -123,8 +147,8 @@ func (a *app) drawFormList(l *formList, x, y, width int, f form, stop int) {
 		a.put(x+2, y, width-2, l.empty, st)
 		return
 	}
-	for i := first; i < min(l.count, first+l.page); i++ {
-		row := y + i - first
+	for offset, label := range l.visibleRows(first, width-2) {
+		i, row := first+offset, y+offset
 		base := st
 		if i == index {
 			base = a.palette[selection]
@@ -135,7 +159,7 @@ func (a *app) drawFormList(l *formList, x, y, width int, f form, stop int) {
 			}
 			a.put(x, row, 1, marker, base)
 		}
-		a.put(x+2, row, width-2, l.row(i, width-2), base)
+		a.put(x+2, row, width-2, label, base)
 		choose := func() { f.move(stop); l.selectIndex(i) }
 		if l.open == nil {
 			a.control(x, row, width, choose)

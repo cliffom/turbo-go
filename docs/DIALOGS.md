@@ -4,20 +4,20 @@
 
 | Entry points | Form and interaction | Regression coverage in internal/ide |
 | --- | --- | --- |
-| Ctrl+J and Search menu | Go to Line shows the live range and keeps invalid input editable | TestGoToLineValidation, TestGoToLinePasteSeparators, TestActiveFrameAndListSurface |
+| Ctrl+J and Search menu | Go to Line shows the live range and keeps invalid input editable | TestGoToLineValidation, TestCompactLineBounds, TestGoToLinePasteSeparators, TestActiveFrameAndListSurface |
 | Ctrl+N, Ctrl+F1, Ctrl+F3 | New Program, New File and Open Workspace accept paths. Workspace changes can lead to batch review | TestModalResizeRecovery, TestBatchReview |
 | F2, Ctrl+F2, Shift+F5, Save All and unnamed buffers during close | Save As and Save a Copy distinguish changing identity from writing a separate file | TestScratchSaveAll, TestSaveAsRespectsOpenPath, TestContextHelp |
 | Build or Run on an unnamed starter | Save Program creates a module and resumes the pending command on success | TestScratchRun, TestModalResizeRecovery |
-| Close, Close All, workspace changes and Exit | Unsaved changes reviews one file at a time. Pending discards wait for completion | TestBatchReview, TestExitReviewKeepsRunningDocument, TestLongDiscardNamesRemainDistinct, TestNestedSaveAsReturnsToReview, TestModalButtonRelease |
+| Close, Close All, workspace changes and Exit | Unsaved changes reviews one file at a time. Pending discards wait for completion | TestBatchReview, TestExitReviewKeepsRunningDocument, TestLongDiscardNamesRemainDistinct, TestNestedSaveAsReturnsToReview, TestModalButtonRelease, TestDecisionHelpDocument |
 | Ctrl+F4 with edits and F2 on mixed endings | Reload and line ending decisions default to Cancel. Copy opens a path field | TestDecisionDefaultAndReturn, TestModalDecisions, TestChooseLineEndings, packaged recovery |
-| F3 and Ctrl+O | Open combines a path field and directory list. F4 browses a typed path. The selected path and available metadata appear below the list | TestOpenPathAndListOwnership, TestListMouseAndDisabledHints, TestBrowseAndDirectPath, TestOpenFormMouseAndPaste, TestPickerDoubleClick, TestDistinguishLongRows, TestThumbFollowsDrag, TestOpenFileInfo |
+| F3 and Ctrl+O | Open combines a path field and directory list. F4 browses a typed path. The selected path and available metadata appear below the list | TestOpenPathAndListOwnership, TestListMouseAndDisabledHints, TestBrowseAndDirectPath, TestOpenFormMouseAndPaste, TestPickerDoubleClick, TestDistinguishLongRows, TestThumbFollowsDrag, TestOpenFileInfo, TestOpenByteUnits, TestOpenFilenameGroups |
 | Ctrl+T and Ctrl+E | Quick Open filters a scan. Open Recent removes history with Delete and can enter Open | TestQueuedPickerSelection, TestRecentModuleWithoutRootSource, TestPathGroups |
 | Shift+F9 and pending Build or Run | Select Target marks the active command separately from the candidate | TestSelectTarget, TestTargetQueuedBoundaries, TestCancelImplicitSelectorRestoresView |
 | Ctrl+D and Search menu | Bookmark list, digit selection, move and clear confirmation | TestBookmarkDialog, TestBookmarkRoutes |
-| Ctrl+F and Ctrl+F6 | Find and Replace have separate histories, grouped options and limited selection scope | TestHistoryDropdown, TestReplacementHistoryIntent, TestSearchFormFocus, TestSearchFormDraft, TestCompactReplaceButtonGap, TestActiveDialogMnemonics |
+| Ctrl+F and Ctrl+F6 | Find and Replace have separate histories, grouped options and limited selection scope | TestHistoryDropdown, TestReplacementHistoryIntent, TestLongReplacementHistory, TestDoubleClickHistory, TestSearchFormFocus, TestSearchFormDraft, TestCompactReplaceButtonGap, TestActiveDialogMnemonics |
 | F11, F5 in search and F11 in results | Find in Files resolves the root, scans, then shows navigable results. Cancel keeps earlier results | TestNewSearchSupersedesOpeningMatch, TestFindFiles, TestFindFilesHelpDuringScan, TestFindFilesChangedPath, TestResultTabCancelsNotice, TestCancelDuringRootLookup, TestPathGroups |
-| Prompt on replace, Change All across files and All Remaining | Per-match review moves around source. The file preview counts in-memory edits before applying | TestReviewPlacement, TestReviewReplace, TestClippedReplacePreview, TestReplacementIntent |
-| F1 in a dialog, menu or Size/Move, then F1 again | Contextual help and nested shortcuts scroll independently and restore focus | TestModalOverflowAndShadows, TestContextHelp, TestContextStop, TestContextHelpEndsWithPicker, TestDialogCloseBox, TestHelpOwnsFocus |
+| Prompt on replace, Change All across files and All Remaining | Per-match review moves around source. The file preview counts in-memory edits before applying | TestReviewPlacement, TestReviewReplace, TestClippedReplacePreview, TestReplacementIntent, TestFoldedReplacementExample |
+| F1 in a dialog, menu or Size/Move, then F1 again | Contextual help and nested shortcuts scroll independently and restore focus | TestModalOverflowAndShadows, TestContextHelp, TestContextStop, TestContextHelpEndsWithPicker, TestDialogCloseBox, TestHelpOwnsFocus, TestCompactShortcutsFirstPage |
 
 ## Other input layers
 
@@ -25,4 +25,4 @@ Messages, Problems, standalone Help and User Screen are views with their own sel
 
 ## Terminal evidence
 
-Run the [packaged workflow](CONTRIBUTING.md#multi-file-acceptance-on-turbo-go-itself). Compare the local acceptance captures for line entry, Open, bookmarks, unsaved changes before and after Tab, mixed endings, Find, history, replacement review, file results and help. Open exercises a real mouse press and release at 132×43 after recovery from below minimum and 40×14. Keep captures outside commits and redact local paths in reviews.
+Run the [packaged workflow](CONTRIBUTING.md#multi-file-acceptance-on-turbo-go-itself). Compare the local acceptance captures for line entry, Open, bookmarks, unsaved changes before and after Tab, mixed endings, Find, history, replacement review, file results and help. Open exercises a real mouse press and release at 132×43 after recovery from below minimum and 40×14. The packaged run also checks compact shortcuts and double-clicking a history entry to continue editing. Keep captures outside commits and redact local paths in reviews.

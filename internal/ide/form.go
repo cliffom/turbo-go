@@ -46,7 +46,7 @@ type formField struct {
 	label, short  string
 	value         *textField
 	history       *[]string
-	formatHistory func(string, int) string
+	formatHistory func([]string) func(int, int) string
 }
 
 type formPanel struct {
@@ -663,12 +663,18 @@ func (f form) showHistory() {
 		return
 	}
 	index := max(0, f.recall-1)
-	f.history = &formList{index: &index, count: len(items), page: min(5, len(items)), title: "History",
-		row: func(i, width int) string {
-			if field.formatHistory != nil {
-				return field.formatHistory(items[i], width)
-			}
-			return shortName(items[i], width)
+	row := func(i, width int) string { return shortName(items[i], width) }
+	if field.formatHistory != nil {
+		row = field.formatHistory(items)
+	}
+	f.history = &formList{index: &index, count: len(items), page: min(5, len(items)), title: "History", row: row, distinct: true,
+		open: func() {
+			text := items[index]
+			f.history = nil
+			f.recall = 0
+			f.clearProblems()
+			*field.value = textField{input: []rune(text)}
+			field.value.caret = len(field.value.input)
 		}}
 }
 
@@ -677,12 +683,7 @@ func (f form) historyKey(key tcell.Key) {
 	case tcell.KeyEsc:
 		f.history = nil
 	case tcell.KeyEnter:
-		text := (*f.fields[f.focus].history)[*f.history.index]
-		f.history = nil
-		f.recall = 0
-		f.clearProblems()
-		*f.field() = textField{input: []rune(text)}
-		f.field().caret = len(f.field().input)
+		f.history.open()
 	case tcell.KeyHome, tcell.KeyEnd, tcell.KeyUp, tcell.KeyDown, tcell.KeyPgUp, tcell.KeyPgDn:
 		f.history.move(key)
 	}

@@ -60,8 +60,13 @@ func (a *app) nextFileInfo() <-chan fileInfo {
 	a.scans.Go(func() {
 		result := fileInfo{path: path}
 		if info, err := os.Stat(path); err == nil {
-			size := "Folder"
-			if !info.IsDir() {
+			var size string
+			switch {
+			case info.IsDir():
+				size = "Folder"
+			case info.Size() == 1:
+				size = "1 byte"
+			default:
 				size = fmt.Sprintf("%d bytes", info.Size())
 			}
 			result.details = size + "  " + info.ModTime().Format("2006-01-02 15:04")

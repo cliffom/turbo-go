@@ -18,6 +18,25 @@ func commonStart(a, b string) int {
 	return i
 }
 
+func leadingCells(s string, width int) (end, cells int) {
+	g := uniseg.NewGraphemes(s)
+	for g.Next() && cells+max(1, g.Width()) <= width {
+		cells += max(1, g.Width())
+		_, end = g.Positions()
+	}
+	return end, cells
+}
+
+// A near neighbour may differ late in the name while another group
+// differs at the start. Keep both clues when clipping around the change.
+func nameExcerpt(s string, at, width int) string {
+	end, cells := leadingCells(s, min(12, width/3))
+	if at <= end {
+		return excerpt(s, at, width, true)
+	}
+	return s[:end] + excerpt(s[end:], at-end, width-cells, true)
+}
+
 // Keep a few cells of context before the difference, then show as much
 // of the change as fits. Paths also reserve space for the filename suffix.
 func excerpt(s string, at, width int, path bool) string {
@@ -28,7 +47,7 @@ func excerpt(s string, at, width int, path bool) string {
 		return shortName(s, width)
 	}
 	g := uniseg.NewGraphemes(s)
-	start, cells := 0, 0
+	start := 0
 	for g.Next() {
 		_, end := g.Positions()
 		if end > at {
@@ -46,12 +65,7 @@ func excerpt(s string, at, width int, path bool) string {
 	if path {
 		head = max(2, room/2)
 	}
-	g = uniseg.NewGraphemes(rest)
-	end := 0
-	for g.Next() && cells+g.Width() <= head {
-		cells += g.Width()
-		_, end = g.Positions()
-	}
+	end, cells := leadingCells(rest, head)
 	if path {
 		return left + rest[:end] + shortName(rest[end:], room-cells)
 	}
@@ -138,12 +152,24 @@ func compactPath(name string, common []string, room int) string {
 	return excerpt(strings.Join(compact, "/"), 0, room, true)
 }
 
-func replacementHistory(text string, width int) string {
-	if text == "" {
-		return "Delete"
+func replacementHistory(items []string) func(int, int) string {
+	// Compare the displayed literals once per dropdown, including escapes.
+	values := make([]string, len(items))
+	diff := make([]int, len(items))
+	for i, text := range items {
+		q := strconv.Quote(text)
+		values[i] = q[1 : len(q)-1]
+		for j := range i {
+			n := commonStart(values[i], values[j])
+			diff[i], diff[j] = max(diff[i], n), max(diff[j], n)
+		}
 	}
-	q := strconv.Quote(text)
-	return excerpt(q[:len(q)-1], 0, width-1, false) + `"`
+	return func(i, width int) string {
+		if values[i] == "" {
+			return "Delete"
+		}
+		return `"` + excerpt(values[i], diff[i], width-2, false) + `"`
+	}
 }
 
 func replacementSummary(from, to string, width int) string {

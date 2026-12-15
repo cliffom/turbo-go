@@ -72,6 +72,7 @@ func (a *app) pickerForm() form {
 		}
 	case "open":
 		f.fields = []formField{{label: "Path", short: "Path", value: &a.textField}}
+		l.distinct = true
 		l.title, l.empty = "Folders and files", "Empty folder"
 		if a.formWidth(f.width) < 46 && len(a.input) == 0 {
 			l.title = "Files"
@@ -98,7 +99,7 @@ func (a *app) pickerForm() form {
 			f.extra = []hint{keyHint(tcell.KeyBackspace, "Bksp", "Parent")}
 		}
 		if path := a.selectedOpenPath(); path != "" {
-			f.detail = p.info.line(path, a.formWidth(f.width)-4)
+			f.detail = p.openDetail(path, a.formWidth(f.width)-4)
 		}
 	}
 	if a.results != nil {
@@ -119,28 +120,38 @@ func (a *app) pickerForm() form {
 }
 
 // Give the selected path priority when space is tight.
-func (info fileInfo) line(path string, width int) string {
+func (p *picker) openDetail(path string, width int) string {
 	const prefix = "Open: "
 	room := width - len(prefix)
-	if info.path != path || info.details == "" || room < len(info.details)+24 {
-		return prefix + shortName(path, room)
+	details := ""
+	if p.info.path == path && p.info.details != "" && room >= len(p.info.details)+24 {
+		details = p.info.details
+		room -= len(details) + 2
 	}
-	room -= len(info.details)
-	name := shortName(path, room-2)
-	return prefix + name + strings.Repeat(" ", room-widthOf(name)) + info.details
+	name := shortName(path, room)
+	if widthOf(p.rows[p.index].Path) >= room {
+		name = p.openName(p.index, room)
+	}
+	if details == "" {
+		return prefix + name
+	}
+	return prefix + name + strings.Repeat(" ", max(2, room+2-widthOf(name))) + details
+}
+
+func (p *picker) rowName(i int) string {
+	row := p.rows[i]
+	if row.Dir {
+		return row.Path + string(filepath.Separator)
+	}
+	return row.Path
 }
 
 func (a *app) pickerRow(i, width int) string {
 	p := a.picker
-	name := func(j int) (string, string) {
-		row := p.rows[j]
-		if row.Dir {
-			return row.Path + string(filepath.Separator), ""
-		}
-		return row.Path, ""
-	}
 	prefix := ""
 	switch a.prompt {
+	case "open":
+		return p.openName(i, width)
 	case "target":
 		prefix = "  "
 		if p.targets[i] == a.target {
@@ -152,23 +163,25 @@ func (a *app) pickerRow(i, width int) string {
 			prefix = "Project "
 		}
 	}
-	if a.prompt != "open" {
-		return prefix + p.labels.label(i, len(p.rows), width-widthOf(prefix), name)
-	}
-	// An open directory can be arbitrarily large. Its rows are single
-	// filenames sorted within each kind, so compare only adjacent names.
-	value, _ := name(i)
+	return prefix + p.labels.label(i, len(p.rows), width-widthOf(prefix), func(j int) (string, string) {
+		return p.rowName(j), ""
+	})
+}
+
+// An open directory can be arbitrarily large. Its rows are single
+// filenames sorted within each kind, so compare only adjacent names.
+func (p *picker) openName(i, width int) string {
+	value := p.rowName(i)
 	if widthOf(value) <= width {
 		return value
 	}
 	shared := 0
 	for j := max(0, i-1); j < min(len(p.rows), i+2); j++ {
 		if i != j {
-			other, _ := name(j)
-			shared = max(shared, commonStart(value, other))
+			shared = max(shared, commonStart(value, p.rowName(j)))
 		}
 	}
-	return excerpt(value, shared, width, true)
+	return nameExcerpt(value, shared, width)
 }
 
 func (a *app) browsePath() {

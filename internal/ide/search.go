@@ -329,6 +329,23 @@ func (a *app) applyReplacements() {
 	a.closeSearch(searchCount(total, len(a.preview), "replacement", "replacements"))
 }
 
+// The query can be identical to the replacement in a case-only edit.
+// Show an actual pending change from the highlighted file in that mode.
+func (a *app) previewChange(width int) []string {
+	from, to := a.searchOptions.query, string(a.newText.input)
+	if a.searchOptions.fold && a.previewIndex < len(a.preview) {
+		r := a.preview[a.previewIndex]
+		if len(r.matches) > 0 {
+			title := "Case-insensitive • example"
+			if label := title + " from " + r.doc.name(); widthOf(label) <= width {
+				title = label
+			}
+			return []string{title, replacementSummary(r.matches[0].Text, to, width)}
+		}
+	}
+	return []string{replacementSummary(from, to, width)}
+}
+
 func (a *app) previewForm() form {
 	_, h := a.screen.Size()
 	width := a.formWidth(64) - 4
@@ -336,10 +353,10 @@ func (a *app) previewForm() form {
 	for _, r := range a.preview {
 		total += len(r.matches)
 	}
-	change := replacementSummary(a.searchOptions.query, string(a.newText.input), width)
+	lines := append(a.previewChange(width), searchCount(total, len(a.preview), "replacement", "replacements"))
 	return form{formState: &a.formState, title: "Replace All", notice: "In memory • Undo in each window",
-		lines: []string{change, searchCount(total, len(a.preview), "replacement", "replacements")},
-		list: &formList{index: &a.previewIndex, page: listPage(h, 2, len(a.preview)), count: len(a.preview), title: "Changes by file", row: func(i, width int) string {
+		lines: lines,
+		list: &formList{index: &a.previewIndex, page: listPage(h, len(lines), len(a.preview)), count: len(a.preview), title: "Changes by file", row: func(i, width int) string {
 			r := a.preview[i]
 			return fmt.Sprintf("%6d  %s", len(r.matches), a.reviewName(r.doc, width-8))
 		}},

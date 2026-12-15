@@ -1,8 +1,11 @@
 package ide
 
 import (
+	"cmp"
 	"fmt"
+	"math"
 	"path/filepath"
+	"strings"
 
 	"github.com/gdamore/tcell/v2"
 )
@@ -90,9 +93,14 @@ type contextHelp struct {
 	scroll, prior int
 }
 
+func (a *app) decisionHelp(text string) string {
+	d := a.dialogDocument()
+	return "File: " + cmp.Or(d.path, d.name()) + "\n\n" + text
+}
+
 func (a *app) helpTopic() (string, string) {
-	if a.history != nil {
-		return "History", "Use arrows or PgUp/PgDn to select an entry. Enter copies it to the field for editing. Esc returns to your draft."
+	if l := a.history; l != nil {
+		return "History", "Selected: " + l.row(*l.index, math.MaxInt) + "\n\nUse arrows or PgUp/PgDn to select an entry. Enter or a double-click copies it to the field for editing. Esc returns to your draft."
 	}
 	id := a.prompt
 	menu := a.menu >= 0 && id == "" && a.draft == nil
@@ -121,9 +129,9 @@ func (a *app) helpTopic() (string, string) {
 			}
 			id = a.bookmarkAction
 		case "discard":
-			return prompts[id].title, "S saves this file. D marks it for discard. Esc cancels the review and keeps pending edits. Earlier saves stand."
+			return prompts[id].title, a.decisionHelp("S saves this file. D marks it for discard. Esc cancels the review and keeps pending edits. Earlier saves stand.")
 		case "endings":
-			return prompts[id].title, "L saves all lines as LF. W saves as CRLF. C writes a separate copy. Esc keeps the edits unsaved."
+			return prompts[id].title, a.decisionHelp("L saves all lines as LF. W saves as CRLF. C writes a separate copy. Esc keeps the edits unsaved.")
 		case "project":
 			return prompts[id].title, "Choose a new directory under an existing parent to save this program as a module and resume the pending command. Esc keeps the draft."
 		case "find", "replace":
@@ -144,7 +152,8 @@ func (a *app) helpTopic() (string, string) {
 		case "reviewReplace":
 			return "Confirm Replacement", "R replaces this match. S skips it. A applies the remaining changes, after confirmation across files. Esc stops now and keeps accepted edits. Undo each R separately and undo All Remaining once per changed window. Nothing is saved."
 		case "confirmReplace":
-			return "Replace All", "Enter applies the listed changes in memory. Delete removes the matches. Quoted text is literal. Esc cancels. Undo separately in each window." + fmt.Sprintf("\n\nFind: %q\nNew text: %q", a.searchOptions.query, string(a.newText.input))
+			change := strings.Join(a.previewChange(math.MaxInt), "\n")
+			return "Replace All", change + fmt.Sprintf("\nFind: %q\n\n", a.searchOptions.query) + "Enter applies the listed changes in memory. Delete removes the matches. Quoted text is literal. Esc cancels. Undo separately in each window."
 		}
 	}
 	c := commandByID(id)
@@ -153,6 +162,9 @@ func (a *app) helpTopic() (string, string) {
 		keys += " or " + keyName(c.alternate)
 	}
 	text := keys + "\n\n" + effects[id]
+	if !menu && id == "reload" {
+		text = a.decisionHelp(text)
+	}
 	if p := a.picker; !menu && p != nil && a.results == nil && len(p.rows) > 0 && (id != "open" || len(a.input) == 0 || p.useRow) {
 		name := p.rows[p.index].Path
 		if id == "target" {
@@ -222,6 +234,29 @@ func (a *app) backFromHelp() {
 	a.topic = nil
 }
 
+// Keep each key with its action. On the smallest page leave room for
+// the menu shortcut and the first two commands, Run and Stop.
+func (a *app) shortcutRows(w int) []string {
+	if w >= 60 {
+		return a.helpRows(w)
+	}
+	var rows []string
+	if f, ok := a.activeForm(); ok {
+		for _, h := range f.hints() {
+			binding := h.key + " " + h.label
+			last := len(rows) - 1
+			if last >= 0 && widthOf(rows[last]+"  "+binding) <= overlayWidth(w)-4 {
+				rows[last] += "  " + binding
+			} else {
+				rows = append(rows, binding)
+			}
+		}
+	}
+	rows = append(rows, "F10 / Ctrl+P       Menus")
+	rows = append(rows, a.shortcutCatalog(w)...)
+	return append(rows, helpIntro...)
+}
+
 func (a *app) contextForm() form {
 	w, height := a.screen.Size()
 	w = max(40, w)
@@ -232,7 +267,7 @@ func (a *app) contextForm() form {
 	if h.shortcuts {
 		title = "Shortcuts"
 		rows = nil
-		for _, line := range a.helpRows(w) {
+		for _, line := range a.shortcutRows(w) {
 			rows = append(rows, wrapDoc(line, overlayWidth(w)-4)...)
 		}
 	} else {
