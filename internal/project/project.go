@@ -138,33 +138,45 @@ func LocationPath(dir, path string) string {
 // LocateSource resolves a specific file, never a directory's entry point.
 // Prefer an open document's spelling over rereading its saved contents.
 func LocateSource(ctx context.Context, path string, open []string) (Source, error) {
+	return locateSource(ctx, path, open, 0)
+}
+
+func locateSource(ctx context.Context, path string, open []string, limit int) (Source, error) {
 	if err := ctx.Err(); err != nil {
 		return Source{}, err
 	}
-	path, err := filepath.EvalSymlinks(path)
+	resolved, err := filepath.EvalSymlinks(path)
 	if err != nil {
 		return Source{}, err
 	}
+	// Scans return physical paths. Reject links introduced since the scan,
+	// including a directory that now points outside the search root.
+	if limit > 0 && resolved != path {
+		return Source{}, errors.New("search path changed")
+	}
 	for _, other := range open {
-		if SamePath(path, other) {
+		if SamePath(resolved, other) {
 			return Source{Path: other}, nil
 		}
 	}
-	saved, err := readSource(ctx, path)
-	return Source{Path: path, Text: saved.Text, Saved: saved}, err
+	saved, err := readSourceLimit(ctx, resolved, limit)
+	return Source{Path: resolved, Text: saved.Text, Saved: saved}, err
 }
 
 // ReadSource loads a regular UTF-8 file with normalized line endings.
 func ReadSource(path string) (Revision, error) {
-	return readSource(context.Background(), path)
+	return readSourceLimit(context.Background(), path, 0)
 }
 
-func readSource(ctx context.Context, path string) (Revision, error) {
+func readSourceLimit(ctx context.Context, path string, limit int) (Revision, error) {
 	// Open resolves links first. Reject a link substituted later so that
 	// Reload and Save agree about whether the file is still regular.
 	info, err := os.Lstat(path)
 	if err != nil {
 		return Revision{}, err
+	}
+	if limit > 0 && info.Size() > int64(limit) {
+		return Revision{}, errors.New("file exceeds search limit")
 	}
 	if !info.Mode().IsRegular() {
 		return Revision{}, errors.New("expected a regular file")
@@ -180,6 +192,9 @@ func readSource(ctx context.Context, path string) (Revision, error) {
 			return Revision{}, err
 		}
 		_, err := io.CopyN(&buf, f, 64*1024)
+		if limit > 0 && buf.Len() > limit {
+			return Revision{}, errors.New("file exceeds search limit")
+		}
 		if errors.Is(err, io.EOF) {
 			break
 		}
@@ -188,10 +203,14 @@ func readSource(ctx context.Context, path string) (Revision, error) {
 		}
 	}
 	data := buf.String()
-	if !utf8.ValidString(data) || strings.ContainsRune(data, 0) {
+	if !validSourceText(data) {
 		return Revision{}, errors.New("expected a UTF-8 text file")
 	}
 	return revision(data), nil
+}
+
+func validSourceText(data string) bool {
+	return utf8.ValidString(data) && !strings.ContainsRune(data, 0)
 }
 
 // SaveNew creates a file without replacing an existing entry or claiming

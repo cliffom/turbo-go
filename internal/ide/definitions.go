@@ -47,6 +47,10 @@ func (a *app) definition(e lsp.Event) {
 
 // Window lifetime is independent of gopls. Keep path-only preview visits.
 func (a *app) pruneHistory() {
+	if sel := a.lastFind.selection; sel != nil && !slices.Contains(a.windows, sel.doc) {
+		// A repeat must never widen a closed selection to the current file.
+		a.lastFind = search{}
+	}
 	if d := a.lang.selectedProblem.doc; d != nil && !slices.Contains(a.windows, d) {
 		a.lang.selectedProblem = problem{}
 	}

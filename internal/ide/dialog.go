@@ -19,8 +19,13 @@ type dialogState struct {
 	bookmarkAction  string
 	bookmarkDigit   int
 	bookmarkConfirm bool
+	area            project.SearchArea
 	searchOptions   search
+	recall          int
+	draftField      textField
 	preview         []replacement
+	review          *replaceReview
+	promptEach      bool
 	previewTop      int
 	picker          *picker
 	prompt, pending string
@@ -42,6 +47,7 @@ var prompts = map[string]struct{ title, hint string }{
 	"new":           {"New Program", "Enter a new directory, e.g. ~/turbo-hello"},
 	"project":       {"Save Program", "Enter a new directory for main.go and go.mod"},
 	"save":          {"Save As", "Enter a new file path, e.g. ~/main.go"},
+	"findFiles":     {"Find in Files", ""},
 	"find":          {"Find", ""},
 	"goToLine":      {"Go to Line", ""},
 	"replace":       {"Replace", ""},
@@ -63,6 +69,24 @@ func (d *textField) typeInput(text string) {
 }
 
 func (a *app) dialogKey(k *tcell.EventKey) {
+	if a.review != nil && k.Key() == tcell.KeyEsc {
+		a.endReview("Cancelled")
+		return
+	}
+	if a.prompt == "reviewReplace" {
+		a.reviewKey(k)
+		return
+	}
+	if a.prompt == "fileResults" && k.Key() != tcell.KeyEsc {
+		a.fileResultsKey(k)
+		return
+	}
+	if (a.prompt == "scanning" || a.pending == "findFiles") && k.Key() != tcell.KeyEsc {
+		return
+	}
+	if a.searchPrompt() && a.recallSearch(k.Key()) {
+		return
+	}
 	if k.Key() == tcell.KeyEsc || (a.prompt == "target" && k.Key() == tcell.KeyCtrlC) {
 		a.stopScan()
 		a.cancelBatch()
@@ -208,6 +232,9 @@ func (a *app) submit() {
 	if a.prompt == "find" {
 		a.searchOptions.query = input
 		err = a.findText(a.searchOptions, false)
+		if err == nil {
+			a.rememberSearch(false)
+		}
 	} else {
 		err = a.submitPath(input)
 	}
@@ -310,6 +337,18 @@ func (a *app) dialog(w, h int) {
 		a.drawBookmarks(w, h)
 		return
 	}
+	if a.prompt == "reviewReplace" {
+		a.drawProposal(w, h)
+		return
+	}
+	if a.prompt == "fileResults" {
+		a.drawFileResults(w, h)
+		return
+	}
+	if a.searchPrompt() || a.prompt == "scanning" {
+		a.drawSearch(w, h)
+		return
+	}
 	if a.prompt == "confirmReplace" {
 		a.drawPreview(w, h)
 		return
@@ -323,13 +362,6 @@ func (a *app) dialog(w, h int) {
 	spec := prompts[a.prompt]
 	if a.prompt == "goToLine" {
 		spec.hint = fmt.Sprintf("Line number (1 to %d)", a.current().Len())
-	}
-	if a.searchPrompt() {
-		spec.hint = "Current file"
-		if a.searchOptions.all {
-			spec.hint = "All open files"
-		}
-		spec.hint += "   Tab changes scope"
 	}
 	if a.prompt == "reload" {
 		spec.title = "Reload • " + shortName(a.windowName(a.current()), width-16)
@@ -348,9 +380,6 @@ func (a *app) dialog(w, h int) {
 		a.put(x+2, y+3, width-4, "[L] LF   [W] Windows CRLF", a.palette[dialogText].Bold(true))
 		a.put(x+2, y+4, width-4, "[C] Save a Copy   [Esc] Cancel", a.palette[dialogText])
 		return
-	}
-	if a.prompt == "with" {
-		a.put(x+3, y+2, width-6, "Find: "+a.searchOptions.query, a.palette[dialogText])
 	}
 	if a.prompt == "reload" {
 		a.screen.HideCursor()

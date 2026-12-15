@@ -229,6 +229,15 @@ help for a disabled command at a real breakpoint and verifies Stop stays visible
 Keep the command effects in `internal/ide/context_help.go` in sync with the
 catalog. Test every new prompt with F1, including Esc back to the same draft.
 
+The search fixture checks the Find options, forward and reverse repeat,
+selection-only review, history recall and a workspace scan with an unsaved
+edit. Inspect `acceptance-find.txt`, `acceptance-search-review.txt` and the
+two `acceptance-search-files*.txt` captures under `dist/`. The results use
+rune columns while the editor status reports display cells. Keep the matcher
+in `internal/editor`, file traversal in `internal/project` and the worker
+that connects them in `internal/ide`. Include cancellation and stale matches
+in focused tests.
+
 Another disposable module exercises Unicode selection and replacement review, then reads input under Delve and during a normal run. At a breakpoint it checks why Copy is disabled and steps over a silent read using the clickable F8 hint. After Stop and restart it repeats the step by keyboard and checks EOF and cursor restoration. Use an injected clipboard in automated tests because a private HOME still shares the host pasteboard. Inspect
 `dist/acceptance-*.txt` after a successful run for the terminal captures.
 

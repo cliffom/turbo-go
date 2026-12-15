@@ -125,7 +125,16 @@ func (a *app) mousePress(p image.Point) {
 	if a.topic != nil && p.Y != m.size.Y-1 {
 		return
 	}
-	if (a.prompt != "" || a.draft != nil || (a.view != "" && a.menu < 0)) && p.Y != m.size.Y-1 {
+	if a.prompt != "" && p.Y != m.size.Y-1 {
+		for _, c := range m.controls {
+			if p.In(c.rect) {
+				c.invoke()
+				break
+			}
+		}
+		return
+	}
+	if (a.draft != nil || (a.view != "" && a.menu < 0)) && p.Y != m.size.Y-1 {
 		return
 	}
 	if p.Y != m.size.Y-1 {

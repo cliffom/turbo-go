@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 )
 
 // Item is a path relative to a listing root, or absolute in recent history.
@@ -62,13 +61,11 @@ func List(ctx context.Context, root string, recursive bool) ([]Item, int, error)
 				items = append(items, Item{Path: path, Dir: folder})
 				return
 			}
-			if strings.HasPrefix(name, ".") || e.Type()&os.ModeSymlink != 0 {
+			if searchExcluded(name, e.IsDir()) || e.Type()&os.ModeSymlink != 0 {
 				return
 			}
 			if e.IsDir() {
-				if name != "vendor" && name != "node_modules" {
-					dirs = append(dirs, path)
-				}
+				dirs = append(dirs, path)
 			} else if e.Type().IsRegular() {
 				items = append(items, Item{Path: path})
 			}

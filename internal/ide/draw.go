@@ -195,7 +195,7 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 	cx := widthOf(string([]rune(b.Line(b.Row()))[:b.Col()]))
 	left := max(0, min(cx, max(b.left, cx-cols+1)))
 	// A resize under a navigation dialog must not change the starting viewport.
-	if active && a.topic == nil && a.draft == nil && a.prompt != "goToLine" && a.prompt != "bookmarks" {
+	if active && a.topic == nil && a.draft == nil && a.prompt == "" {
 		b.top, b.left = first, left
 	}
 	v := viewport{doc: b, rect: rect, first: first, left: left, start: start}
@@ -462,6 +462,7 @@ func (a *app) draw() {
 	}
 	a.menuBar(w)
 	if a.prompt != "" {
+		a.mouse.controls = a.mouse.controls[:0]
 		a.dialog(w, h)
 	}
 	if a.topic != nil {

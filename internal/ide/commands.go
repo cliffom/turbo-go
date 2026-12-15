@@ -66,6 +66,8 @@ var menus = []menu{
 	{"Search", []command{
 		{"find", "Find", 'f', tcell.KeyCtrlF, 0, 0},
 		{"findNext", "Find Next", 'n', tcell.KeyF7, tcell.ModCtrl, 0},
+		{"findPrevious", "Find Previous", 'p', tcell.KeyF11, tcell.ModShift, 0},
+		{"findFiles", "Find in Files", 'i', tcell.KeyF11, 0, 0},
 		{"replace", "Replace", 'r', tcell.KeyF6, tcell.ModCtrl, 0},
 		{"goToLine", "Go to Line", 'l', tcell.KeyCtrlJ, 0, 0},
 		{"definition", "Go to Definition", 'd', tcell.KeyF12, 0, 0},
@@ -313,7 +315,7 @@ func (a *app) disabled(id string) string {
 		if a.view != "" {
 			return "Return to the editor to go to a line"
 		}
-	case "findNext":
+	case "findNext", "findPrevious":
 		if a.lastFind.query == "" {
 			return "Use Find first"
 		}
@@ -472,7 +474,14 @@ func (a *app) execute(id string) {
 	case "saveAs":
 		a.prompt = "save"
 		return
-	case "new", "goToLine", "find", "replace", "newFile", "copy", "openWorkspace":
+	case "findFiles":
+		a.startFileSearch()
+		return
+	case "find", "replace":
+		a.prompt = id
+		a.searchOptions = a.defaults
+		return
+	case "new", "goToLine", "newFile", "copy", "openWorkspace":
 		a.prompt = id
 		return
 	case "exit", "saveAll", "closeAll", "close", "closeWorkspace":
@@ -565,8 +574,10 @@ func (a *app) execute(id string) {
 		} else {
 			a.status = "No matching Go bracket"
 		}
-	case "findNext":
-		if err := a.findText(a.lastFind, false); err != nil {
+	case "findNext", "findPrevious":
+		s := a.lastFind
+		s.backward = id == "findPrevious"
+		if err := a.findText(s, false); err != nil {
 			a.status = err.Error()
 		}
 	case "tile", "cascade":

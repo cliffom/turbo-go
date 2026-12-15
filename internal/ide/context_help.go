@@ -40,8 +40,10 @@ var effects = map[string]string{
 	"duplicate":       "Copy selected text after itself or duplicate this line below. The clipboard stays unchanged.",
 	"indent":          "Add a tab to each selected line. With no selection Tab inserts a tab.",
 	"unindent":        "Remove one leading tab or up to four spaces from each selected line. With no selection, remove a tab just before the cursor or unindent the current line.",
-	"find":            "Find literal text. Tab switches between the current file and all open files.",
-	"findNext":        "Repeat the last search, wrapping at the end.",
+	"find":            "Find literal text. Ctrl+F7 repeats forward and Shift+F11 backward in the last valid scope.",
+	"findPrevious":    "Repeat backward in the last scope, wrapping once.",
+	"findFiles":       "Search UTF-8 text in go.work members, the module or folder. Unsaved text wins. F2 toggles case, F3 whole words, F6 resets, ↑↓ recalls text. F5 returns to results. Esc cancels. Hidden entries, symlinks, vendor and node_modules are excluded. Limits: 2 MiB per file, 10,000 files, 50,000 entries and 1,000 results.",
+	"findNext":        "Repeat forward in the last scope, wrapping once.",
 	"replace":         "Enter the search text, then its replacement. Tab changes the search scope.",
 	"goToLine":        "Enter a line number to jump to its first column, including unsaved lines.",
 	"definition":      "Open the definition or preview library code. Esc cancels a pending lookup.",
@@ -113,8 +115,18 @@ func (a *app) helpTopic() (string, string) {
 			return prompts[id].title, "L saves all lines as LF. W saves as CRLF. C writes a separate copy. Esc keeps the edits unsaved."
 		case "project":
 			return prompts[id].title, "Enter a new directory to save this program as a module and resume the pending command. Esc keeps the draft."
-		case "with":
-			return prompts[id].title, "Enter replaces one match. Leave the field empty to delete. Ctrl+A replaces all matches, with review across files."
+		case "find", "replace", "with":
+			text := "F2 toggles case, F3 whole words and F4 direction. F6 resets options. Tab cycles Current file, All open files and Selection (select text first). Repeat with Ctrl+F7 forward or Shift+F11 backward.\n\n↑↓ recalls the last 20 entries per field. Esc restores the draft. Confirmed preferences and history last only in this workspace."
+			if id != "find" {
+				text += "\n\nEnter advances to the replacement, then replaces one. Empty deletes. Ctrl+A replaces all, with review across files. F5 prompts at each match."
+			}
+			return prompts[id].title, text
+		case "scanning":
+			return "Find in Files", "Esc cancels the scan and keeps earlier results."
+		case "fileResults":
+			return "Find in Files", "↑↓ and PgUp/PgDn select a match. Enter opens the current source after checking the line. F11 starts another search. From source use F11 then F5 to return. Esc closes without saving."
+		case "reviewReplace":
+			return "Confirm Replacement", "R replaces this match. S skips it. A applies the remaining changes, after confirmation across files. Esc stops now and keeps accepted edits. Undo each R separately and undo All Remaining once per changed window. Nothing is saved."
 		case "confirmReplace":
 			return "Replace All", "Enter applies the listed changes in memory. Esc cancels. Undo separately in each window."
 		}
@@ -138,6 +150,9 @@ func (a *app) contextKey(k *tcell.EventKey) bool {
 	if h == nil {
 		if k.Key() != tcell.KeyF1 || (a.menu < 0 && a.prompt == "" && a.draft == nil) || a.shortcut(k) != "help" {
 			return false
+		}
+		if a.prompt == "fileResults" && a.interruptNavigation() {
+			a.problem = ""
 		}
 		a.topic = &contextHelp{}
 		return true

@@ -10,6 +10,7 @@ import (
 )
 
 type location struct {
+	hit           *fileHit
 	jump          *jump
 	walk          *diagnosticWalk
 	reopen        *closedLocation
@@ -51,7 +52,11 @@ func (a *app) navigate(loc location) {
 	persistent := a.paused == nil && (loc.jump == nil || !loc.jump.preview)
 	recent := slices.Clone(a.recent)
 	a.scans.Go(func() {
-		file, err := project.LocateSource(ctx, loc.path, paths)
+		locate := project.LocateSource
+		if loc.hit != nil {
+			locate = project.LocateSearchResult
+		}
+		file, err := locate(ctx, loc.path, paths)
 		if err == nil && persistent && ctx.Err() == nil {
 			recent.Remember(file.Path)
 		}
@@ -86,6 +91,11 @@ func (a *app) showLocation(n navigation) {
 	if n.reopen != nil {
 		a.closed = slices.Delete(a.closed, len(a.closed)-1, len(a.closed))
 	}
+	if n.err != nil && n.hit != nil {
+		a.problem = "Cannot open • " + pathError(n.err)
+		a.status = ""
+		return
+	}
 	if n.err != nil {
 		if n.walk != nil {
 			a.stepMessage(*n.walk)
@@ -104,6 +114,10 @@ func (a *app) showLocation(n navigation) {
 	existing := d != nil
 	if !existing {
 		d = loadedDocument(n.file.Path, n.file.Saved)
+	}
+	if n.hit != nil {
+		a.revealFileHit(n, d, existing)
+		return
 	}
 	if v := n.reopen; v != nil {
 		if existing {

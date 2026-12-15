@@ -30,6 +30,7 @@ type lineShift struct {
 // Use New to create a buffer with at least one editable line.
 type Buffer struct {
 	snapshot
+	version    uint64
 	undo, redo []snapshot
 	source     string
 	cached     bool
@@ -194,7 +195,11 @@ func (b *Buffer) Jump(line, byteCol int) bool {
 	return true
 }
 
+// Version changes on every text edit, including undo and redo.
+func (b *Buffer) Version() uint64 { return b.version }
+
 func (b *Buffer) record() {
+	b.version++
 	b.cached = false
 	b.undo = append(b.undo, b.snapshot)
 	if len(b.undo) > 200 {
@@ -215,6 +220,7 @@ func (b *Buffer) history(back bool) {
 		from, to = to, from
 	}
 	if n := len(*from); n > 0 {
+		b.version++
 		*to = append(*to, b.snapshot)
 		b.cached = false
 		b.snapshot = (*from)[n-1]
@@ -256,13 +262,15 @@ func (b *Buffer) Erase(back bool) {
 
 // Find searches forward once, wrapping at the end of the document.
 func (b *Buffer) Find(q string) error {
-	p, ok := b.Search(q, Position{b.row, b.col + 1})
-	if !ok {
-		p, ok = b.Search(q, Position{})
-	}
-	if ok {
-		b.ShowMatch(p, q)
-		return nil
+	m := Literal(q, false, false)
+	for i := 0; i <= b.Len(); i++ {
+		row := (b.row + i) % b.Len()
+		for hit := range m.Matches(row, b.Line(row)) {
+			if i > 0 || hit.Start.Col > b.col {
+				b.ShowMatch(hit)
+				return nil
+			}
+		}
 	}
 	return fmt.Errorf("cannot find %q", q)
 }
