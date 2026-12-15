@@ -85,7 +85,8 @@ func TestSearchAcrossWindows(t *testing.T) {
 	if one.Text() != "xflags.Bool" {
 		t.Fatal(one.Text())
 	}
-	press(a, tcell.KeyCtrlZ, tcell.KeyCtrlF, tcell.KeyTab)
+	press(a, tcell.KeyCtrlZ, tcell.KeyCtrlF)
+	chooseScope(a, "a")
 	typeText(a, "東京")
 	press(a, tcell.KeyEnter)
 	if a.current() != two || two.Col() != 0 {
@@ -103,10 +104,10 @@ func TestSearchAcrossWindows(t *testing.T) {
 			t.Fatal(screenText(a))
 		}
 		if all {
-			press(a, tcell.KeyTab)
+			chooseScope(a, "a")
 		}
 		typeText(a, "東京")
-		press(a, tcell.KeyEnter)
+		press(a, tcell.KeyTab)
 		typeText(a, with)
 	}
 	replace(true, "café")
@@ -294,9 +295,10 @@ func TestClippedReplacePreview(t *testing.T) {
 	for _, dir := range []string{"one", "two"} {
 		a.add(newDocument(dir+"/"+strings.Repeat("long/", 14)+"main.go", "foo"))
 	}
-	press(a, tcell.KeyF30, tcell.KeyTab)
+	press(a, tcell.KeyF30)
+	chooseScope(a, "a")
 	typeText(a, "foo")
-	press(a, tcell.KeyEnter, tcell.KeyCtrlA)
+	press(a, tcell.KeyTab, tcell.KeyCtrlA)
 	if s := screenText(a); !strings.Contains(s, "#2 ") || !strings.Contains(s, "#3 ") {
 		t.Fatal(s)
 	}

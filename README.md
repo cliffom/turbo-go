@@ -140,30 +140,35 @@ Bookmarks follow their lines as you edit. Deleting a whole line removes its mark
 
 ### Find and replace
 
-Press **Ctrl+F**, type a single line of literal text and press **Enter**. A match is highlighted without selecting it. Start **Ctrl+F6** to replace text. Enter the query, press **Enter**, then type the replacement. Leave it empty to delete. Dollar signs and backslashes are literal.
+Press **Ctrl+F** for Find or **Ctrl+F6** for Replace. You can also press **Ctrl+P**, **Right** twice for Search, then **F** or **R**. Type a single line of literal text in **Text to find**. In Replace, press **Tab** to enter **New text**. An empty replacement deletes the match. Dollar signs and backslashes are literal.
 
-| In either dialog | Effect |
+**►** marks keyboard focus. **Tab** and **Shift+Tab** move between fields, panels and buttons, wrapping without changing any values. **Enter** runs the focused button or the default **« OK »**. **Help** or **F1** explains the controls. **Esc** returns from help or cancels the dialog.
+
+| Control | Keyboard |
 | --- | --- |
-| F2 | Toggle Match case, initially on. Turn it off for Unicode case-insensitive matches. |
-| F3 | Toggle Whole words, initially off. Letters, decimal digits and underscores are word characters. |
-| F4 | Switch Forward and Backward for the initial search or replacement. |
-| Tab | Cycle Current file, All open files and Selection. Select text before opening the dialog to enable Selection. |
-| ↑ / ↓ | Recall older or newer entries for editing. Esc during recall restores the draft. |
-| F6 | Reset options to the initial settings and Current file, keeping the text. |
+| Text fields | Type or paste literally. ↑ and ↓ recall editable history. Esc during recall restores the draft. Ctrl+U clears the field. |
+| Options | ↑ and ↓ move between checkboxes. Space toggles the focused box. **C** toggles Case sensitive, **W** Whole words only and **P** Prompt on replace. |
+| Direction | Select **F**orward or **B**ackward with the arrows or the underlined letter. |
+| Scope | Choose **C**urrent file, **S**elected text or **A**ll open files. Select text before opening the dialog to enable Selected text. |
+| Origin | **F**rom cursor includes the caret and wraps once. **E**ntire scope starts at the first eligible match going forward or the last going backward. |
+| Buttons | Outside text fields, **O** runs OK, **G** Change All, **N** Cancel and **H** Help. |
+| Reset | Ctrl+R or F6 restores case-sensitive, forward search from the cursor in the current file, with whole words and prompting off. Both fields keep their text. |
 
-For example, turn Match case off and Whole words on to find `count`, `Count` and `COUNT` while leaving `counter` and `item_count` alone. Replacing them with `count` changes only two matches.
+Panel letters work in the focused panel. F2, F3, F4 and F5 still toggle case, whole words, direction and prompting respectively. Case-insensitive search uses Unicode folding. Letters, decimal digits and underscores are word characters.
+
+Try **Ctrl+F**, type `count`, then press **Tab**, **C**, **W**, **Enter** with the initial settings. In `count COUNT counter`, Find highlights the first word without selecting it. Repeat forward to reach `COUNT`. The prefix of `counter` is skipped.
 
 **Ctrl+F7** always repeats forward. **Shift+F11** repeats backward. Each wraps once in the last valid scope. All open files includes unsaved edits and follows opening order, reversed for backward search. Selection uses the original bounds, even across lines. Replacements adjust the bounds. After unrelated edits, select the text again and start a new search.
 
-Fresh dialogs always start in Current file. Confirmed matching options and direction carry over. The last 20 distinct queries and 20 replacements, including an empty replacement, stay in memory until you switch workspaces or exit. Cancelling a dialog leaves the defaults alone.
+Fresh dialogs start in Current file with From cursor selected. Confirmed matching options and direction carry over. The last 20 distinct queries and 20 replacements, including an empty replacement, stay in memory until you switch workspaces or exit. Cancelling a dialog leaves the defaults alone.
 
 ### Reviewing replacements
 
-Press **Enter** in the replacement field to change one match or **Ctrl+A** to replace all. With All open files, Replace All first lists the affected files and actual change counts. Press **Enter** to apply or **Esc** to cancel. Undo once per changed file with **Ctrl+Z**.
+Use **OK** to replace one match or **Change All** (**Ctrl+A** from New text) to replace across the scope. With All open files, Change All first lists the affected files and actual change counts. Press **Enter** to apply or **Esc** to cancel. Undo once per changed file with **Ctrl+Z**.
 
-Replace One and individual review start at the cursor and wrap once. Replace All considers each line from the left in Forward mode and from the right in Backward mode. When matches overlap, the first one that would change the text wins.
+OK and individual review use the chosen origin. Change All without prompting considers each line from the left in Forward mode and from the right in Backward mode. When matches overlap, the first one that would change the text wins.
 
-For individual decisions, turn on **F5 Prompt on replace** in either Replace field before starting. The confirmation dialog centers itself and shifts above or below the match when needed. On short screens, look for the match in brackets inside the dialog.
+For individual decisions, Tab to Options and press **P** for **Prompt on replace** before starting. The confirmation dialog centers itself and shifts above or below the match when needed. On short screens, look for the match in brackets inside the dialog.
 
 **R** replaces the displayed match, **S** skips it and **A** applies all remaining changes, with the same confirmation across open files. New text is never searched again during review. **Esc** stops immediately. Before any edits it restores the original window, selection and scroll position. Accepted edits stay in memory. Undo each **R** separately and undo **All Remaining** once per affected file. No search command saves files.
 

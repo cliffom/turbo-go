@@ -478,8 +478,7 @@ func (a *app) execute(id string) {
 		a.startFileSearch()
 		return
 	case "find", "replace":
-		a.prompt = id
-		a.searchOptions = a.defaults
+		a.dialogState = dialogState{prompt: id, searchOptions: a.defaults}
 		return
 	case "new", "goToLine", "newFile", "copy", "openWorkspace":
 		a.prompt = id
@@ -576,6 +575,7 @@ func (a *app) execute(id string) {
 		}
 	case "findNext", "findPrevious":
 		s := a.lastFind
+		s.entire = false
 		s.backward = id == "findPrevious"
 		if err := a.findText(s, false); err != nil {
 			a.status = err.Error()
