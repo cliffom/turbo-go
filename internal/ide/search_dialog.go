@@ -53,7 +53,7 @@ func (a *app) fileSearchForm() form {
 		f.buttons = []formButton{a.cancelButton()}
 		return f
 	}
-	f.fields = []formField{{"Text to find", "Find", &a.textField, &a.queries}}
+	f.fields = []formField{{label: "Text to find", short: "Find", value: &a.textField, history: &a.queries}}
 	f.panels = []formPanel{a.matchOptions()}
 	previous := formButton{"Previous results", 'v', a.previousResults}
 	if a.files == nil {
@@ -90,11 +90,11 @@ func (a *app) matchOptions() formPanel {
 func (a *app) searchForm() form {
 	s := &a.searchOptions
 	f := form{formState: &a.formState, title: prompts[a.prompt].title, shortcut: a.searchShortcut}
-	f.fields = []formField{{"Text to find", "Find", &a.textField, &a.queries}}
+	f.fields = []formField{{label: "Text to find", short: "Find", value: &a.textField, history: &a.queries}}
 	options := a.matchOptions()
 	f.buttons = []formButton{{"OK", 'o', func() { a.submitSearch(false) }}}
 	if a.prompt == "replace" {
-		f.fields = append(f.fields, formField{"New text", "New", &a.newText, &a.replacements})
+		f.fields = append(f.fields, formField{label: "New text", short: "New", value: &a.newText, history: &a.replacements, formatHistory: replacementHistory})
 		options.choices = append(options.choices, formChoice{"Prompt on replace", "Prompt", 'p', a.promptEach, false, func() { a.promptEach = !a.promptEach }})
 		f.buttons = append(f.buttons, formButton{"Change All", 'g', func() { a.submitSearch(true) }})
 	}

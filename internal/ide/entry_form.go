@@ -86,7 +86,7 @@ func (a *app) entryForm() form {
 		}
 		f.lines = append(lines, "Base: "+shortName(base, width-6))
 	}
-	f.fields = []formField{{label, short, &a.textField, nil}}
+	f.fields = []formField{{label: label, short: short, value: &a.textField}}
 	f.buttons = []formButton{{verb, key, func() { a.focus = 0; a.submit() }}, a.cancelButton(), a.helpButton()}
 	return f
 }

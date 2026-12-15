@@ -136,6 +136,8 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, 
 			a.scanned = n
 		case result := <-a.results:
 			a.applyListing(result)
+		case info := <-a.nextFileInfo():
+			a.applyFileInfo(info)
 		case ev, ok := <-events:
 			if !ok {
 				return nil

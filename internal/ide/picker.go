@@ -3,9 +3,9 @@ package ide
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
-
 	"strings"
 
 	"github.com/gdamore/tcell/v2"
@@ -14,6 +14,9 @@ import (
 )
 
 type picker struct {
+	labels                pathLabels
+	info                  fileInfo
+	pendingInfo           <-chan fileInfo
 	targets               []project.Target
 	root                  string
 	files                 []project.Item // immutable once the quick-open scan completes
@@ -24,6 +27,55 @@ type picker struct {
 	navigating            bool
 
 	queuedMoves []tcell.Key
+}
+
+type fileInfo struct {
+	path, details string
+}
+
+func (a *app) selectedOpenPath() string {
+	p := a.picker
+	if a.prompt != "open" || p == nil || a.results != nil || len(p.rows) == 0 || len(a.input) > 0 && !p.useRow {
+		return ""
+	}
+	return filepath.Join(p.root, p.rows[p.index].Path)
+}
+
+// Keep at most one lookup in flight per browser. Rapid navigation skips
+// intermediate rows. Closing the browser drops its private buffered reply.
+func (a *app) nextFileInfo() <-chan fileInfo {
+	p := a.picker
+	if p == nil || a.prompt != "open" {
+		return nil
+	}
+	if p.pendingInfo != nil {
+		return p.pendingInfo
+	}
+	path := a.selectedOpenPath()
+	if path == "" || path == p.info.path {
+		return nil
+	}
+	ch := make(chan fileInfo, 1)
+	p.pendingInfo = ch
+	a.scans.Go(func() {
+		result := fileInfo{path: path}
+		if info, err := os.Stat(path); err == nil {
+			size := "Folder"
+			if !info.IsDir() {
+				size = fmt.Sprintf("%d bytes", info.Size())
+			}
+			result.details = size + "  " + info.ModTime().Format("2006-01-02 15:04")
+		}
+		ch <- result
+	})
+	return ch
+}
+
+func (a *app) applyFileInfo(info fileInfo) {
+	a.picker.pendingInfo = nil
+	if info.path == a.selectedOpenPath() {
+		a.picker.info = info
+	}
 }
 
 type listing struct {
@@ -85,6 +137,7 @@ func (a *app) listDir(dir string) {
 	recursive := a.prompt == "quick"
 	typed := string(a.input)
 	p := a.picker
+	p.info = fileInfo{}
 	p.navigating = dir != p.root || typed != ""
 	p.accept, p.useRow, p.queuedMoves = false, false, nil
 	a.input, a.caret = nil, 0
@@ -105,12 +158,22 @@ func (a *app) matchFiles() {
 
 func (a *app) applyListing(result listing) {
 	a.stopScan()
-	a.mouse.cancelAction()
+	// A refresh invalidates rows, but an unchanged button can still receive
+	// its release. Never transfer a press to a replacement dialog.
+	prompt, p := a.prompt, a.picker
+	a.mouse.lastClick = actionTarget{}
+	if strings.HasPrefix(a.mouse.pressed.name, "row:") {
+		a.mouse.cancelAction()
+	}
+	defer func() {
+		if a.prompt != prompt || a.picker != p {
+			a.mouse.cancelAction()
+		}
+	}()
 	if a.prompt == "findFiles" || a.prompt == "scanning" {
 		a.fileListing(result)
 		return
 	}
-	p := a.picker
 	p.navigating = false
 	if a.prompt == "target" {
 		if result.err != nil {
@@ -144,6 +207,7 @@ func (a *app) applyListing(result listing) {
 			return
 		}
 	}
+	p.labels = pathLabels{}
 	p.rows, p.total = result.rows, result.total
 	if len(p.rows) == 0 {
 		p.useRow = false

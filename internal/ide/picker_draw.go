@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/gdamore/tcell/v2"
 )
@@ -59,7 +60,7 @@ func (a *app) pickerForm() form {
 		}
 		f.notice = "Del removes only the history entry"
 	case "quick":
-		f.fields = []formField{{"Find", "Find", &a.textField, nil}}
+		f.fields = []formField{{label: "Find", short: "Find", value: &a.textField}}
 		l.title, l.empty = "Project files", "No matches"
 		switch {
 		case p.total > l.count && p.skipped > 0:
@@ -70,7 +71,7 @@ func (a *app) pickerForm() form {
 			f.notice = fmt.Sprintf("%d unreadable folders skipped", p.skipped)
 		}
 	case "open":
-		f.fields = []formField{{"Path", "Path", &a.textField, nil}}
+		f.fields = []formField{{label: "Path", short: "Path", value: &a.textField}}
 		l.title, l.empty = "Folders and files", "Empty folder"
 		if a.formWidth(f.width) < 46 && len(a.input) == 0 {
 			l.title = "Files"
@@ -92,12 +93,12 @@ func (a *app) pickerForm() form {
 		f.buttons = append(f.buttons, browse)
 		if browse.run != nil {
 			f.extra = []hint{keyHint(tcell.KeyF4, "F4", browse.label), keyHint(tcell.KeyCtrlU, "Ctrl+U", "Clear")}
-			if p.useRow {
-				f.notice = "Open uses the highlighted row"
-			}
 		} else if filepath.Dir(p.root) != p.root {
 			l.parent = a.parentDir
 			f.extra = []hint{keyHint(tcell.KeyBackspace, "Bksp", "Parent")}
+		}
+		if path := a.selectedOpenPath(); path != "" {
+			f.detail = p.info.line(path, a.formWidth(f.width)-4)
 		}
 	}
 	if a.results != nil {
@@ -117,12 +118,26 @@ func (a *app) pickerForm() form {
 	return f
 }
 
+// Give the selected path priority when space is tight.
+func (info fileInfo) line(path string, width int) string {
+	const prefix = "Open: "
+	room := width - len(prefix)
+	if info.path != path || info.details == "" || room < len(info.details)+24 {
+		return prefix + shortName(path, room)
+	}
+	room -= len(info.details)
+	name := shortName(path, room-2)
+	return prefix + name + strings.Repeat(" ", room-widthOf(name)) + info.details
+}
+
 func (a *app) pickerRow(i, width int) string {
 	p := a.picker
-	item := p.rows[i]
-	name := item.Path
-	if item.Dir {
-		name += string(filepath.Separator)
+	name := func(j int) (string, string) {
+		row := p.rows[j]
+		if row.Dir {
+			return row.Path + string(filepath.Separator), ""
+		}
+		return row.Path, ""
 	}
 	prefix := ""
 	switch a.prompt {
@@ -133,23 +148,27 @@ func (a *app) pickerRow(i, width int) string {
 		}
 	case "recent":
 		prefix = "File    "
-		if item.Dir {
+		if p.rows[i].Dir {
 			prefix = "Project "
 		}
 	}
-	rows := p.rows
-	if a.prompt == "open" {
-		// Directory listings are sorted within each kind and can be very
-		// large. The closest prefix must be on one side or the other.
-		rows = rows[max(0, i-1):min(len(rows), i+2)]
+	if a.prompt != "open" {
+		return prefix + p.labels.label(i, len(p.rows), width-widthOf(prefix), name)
 	}
-	return prefix + listPath(name, width-widthOf(prefix), len(rows), func(j int) string {
-		row := rows[j]
-		if row.Dir {
-			return row.Path + string(filepath.Separator)
+	// An open directory can be arbitrarily large. Its rows are single
+	// filenames sorted within each kind, so compare only adjacent names.
+	value, _ := name(i)
+	if widthOf(value) <= width {
+		return value
+	}
+	shared := 0
+	for j := max(0, i-1); j < min(len(p.rows), i+2); j++ {
+		if i != j {
+			other, _ := name(j)
+			shared = max(shared, commonStart(value, other))
 		}
-		return row.Path
-	})
+	}
+	return excerpt(value, shared, width, true)
 }
 
 func (a *app) browsePath() {

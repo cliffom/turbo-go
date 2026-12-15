@@ -24,6 +24,7 @@ type fileHit struct {
 }
 
 type fileResults struct {
+	labels       pathLabels
 	root, query  string
 	hits         []fileHit
 	files, index int
@@ -196,8 +197,10 @@ func (a *app) resultsForm() form {
 		selectRow: func(i int) { a.interruptNavigation(); a.focus, r.index, a.problem = 0, i, "" },
 		row: func(i, width int) string {
 			hit := r.hits[i]
-			loc := fmt.Sprintf(":%d:%d", hit.start.Row+1, hit.start.Col+1)
-			label := listPath(hit.relative, max(2, width/2-len(loc)), len(r.hits), func(j int) string { return r.hits[j].relative }) + loc
+			label := r.labels.label(i, len(r.hits), width/2, func(j int) (string, string) {
+				h := r.hits[j]
+				return h.relative, fmt.Sprintf(":%d:%d", h.start.Row+1, h.start.Col+1)
+			})
 			label += strings.Repeat(" ", max(1, width/2+1-widthOf(label)))
 			space := width - widthOf(label)
 			left := shortName(hit.before, space/3)

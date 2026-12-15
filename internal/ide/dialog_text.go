@@ -1,6 +1,7 @@
 package ide
 
 import (
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -57,21 +58,92 @@ func excerpt(s string, at, width int, path bool) string {
 	return left + rest[:end] + "…"
 }
 
-// Compare the unabridged paths so entries sharing a filename or a long
-// parent directory retain the part that distinguishes them.
-func listPath(name string, width, count int, path func(int) string) string {
-	if widthOf(name) <= width {
-		return name
+// Shorten paths together. Suppress runs of common directories, keeping
+// each differing component (for example, client/…/prod/…/settings.json).
+// Cache one layout for each bounded list and rebuild it on resize.
+type pathLabels struct {
+	width int
+	rows  []string
+}
+
+func (l *pathLabels) label(index, count, width int, item func(int) (path, location string)) string {
+	if l.width == width && len(l.rows) == count {
+		return l.rows[index]
 	}
-	tail := strings.TrimPrefix(shortName(name, width), "…")
-	shared := 0
+	l.width, l.rows = width, make([]string, count)
+	type entry struct {
+		name, suffix, base string
+	}
+	entries := make([]entry, count)
+	groups := make(map[string][]string)
 	for i := range count {
-		other := path(i)
-		if other != name && strings.HasSuffix(other, tail) {
-			shared = max(shared, commonStart(name, other))
+		name, suffix := item(i)
+		dir, base := filepath.Split(name)
+		entries[i] = entry{name, suffix, base}
+		parts := strings.Split(dir, "/")
+		common, ok := groups[base]
+		if !ok {
+			groups[base] = parts
+			continue
+		}
+		common = common[:min(len(common), len(parts))]
+		for j := range common {
+			if common[j] != parts[j] {
+				common[j] = ""
+			}
+		}
+		groups[base] = common
+	}
+	owners := make(map[string]string)
+	for i, e := range entries {
+		label := compactPath(e.name, groups[e.base], width-len(e.suffix))
+		l.rows[i] = label
+		if prev, ok := owners[label]; ok && prev != e.name {
+			owners[label] = ""
+		} else {
+			owners[label] = e.name
 		}
 	}
-	return excerpt(name, shared, width, true)
+	// Even the distinguishing components can exceed a compact column.
+	// Number only ambiguous rows, leaving the location suffix intact.
+	for i, label := range l.rows {
+		e := entries[i]
+		if owners[label] == "" {
+			id := "#" + strconv.Itoa(i+1) + " "
+			label = id + shortName(e.name, width-len(id)-len(e.suffix))
+		}
+		l.rows[i] = label + e.suffix
+	}
+	return l.rows[index]
+}
+
+func compactPath(name string, common []string, room int) string {
+	if widthOf(name) <= room {
+		return name
+	}
+	parts := strings.Split(name, "/")
+	var compact []string
+	for j, part := range parts {
+		if part != "" && j < len(common) && part == common[j] {
+			if len(compact) == 0 || compact[len(compact)-1] != "…" {
+				compact = append(compact, "…")
+			}
+			continue
+		}
+		compact = append(compact, part)
+	}
+	if len(compact) == 2 && compact[0] == "…" {
+		return excerpt(name, 0, room, true)
+	}
+	return excerpt(strings.Join(compact, "/"), 0, room, true)
+}
+
+func replacementHistory(text string, width int) string {
+	if text == "" {
+		return "Delete"
+	}
+	q := strconv.Quote(text)
+	return excerpt(q[:len(q)-1], 0, width-1, false) + `"`
 }
 
 func replacementSummary(from, to string, width int) string {

@@ -42,11 +42,12 @@ const (
 	doubleFrame frame = iota
 	singleFrame
 	raisedFrame
+	dialogFrame
 )
 
 func (a *app) box(x, y, w, h int, title string, st tcell.Style, kind frame) {
 	corners := []rune("╔═╗║╚╝")
-	if kind != doubleFrame {
+	if kind == singleFrame || kind == raisedFrame {
 		corners = []rune("┌─┐│└┘")
 	}
 	for i := 0; i < h; i++ {
@@ -57,7 +58,7 @@ func (a *app) box(x, y, w, h int, title string, st tcell.Style, kind frame) {
 				a.screen.Put(x-1, y+i, " ", style)
 			}
 		}
-		if kind == raisedFrame {
+		if kind == raisedFrame || kind == dialogFrame {
 			a.fill(x+2, y+i+1, w, a.palette[dropShadow])
 			a.fill(x, y+i, w, st)
 		}

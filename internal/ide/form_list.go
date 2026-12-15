@@ -76,7 +76,7 @@ func (l *formList) move(key tcell.Key) {
 }
 
 func (a *app) drawFormList(l *formList, x, y, width int, f form, stop int) {
-	focused := f.focus == stop
+	focused := !f.inactive && f.focus == stop
 	st := a.palette[dialogText]
 	index := *l.index
 	if l.title != "" {
@@ -98,7 +98,7 @@ func (a *app) drawFormList(l *formList, x, y, width int, f form, stop int) {
 			a.put(end, y, 5, "[../]", a.palette[selection])
 			a.control(end, y, 5, l.parent)
 		}
-		if f.history == l && a.topic == nil {
+		if f.history == l && !f.inactive {
 			a.closeBox(x, y)
 			a.put(x+4, y, end-x-4, label+" ", st.Bold(true))
 		} else {
@@ -109,6 +109,11 @@ func (a *app) drawFormList(l *formList, x, y, width int, f form, stop int) {
 	// Keep a clicked row under the pointer for the second click.
 	first := max(0, min(index, l.count-l.page, max(f.listTop, index-l.page+1)))
 	f.listTop = first
+	// Use the same inset surface as input fields, including unused rows.
+	st = a.palette[inputText]
+	for i := range l.page {
+		a.fill(x, y+i, width, st)
+	}
 	if l.count > l.page {
 		a.mouse.listArea = image.Rect(x, y, x+width+1, y+l.page)
 		a.mouse.listWheel = func(key tcell.Key) { f.move(stop); l.move(key) }
@@ -144,11 +149,15 @@ func (a *app) drawFormList(l *formList, x, y, width int, f form, stop int) {
 func (a *app) drawListScroll(l *formList, x, y, first int, f form, stop int) {
 	track := l.page - 2
 	size := max(1, min(track-1, track*l.page/l.count))
-	top := 1 + first*(track-size)/(l.count-l.page)
+	travel, extent := track-size, l.count-l.page
+	top := 1 + (first*travel+extent/2)/extent
 	if track > size {
 		a.mouse.listSlide = func(row int) {
-			offset := max(0, min(track-size, row-y-1))
-			l.selectIndex(offset * (l.count - 1) / (track - size))
+			offset := max(0, min(travel, row-y-1))
+			// Drag the viewport, preserving the point grabbed on the thumb.
+			// Interpolate selection separately so either endpoint remains reachable.
+			f.listTop = (offset*extent + travel/2) / travel
+			l.selectIndex(offset * (l.count - 1) / travel)
 		}
 	}
 	for i := range l.page {

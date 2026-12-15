@@ -142,9 +142,9 @@ Bookmarks follow their lines as you edit. Deleting a whole line removes its mark
 
 ### Find and replace
 
-Press **Ctrl+F** for Find or **Ctrl+F6** for Replace. You can also press **Ctrl+P**, **Right** twice for Search, then **F** or **R**. Type a single line of literal text in **Text to find**. In Replace, press **Tab** to enter **New text**. An empty replacement deletes the match. Dollar signs and backslashes are literal.
+Press **Ctrl+F** for Find or **Ctrl+F6** for Replace. You can also press **Ctrl+P**, **Right** twice for Search, then **F** or **R**. Type a single line of literal text in **Text to find**. In Replace, press **Tab** to enter **New text**. An empty replacement deletes the match. In **New text** history, **Delete** recalls an empty field. Quoted entries recall literal text, including `"Delete"` and `"(empty)"`. Dollar signs and backslashes are literal.
 
-**▶** marks keyboard focus. **Tab** and **Shift+Tab** move between fields, panels and buttons, wrapping without changing any values. **Enter** runs the focused button or the default **« OK »**. **Help** or **F1** explains the controls. **Esc** returns from help or cancels the dialog.
+The active dialog has a double-line frame. **▶** marks keyboard focus. Opening help hides the underlying focus and default indicators until you return. **Tab** and **Shift+Tab** move between fields, panels and buttons, wrapping without changing any values. **Enter** runs the focused button or the default **« OK »**. **Help** or **F1** explains the controls. **Esc** returns from help or cancels the dialog.
 
 | Control | Keyboard |
 | --- | --- |
@@ -218,9 +218,11 @@ For native terminal selection, start with `tgo --no-mouse .` (also works with `-
 
 **F3** starts in the active file’s folder or the launch directory for an unnamed program. Use ↑/↓ or Page Up/Down to select a row. Enter opens a file or descends into a folder. With an empty path, press Backspace or click **[../]** to go up one level. Esc returns to your previous view.
 
+The line below the list shows which path **Open** will use for the highlighted row. When there is room, it also shows the file size or folder label and the last modification time.
+
 You can also type or paste a path. Relative paths start in the displayed folder. Press **F4** or choose **Browse** to list a typed folder’s contents. **Enter** opens its Go entry file. **Tab** moves focus to the list. Selecting a row makes it the Open target. Click Path or tab back to the field to use the typed path again. **Ctrl+U** clears it from anywhere in Open.
 
-In file and project dialogs, **Base** shows where relative paths start. For a clipped path in a file list, search results or Select Target, press **F1** to inspect the full selection. When a field scrolls, click **‹** or **›** to reach the start or end of the text.
+In file and project dialogs, **Base** shows where relative paths start. When paths share a filename, the lists keep differing folders visible. A row number distinguishes entries that still look alike after shortening. For a clipped path in a file list, search results or Select Target, press **F1** to inspect the full selection. When a field scrolls, click **‹** or **›** to reach the start or end of the text.
 
 Turbo Go treats folder names literally, including `[`, `*` and `?`. When choosing an entry file, it looks for `main.go` first, then `main.go` in the first matching subfolder of `cmd`, then the first `.go` file in the folder. Ties follow filename order.
 

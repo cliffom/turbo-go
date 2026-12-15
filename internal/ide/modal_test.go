@@ -265,7 +265,7 @@ func TestHistoryDropdown(t *testing.T) {
 		press(a, tcell.KeyTab)
 		typeText(a, "prior")
 		press(a, tcell.KeyDown)
-		if !strings.Contains(screenText(a), "(empty)") {
+		if !strings.Contains(screenText(a), "› Delete") {
 			t.Fatal(screenText(a))
 		}
 		press(a, tcell.KeyEnter)
@@ -294,7 +294,7 @@ func TestListMouseAndDisabledHints(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 	for y, row := range strings.Split(screenText(a), "\n") {
-		if i := strings.Index(row, "█ │"); i >= 0 {
+		if i := strings.Index(row, "█ ║"); i >= 0 {
 			x := widthOf(row[:i])
 			mouse(a, x, y, tcell.Button1)
 			mouse(a, x, y+13, tcell.Button1)

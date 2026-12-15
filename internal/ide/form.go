@@ -16,6 +16,7 @@ const focusMarker = "▶"
 // button is the default when enabled. A nil action is disabled.
 type form struct {
 	*formState
+	inactive   bool // A help or history layer owns the visible focus.
 	letter     func(rune) bool
 	title      string
 	fields     []formField
@@ -30,6 +31,7 @@ type form struct {
 	focusField func()
 	top        func(int, int) int
 	notice     string
+	detail     string
 }
 
 type formState struct {
@@ -41,9 +43,10 @@ type formState struct {
 }
 
 type formField struct {
-	label, short string
-	value        *textField
-	history      *[]string
+	label, short  string
+	value         *textField
+	history       *[]string
+	formatHistory func(string, int) string
 }
 
 type formPanel struct {
@@ -323,12 +326,14 @@ func (a *app) closeBox(x, y int) {
 
 // Lay panels out in pairs, sharing the taller panel's row count.
 func (a *app) drawForm(w, h int, f form) {
-	width := f.width
-	if width == 0 {
-		width = 64
+	f.inactive = f.history != nil || a.topic != nil && f.formState != &a.topic.formState
+	preferred := f.width
+	if preferred == 0 {
+		preferred = 64
 	}
-	width = min(width, w-2)
-	narrow := width < 56
+	width := min(preferred, w-2)
+	// A small single-field form can use its regular labels at full size.
+	narrow := width < 56 && (len(f.fields) != 1 || width < preferred)
 	actions := f.buttonRows(width-4, narrow)
 	rows := len(f.fields) + len(f.lines) + 2 + len(actions)
 	if f.list != nil {
@@ -371,10 +376,14 @@ func (a *app) drawForm(w, h int, f form) {
 		y = f.top(h, rows)
 	}
 	st := a.palette[dialogText]
-	a.box(x, y, width, rows, "", st, raisedFrame)
+	border := dialogFrame
+	if f.inactive {
+		border = raisedFrame
+	}
+	a.box(x, y, width, rows, "", st, border)
 	title := " " + f.title + " "
 	a.put(x+max(6, (width-widthOf(title))/2), y, width-8, title, st)
-	if f.history == nil && (a.topic == nil || f.formState == &a.topic.formState) {
+	if !f.inactive {
 		a.closeBox(x+2, y)
 	}
 	a.screen.HideCursor()
@@ -398,7 +407,7 @@ func (a *app) drawForm(w, h int, f form) {
 			label, size = field.short, 10
 		}
 		if i == f.focus {
-			if f.history == nil {
+			if !f.inactive {
 				a.put(left, row, 1, focusMarker, st)
 			}
 			historyX, historyY = left+size, row+1
@@ -413,7 +422,7 @@ func (a *app) drawForm(w, h int, f form) {
 				f.showHistory()
 			})
 		}
-		clippedLeft, clippedRight := a.paintField(left+size, row, fieldWidth, field.value, i == f.focus && f.history == nil)
+		clippedLeft, clippedRight := a.paintField(left+size, row, fieldWidth, field.value, i == f.focus && !f.inactive)
 		if bracketed {
 			if !clippedLeft {
 				a.screen.Put(left+size, row, "[", a.palette[inputText])
@@ -455,6 +464,9 @@ func (a *app) drawForm(w, h int, f form) {
 	msg := f.message()
 	if roomy || messageRow {
 		style := a.palette[unavailable]
+		if msg == "" && f.detail != "" {
+			msg, style = f.detail, st
+		}
 		if strings.HasPrefix(msg, "! ") {
 			style = a.palette[diagnosticText].Bold(true)
 		}
@@ -474,6 +486,7 @@ func (a *app) drawForm(w, h int, f form) {
 		historyY = min(historyY, h-l.page-3)
 		size := left + inner - historyX
 		a.box(historyX, historyY, size, l.page+2, "", st, raisedFrame)
+		f.inactive = a.topic != nil
 		a.drawFormList(l, historyX, historyY, size, f, f.focus)
 	}
 }
@@ -503,7 +516,7 @@ func (a *app) drawFormPanel(f form, p formPanel, stop, px, row int, narrow bool)
 		}
 		base, accent := a.palette[dialogText], a.palette[mnemonicText]
 
-		if f.focus == stop && j == p.current() {
+		if !f.inactive && f.focus == stop && j == p.current() {
 			base, accent = a.palette[selection], a.palette[selectedMnemonic]
 			a.put(px, yy, 2, focusMarker+" ", base)
 		}
@@ -511,7 +524,7 @@ func (a *app) drawFormPanel(f form, p formPanel, stop, px, row int, narrow bool)
 			a.put(px+2, yy, widthOf(label), label, a.palette[unavailable])
 			continue
 		}
-		if f.focus == stop && f.history == nil && a.topic == nil {
+		if !f.inactive && f.focus == stop {
 			a.mnemonic(px+2, yy, label, c.key, base, accent)
 		} else {
 			a.put(px+2, yy, widthOf(label), label, base)
@@ -529,7 +542,7 @@ func (f form) buttonRows(width int, narrow bool) [][]string {
 		if !narrow {
 			label = " " + label + " "
 		}
-		if f.history == nil && i == f.button() && b.run != nil {
+		if !f.inactive && i == f.button() && b.run != nil {
 			label = "«" + label + "»"
 		} else {
 			label = "[" + label + "]"
@@ -562,7 +575,7 @@ func (a *app) drawFormButtons(f form, x, y, width int, labels []string, offset i
 		if b.run == nil {
 			a.put(start, y, size-1, label, a.palette[unavailable])
 		} else {
-			if f.focus == stop {
+			if !f.inactive && f.focus == stop {
 				base = a.palette[inputText]
 				a.put(x, y, 1, focusMarker, base)
 				start = x
@@ -584,7 +597,7 @@ func (a *app) drawFormButtons(f form, x, y, width int, labels []string, offset i
 			}
 			accent := a.palette[selectedMnemonic]
 			_, bg, _ := base.Decompose()
-			if f.field() == nil && f.history == nil && (a.topic == nil || f.formState == &a.topic.formState) {
+			if !f.inactive && f.field() == nil {
 				a.mnemonic(at, y, label, b.key, base, accent.Background(bg))
 			} else {
 				a.put(at, y, size-1, label, base)
@@ -643,7 +656,8 @@ func (f form) hints() []hint {
 
 // Browse a snapshot of the active field's history without touching its draft.
 func (f form) showHistory() {
-	items := *f.fields[f.focus].history
+	field := f.fields[f.focus]
+	items := *field.history
 	if len(items) == 0 {
 		f.field().problem = "No history yet"
 		return
@@ -651,8 +665,8 @@ func (f form) showHistory() {
 	index := max(0, f.recall-1)
 	f.history = &formList{index: &index, count: len(items), page: min(5, len(items)), title: "History",
 		row: func(i, width int) string {
-			if items[i] == "" {
-				return "(empty)"
+			if field.formatHistory != nil {
+				return field.formatHistory(items[i], width)
 			}
 			return shortName(items[i], width)
 		}}

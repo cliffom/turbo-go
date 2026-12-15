@@ -12,7 +12,7 @@ import (
 var effects = map[string]string{
 	"new":             "Create a module in a new directory and select it for Build and Run.",
 	"newFile":         "Create an empty file at an unused path and open a new window.",
-	"open":            "Open a file or folder. F4 browses a typed folder. Browse needs a path. Tab moves focus. With an empty path, Backspace or [../] goes up. Select a row and press Enter or double-click it. Return to Path to use the typed value. Ctrl+U clears the path.",
+	"open":            "Open a file or folder. F4 browses a typed folder. Browse needs a path. Tab moves focus. With an empty path, Backspace or [../] goes up. The line below the list shows the selected path and, when space permits, size and modification time. Enter or double-click opens the selection. Return to Path to use the typed value. Ctrl+U clears the path.",
 	"quick":           "Type letters in order to find a file in this module. Enter or double-click opens the selected file.",
 	"recent":          "Enter or double-click opens a recent file or project. Delete removes only its history entry.",
 	"save":            "Write this file, checking for changes on disk. An unnamed file needs a path.",
@@ -129,7 +129,7 @@ func (a *app) helpTopic() (string, string) {
 		case "find", "replace":
 			text := "Tab and Shift+Tab move between fields, panels and buttons. In a field, Up recalls text, Down opens history and Esc restores the draft. Only the active panel shows its letter shortcuts. Use those letters or the arrows. Space toggles a checkbox. Enter runs the focused button or OK. Esc cancels. Ctrl+R or F6 resets options.\n\nSelect text before opening to limit the scope. From cursor wraps once. Entire scope starts at the first match forward or last backward. Ctrl+F7 repeats forward and Shift+F11 backward."
 			if id == "replace" {
-				text += "\n\nTab to New text. Empty deletes. OK replaces one. Change All (Ctrl+A) covers the scope with confirmation across files. Prompt on replace reviews each match."
+				text += "\n\nTab to New text. Empty deletes. In history, Delete clears the field and quoted entries insert literal text. OK replaces one. Change All (Ctrl+A) covers the scope with confirmation across files. Prompt on replace reviews each match."
 			}
 			return prompts[id].title, text
 		case "scanning":
