@@ -145,7 +145,7 @@ func (a *app) applyListing(result listing) {
 	}
 	p.rows, p.total = result.rows, result.total
 	p.index = 0
-	if len(p.rows) == 0 && a.focus == 2 {
+	if len(p.rows) == 0 && a.focus == a.pickerForm().buttonStart() {
 		a.focus = 0
 	}
 	a.applyMoves()
@@ -174,9 +174,9 @@ func (a *app) inputChanged() {
 
 func (a *app) applyMoves() {
 	p := a.picker
-	_, h := a.screen.Size()
+	page := a.pickerPage()
 	for _, key := range p.queuedMoves {
-		p.index = listIndex(key, p.index, max(1, h-10), len(p.rows))
+		p.index = listIndex(key, p.index, page, len(p.rows))
 	}
 	p.queuedMoves = nil
 }
@@ -194,9 +194,7 @@ func (a *app) pickerMove(key tcell.Key) bool {
 		p.queuedMoves = append(p.queuedMoves, key)
 		return true
 	}
-	_, h := a.screen.Size()
-	p.index = listIndex(key, p.index, max(1, h-10), len(p.rows))
-	return true
+	return false
 }
 
 func (a *app) typedPath() (string, error) {

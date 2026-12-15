@@ -522,13 +522,16 @@ func buttonHints(buttons []formButton) []hint {
 }
 
 func (f form) hints() []hint {
-	h := []hint{keyHint(tcell.KeyTab, "Tab", "Next"), keyHint(tcell.KeyBacktab, "Shift+Tab", "Back"), keyHint(tcell.KeyEnter, "Enter", f.buttons[f.button()].label), keyHint(tcell.KeyEsc, "Esc", "Cancel")}
-	if f.buttons[f.button()].run == nil {
-		h = slices.Delete(h, 2, 3)
+	traversal := []hint{keyHint(tcell.KeyTab, "Tab", "Next"), keyHint(tcell.KeyBacktab, "Shift+Tab", "Back")}
+	escape := keyHint(tcell.KeyEsc, "Esc", "Cancel")
+	var action []hint
+	if b := f.buttons[f.button()]; b.run != nil {
+		action = []hint{keyHint(tcell.KeyEnter, "Enter", b.label)}
 	}
+	h := slices.Concat(traversal, action, []hint{escape})
 	if len(f.extra) > 0 {
-		// Put Escape immediately after the dialog-specific keys on narrow screens.
-		h = slices.Concat(f.extra, h[len(h)-1:], h[:len(h)-1])
+		// Keep the current action and the way out ahead of traversal hints.
+		h = slices.Concat(f.extra, []hint{escape}, action, traversal)
 	}
 	if f.list != nil && f.focus < f.buttonStart() {
 		h = append(h, hint{key: "↑↓", label: "Select"}, hint{key: "PgUp/Dn", label: "Page"})

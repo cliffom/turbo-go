@@ -171,7 +171,7 @@ func (a *app) resultsForm() form {
 	}
 	f := form{formState: &a.formState, title: "Find in Files", width: width, notice: a.problem,
 		lines: []string{"Root: " + shortName(r.root, width-10), summary, fmt.Sprintf("Find: %q", r.query)}}
-	f.list = &formList{index: &r.index, count: len(r.hits), page: max(1, h-11), title: "Matches", empty: "No matches",
+	f.list = &formList{index: &r.index, count: len(r.hits), page: max(1, min(h-11, max(4, len(r.hits)))), title: "Matches", empty: "No matches",
 		selectRow: func(i int) { a.interruptNavigation(); a.focus, r.index, a.problem = 0, i, "" },
 		row: func(i, width int) string {
 			hit := r.hits[i]

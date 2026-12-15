@@ -8,18 +8,27 @@ import (
 	"github.com/gdamore/tcell/v2"
 )
 
+// Keep a few rows for browsing small folders. Size Quick Open from the
+// unfiltered scan so the query field stays put while the user types.
+func (a *app) pickerPage() int {
+	_, h := a.screen.Size()
+	rows := len(a.picker.rows)
+	switch a.prompt {
+	case "open":
+		rows = max(8, rows)
+	case "quick":
+		rows = max(8, len(a.picker.files))
+	}
+	return max(1, min(h-10, rows))
+}
+
 func (a *app) pickerForm() form {
 	p := a.picker
-	_, h := a.screen.Size()
 	f := form{formState: &a.formState, width: 74, title: commandByID(a.prompt).label, changed: a.inputChanged, shortcut: a.pickerShortcut}
 	f.lines = []string{shortName(p.root, a.formWidth(f.width)-4)}
-	l := &formList{index: &p.index, count: len(p.rows), page: max(1, h-10), row: a.pickerRow, navigate: a.pickerMove}
+	l := &formList{index: &p.index, count: len(p.rows), page: a.pickerPage(), row: a.pickerRow, navigate: a.pickerMove}
 	f.list = l
 	l.selectRow = func(i int) {
-		if a.results != nil {
-			return
-		}
-
 		p.index, p.useRow, p.accept = i, true, false
 		a.problem = ""
 	}
@@ -28,7 +37,6 @@ func (a *app) pickerForm() form {
 	switch a.prompt {
 	case "target":
 		l.title, l.empty = "Go commands", "No commands"
-		l.page = min(l.page, max(1, l.count))
 		f.notice = "Use this target in all windows"
 		if a.pending != "" {
 			f.notice = "Enter selects and starts " + commandByID(a.pending).label
@@ -43,7 +51,6 @@ func (a *app) pickerForm() form {
 	case "recent":
 		f.lines = []string{"Recent files and projects"}
 		l.title, l.empty = "Last opened", "No recent files or projects"
-		l.page = min(l.page, max(1, l.count))
 		f.extra = []hint{keyHint(tcell.KeyDelete, "Del", "Remove")}
 		f.notice = "Del removes only the history entry"
 	case "quick":

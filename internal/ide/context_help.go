@@ -128,7 +128,7 @@ func (a *app) helpTopic() (string, string) {
 		case "scanning":
 			return "Find in Files", "Esc cancels the scan and keeps earlier results."
 		case "fileResults":
-			return "Find in Files", "↑↓ and PgUp/PgDn select a match. Enter opens the current source after checking the line. F11 starts another search. From source use F11 then F5 to return. Esc closes without saving."
+			return "Find in Files", "Open needs a match. ↑↓ and PgUp/PgDn select a match. Enter opens the current source after checking the line. F11 starts another search. From source use F11 then F5 to return. Esc closes without saving."
 		case "reviewReplace":
 			return "Confirm Replacement", "R replaces this match. S skips it. A applies the remaining changes, after confirmation across files. Esc stops now and keeps accepted edits. Undo each R separately and undo All Remaining once per changed window. Nothing is saved."
 		case "confirmReplace":
@@ -141,6 +141,13 @@ func (a *app) helpTopic() (string, string) {
 		keys += " or " + keyName(c.alternate)
 	}
 	text := keys + "\n\n" + effects[id]
+	if !menu && a.picker != nil && a.results == nil && len(a.picker.rows) == 0 {
+		if id == "open" {
+			text += "\nThere are no entries to select. Type a path to open it."
+		} else {
+			text += "\nThere are no rows to select."
+		}
+	}
 	if menu {
 		if reason := a.disabled(id); reason != "" {
 			text += "\n\nUnavailable • " + reason

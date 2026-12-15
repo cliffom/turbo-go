@@ -139,3 +139,27 @@ func TestModalResizeRecovery(t *testing.T) {
 		}
 	}
 }
+
+func TestPickerUsesAvailableRows(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 132, 43)
+	p := &picker{rows: make([]project.Item, 2), total: 2}
+	a.dialogState = dialogState{prompt: "open", picker: p}
+	if page := a.pickerForm().list.page; page < 2 || page > 10 {
+		t.Fatalf("two files used %d rows", page)
+	}
+	p.rows = make([]project.Item, 60)
+	p.total = len(p.rows)
+	page := a.pickerForm().list.page
+	press(a, tcell.KeyPgDn)
+	if page <= 15 || p.index != page || a.focus != 0 {
+		t.Fatal(page, p.index, a.focus)
+	}
+	a.prompt = "quick"
+	p.files = p.rows
+	p.rows = p.rows[:1]
+	p.index, p.total = 0, 1
+	if a.pickerForm().list.page != page {
+		t.Fatal("filtering moved the query field")
+	}
+}
