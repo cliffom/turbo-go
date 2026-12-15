@@ -12,10 +12,85 @@ import (
 )
 
 type search struct {
-	query       string
-	all         bool
-	fold, whole bool
+	query                 string
+	all                   bool
+	fold, whole, backward bool
+	selection             *searchSelection
 }
+type searchSelection struct {
+	doc        *document
+	version    uint64
+	start, end editor.Position
+}
+
+func before(p, q editor.Position) bool {
+	return p.Row < q.Row || p.Row == q.Row && p.Col < q.Col
+}
+
+func (s search) contains(hit editor.Match) bool {
+	r := s.selection
+	return r == nil || !before(hit.Start, r.start) && !before(r.end, hit.End)
+}
+
+func (a *app) cycleScope() {
+	s := &a.searchOptions
+	a.problem = ""
+	if s.selection != nil {
+		s.selection = nil
+		return
+	}
+	if !s.all {
+		s.all = true
+		return
+	}
+	s.all = false
+	d := a.current()
+	if !d.Selected() {
+		a.problem = "Select text first to use Selection"
+		return
+	}
+	start, end := d.Anchor(), editor.Position{Row: d.Row(), Col: d.Col()}
+	if before(end, start) {
+		start, end = end, start
+	}
+	s.selection = &searchSelection{d, d.Version(), start, end}
+}
+
+func (s search) scopeName() string {
+	if s.all {
+		return "All open files"
+	}
+	if s.selection != nil {
+		return "Selection"
+	}
+	return "Current file"
+}
+
+func (s search) direction() string {
+	if s.backward {
+		return "Backward"
+	}
+	return "Forward"
+}
+
+func (s search) valid(d *document) bool {
+	r := s.selection
+	return r == nil || r.doc == d && d.Version() == r.version
+}
+
+// Only edits performed by this search may extend or shrink its bounds.
+func (a *app) replaceRanges(d *document, hits []editor.Match) {
+	d.ReplaceMatches(hits, string(a.input))
+	if r := a.searchOptions.selection; r != nil {
+		for _, hit := range hits {
+			if hit.End.Row == r.end.Row {
+				r.end.Col += len(a.input) - (hit.End.Col - hit.Start.Col)
+			}
+		}
+		r.version = d.Version()
+	}
+}
+
 type replacement struct {
 	doc     *document
 	version uint64
@@ -26,27 +101,58 @@ func (a *app) searchPrompt() bool {
 	return a.prompt == "find" || a.prompt == "replace" || a.prompt == "with"
 }
 
-// candidates starts just after the cursor, visits the other windows and
-// wraps once. It leaves focus and the underlying selection alone.
+func lineMatches(m editor.Matcher, d *document, row int, backward bool) iter.Seq[editor.Match] {
+	hits := m.Matches(row, d.Line(row))
+	if !backward {
+		return hits
+	}
+	return func(yield func(editor.Match) bool) {
+		for _, hit := range slices.Backward(slices.Collect(hits)) {
+			if !yield(hit) {
+				break
+			}
+		}
+	}
+}
+
+// Split the current document at the cursor. Visit each other window once
+// in opening order (or the reverse), then finish the other half.
 func (a *app) candidates(s search, includeCursor bool) iter.Seq2[*document, editor.Match] {
 	return func(yield func(*document, editor.Match) bool) {
 		m := editor.Literal(s.query, s.fold, s.whole)
 		d := a.current()
+		at := editor.Position{Row: d.Row(), Col: d.Col()}
 		start := slices.Index(a.windows, d)
-		count := 1
+		count, step := 1, 1
 		if s.all {
 			count = len(a.windows)
+		}
+		if s.backward {
+			step = -1
 		}
 		for i := 0; i <= count; i++ {
 			candidate := d
 			if i > 0 && i < count {
-				candidate = a.windows[(start+i)%count]
+				candidate = a.windows[(start+i*step+count)%count]
 			}
-			for row := 0; row < candidate.Len(); row++ {
-				for hit := range m.Matches(row, candidate.Line(row)) {
-					if candidate == d {
-						after := row > d.Row() || row == d.Row() && (hit.Start.Col > d.Col() || includeCursor && hit.Start.Col == d.Col())
-						if after != (i == 0) {
+			first, last := 0, candidate.Len()-1
+			if s.backward {
+				first, last = last, first
+			}
+			if i == 0 {
+				first = at.Row
+			}
+			if i == count {
+				last = at.Row
+			}
+			for row := first; row != last+step; row += step {
+				for hit := range lineMatches(m, candidate, row, s.backward) {
+					if !s.contains(hit) {
+						continue
+					}
+					if candidate == d && row == at.Row {
+						ahead := (hit.Start.Col - at.Col) * step
+						if (ahead > 0 || includeCursor && ahead == 0) != (i == 0) {
 							continue
 						}
 					}
@@ -60,6 +166,9 @@ func (a *app) candidates(s search, includeCursor bool) iter.Seq2[*document, edit
 }
 
 func (a *app) findText(s search, includeCursor bool) error {
+	if !s.valid(a.current()) {
+		return fmt.Errorf("selection changed • select text again")
+	}
 	for d, hit := range a.candidates(s, includeCursor) {
 		a.raise(d)
 		d.ShowMatch(hit)
@@ -86,6 +195,9 @@ func (a *app) searchKey(k *tcell.EventKey) bool {
 		return false
 	}
 	switch k.Key() {
+	case tcell.KeyF4:
+		a.searchOptions.backward = !a.searchOptions.backward
+		return true
 	case tcell.KeyF2:
 		a.searchOptions.fold = !a.searchOptions.fold
 		return true
@@ -94,8 +206,11 @@ func (a *app) searchKey(k *tcell.EventKey) bool {
 		return true
 	}
 	if k.Key() == tcell.KeyTab {
-		a.searchOptions.all = !a.searchOptions.all
-		a.problem = ""
+		a.cycleScope()
+		return true
+	}
+	if !a.searchOptions.valid(a.current()) {
+		a.problem = "Selection changed • select text again"
 		return true
 	}
 	if a.prompt == "replace" && k.Key() == tcell.KeyEnter {
@@ -118,7 +233,7 @@ func (a *app) searchKey(k *tcell.EventKey) bool {
 				continue
 			}
 			a.raise(d)
-			d.ReplaceMatches([]editor.Match{hit}, string(a.input))
+			a.replaceRanges(d, []editor.Match{hit})
 			d.Move(hit.Start.Row, hit.Start.Col+utf8.RuneCountInString(string(a.input)))
 			a.closeSearch("Replaced one match")
 			return true
@@ -145,7 +260,7 @@ func (a *app) previewReplacements() {
 		for row := 0; row < d.Len(); row++ {
 			end := 0
 			for hit := range m.Matches(row, d.Line(row)) {
-				if hit.Start.Col < end {
+				if hit.Start.Col < end || !s.contains(hit) {
 					continue
 				}
 				end = hit.End.Col
@@ -197,7 +312,7 @@ func (a *app) applyReplacements() {
 		}
 	}
 	for _, r := range a.preview {
-		r.doc.ReplaceMatches(r.matches, string(a.input))
+		a.replaceRanges(r.doc, r.matches)
 		total += len(r.matches)
 	}
 	a.closeSearch(replacementCount(total, len(a.preview)))

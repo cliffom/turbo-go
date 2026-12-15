@@ -325,11 +325,7 @@ func (a *app) dialog(w, h int) {
 		spec.hint = fmt.Sprintf("Line number (1 to %d)", a.current().Len())
 	}
 	if a.searchPrompt() {
-		spec.hint = "Current file"
-		if a.searchOptions.all {
-			spec.hint = "All open files"
-		}
-		spec.hint += "   Tab changes scope"
+		spec.hint = "Tab " + a.searchOptions.scopeName() + "   F4 " + a.searchOptions.direction()
 	}
 	if a.prompt == "reload" {
 		spec.title = "Reload • " + shortName(a.windowName(a.current()), width-16)
