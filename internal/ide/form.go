@@ -149,6 +149,9 @@ func (f form) key(k *tcell.EventKey) {
 	}
 	letter := rune(0)
 	if k.Key() == tcell.KeyRune {
+		if k.Modifiers()&^tcell.ModShift != 0 {
+			return
+		}
 		letter = unicode.ToLower(k.Rune())
 	}
 	if index := f.focus - len(f.fields); index < len(f.panels) {
@@ -375,12 +378,14 @@ func (a *app) drawFormButtons(f form, x, y, width int, narrow bool) {
 		size := widthOf(labels[i]) + 1
 		stop := len(f.fields) + len(f.panels) + i
 		base := a.palette[selection]
+		start := x + 1
 		if f.focus == stop {
 			base = a.palette[inputText]
 			a.put(x, y, 1, "►", base)
+			start = x
 		}
 		a.mnemonic(x+1, y, labels[i], b.key, base, a.palette[selectedMnemonic])
-		a.control(x, y, size, func() { f.move(stop); b.run() })
+		a.control(start, y, x+size-start, func() { f.move(stop); b.run() })
 		x += size + gap
 	}
 }

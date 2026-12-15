@@ -694,3 +694,50 @@ func TestReplaceFieldSeparation(t *testing.T) {
 		}
 	}
 }
+
+func TestReplaceModifiedMnemonics(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("sample", "x x")
+	a.add(d)
+	press(a, tcell.KeyF30)
+	typeText(a, "x")
+	press(a, tcell.KeyTab, tcell.KeyTab)
+	for _, key := range []*tcell.EventKey{
+		tcell.NewEventKey(tcell.KeyRune, 'g', tcell.ModAlt),
+		tcell.NewEventKey(tcell.KeyRune, 'C', tcell.ModAlt|tcell.ModShift),
+		tcell.NewEventKey(tcell.KeyRune, ' ', tcell.ModCtrl),
+	} {
+		a.key(key)
+		if a.prompt != "replace" || a.searchOptions.fold || d.Text() != "x x" {
+			t.Fatalf("%s activated a control\n%s", key.Name(), screenText(a))
+		}
+	}
+	a.key(tcell.NewEventKey(tcell.KeyRune, 'G', tcell.ModShift))
+	if d.Text() != " " || a.prompt != "" {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestCompactReplaceButtonGap(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 40, 14)
+	d := newDocument("sample", "x x")
+	a.add(d)
+	press(a, tcell.KeyF30)
+	typeText(a, "x")
+	press(a, tcell.KeyTab)
+	typeText(a, "y")
+	before := screenText(a)
+	if !strings.Contains(before, "«OK» [Change All]") {
+		t.Fatal(before)
+	}
+	click(a, 8, 11) // Blank cell immediately before [Change All].
+	if d.Text() != "x x" || screenText(a) != before {
+		t.Fatal("button gap activated a control", screenText(a))
+	}
+	click(a, 9, 11) // Opening bracket.
+	if d.Text() != "y y" || a.prompt != "" {
+		t.Fatal(screenText(a))
+	}
+}
