@@ -240,6 +240,13 @@ func (a *app) drawForm(w, h int, f form) {
 	for pair := range slices.Chunk(f.panels, 2) {
 		rows += panelHeight(pair)
 	}
+	// Separate adjacent inputs even when both are empty. Reserve the footer
+	// and use brackets when there isn't room for a blank row between fields.
+	gaps := max(0, len(f.fields)-1)
+	bracketed := gaps > 0 && rows+gaps >= h
+	if !bracketed {
+		rows += gaps
+	}
 	extra := 3 + (len(f.panels)+1)/2 // field margins, panel spacing and message
 	roomy := h >= rows+extra+2
 	if roomy {
@@ -256,6 +263,9 @@ func (a *app) drawForm(w, h int, f form) {
 		row++
 	}
 	for i, field := range f.fields {
+		if i > 0 && !bracketed {
+			row++
+		}
 		label, size := field.label, 17
 		if narrow {
 			label, size = field.short, 10
@@ -274,6 +284,10 @@ func (a *app) drawForm(w, h int, f form) {
 			})
 		}
 		a.paintField(left+size, row, fieldWidth, field.value, i == f.focus)
+		if bracketed {
+			a.screen.Put(left+size, row, "[", a.palette[inputText])
+			a.screen.Put(left+inner-1, row, "]", a.palette[inputText])
+		}
 		a.control(left, row, size+fieldWidth, func() { f.move(i) })
 		row++
 	}

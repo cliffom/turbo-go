@@ -589,7 +589,7 @@ class Terminal:
         self.start(target)
         self.keys("C-p", "Right", "Right", "r", "draft", "BTab")
         self.expect("►[ Help ]")
-        self.keys("-l", "\033[<0;35;7M\033[<0;35;7m")
+        self.keys("-l", "\033[<0;35;8M\033[<0;35;8m")
         self.keys("total")
         self.expect("► New text", "total")
         run(*self.tmux, "resize-window", "-x", "40", "-y", "14")

@@ -583,7 +583,7 @@ func TestSearchFormKeyboard(t *testing.T) {
 	}
 	press(a, tcell.KeyF30)
 	click(a, 68, 5)
-	click(a, 68, 6)
+	click(a, 68, 7)
 	if string(a.input) != "count" || string(a.newText.input) != "total" {
 		t.Fatal(screenText(a))
 	}
@@ -656,5 +656,41 @@ func TestReplaceFormButtons(t *testing.T) {
 	press(a, tcell.KeyCtrlZ, tcell.KeyF30, tcell.KeyF2, tcell.KeyBacktab, tcell.KeyBacktab, tcell.KeyEnter)
 	if a.prompt != "" || a.defaults.fold || d.Text() != "x x" {
 		t.Fatal(screenText(a))
+	}
+}
+
+func TestReplaceFieldSeparation(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	press(a, tcell.KeyF30, tcell.KeyTab, tcell.KeyTab)
+	screen := a.screen.(tcell.SimulationScreen)
+	for _, size := range [][2]int{{80, 25}, {132, 43}, {40, 14}, {80, 25}} {
+		screen.SetSize(size[0], size[1])
+		rows := strings.Split(screenText(a), "\n")
+		var fields []int
+		for i, row := range rows {
+			if strings.Contains(row, "▼") {
+				fields = append(fields, i)
+			}
+		}
+		if len(fields) != 2 {
+			t.Fatal(screenText(a))
+		}
+		if size[1] == 14 {
+			for _, i := range fields {
+				if !strings.Contains(rows[i], "[") || !strings.Contains(rows[i], "▼]") {
+					t.Fatal(rows[i])
+				}
+			}
+			continue
+		}
+		if fields[1] != fields[0]+2 {
+			t.Fatalf("expected a gap between inputs at %v, got rows %v", size, fields)
+		}
+		for x := size[0]/2 - 13; x < size[0]/2+30; x++ {
+			if glyph, style, _ := screen.Get(x, fields[0]+1); glyph != " " || style != a.palette[dialogText] {
+				t.Fatalf("separator at %d: %q %v", x, glyph, style)
+			}
+		}
 	}
 }
