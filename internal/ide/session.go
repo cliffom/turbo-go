@@ -200,6 +200,7 @@ func (a *app) applyStartup(r startup) error {
 		a.reset()
 		a.closed = nil
 		a.stopScan()
+		a.stopNavigation()
 		a.workspacePath = ""
 		a.searchSession = searchSession{}
 		a.recent, a.items = nil, nil

@@ -78,8 +78,11 @@ func (s search) valid(d *document) bool {
 }
 
 // Only edits performed by this search may extend or shrink its bounds.
-func (a *app) replaceRanges(d *document, hits []editor.Match) {
-	d.ReplaceMatches(hits, string(a.input))
+func (a *app) replaceRanges(d *document, hits []editor.Match) bool {
+	if !d.ReplaceMatches(hits, string(a.input)) {
+		a.staleReplacement()
+		return false
+	}
 	if r := a.searchOptions.selection; r != nil {
 		for _, hit := range hits {
 			if hit.End.Row == r.end.Row {
@@ -88,6 +91,7 @@ func (a *app) replaceRanges(d *document, hits []editor.Match) {
 		}
 		r.version = d.Version()
 	}
+	return true
 }
 
 type replacement struct {
@@ -249,7 +253,9 @@ func (a *app) searchKey(k *tcell.EventKey) bool {
 				continue
 			}
 			a.raise(d)
-			a.replaceRanges(d, []editor.Match{hit})
+			if !a.replaceRanges(d, []editor.Match{hit}) {
+				return true
+			}
 			d.Move(hit.Start.Row, hit.Start.Col+len(a.input))
 			a.closeSearch("Replaced one match")
 			return true
@@ -323,21 +329,27 @@ func replacementCount(total, files int) string {
 	return fmt.Sprintf("%d %s in %d %s", total, edit, files, unit)
 }
 
+func (a *app) staleReplacement() {
+	if a.review != nil {
+		a.endReview("Source changed")
+		return
+	}
+	a.dialogState = dialogState{}
+	a.status = "Source changed • run Replace again"
+}
+
 func (a *app) applyReplacements() {
 	total := 0
 	for _, r := range a.preview {
 		if !slices.Contains(a.windows, r.doc) || r.doc.Version() != r.version {
-			if a.review != nil {
-				a.endReview("Source changed")
-				return
-			}
-			a.dialogState = dialogState{}
-			a.status = "Source changed • run Replace again"
+			a.staleReplacement()
 			return
 		}
 	}
 	for _, r := range a.preview {
-		a.replaceRanges(r.doc, r.matches)
+		if !a.replaceRanges(r.doc, r.matches) {
+			return
+		}
 		total += len(r.matches)
 	}
 	if a.review != nil {

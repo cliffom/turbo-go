@@ -135,7 +135,9 @@ func (a *app) reviewKey(k *tcell.EventKey) {
 	} else {
 		d := p.plan.doc
 		a.raise(d)
-		a.replaceRanges(d, []editor.Match{p.hit})
+		if !a.replaceRanges(d, []editor.Match{p.hit}) {
+			return
+		}
 		d.Move(p.hit.Start.Row, p.hit.Start.Col+len(a.input))
 		p.plan.version = d.Version()
 		r.accepted++

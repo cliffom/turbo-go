@@ -1,6 +1,7 @@
 package ide
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -239,5 +240,65 @@ func TestReviewBackwardDelete(t *testing.T) {
 	typeText(a, "rsr")
 	if d.Text() != "x123" || a.review != nil {
 		t.Fatal(d.Text(), screenText(a))
+	}
+}
+
+func TestSearchBoundariesAndMouse(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("a", "xcount count")
+	a.add(d)
+	d.Move(0, 1)
+	anchor := d.Anchor()
+	d.Move(0, 11)
+	d.SelectFrom(anchor)
+	origin := a.bookmark()
+	press(a, tcell.KeyCtrlF, tcell.KeyTab, tcell.KeyTab)
+	typeText(a, "count")
+	click(a, 42, 11)
+	press(a, tcell.KeyEnter)
+	if a.problem == "" || a.bookmark() != origin || !a.searchOptions.whole {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyF1)
+	click(a, 42, 11)
+	press(a, tcell.KeyEsc, tcell.KeyEsc)
+	if a.bookmark() != origin || a.defaults.whole || len(a.queries) > 0 {
+		t.Fatal("cancel committed changes")
+	}
+	d.Move(0, 12)
+	d.SelectFrom(anchor)
+	press(a, tcell.KeyCtrlF, tcell.KeyTab, tcell.KeyTab, tcell.KeyF3, tcell.KeyF4)
+	typeText(a, "count")
+	press(a, tcell.KeyEnter, tcell.KeyF31, tcell.KeyF23)
+	if d.Col() != 7 || d.Selected() {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyCtrlW)
+	if a.lastFind.selection != nil {
+		t.Fatal("history retained a closed buffer")
+	}
+}
+
+func TestSearchSessionPrivacy(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("sample", "privateQuery")
+	a.add(d)
+	press(a, tcell.KeyF30)
+	typeText(a, "privateQuery")
+	press(a, tcell.KeyEnter)
+	typeText(a, "privateReplacement")
+	press(a, tcell.KeyEnter)
+	if len(a.queries) != 1 || len(a.replacements) != 1 {
+		t.Fatal("expected remembered text")
+	}
+	data, err := json.Marshal(a.snapshot())
+	if err != nil || strings.Contains(string(data), "private") {
+		t.Fatal(string(data), err)
+	}
+	press(a, tcell.KeyCtrlZ, tcell.KeyCtrlQ)
+	if !a.exiting || len(a.queries)+len(a.replacements) > 0 || a.lastFind.query != "" {
+		t.Fatal("exit retained history")
 	}
 }
