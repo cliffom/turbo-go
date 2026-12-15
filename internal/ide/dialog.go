@@ -368,6 +368,9 @@ func (a *app) dialog(w, h int) {
 		return
 	}
 	a.inputField(x+2, y+3, width-4)
+	if a.searchPrompt() {
+		a.put(x+3, y+4, width-6, fmt.Sprintf("F2 Match case %t   F3 Whole words %t", !a.searchOptions.fold, a.searchOptions.whole), a.palette[dialogText])
+	}
 	if a.prompt == "newFile" || a.prompt == "save" || a.prompt == "copy" {
 		if path := a.dialogDocument().path; path != "" {
 			a.put(x+3, y+2, width-6, shortName(filepath.Dir(path), width-6), a.palette[dialogText])

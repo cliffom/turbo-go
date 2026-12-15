@@ -2,8 +2,8 @@ package ide
 
 import (
 	"fmt"
+	"iter"
 	"slices"
-	"strings"
 	"unicode/utf8"
 
 	"github.com/gdamore/tcell/v2"
@@ -12,44 +12,60 @@ import (
 )
 
 type search struct {
-	query string
-	all   bool
+	query       string
+	all         bool
+	fold, whole bool
 }
 type replacement struct {
-	doc   *document
-	count int
+	doc     *document
+	version uint64
+	matches []editor.Match
 }
 
 func (a *app) searchPrompt() bool {
 	return a.prompt == "find" || a.prompt == "replace" || a.prompt == "with"
 }
 
-// Search the tail of the current file, each other window in opening order,
-// then wrap to the start. Only the winning document changes focus.
+// candidates starts just after the cursor, visits the other windows and
+// wraps once. It leaves focus and the underlying selection alone.
+func (a *app) candidates(s search, includeCursor bool) iter.Seq2[*document, editor.Match] {
+	return func(yield func(*document, editor.Match) bool) {
+		m := editor.Literal(s.query, s.fold, s.whole)
+		d := a.current()
+		start := slices.Index(a.windows, d)
+		count := 1
+		if s.all {
+			count = len(a.windows)
+		}
+		for i := 0; i <= count; i++ {
+			candidate := d
+			if i > 0 && i < count {
+				candidate = a.windows[(start+i)%count]
+			}
+			for row := 0; row < candidate.Len(); row++ {
+				for hit := range m.Matches(row, candidate.Line(row)) {
+					if candidate == d {
+						after := row > d.Row() || row == d.Row() && (hit.Start.Col > d.Col() || includeCursor && hit.Start.Col == d.Col())
+						if after != (i == 0) {
+							continue
+						}
+					}
+					if !yield(candidate, hit) {
+						return
+					}
+				}
+			}
+		}
+	}
+}
+
 func (a *app) findText(s search, includeCursor bool) error {
-	d := a.current()
-	at := editor.Position{Row: d.Row(), Col: d.Col()}
-	if !includeCursor {
-		at.Col++
-	}
-	start := slices.Index(a.windows, d)
-	count := 1
-	if s.all {
-		count = len(a.windows)
-	}
-	for i := 0; i <= count; i++ {
-		candidate := d
-		if i > 0 && i < count {
-			candidate = a.windows[(start+i)%count]
-		}
-		if p, ok := candidate.Search(s.query, at); ok {
-			a.raise(candidate)
-			candidate.ShowMatch(p, s.query)
-			a.lastFind = s
-			a.status = ""
-			return nil
-		}
-		at = editor.Position{}
+	for d, hit := range a.candidates(s, includeCursor) {
+		a.raise(d)
+		d.ShowMatch(hit)
+		a.lastFind = s
+		a.status = ""
+		return nil
 	}
 	return fmt.Errorf("cannot find %q", s.query)
 }
@@ -68,6 +84,14 @@ func (a *app) searchKey(k *tcell.EventKey) bool {
 	}
 	if !a.searchPrompt() {
 		return false
+	}
+	switch k.Key() {
+	case tcell.KeyF2:
+		a.searchOptions.fold = !a.searchOptions.fold
+		return true
+	case tcell.KeyF3:
+		a.searchOptions.whole = !a.searchOptions.whole
+		return true
 	}
 	if k.Key() == tcell.KeyTab {
 		a.searchOptions.all = !a.searchOptions.all
@@ -89,21 +113,17 @@ func (a *app) searchKey(k *tcell.EventKey) bool {
 	}
 	switch k.Key() {
 	case tcell.KeyEnter:
-		s := a.searchOptions
-		if err := a.findText(s, true); err != nil {
-			a.problem = err.Error()
+		for d, hit := range a.candidates(a.searchOptions, true) {
+			if hit.Text == string(a.input) {
+				continue
+			}
+			a.raise(d)
+			d.ReplaceMatches([]editor.Match{hit}, string(a.input))
+			d.Move(hit.Start.Row, hit.Start.Col+utf8.RuneCountInString(string(a.input)))
+			a.closeSearch("Replaced one match")
 			return true
 		}
-		d := a.current()
-		start := d.Anchor()
-		d.Move(d.Row(), d.Col()+utf8.RuneCountInString(s.query))
-		d.SelectFrom(start)
-		if len(a.input) == 0 {
-			d.Erase(false)
-		} else {
-			d.Insert(string(a.input))
-		}
-		a.closeSearch("Replaced one match")
+		a.problem = "No changes"
 	case tcell.KeyCtrlA:
 		a.previewReplacements()
 	default:
@@ -114,22 +134,32 @@ func (a *app) searchKey(k *tcell.EventKey) bool {
 
 func (a *app) previewReplacements() {
 	s := a.searchOptions
-	if s.query == string(a.input) {
-		a.problem = "Replacement is identical"
-		return
-	}
+	m := editor.Literal(s.query, s.fold, s.whole)
 	docs := a.windows
 	if !s.all {
 		docs = []*document{a.current()}
 	}
 	a.preview = nil
 	for _, d := range docs {
-		if n := strings.Count(d.Text(), s.query); n > 0 {
-			a.preview = append(a.preview, replacement{d, n})
+		r := replacement{doc: d, version: d.Version()}
+		for row := 0; row < d.Len(); row++ {
+			end := 0
+			for hit := range m.Matches(row, d.Line(row)) {
+				if hit.Start.Col < end {
+					continue
+				}
+				end = hit.End.Col
+				if hit.Text != string(a.input) {
+					r.matches = append(r.matches, hit)
+				}
+			}
+		}
+		if len(r.matches) > 0 {
+			a.preview = append(a.preview, r)
 		}
 	}
 	if len(a.preview) == 0 {
-		a.problem = "No matches"
+		a.problem = "No changes"
 		return
 	}
 	if s.all {
@@ -160,8 +190,15 @@ func replacementCount(total, files int) string {
 func (a *app) applyReplacements() {
 	total := 0
 	for _, r := range a.preview {
-		r.doc.ReplaceAll(a.searchOptions.query, string(a.input))
-		total += r.count
+		if !slices.Contains(a.windows, r.doc) || r.doc.Version() != r.version {
+			a.dialogState = dialogState{}
+			a.status = "Source changed • run Replace again"
+			return
+		}
+	}
+	for _, r := range a.preview {
+		r.doc.ReplaceMatches(r.matches, string(a.input))
+		total += len(r.matches)
 	}
 	a.closeSearch(replacementCount(total, len(a.preview)))
 }
@@ -175,12 +212,12 @@ func (a *app) drawPreview(w, h int) {
 	a.box(x, y, width, rows+6, " Replace All ", st, raisedFrame)
 	total := 0
 	for _, r := range a.preview {
-		total += r.count
+		total += len(r.matches)
 	}
 	a.put(x+2, y+1, width-4, shortName(a.searchOptions.query, (width-8)/2)+" → "+shortName(string(a.input), (width-8)/2), st)
 	a.put(x+2, y+2, width-4, replacementCount(total, len(a.preview)), st.Bold(true))
 	a.previewTop = min(a.previewTop, len(a.preview)-rows)
 	for i, r := range a.preview[a.previewTop : a.previewTop+rows] {
-		a.put(x+2, y+4+i, width-4, fmt.Sprintf("%6d  %s", r.count, a.reviewName(r.doc, width-12)), st)
+		a.put(x+2, y+4+i, width-4, fmt.Sprintf("%6d  %s", len(r.matches), a.reviewName(r.doc, width-12)), st)
 	}
 }
