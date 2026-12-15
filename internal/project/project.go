@@ -160,11 +160,18 @@ func ReadSource(path string) (Revision, error) {
 }
 
 func readSource(ctx context.Context, path string) (Revision, error) {
+	return readSourceLimit(ctx, path, 0)
+}
+
+func readSourceLimit(ctx context.Context, path string, limit int) (Revision, error) {
 	// Open resolves links first. Reject a link substituted later so that
 	// Reload and Save agree about whether the file is still regular.
 	info, err := os.Lstat(path)
 	if err != nil {
 		return Revision{}, err
+	}
+	if limit > 0 && info.Size() > int64(limit) {
+		return Revision{}, errors.New("file exceeds search limit")
 	}
 	if !info.Mode().IsRegular() {
 		return Revision{}, errors.New("expected a regular file")
@@ -180,6 +187,9 @@ func readSource(ctx context.Context, path string) (Revision, error) {
 			return Revision{}, err
 		}
 		_, err := io.CopyN(&buf, f, 64*1024)
+		if limit > 0 && buf.Len() > limit {
+			return Revision{}, errors.New("file exceeds search limit")
+		}
 		if errors.Is(err, io.EOF) {
 			break
 		}

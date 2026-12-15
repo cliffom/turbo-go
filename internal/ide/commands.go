@@ -67,6 +67,7 @@ var menus = []menu{
 		{"find", "Find", 'f', tcell.KeyCtrlF, 0, 0},
 		{"findNext", "Find Next", 'n', tcell.KeyF7, tcell.ModCtrl, 0},
 		{"findPrevious", "Find Previous", 'p', tcell.KeyF11, tcell.ModShift, 0},
+		{"findFiles", "Find in Files", 'i', tcell.KeyF11, 0, 0},
 		{"replace", "Replace", 'r', tcell.KeyF6, tcell.ModCtrl, 0},
 		{"goToLine", "Go to Line", 'l', tcell.KeyCtrlJ, 0, 0},
 		{"definition", "Go to Definition", 'd', tcell.KeyF12, 0, 0},
@@ -472,6 +473,9 @@ func (a *app) execute(id string) {
 		return
 	case "saveAs":
 		a.prompt = "save"
+		return
+	case "findFiles":
+		a.startFileSearch()
 		return
 	case "find", "replace":
 		a.prompt = id

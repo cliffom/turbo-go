@@ -19,6 +19,7 @@ type dialogState struct {
 	bookmarkAction  string
 	bookmarkDigit   int
 	bookmarkConfirm bool
+	area            project.SearchArea
 	searchOptions   search
 	recall          int
 	draftField      textField
@@ -46,6 +47,7 @@ var prompts = map[string]struct{ title, hint string }{
 	"new":           {"New Program", "Enter a new directory, e.g. ~/turbo-hello"},
 	"project":       {"Save Program", "Enter a new directory for main.go and go.mod"},
 	"save":          {"Save As", "Enter a new file path, e.g. ~/main.go"},
+	"findFiles":     {"Find in Files", ""},
 	"find":          {"Find", ""},
 	"goToLine":      {"Go to Line", ""},
 	"replace":       {"Replace", ""},
@@ -73,6 +75,13 @@ func (a *app) dialogKey(k *tcell.EventKey) {
 	}
 	if a.prompt == "reviewReplace" {
 		a.reviewKey(k)
+		return
+	}
+	if a.prompt == "fileResults" && k.Key() != tcell.KeyEsc {
+		a.fileResultsKey(k)
+		return
+	}
+	if (a.prompt == "scanning" || a.pending == "findFiles") && k.Key() != tcell.KeyEsc {
 		return
 	}
 	if a.searchPrompt() && a.recallSearch(k.Key()) {
@@ -332,7 +341,11 @@ func (a *app) dialog(w, h int) {
 		a.drawProposal(w, h)
 		return
 	}
-	if a.searchPrompt() {
+	if a.prompt == "fileResults" {
+		a.drawFileResults(w, h)
+		return
+	}
+	if a.searchPrompt() || a.prompt == "scanning" {
 		a.drawSearch(w, h)
 		return
 	}

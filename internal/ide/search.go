@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"iter"
 	"slices"
-	"unicode/utf8"
 
 	"github.com/gdamore/tcell/v2"
 
@@ -98,7 +97,7 @@ type replacement struct {
 }
 
 func (a *app) searchPrompt() bool {
-	return a.prompt == "find" || a.prompt == "replace" || a.prompt == "with"
+	return a.prompt == "findFiles" || a.prompt == "find" || a.prompt == "replace" || a.prompt == "with"
 }
 
 func lineMatches(m editor.Matcher, d *document, row int, backward bool) iter.Seq[editor.Match] {
@@ -194,6 +193,9 @@ func (a *app) searchKey(k *tcell.EventKey) bool {
 	if !a.searchPrompt() {
 		return false
 	}
+	if a.prompt == "findFiles" && a.fileSearchKey(k) {
+		return true
+	}
 	switch k.Key() {
 	case tcell.KeyF5:
 		if a.prompt != "find" {
@@ -248,7 +250,7 @@ func (a *app) searchKey(k *tcell.EventKey) bool {
 			}
 			a.raise(d)
 			a.replaceRanges(d, []editor.Match{hit})
-			d.Move(hit.Start.Row, hit.Start.Col+utf8.RuneCountInString(string(a.input)))
+			d.Move(hit.Start.Row, hit.Start.Col+len(a.input))
 			a.closeSearch("Replaced one match")
 			return true
 		}

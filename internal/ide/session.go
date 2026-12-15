@@ -141,7 +141,9 @@ func (a *app) inputEvent(ev tcell.Event) {
 			defer func() { a.pasteOwner = pasteDestination{} }()
 		}
 		if e.End() {
-			if a.pasteOwner != a.destination() || a.prompt == "bookmarks" || a.prompt == "endings" || a.review != nil || a.prompt == "confirmReplace" || a.menu >= 0 {
+			if a.pasteOwner != a.destination() || a.prompt == "bookmarks" || a.prompt == "endings" ||
+				a.prompt == "scanning" || a.prompt == "fileResults" || a.pending == "findFiles" ||
+				a.review != nil || a.prompt == "confirmReplace" || a.menu >= 0 {
 				a.paste.Reset()
 				return
 			}
@@ -197,6 +199,8 @@ func (a *app) applyStartup(r startup) error {
 		a.setTarget(project.Target{})
 		a.reset()
 		a.closed = nil
+		a.stopScan()
+		a.workspacePath = ""
 		a.searchSession = searchSession{}
 		a.recent, a.items = nil, nil
 		a.useProblems = false
@@ -252,6 +256,7 @@ func (a *app) applyStartup(r startup) error {
 	}
 	slices.SortStableFunc(a.stack, func(a, b *document) int { return cmp.Compare(depth[a], depth[b]) })
 	a.savedTarget = s.Target
+	a.workspacePath = r.path
 	a.autoTarget(r.path)
 	a.replay()
 	return nil

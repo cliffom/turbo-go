@@ -4,6 +4,7 @@ import (
 	"iter"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // Match identifies the original text in a half-open, single-line rune range.
@@ -57,12 +58,18 @@ func (m Matcher) advance(n int, r rune) int {
 // the full original line even when a caller limits the search to a selection.
 func (m Matcher) Matches(row int, line string) iter.Seq[Match] {
 	return func(yield func(Match) bool) {
-		if len(m.pattern) == 0 {
+		if len(m.pattern) == 0 || !utf8.ValidString(line) {
 			return
 		}
 		runes := []rune(line)
-		n := 0
+		// Move a byte window alongside the rune positions. Slicing the
+		// source avoids copying the entire query for every overlapping hit.
+		n, left, right := 0, 0, 0
 		for i, r := range runes {
+			right += utf8.RuneLen(r)
+			if i >= len(m.pattern) {
+				left += utf8.RuneLen(runes[i-len(m.pattern)])
+			}
 			n = m.advance(n, m.key(r))
 			if n != len(m.pattern) {
 				continue
@@ -72,7 +79,7 @@ func (m Matcher) Matches(row int, line string) iter.Seq[Match] {
 			if m.whole && (lo > 0 && WordRune(runes[lo-1]) || hi < len(runes) && WordRune(runes[hi])) {
 				continue
 			}
-			if !yield(Match{Position{row, lo}, Position{row, hi}, string(runes[lo:hi])}) {
+			if !yield(Match{Position{row, lo}, Position{row, hi}, line[left:right]}) {
 				return
 			}
 		}

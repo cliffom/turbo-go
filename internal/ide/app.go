@@ -21,11 +21,12 @@ type app struct {
 	clip       clipboard
 	pasteOwner pasteDestination
 	searchSession
-	priorView   string
-	priorScroll int
-	screen      tcell.Screen
-	palette     palette
-	mouse       pointer
+	workspacePath string
+	priorView     string
+	priorScroll   int
+	screen        tcell.Screen
+	palette       palette
+	mouse         pointer
 	workspace
 	persistence
 	startup              <-chan startup

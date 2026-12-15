@@ -27,6 +27,8 @@ type picker struct {
 }
 
 type listing struct {
+	area           project.SearchArea
+	files          *fileResults
 	targets        []project.Target
 	dir            string
 	typed          string
@@ -103,6 +105,10 @@ func (a *app) matchFiles() {
 
 func (a *app) applyListing(result listing) {
 	a.stopScan()
+	if a.prompt == "findFiles" || a.prompt == "scanning" {
+		a.fileListing(result)
+		return
+	}
 	p := a.picker
 	p.navigating = false
 	if a.prompt == "target" {

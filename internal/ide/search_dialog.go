@@ -9,6 +9,7 @@ import (
 
 // Search text never enters the saved workspace or recent file list.
 type searchSession struct {
+	files                 *fileResults
 	lastFind              search
 	defaults              search
 	queries, replacements []string
@@ -76,7 +77,11 @@ func (a *app) drawSearch(w, h int) {
 	x, y := (w-width)/2, (h-11)/2
 	st := a.palette[dialogText]
 	s := a.searchOptions
-	a.box(x, y, width, 11, " "+prompts[a.prompt].title+" ", st, raisedFrame)
+	title := prompts[a.prompt].title
+	if a.prompt == "scanning" {
+		title = "Find in Files • Scanning…"
+	}
+	a.box(x, y, width, 11, " "+title+" ", st, raisedFrame)
 	x += 2
 	width -= 4
 	label := "Text to find"
@@ -96,11 +101,27 @@ func (a *app) drawSearch(w, h int) {
 	}
 	option(0, 4, "F2 "+checkOption("Match case", !s.fold), tcell.KeyF2)
 	option(right, 4, "F3 "+checkOption("Whole words", s.whole), tcell.KeyF3)
-	option(0, 5, "F4 "+s.direction(), tcell.KeyF4)
-	if a.prompt != "find" {
-		option(right, 5, "F5 "+checkOption("Prompt on replace", a.promptEach), tcell.KeyF5)
+	if a.prompt == "findFiles" || a.prompt == "scanning" {
+		root := "Resolving search root…"
+		if a.area.Root != "" {
+			root = "Root: " + shortName(a.area.Root, width-6)
+		}
+		a.put(x, y+5, width, root, st)
+		if a.prompt == "scanning" || a.pending == "findFiles" {
+			a.screen.HideCursor()
+			a.put(x, y+7, width, "Esc cancels", st)
+			return
+		}
+		if a.files != nil {
+			option(0, 6, "F5 Previous results", tcell.KeyF5)
+		}
+	} else {
+		option(0, 5, "F4 "+s.direction(), tcell.KeyF4)
+		if a.prompt != "find" {
+			option(right, 5, "F5 "+checkOption("Prompt on replace", a.promptEach), tcell.KeyF5)
+		}
+		option(0, 6, "Tab "+s.scopeName(), tcell.KeyTab)
 	}
-	option(0, 6, "Tab "+s.scopeName(), tcell.KeyTab)
 	option(0, 8, "↑↓ History", tcell.KeyUp)
 	option(right, 8, "F6 Reset", tcell.KeyF6)
 	if a.problem != "" {
