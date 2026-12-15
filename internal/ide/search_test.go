@@ -161,3 +161,83 @@ func TestSearchHistory(t *testing.T) {
 		t.Fatal(list)
 	}
 }
+
+func TestReviewReplace(t *testing.T) {
+	isolateState(t)
+	for _, size := range [][2]int{{80, 25}, {132, 43}} {
+		a := setup(t, size[0], size[1])
+		first, second := newDocument("a.go", ""), newDocument("b.go", "")
+		a.add(first)
+		a.add(second)
+		first.Insert("q q q")
+		second.Insert("q q")
+		a.raise(first)
+		first.Move(0, 1)
+		anchor := first.Anchor()
+		first.Move(0, 0)
+		first.SelectFrom(anchor)
+		start := a.bookmark()
+		begin := func() {
+			press(a, tcell.KeyF30, tcell.KeyTab, tcell.KeyF5)
+			typeText(a, "q")
+			press(a, tcell.KeyEnter)
+			typeText(a, "qq")
+			press(a, tcell.KeyEnter)
+			if !strings.Contains(screenText(a), "5 pending") {
+				t.Fatal(screenText(a))
+			}
+		}
+		begin()
+		press(a, tcell.KeyF1, tcell.KeyEsc, tcell.KeyEsc)
+		if a.bookmark() != start || a.review != nil {
+			t.Fatal(screenText(a))
+		}
+		begin()
+		typeText(a, "rs")
+		if first.Text() != "qq q q" || first.Col() != 5 {
+			t.Fatal(screenText(a))
+		}
+		typeText(a, "a")
+		if !strings.Contains(screenText(a), "3 replacements in 2 files") {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyEnter)
+		if first.Text() != "qq q qq" || second.Text() != "qq qq" || !strings.Contains(a.status, "4 replaced • 1 skipped") {
+			t.Fatal(first.Text(), second.Text(), a.status)
+		}
+		first.Undo()
+		second.Undo()
+		if first.Text() != "qq q q" || second.Text() != "q q" {
+			t.Fatal("remaining not grouped")
+		}
+		first.Undo()
+		begin()
+		typeText(a, "r")
+		press(a, tcell.KeyEsc)
+		if first.Text() != "qq q q" || !strings.Contains(a.status, "4 pending") {
+			t.Fatal(first.Text(), a.status)
+		}
+		first.Undo()
+		begin()
+		first.Insert("changed")
+		typeText(a, "r")
+		if a.review != nil || !strings.Contains(a.status, "Source changed") || !strings.Contains(first.Text(), "changed") {
+			t.Fatal(screenText(a))
+		}
+	}
+}
+
+func TestReviewBackwardDelete(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("a", "x1x2x3")
+	a.add(d)
+	d.Move(0, 2)
+	press(a, tcell.KeyF30, tcell.KeyF4, tcell.KeyF5)
+	typeText(a, "x")
+	press(a, tcell.KeyEnter, tcell.KeyEnter)
+	typeText(a, "rsr")
+	if d.Text() != "x123" || a.review != nil {
+		t.Fatal(d.Text(), screenText(a))
+	}
+}

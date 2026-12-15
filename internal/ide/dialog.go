@@ -23,6 +23,8 @@ type dialogState struct {
 	recall          int
 	draftField      textField
 	preview         []replacement
+	review          *replaceReview
+	promptEach      bool
 	previewTop      int
 	picker          *picker
 	prompt, pending string
@@ -65,6 +67,14 @@ func (d *textField) typeInput(text string) {
 }
 
 func (a *app) dialogKey(k *tcell.EventKey) {
+	if a.review != nil && k.Key() == tcell.KeyEsc {
+		a.endReview("Cancelled")
+		return
+	}
+	if a.prompt == "reviewReplace" {
+		a.reviewKey(k)
+		return
+	}
 	if a.searchPrompt() && a.recallSearch(k.Key()) {
 		return
 	}
@@ -316,6 +326,10 @@ func (a *app) reviewName(d *document, width int) string {
 func (a *app) dialog(w, h int) {
 	if a.prompt == "bookmarks" {
 		a.drawBookmarks(w, h)
+		return
+	}
+	if a.prompt == "reviewReplace" {
+		a.drawProposal(w, h)
 		return
 	}
 	if a.searchPrompt() {

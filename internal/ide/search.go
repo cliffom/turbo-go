@@ -195,7 +195,13 @@ func (a *app) searchKey(k *tcell.EventKey) bool {
 		return false
 	}
 	switch k.Key() {
+	case tcell.KeyF5:
+		if a.prompt != "find" {
+			a.promptEach = !a.promptEach
+		}
+		return true
 	case tcell.KeyF6:
+		a.promptEach = false
 		a.searchOptions = search{query: a.searchOptions.query}
 		a.problem = ""
 		return true
@@ -232,6 +238,10 @@ func (a *app) searchKey(k *tcell.EventKey) bool {
 	}
 	switch k.Key() {
 	case tcell.KeyEnter:
+		if a.promptEach {
+			a.previewReplacements()
+			return true
+		}
 		for d, hit := range a.candidates(a.searchOptions, true) {
 			if hit.Text == string(a.input) {
 				continue
@@ -281,6 +291,10 @@ func (a *app) previewReplacements() {
 		a.problem = "No changes"
 		return
 	}
+	if a.promptEach {
+		a.beginReview()
+		return
+	}
 	if s.all {
 		a.prompt = "confirmReplace"
 		return
@@ -311,6 +325,10 @@ func (a *app) applyReplacements() {
 	total := 0
 	for _, r := range a.preview {
 		if !slices.Contains(a.windows, r.doc) || r.doc.Version() != r.version {
+			if a.review != nil {
+				a.endReview("Source changed")
+				return
+			}
 			a.dialogState = dialogState{}
 			a.status = "Source changed • run Replace again"
 			return
@@ -319,6 +337,12 @@ func (a *app) applyReplacements() {
 	for _, r := range a.preview {
 		a.replaceRanges(r.doc, r.matches)
 		total += len(r.matches)
+	}
+	if a.review != nil {
+		a.review.accepted += total
+		a.review.pending = nil
+		a.endReview("")
+		return
 	}
 	a.closeSearch(replacementCount(total, len(a.preview)))
 }

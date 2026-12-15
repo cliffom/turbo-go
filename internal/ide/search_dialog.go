@@ -97,6 +97,9 @@ func (a *app) drawSearch(w, h int) {
 	option(0, 4, "F2 "+checkOption("Match case", !s.fold), tcell.KeyF2)
 	option(right, 4, "F3 "+checkOption("Whole words", s.whole), tcell.KeyF3)
 	option(0, 5, "F4 "+s.direction(), tcell.KeyF4)
+	if a.prompt != "find" {
+		option(right, 5, "F5 "+checkOption("Prompt on replace", a.promptEach), tcell.KeyF5)
+	}
 	option(0, 6, "Tab "+s.scopeName(), tcell.KeyTab)
 	option(0, 8, "↑↓ History", tcell.KeyUp)
 	option(right, 8, "F6 Reset", tcell.KeyF6)

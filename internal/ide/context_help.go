@@ -117,9 +117,11 @@ func (a *app) helpTopic() (string, string) {
 		case "find", "replace", "with":
 			text := "F2 toggles case, F3 whole words and F4 direction. F6 resets options. Tab cycles Current file, All open files and Selection (select text first). Repeat with Ctrl+F7 forward or Shift+F11 backward.\n\n↑↓ recalls the last 20 entries per field. Esc restores the draft. Confirmed preferences and history last only in this workspace."
 			if id != "find" {
-				text += "\n\nEnter advances to the replacement, then replaces one. Empty deletes. Ctrl+A replaces all, with review across files."
+				text += "\n\nEnter advances to the replacement, then replaces one. Empty deletes. Ctrl+A replaces all, with review across files. F5 prompts at each match."
 			}
 			return prompts[id].title, text
+		case "reviewReplace":
+			return "Confirm Replacement", "R replaces this match. S skips it. A applies the remaining changes, after confirmation across files. Esc stops now and keeps accepted edits. Undo each R separately and undo All Remaining once per changed window. Nothing is saved."
 		case "confirmReplace":
 			return "Replace All", "Enter applies the listed changes in memory. Esc cancels. Undo separately in each window."
 		}

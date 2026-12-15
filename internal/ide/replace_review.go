@@ -1,0 +1,211 @@
+package ide
+
+import (
+	"fmt"
+	"slices"
+	"unicode"
+
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/cliffom/turbo-go/internal/editor"
+)
+
+type proposal struct {
+	plan *replacement
+	hit  editor.Match
+}
+
+type replaceReview struct {
+	pending           []proposal
+	accepted, skipped int
+	stack             []*document
+	cursor            cursorState
+	view              string
+}
+
+// Rotate the original non-overlapping plan at the cursor. No decision can
+// add matches, even when the replacement contains the query.
+func (a *app) beginReview() {
+	r := &replaceReview{view: a.view}
+	a.review = r
+	d := a.current()
+	at := editor.Position{Row: d.Row(), Col: d.Col()}
+	start := slices.Index(a.windows, d)
+	split := 0
+	for i := range a.preview {
+		p := &a.preview[i]
+		index := slices.Index(a.windows, p.doc)
+		for _, hit := range p.matches {
+			if index < start || index == start && (before(hit.Start, at) || a.searchOptions.backward && hit.Start == at) {
+				split++
+			}
+			r.pending = append(r.pending, proposal{p, hit})
+		}
+		p.matches = nil
+	}
+	r.pending = append(r.pending[split:], r.pending[:split]...)
+	if a.searchOptions.backward {
+		slices.Reverse(r.pending)
+	}
+	a.preview = nil
+	a.view = ""
+	a.showProposal()
+}
+
+func (p proposal) valid(a *app) bool {
+	return slices.Contains(a.windows, p.plan.doc) && p.plan.doc.Version() == p.plan.version
+}
+
+func (a *app) showProposal() {
+	r := a.review
+	if len(r.pending) == 0 {
+		a.endReview("")
+		return
+	}
+	p := r.pending[0]
+	if !p.valid(a) {
+		a.endReview("Source changed")
+		return
+	}
+	d := p.plan.doc
+	r.stack = slices.Clone(a.stack)
+	r.cursor = cursorState{d, d.Row(), d.Col(), d.top, d.left, d.Anchor()}
+	a.raise(d)
+	d.ShowMatch(p.hit)
+	a.prompt = "reviewReplace"
+}
+
+// Undo the temporary reveal before skipping, applying or cancelling.
+func (a *app) leaveProposal() {
+	r := a.review
+	if r.stack == nil {
+		return
+	}
+	c := r.cursor
+	if r.pending[0].valid(a) {
+		c.doc.Move(c.row, c.col)
+		if c.anchor.Row != c.row || c.anchor.Col != c.col {
+			c.doc.SelectFrom(c.anchor)
+		}
+		c.doc.top, c.doc.left = c.top, c.left
+	}
+	if len(r.stack) == len(a.stack) {
+		a.stack = r.stack
+	}
+	r.stack = nil
+}
+
+func (a *app) endReview(reason string) {
+	r := a.review
+	a.leaveProposal()
+	status := fmt.Sprintf("%d replaced • %d skipped • %d pending", r.accepted, r.skipped, len(r.pending))
+	if reason != "" {
+		status = reason + " • " + status
+	}
+	if reason == "" || r.accepted > 0 {
+		a.closeSearch(status)
+		return
+	}
+	a.view, a.status = r.view, status
+	a.dialogState = dialogState{}
+}
+
+func (a *app) reviewKey(k *tcell.EventKey) {
+	if k.Key() != tcell.KeyRune || k.Modifiers()&^tcell.ModShift != 0 {
+		return
+	}
+	choice := unicode.ToLower(k.Rune())
+	if choice != 'r' && choice != 's' && choice != 'a' {
+		return
+	}
+	r := a.review
+	p := r.pending[0]
+	a.leaveProposal()
+	if !p.valid(a) {
+		a.endReview("Source changed")
+		return
+	}
+	if choice == 'a' {
+		a.allRemaining()
+		return
+	}
+	r.pending = r.pending[1:]
+	if choice == 's' {
+		r.skipped++
+	} else {
+		d := p.plan.doc
+		a.raise(d)
+		a.replaceRanges(d, []editor.Match{p.hit})
+		d.Move(p.hit.Start.Row, p.hit.Start.Col+len(a.input))
+		p.plan.version = d.Version()
+		r.accepted++
+		delta := len(a.input) - (p.hit.End.Col - p.hit.Start.Col)
+		for i := range r.pending {
+			next := &r.pending[i]
+			if next.plan == p.plan && next.hit.Start.Row == p.hit.Start.Row && next.hit.Start.Col >= p.hit.End.Col {
+				next.hit.Start.Col += delta
+				next.hit.End.Col += delta
+			}
+		}
+	}
+	a.showProposal()
+}
+
+func (a *app) allRemaining() {
+	groups := map[*replacement]int{}
+	for _, p := range a.review.pending {
+		if !p.valid(a) {
+			a.endReview("Source changed")
+			return
+		}
+		index, ok := groups[p.plan]
+		if !ok {
+			index = len(a.preview)
+			groups[p.plan] = index
+			a.preview = append(a.preview, *p.plan)
+		}
+		plan := &a.preview[index]
+		plan.matches = append(plan.matches, p.hit)
+	}
+	for i := range a.preview {
+		plan := &a.preview[i]
+		slices.SortFunc(plan.matches, func(x, y editor.Match) int {
+			if before(x.Start, y.Start) {
+				return -1
+			}
+			if x.Start == y.Start {
+				return 0
+			}
+			return 1
+		})
+	}
+	if a.searchOptions.all {
+		a.prompt = "confirmReplace"
+		return
+	}
+	a.applyReplacements()
+}
+
+func (a *app) drawProposal(w, h int) {
+	a.screen.HideCursor()
+	r := a.review
+	p := r.pending[0]
+	width := min(w-4, 72)
+	x, y := (w-width)/2, h-10
+	st := a.palette[dialogText]
+	a.box(x, y, width, 8, " Confirm Replacement ", st, raisedFrame)
+	x += 2
+	width -= 4
+	if !p.valid(a) {
+		a.put(x, y+1, width, "Source changed • Esc to cancel", st)
+		return
+	}
+	d, m := p.plan.doc, p.hit
+	loc := fmt.Sprintf(":%d:%d", m.Start.Row+1, m.Start.Col+1)
+	a.put(x, y+1, width, a.reviewName(d, width-len(loc))+loc, st.Bold(true))
+	line := []rune(d.Line(m.Start.Row))
+	left := shortName(string(line[:m.Start.Col]), width/4)
+	a.put(x, y+2, width, left+"["+m.Text+"]"+string(line[m.End.Col:]), st)
+	a.put(x, y+4, width, fmt.Sprintf("%q → %q", shortName(m.Text, width/2-5), shortName(string(a.input), width/2-5)), st.Bold(true))
+	a.put(x, y+6, width, fmt.Sprintf("%d replaced • %d skipped • %d pending", r.accepted, r.skipped, len(r.pending)), st)
+}
