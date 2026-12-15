@@ -40,7 +40,7 @@ var effects = map[string]string{
 	"duplicate":       "Copy selected text after itself or duplicate this line below. The clipboard stays unchanged.",
 	"indent":          "Add a tab to each selected line. With no selection Tab inserts a tab.",
 	"unindent":        "Remove one leading tab or up to four spaces from each selected line. With no selection, remove a tab just before the cursor or unindent the current line.",
-	"find":            "Find literal text. Tab switches between the current file and all open files.",
+	"find":            "Find literal text. Ctrl+F7 repeats forward and Shift+F11 backward in the last valid scope.",
 	"findPrevious":    "Repeat backward in the last scope, wrapping once.",
 	"findNext":        "Repeat forward in the last scope, wrapping once.",
 	"replace":         "Enter the search text, then its replacement. Tab changes the search scope.",
@@ -114,8 +114,12 @@ func (a *app) helpTopic() (string, string) {
 			return prompts[id].title, "L saves all lines as LF. W saves as CRLF. C writes a separate copy. Esc keeps the edits unsaved."
 		case "project":
 			return prompts[id].title, "Enter a new directory to save this program as a module and resume the pending command. Esc keeps the draft."
-		case "with":
-			return prompts[id].title, "Enter replaces one match. Leave the field empty to delete. Ctrl+A replaces all matches, with review across files."
+		case "find", "replace", "with":
+			text := "F2 toggles case, F3 whole words and F4 direction. F6 resets options. Tab cycles Current file, All open files and Selection (select text first). Repeat with Ctrl+F7 forward or Shift+F11 backward.\n\n↑↓ recalls the last 20 entries per field. Esc restores the draft. Confirmed preferences and history last only in this workspace."
+			if id != "find" {
+				text += "\n\nEnter advances to the replacement, then replaces one. Empty deletes. Ctrl+A replaces all, with review across files."
+			}
+			return prompts[id].title, text
 		case "confirmReplace":
 			return "Replace All", "Enter applies the listed changes in memory. Esc cancels. Undo separately in each window."
 		}

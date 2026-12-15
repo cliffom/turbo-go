@@ -109,3 +109,55 @@ func TestSearchReverse(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 }
+
+func TestSearchHistory(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("history.go", "K K")
+	a.add(d)
+	press(a, tcell.KeyCtrlF, tcell.KeyF2, tcell.KeyTab)
+	typeText(a, "k")
+	press(a, tcell.KeyEnter, tcell.KeyF30)
+	if !a.searchOptions.fold || a.searchOptions.all {
+		t.Fatal(screenText(a))
+	}
+	typeText(a, "draft")
+	press(a, tcell.KeyLeft, tcell.KeyUp, tcell.KeyF1, tcell.KeyEsc)
+	if string(a.input) != "k" || a.prompt != "replace" {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc)
+	if string(a.input) != "draft" || a.caret != 4 {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyUp, tcell.KeyEnter, tcell.KeyEnter)
+	if len(a.queries) != 1 || d.Text() != "K " || len(a.replacements) != 1 || a.replacements[0] != "" {
+		t.Fatal(d.Text(), a.searchSession)
+	}
+	press(a, tcell.KeyF30, tcell.KeyUp, tcell.KeyEnter)
+	typeText(a, "東京")
+	press(a, tcell.KeyUp)
+	if len(a.input) != 0 {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc, tcell.KeyF6)
+	if string(a.input) != "東京" || a.searchOptions.fold {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc)
+	a.switching, a.switchCanceled = true, true
+	if err := a.applyStartup(startup{}); err != nil || !a.defaults.fold || len(a.queries) != 1 {
+		t.Fatal("cancelled switch lost history")
+	}
+	a.switching, a.switchCanceled = true, false
+	if err := a.applyStartup(startup{}); err != nil || a.defaults.fold || len(a.queries)+len(a.replacements) > 0 || a.lastFind.query != "" {
+		t.Fatal("history crossed workspaces")
+	}
+	var list []string
+	for _, r := range "abcdefghijklmnopqrstuvwxyz東京" {
+		list = rememberText(list, string(r))
+	}
+	if len(list) != 20 || list[0] != "京" || list[19] != "i" {
+		t.Fatal(list)
+	}
+}

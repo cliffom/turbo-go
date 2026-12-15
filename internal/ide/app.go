@@ -17,10 +17,10 @@ import (
 
 // The event loop is the sole owner of app and the tcell screen.
 type app struct {
-	lang        language
-	clip        clipboard
-	pasteOwner  pasteDestination
-	lastFind    search
+	lang       language
+	clip       clipboard
+	pasteOwner pasteDestination
+	searchSession
 	priorView   string
 	priorScroll int
 	screen      tcell.Screen

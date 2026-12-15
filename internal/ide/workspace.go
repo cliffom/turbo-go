@@ -210,6 +210,7 @@ func (a *app) advanceBatch() {
 		for digit := range a.bookmarks {
 			a.clearBookmark(digit)
 		}
+		a.searchSession = searchSession{}
 		a.exiting = true
 	}
 }

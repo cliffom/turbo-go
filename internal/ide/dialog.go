@@ -20,6 +20,8 @@ type dialogState struct {
 	bookmarkDigit   int
 	bookmarkConfirm bool
 	searchOptions   search
+	recall          int
+	draftField      textField
 	preview         []replacement
 	previewTop      int
 	picker          *picker
@@ -63,6 +65,9 @@ func (d *textField) typeInput(text string) {
 }
 
 func (a *app) dialogKey(k *tcell.EventKey) {
+	if a.searchPrompt() && a.recallSearch(k.Key()) {
+		return
+	}
 	if k.Key() == tcell.KeyEsc || (a.prompt == "target" && k.Key() == tcell.KeyCtrlC) {
 		a.stopScan()
 		a.cancelBatch()
@@ -208,6 +213,9 @@ func (a *app) submit() {
 	if a.prompt == "find" {
 		a.searchOptions.query = input
 		err = a.findText(a.searchOptions, false)
+		if err == nil {
+			a.rememberSearch(false)
+		}
 	} else {
 		err = a.submitPath(input)
 	}
@@ -310,6 +318,10 @@ func (a *app) dialog(w, h int) {
 		a.drawBookmarks(w, h)
 		return
 	}
+	if a.searchPrompt() {
+		a.drawSearch(w, h)
+		return
+	}
 	if a.prompt == "confirmReplace" {
 		a.drawPreview(w, h)
 		return
@@ -323,9 +335,6 @@ func (a *app) dialog(w, h int) {
 	spec := prompts[a.prompt]
 	if a.prompt == "goToLine" {
 		spec.hint = fmt.Sprintf("Line number (1 to %d)", a.current().Len())
-	}
-	if a.searchPrompt() {
-		spec.hint = "Tab " + a.searchOptions.scopeName() + "   F4 " + a.searchOptions.direction()
 	}
 	if a.prompt == "reload" {
 		spec.title = "Reload • " + shortName(a.windowName(a.current()), width-16)
@@ -345,9 +354,6 @@ func (a *app) dialog(w, h int) {
 		a.put(x+2, y+4, width-4, "[C] Save a Copy   [Esc] Cancel", a.palette[dialogText])
 		return
 	}
-	if a.prompt == "with" {
-		a.put(x+3, y+2, width-6, "Find: "+a.searchOptions.query, a.palette[dialogText])
-	}
 	if a.prompt == "reload" {
 		a.screen.HideCursor()
 		a.put(x+2, y+3, width-4, "[R] Reload   [C] Save a Copy", a.palette[dialogText].Bold(true))
@@ -364,9 +370,6 @@ func (a *app) dialog(w, h int) {
 		return
 	}
 	a.inputField(x+2, y+3, width-4)
-	if a.searchPrompt() {
-		a.put(x+3, y+4, width-6, fmt.Sprintf("F2 Match case %t   F3 Whole words %t", !a.searchOptions.fold, a.searchOptions.whole), a.palette[dialogText])
-	}
 	if a.prompt == "newFile" || a.prompt == "save" || a.prompt == "copy" {
 		if path := a.dialogDocument().path; path != "" {
 			a.put(x+3, y+2, width-6, shortName(filepath.Dir(path), width-6), a.palette[dialogText])

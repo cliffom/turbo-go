@@ -462,6 +462,7 @@ func (a *app) draw() {
 	}
 	a.menuBar(w)
 	if a.prompt != "" {
+		a.mouse.controls = a.mouse.controls[:0]
 		a.dialog(w, h)
 	}
 	if a.topic != nil {

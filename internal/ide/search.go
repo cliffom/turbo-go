@@ -195,6 +195,10 @@ func (a *app) searchKey(k *tcell.EventKey) bool {
 		return false
 	}
 	switch k.Key() {
+	case tcell.KeyF6:
+		a.searchOptions = search{query: a.searchOptions.query}
+		a.problem = ""
+		return true
 	case tcell.KeyF4:
 		a.searchOptions.backward = !a.searchOptions.backward
 		return true
@@ -285,6 +289,7 @@ func (a *app) previewReplacements() {
 }
 
 func (a *app) closeSearch(status string) {
+	a.rememberSearch(true)
 	a.lastFind = a.searchOptions
 	a.dialogState = dialogState{}
 	a.view = ""

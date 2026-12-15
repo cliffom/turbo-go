@@ -473,7 +473,11 @@ func (a *app) execute(id string) {
 	case "saveAs":
 		a.prompt = "save"
 		return
-	case "new", "goToLine", "find", "replace", "newFile", "copy", "openWorkspace":
+	case "find", "replace":
+		a.prompt = id
+		a.searchOptions = a.defaults
+		return
+	case "new", "goToLine", "newFile", "copy", "openWorkspace":
 		a.prompt = id
 		return
 	case "exit", "saveAll", "closeAll", "close", "closeWorkspace":

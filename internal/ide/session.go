@@ -148,6 +148,7 @@ func (a *app) inputEvent(ev tcell.Event) {
 			if a.prompt == "" && a.acceptingInput() {
 				a.job.line.typeInput(a.paste.String())
 			} else if a.prompt != "" && a.prompt != "discard" && a.prompt != "reload" && a.prompt != "recent" && a.prompt != "target" {
+				a.recall = 0
 				a.typeInput(a.paste.String())
 				a.inputChanged()
 			} else if a.editable() {
@@ -196,6 +197,7 @@ func (a *app) applyStartup(r startup) error {
 		a.setTarget(project.Target{})
 		a.reset()
 		a.closed = nil
+		a.searchSession = searchSession{}
 		a.recent, a.items = nil, nil
 		a.useProblems = false
 		a.messageDir, a.failedPath, a.output, a.priorView = "", "", "", ""
