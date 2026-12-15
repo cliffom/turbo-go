@@ -386,3 +386,61 @@ func TestFrameOverflowUsesPaintedCells(t *testing.T) {
 		a.closeCurrent()
 	}
 }
+
+func TestTargetFooterDistinctDirectoryGroups(t *testing.T) {
+	a := setup(t, 80, 25)
+	var targets []project.Target
+	for _, prefix := range []string{"servicegroup", "zzservicegroup"} {
+		for _, digit := range []string{"1", "2"} {
+			dir := "/p/" + prefix + digit + "xxxxxx/telemetryapi"
+			targets = append(targets, project.Target{Root: "/p", Dir: dir})
+		}
+	}
+	for i, target := range targets {
+		a.setTarget(target)
+		a.targetList = targets
+		row := footerText(a)
+		if !strings.HasSuffix(row, fmt.Sprintf("… #%d", i+1)) {
+			t.Errorf("%s lacks its discovery number: %q", target.Dir, row)
+		}
+	}
+}
+
+func TestDiagnosticBuildWithLongTarget(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	root := t.TempDir()
+	dir := root + "/long-command-name"
+	writeFixture(t, root, "go.mod", "module example.org/app\n\ngo 1.22\n")
+	openPath(t, a, writeFixture(t, dir, "main.go", "package main\nfunc main() {}\n"))
+	waitDiscovery(t, a)
+	a.current().problems = []lsp.Diagnostic{{Message: "check"}}
+	row := footerText(a)
+	if !strings.Contains(row, "Ctrl+U Details") || !strings.HasSuffix(row, "│./long-command-name") {
+		t.Fatal(row)
+	}
+	clickHint(t, a, "F9 Build")
+	if a.job == nil || a.job.action != "build" {
+		t.Fatal("Build did not start")
+	}
+	wait(t, a)
+	if a.status != "Build successful" {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestWrappedLiveProblemAfterResize(t *testing.T) {
+	a := setup(t, 80, 25)
+	d := newDocument("problem.go", strings.Repeat("\n", 9)+"abcdefghiX")
+	a.add(d)
+	d.problems = []lsp.Diagnostic{{Range: lsp.Range{Start: lsp.Position{Line: 9, Character: 9}}, Message: "check"}}
+	a.execute("tile")
+	press(a, tcell.KeyCtrlK, tcell.KeyEsc, tcell.KeyF56)
+	for _, w := range []int{80, 64, 132} {
+		a.screen.SetSize(w, 25)
+		row := strings.Split(screenText(a), "\n")[23]
+		if !strings.Contains(row, "10:10") || !strings.Contains(row, "1/1 wrapped") || w == 132 && !strings.Contains(row, "Live Problems 1/1 wrapped") {
+			t.Errorf("%d columns: %q", w, row)
+		}
+	}
+}

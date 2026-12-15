@@ -299,6 +299,7 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 		return
 	}
 	status = a.markerNotice.fit(status, w-len(loc)-9)
+	status = fitProblemStatus(status, w-len(loc)-9)
 	if status == "" {
 		if i := b.currentProblem(); i >= 0 {
 			status = problemPreview(b.problems[i].Message, w-len(loc)-9)

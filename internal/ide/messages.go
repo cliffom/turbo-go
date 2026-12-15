@@ -89,10 +89,29 @@ func (w *diagnosticWalk) advance(n int) bool {
 func (w diagnosticWalk) status(name string, n int, msg string) string {
 	prefix := fmt.Sprintf("%s %d/%d", name, w.index+1, n)
 	if w.wrapped {
-		// Leave room for the complete wrap notice beside a position such as 4:21 in a tile.
 		prefix += " wrapped"
 	}
 	return prefix + " • " + strings.SplitN(msg, "\n", 2)[0]
+}
+
+// Refit on every resize so a narrow tile keeps the index and wrap notice.
+func fitProblemStatus(status string, width int) string {
+	const name = "Live Problems "
+	rest, ok := strings.CutPrefix(status, name)
+	if !ok {
+		return status
+	}
+	prefix, _, _ := strings.Cut(rest, " • ")
+	if !strings.HasSuffix(prefix, " wrapped") || len(name)+len(prefix) <= width {
+		return status
+	}
+	if len("Live ")+len(prefix) <= width {
+		return "Live " + rest
+	}
+	if len(prefix) > width {
+		return "wrapped " + strings.TrimSuffix(prefix, " wrapped")
+	}
+	return rest
 }
 
 func (a *app) stepDiagnostic(step int) {

@@ -103,29 +103,43 @@ func (a *app) targetStatus(limit int) string {
 	return a.targetLabel
 }
 
-// Use the same directory context for every candidate with this basename.
-// The discovery order supplies a stable fallback for indistinguishable labels.
-func (a *app) shortTarget(limit int) string {
-	base := filepath.Base(a.target.Dir)
-	dir := filepath.Dir(a.target.Label())
-	at := 0
-	for _, other := range a.targetList {
-		if other != a.target && filepath.Base(other.Dir) == base {
-			at = max(at, commonStart(dir, filepath.Dir(other.Label())))
+// Each command needs its own first distinguishing directory byte. In sorted
+// order, one of its two neighbours shares the longest prefix. Keep the
+// original indices for the discovery numbers shown on collisions.
+func targetOffsets(targets []project.Target) []int {
+	type entry struct {
+		dir   string
+		index int
+	}
+	groups := make(map[string][]entry)
+	for i, t := range targets {
+		base := filepath.Base(t.Dir)
+		groups[base] = append(groups[base], entry{filepath.Dir(t.Label()), i})
+	}
+	offsets := make([]int, len(targets))
+	for _, group := range groups {
+		slices.SortFunc(group, func(a, b entry) int { return cmp.Compare(a.dir, b.dir) })
+		for i := 1; i < len(group); i++ {
+			prev, next := group[i-1], group[i]
+			at := commonStart(prev.dir, next.dir)
+			offsets[prev.index] = max(offsets[prev.index], at)
+			offsets[next.index] = at
 		}
 	}
-	short := compactTarget(a.target, limit, at)
+	return offsets
+}
+
+func (a *app) shortTarget(limit int) string {
 	index := slices.Index(a.targetList, a.target)
-	if index >= 0 {
-		for i, t := range a.targetList {
-			difference := 0
-			if filepath.Base(t.Dir) == base {
-				difference = at
-			}
-			if i != index && compactTarget(t, limit, difference) == short {
-				suffix := fmt.Sprintf(" #%d", index+1)
-				return prefixCells(filepath.Base(a.target.Dir), limit-1-len(suffix)) + "…" + suffix
-			}
+	if index < 0 {
+		return compactTarget(a.target, limit, 0)
+	}
+	offsets := targetOffsets(a.targetList)
+	short := compactTarget(a.target, limit, offsets[index])
+	for i, t := range a.targetList {
+		if i != index && compactTarget(t, limit, offsets[i]) == short {
+			suffix := fmt.Sprintf(" #%d", index+1)
+			return prefixCells(filepath.Base(a.target.Dir), limit-1-len(suffix)) + "…" + suffix
 		}
 	}
 	return short

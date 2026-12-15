@@ -33,8 +33,8 @@ func (h hint) width() int {
 
 const hintGap = 2
 
-func hintWidth(items ...hint) int {
-	n := (len(items) - 1) * hintGap
+func hintWidth(gap int, items ...hint) int {
+	n := (len(items) - 1) * gap
 	for _, item := range items {
 		n += item.width()
 	}
@@ -130,7 +130,7 @@ func (a *app) hints(available int) []hint {
 		editor := keyHint(tcell.KeyEsc, "Esc", "Editor")
 		status := hint{label: a.status}
 		if a.status != "" && a.status != "Running" {
-			if available < hintWidth(send, eof, stop, status) {
+			if available < hintWidth(hintGap, send, eof, stop, status) {
 				return []hint{stop, status, send, eof, editor}
 			}
 			return []hint{send, eof, stop, status, editor}
@@ -174,7 +174,7 @@ func (a *app) hints(available int) []hint {
 		run := commandHint("run")
 		run.label = "Continue"
 		step, next, stop := commandHint("stepIn"), commandHint("next"), commandHint("stop")
-		if available < hintWidth(step, next, run, stop, menuKey) {
+		if available < hintWidth(hintGap, step, next, run, stop, menuKey) {
 			return []hint{stop, next, menuKey, run, step}
 		}
 		return []hint{step, next, run, stop, menuKey}
@@ -217,7 +217,7 @@ func (a *app) footer(w, y int) {
 	if a.menu >= 0 || a.paused != nil {
 		x = 0
 	}
-	if a.menu >= 0 && w < 65 || w >= 65 && w < 90 && a.sourceFocused() && a.job == nil && (len(a.windows) > 1 || a.discovery != nil || a.current().currentProblem() >= 0) {
+	if a.menu >= 0 && w < 65 {
 		gap = 1
 	}
 	limit := w
@@ -233,6 +233,18 @@ func (a *app) footer(w, y int) {
 		a.put(limit, y, w-limit, "│"+label, a.palette[menuText])
 	}
 	items := a.hints(limit - x)
+	// Fit the source commands through Build before adding optional hints.
+	// The target can leave just enough room if we drop the leading space.
+	build := slices.IndexFunc(items, func(h hint) bool { return h.binding.id == "build" })
+	if w >= 65 && build >= 0 {
+		primary := items[:build+1]
+		if x+hintWidth(gap, primary...) > limit || w < 90 && len(a.windows) > 1 {
+			gap = 1
+		}
+		if x+hintWidth(gap, primary...) > limit {
+			x = 0
+		}
+	}
 	if a.topic == nil && (a.prompt != "" || a.draft != nil) {
 		items = append(items, commandHint("help"))
 	}
