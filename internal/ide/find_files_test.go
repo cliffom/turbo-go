@@ -136,3 +136,13 @@ func TestFindFileLimits(t *testing.T) {
 		}
 	}
 }
+
+func TestFindFilesSingular(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.files = &fileResults{root: "module", query: "count", hits: []fileHit{{relative: "main.go", excerpt: "count"}}, files: 1}
+	a.prompt = "fileResults"
+	if s := screenText(a); !strings.Contains(s, "1 match in 1 file • 0 skipped") {
+		t.Fatal(s)
+	}
+}

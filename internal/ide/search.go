@@ -318,10 +318,10 @@ func (a *app) closeSearch(status string) {
 	a.status = status
 }
 
-func replacementCount(total, files int) string {
-	edit, unit := "replacement", "file"
+func searchCount(total, files int, singular, plural string) string {
+	edit, unit := singular, "file"
 	if total != 1 {
-		edit += "s"
+		edit = plural
 	}
 	if files != 1 {
 		unit += "s"
@@ -358,7 +358,7 @@ func (a *app) applyReplacements() {
 		a.endReview("")
 		return
 	}
-	a.closeSearch(replacementCount(total, len(a.preview)))
+	a.closeSearch(searchCount(total, len(a.preview), "replacement", "replacements"))
 }
 
 func (a *app) drawPreview(w, h int) {
@@ -373,7 +373,7 @@ func (a *app) drawPreview(w, h int) {
 		total += len(r.matches)
 	}
 	a.put(x+2, y+1, width-4, shortName(a.searchOptions.query, (width-8)/2)+" → "+shortName(string(a.input), (width-8)/2), st)
-	a.put(x+2, y+2, width-4, replacementCount(total, len(a.preview)), st.Bold(true))
+	a.put(x+2, y+2, width-4, searchCount(total, len(a.preview), "replacement", "replacements"), st.Bold(true))
 	a.previewTop = min(a.previewTop, len(a.preview)-rows)
 	for i, r := range a.preview[a.previewTop : a.previewTop+rows] {
 		a.put(x+2, y+4+i, width-4, fmt.Sprintf("%6d  %s", len(r.matches), a.reviewName(r.doc, width-12)), st)

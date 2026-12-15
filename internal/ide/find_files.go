@@ -210,7 +210,7 @@ func (a *app) drawFileResults(w, h int) {
 	width, rows := w-8, h-10
 	a.box(2, 1, w-4, h-3, " Find in Files ", st, raisedFrame)
 	a.put(4, 2, width, "Root: "+shortName(r.root, width-6), st)
-	summary := fmt.Sprintf("%d matches in %d files • %d skipped", len(r.hits), r.files, r.stats.Skipped)
+	summary := fmt.Sprintf("%s • %d skipped", searchCount(len(r.hits), r.files, "match", "matches"), r.stats.Skipped)
 	if r.stats.Truncated {
 		summary = "Truncated • " + summary
 	}
