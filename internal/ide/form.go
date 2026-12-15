@@ -13,11 +13,11 @@ import (
 // button is the default. Only formState survives between frames.
 type form struct {
 	*formState
-	title, note string
-	fields      []formField
-	panels      []formPanel
-	buttons     []formButton
-	shortcut    func(tcell.Key) bool
+	title    string
+	fields   []formField
+	panels   []formPanel
+	buttons  []formButton
+	shortcut func(tcell.Key) bool
 }
 
 type formState struct {
@@ -230,7 +230,7 @@ func (f form) message() string {
 	if f.recall > 0 {
 		return fmt.Sprintf("History %d • Esc restores draft", f.recall)
 	}
-	return f.note
+	return ""
 }
 
 // Lay panels out in pairs, sharing the taller panel's row count.

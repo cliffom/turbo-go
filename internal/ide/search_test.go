@@ -497,7 +497,7 @@ func TestSearchFormFocus(t *testing.T) {
 	}
 	typeText(a, " ")
 	press(a, tcell.KeyTab, tcell.KeyLeft, tcell.KeyTab, tcell.KeyDown)
-	if !a.searchOptions.whole || !a.searchOptions.backward || !a.searchOptions.all || !strings.Contains(screenText(a), "Select text before opening") {
+	if !a.searchOptions.whole || !a.searchOptions.backward || !a.searchOptions.all || strings.Contains(screenText(a), "Select text before opening") {
 		t.Fatal(screenText(a))
 	}
 	typeText(a, "s")

@@ -103,9 +103,6 @@ func (a *app) searchForm() form {
 	}
 	f.buttons = append(f.buttons, formButton{"Cancel", 'n', a.cancelBatch}, formButton{"Help", 'h', func() { a.key(tcell.NewEventKey(tcell.KeyF1, 0, 0)) }})
 	disabled := !a.current().Selected()
-	if disabled {
-		f.note = "Select text before opening dialog"
-	}
 	f.panels = []formPanel{
 		options,
 		{title: "Direction", choices: []formChoice{
