@@ -576,6 +576,42 @@ class Terminal:
         self.exit()
         print("PASS editing, bracket pairs, help, reopen, error navigation and repair", flush=True)
 
+    def search(self):
+        self.repo = self.tmp / "search"
+        self.repo.mkdir()
+        (self.repo / "go.mod").write_text("module example.org/search\ngo 1.22\n")
+        main = self.repo / "main.go"
+        src = "package main\nfunc main() {}\n// count COUNT counter\n"
+        main.write_text(src)
+        notes = self.repo / "notes.txt"
+        notes.write_text("東京 Count\n")
+        target = "Target . (search)"
+        self.start(target)
+        self.keys("C-f", "count", "F2", "F3")
+        capture("find", self.expect("[ ] Match case", "[x] Whole words", "Current file"))
+        self.keys("Enter", "C-F7")
+        self.expect("3:10 ", target)
+        self.keys("S-F11")
+        self.expect("3:4 ")
+        self.keys("Home", "S-End", "C-F6", "Up", "Tab", "Tab", "Enter", "total", "F5")
+        capture("search-options", self.expect("Tab Selection", "Find: count", "[x] Prompt on replace"))
+        self.keys("Enter")
+        capture("search-review", self.expect("Confirm Replacement", "2 pending", "A All Remaining"))
+        self.keys("r", "s")
+        self.expect("// total COUNT counter", "main.go *")
+        self.keys("F11", "count", "Enter")
+        capture("search-files", self.expect("2 matches in 2 files", "main.go:3:10", "notes.txt:1:4"))
+        self.keys("End", "Enter")
+        self.expect("notes.txt", "1:6 ", target)
+        self.resize(132, 43)
+        self.keys("F11", "F5")
+        capture("search-files-132", self.expect("› notes.txt:1:4", "2 matches in 2 files"))
+        self.keys("Escape", "F6", "C-z")
+        self.expect("// count COUNT counter", "main.go", target)
+        check(main.read_text() == src, "Search wrote the source file")
+        self.exit()
+        print("PASS search, selection, history, review, unsaved workspace hits and undo", flush=True)
+
     def interactive(self):
         self.repo = self.tmp / "input"
         self.repo.mkdir()
@@ -780,6 +816,7 @@ if __name__ == "__main__":
             terminal.documentation()
             terminal.bookmarks()
             terminal.productivity()
+            terminal.search()
             terminal.interactive()
         finally:
             terminal.cleanup()

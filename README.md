@@ -68,6 +68,9 @@ The `tgo`, `dlv` and `gopls` binaries are ad-hoc signed. The SDK’s `go` and `g
 | Go Documentation | Shift+F1 | Help → Go Documentation |
 | Restart gopls | Alt+G | Options → Restart gopls |
 | Find / Find Next | Ctrl+F / Ctrl+F7 | Search menu |
+| Find Previous | Shift+F11 | Search → Find Previous |
+| Find in Files | F11 | Search → Find in Files |
+| Return to file results | F11, F5 | Find in Files → Previous results |
 | Replace | Ctrl+F6 | Alt+S, R |
 | Build | F9 | Ctrl+B |
 | Problems | Ctrl+K | Compile → Problems |
@@ -135,9 +138,40 @@ Bookmarks follow their lines as you edit. Deleting a whole line removes its mark
 
 **Ctrl+G** keeps bookmarks on lines it can identify by their Go tokens, including reordered imports. For repeated lines it also checks the surrounding code. A single blank line keeps its bookmarks between two matched lines. If formatting changes the file, collapsed blank lines and lines without a unique match lose their bookmarks. **Ctrl+F4** clears bookmarks in the reloaded window only when the text changes. The status line lists the cleared numbers. **Ctrl+Z** restores the previous text and bookmarks unless you cleared or reassigned those numbers yourself. **Ctrl+Y** reapplies the change.
 
-**Ctrl+F** finds literal, case-sensitive text. Tab switches between Current file and All open files, including unsaved text. Enter highlights the match without selecting it. **Ctrl+F7** repeats the search in opening order and wraps. Opening Find or Replace again starts in Current file.
+### Find and replace
 
-**Ctrl+F6** opens Replace. Enter the search text, press Enter and type the replacement, leaving it empty to delete. Press Enter to replace one match from the cursor or **Ctrl+A** to replace all. With All open files, review filenames and counts first. Press Enter to apply or Esc to cancel. Changes stay in memory until saved. Ctrl+Z undoes the whole replacement in the current file. Undo separately in other files.
+Press **Ctrl+F**, type a single line of literal text and press **Enter**. A match is highlighted without selecting it. Start **Ctrl+F6** to replace text. Enter the query, press **Enter**, then type the replacement. Leave it empty to delete. Dollar signs and backslashes are literal.
+
+| In either dialog | Effect |
+| --- | --- |
+| F2 | Toggle Match case, initially on. Turn it off for Unicode case-insensitive matches. |
+| F3 | Toggle Whole words, initially off. Letters, decimal digits and underscores are word characters. |
+| F4 | Switch Forward and Backward for the initial search or replacement. |
+| Tab | Cycle Current file, All open files and Selection. Select text before opening the dialog to enable Selection. |
+| ↑ / ↓ | Recall older or newer entries for editing. Esc during recall restores the draft. |
+| F6 | Reset options to the initial settings and Current file, keeping the text. |
+
+For example, turn Match case off and Whole words on to find `count`, `Count` and `COUNT` while leaving `counter` and `item_count` alone. Replacing them with `count` changes only two matches.
+
+**Ctrl+F7** always repeats forward. **Shift+F11** repeats backward. Each wraps once in the last valid scope. All open files includes unsaved edits and follows opening order, reversed for backward search. Selection uses the original bounds, even across lines. Replacements adjust the bounds. After unrelated edits, select the text again and start a new search.
+
+Fresh dialogs always start in Current file. Confirmed matching options and direction carry over. The last 20 distinct queries and 20 replacements, including an empty replacement, stay in memory until you switch workspaces or exit. Cancelling a dialog leaves the defaults alone.
+
+### Reviewing replacements
+
+Press **Enter** in the replacement field to change one match or **Ctrl+A** to replace all. With All open files, Replace All first lists the affected files and actual change counts. Press **Enter** to apply or **Esc** to cancel. Undo once per changed file with **Ctrl+Z**.
+
+For individual decisions, turn on **F5 Prompt on replace** in either Replace field before starting. **R** replaces the displayed match, **S** skips it and **A** applies all remaining changes, with the same confirmation across open files. New text is never searched again during review. **Esc** stops immediately. Before any edits it restores the original window, selection and scroll position. Accepted edits stay in memory. Undo each **R** separately and undo **All Remaining** once per affected file. No search command saves files.
+
+### Find in Files
+
+Press **F11**, check the displayed root, type text and press **Enter**. **F2**, **F3**, **F6** and history work as in Find. The search covers the modules listed in the active `go.work` (including external members), a standalone module or a plain directory. An omitted module is searched independently. From an unnamed starter without a project, the search starts from the launch directory. Named open files in scope contribute their current text, including unsaved changes, instead of their disk contents.
+
+Use arrows, Home, End or Page Up/Down to select a result. Rows show a relative path, line, rune column and excerpt. **Enter** checks that the line still matches and opens or reuses its window. **F11**, then **F5** returns to the last results. **F11** from the list starts a fresh search. **Esc** cancels a scan or leaves the list. This search is read-only and keeps your build target, Messages and Problems.
+
+The scan excludes hidden entries, symlinks, `vendor` and `node_modules`. It counts unreadable entries, binary or invalid UTF-8 files and files over 2 MiB as skipped. It reports truncation if it reaches more than 1,000 results, 10,000 files or 50,000 directory entries.
+
+If a shortcut is intercepted, press **Ctrl+P**, **Right** twice for Search, then **F** for Find, **N** for Find Next, **P** for Find Previous, **R** for Replace or **I** for Find in Files.
 
 ## Go language tools
 
