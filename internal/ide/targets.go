@@ -47,6 +47,10 @@ func (a *app) stopDiscovery() {
 }
 
 func (a *app) discovered(result discovery) {
+	if a.discovery != nil && a.menu >= 0 && a.prompt == "" && a.topic == nil {
+		// Stop disappears from the footer and Ctrl+C becomes Copy.
+		a.invalidateInput()
+	}
 	a.stopDiscovery()
 	if result.err == nil && len(result.targets) == 1 {
 		a.setTarget(result.targets[0])

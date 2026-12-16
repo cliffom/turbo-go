@@ -38,10 +38,10 @@ func TestSubmenuLayout(t *testing.T) {
 			}
 			if strings.Contains(s, "►") {
 				x, y := modalPosition(t, a, "►")
-				if w < 76 || x >= r.Min.X-shadowWidth(w) || y <= r.Min.Y+1 || r.Max.Y != 24 || !strings.Contains(s, "› Tools") {
+				if w < 78 || x >= r.Min.X-shadowWidth(w) || y <= r.Min.Y+1 || r.Max.Y != 24 || !strings.Contains(s, "› Tools") {
 					t.Fatal(w, r, s)
 				}
-			} else if w >= 80 || !strings.Contains(s, "Edit → Tools") || !strings.Contains(s, "← Back") {
+			} else if w >= 78 || !strings.Contains(s, "Edit → Tools") || !strings.Contains(s, "← Back") {
 				t.Fatal(w, s)
 			}
 		}

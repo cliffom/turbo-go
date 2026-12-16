@@ -1,6 +1,7 @@
 package ide
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -280,5 +281,67 @@ func TestSubmenuMissingSource(t *testing.T) {
 	clickHint(t, a, "Ctrl+C Stop")
 	if !j.stopping || a.topic != nil || a.menu >= 0 {
 		t.Fatal("Stop lost priority")
+	}
+}
+
+func TestSubmenuQueuedStop(t *testing.T) {
+	isolateState(t)
+	submenuFixture(t, "Edit")
+	a := setup(t, 40, 14)
+	a.clip.access = func(context.Context, *string) (string, error) { return "", nil }
+	a.discovery = make(chan discovery)
+	press(a, tcell.KeyCtrlA, tcell.KeyCtrlP, "eo")
+	stop := tcell.NewEventKey(tcell.KeyCtrlC, 0, 0)
+	a.discovered(discovery{})
+	a.draw()
+	a.inputEvent(stop)
+	if a.clip.text != "" || a.menuParent == nil {
+		t.Fatal("queued Stop became Copy")
+	}
+}
+
+func TestSubmenuQueuedResize(t *testing.T) {
+	isolateState(t)
+	submenuFixture(t, "Edit")
+	a := setup(t, 80, 25)
+	press(a, tcell.KeyCtrlP, "eo")
+	a.draw()
+	down := tcell.NewEventMouse(8, 2, tcell.Button1, 0)
+	up := tcell.NewEventMouse(8, 2, 0, 0)
+	a.screen.SetSize(40, 14)
+	a.draw()
+	a.inputEvent(down)
+	a.draw()
+	a.inputEvent(up)
+	if a.prompt != "" || a.menuParent == nil {
+		t.Fatal("queued parent click activated compact Find")
+	}
+	mouse(a, 8, 2, tcell.Button1)
+	up = tcell.NewEventMouse(8, 2, 0, 0)
+	a.screen.SetSize(80, 25)
+	a.draw()
+	a.inputEvent(up)
+	a.screen.SetSize(40, 14)
+	click(a, 8, 2)
+	if a.prompt != "find" {
+		t.Fatal("lost a fresh click")
+	}
+}
+
+func TestHiddenSubmenuKeys(t *testing.T) {
+	isolateState(t)
+	submenuFixture(t, "Edit")
+	a := setup(t, 40, 14)
+	a.clip.access = func(context.Context, *string) (string, error) { return "", nil }
+	press(a, tcell.KeyCtrlA, tcell.KeyCtrlP, "eo")
+	a.screen.SetSize(39, 13)
+	a.draw()
+	press(a, tcell.KeyCtrlC)
+	if a.clip.text != "" || a.menuParent == nil {
+		t.Fatal("hidden menu let Ctrl+C copy")
+	}
+	press(a, tcell.KeyCtrlP)
+	if a.menu >= 0 {
+		t.Fatal("Ctrl+P failed to dismiss menus")
 	}
 }

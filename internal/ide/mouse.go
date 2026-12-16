@@ -25,7 +25,7 @@ type pointer struct {
 	thumbOffset        int // one-based grab position, zero when released
 	pressed, lastClick actionTarget
 	inside             bool
-	lastWhen           time.Time
+	lastWhen, resized  time.Time
 }
 
 // Identify an action across redraws without retaining its callback. Only a
@@ -102,6 +102,10 @@ func (a *app) beginFrame(w, h int) {
 	size := image.Pt(w, h)
 	m.listWheel, m.listSlide = nil, nil
 	if m.size != size {
+		// A complete click can still be queued for the previous layout.
+		if a.menu >= 0 && m.size != (image.Point{}) {
+			m.resized = time.Now()
+		}
 		m.cancelAction()
 		m.thumbOffset = 0
 	}
@@ -155,7 +159,7 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 		}
 		a.interruptPaste()
 	}
-	if m.size != image.Pt(a.screen.Size()) || a.loading || a.pasting || e.When().Before(a.inputInvalidated) {
+	if m.size != image.Pt(a.screen.Size()) || a.loading || a.pasting || e.When().Before(a.inputInvalidated) || e.When().Before(m.resized) {
 		m.cancelAction()
 		a.cancelDrag()
 		m.thumbOffset = 0

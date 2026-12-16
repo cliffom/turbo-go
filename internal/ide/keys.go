@@ -203,7 +203,10 @@ func (a *app) key(k *tcell.EventKey) {
 		return
 	}
 	// Never activate a hidden control while the resize warning owns the screen.
-	if a.hiddenModal() && key != tcell.KeyCtrlC && key != tcell.KeyEsc {
+	if a.hiddenModal() && !stop && key != tcell.KeyEsc {
+		if key == tcell.KeyCtrlP && a.menu >= 0 && a.prompt == "" && a.topic == nil {
+			a.closeMenus()
+		}
 		return
 	}
 	if a.repeatKey(k) {

@@ -134,10 +134,14 @@ func (a *app) inputOwner() inputOwner {
 
 // The terminal and job channels can both be ready. Remember the boundary
 // even after redraw so queued input cannot reach the next surface.
+func (a *app) invalidateInput() {
+	a.inputInvalidated = time.Now()
+	a.mouse.cancelAction()
+}
+
 func (a *app) invalidateNavigationDialog() {
 	if a.navigationOwner.doc != nil {
-		a.inputInvalidated = time.Now()
-		a.mouse.cancelAction()
+		a.invalidateInput()
 		a.dialogState = dialogState{}
 	}
 }
@@ -148,8 +152,7 @@ func (a *app) validateInput() {
 		// Re-evaluate availability in place, but discard pending gestures
 		// and input queued for the previous document, job or stop.
 		a.menuOwner = owner
-		a.inputInvalidated = time.Now()
-		a.mouse.cancelAction()
+		a.invalidateInput()
 	}
 	stopping := a.job != nil && a.job.stopping
 	if a.inspection != nil && (a.inspection.owner != owner.sourceOwner || stopping) {
