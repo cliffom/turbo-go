@@ -29,6 +29,15 @@ sends the line, Ctrl+U clears it and Ctrl+D on an empty line closes input.
 Ctrl+Q and Ctrl+K leave the next character for the program. File → Exit
 remains available. Esc returns to source without stopping.
 
+## Inspecting a pause
+
+[Read-only navigation](../README.md#exploring-read-only-source) uses the
+displayed document. Find and Go to Line own input until dismissed. In the
+fields I and O are text. Ctrl+R resets Find options. Ctrl+C still stops.
+Moving to another line leaves ▶, Locals and the next step tied to the
+original stop. A new stop invalidates the old search even in the same file.
+Keep User Screen and debugger controls available while source loads or fails.
+
 ## Verification
 
 Follow the [first program](../README.md#first-program) at 80×25 and 40×14.

@@ -90,7 +90,7 @@ In the following table press the prefix once, then the second key. A slash separ
 
 **Dialog routes.** Ctrl+P shows local destinations. In Find and Replace use T for text, N for replacement, O for options, D for direction, S for scope or R for origin. In Open use P for path or F for files. In Quick Open use F for find or P for project files. Find in Files offers T and O. A letter moves focus once. Esc or Ctrl+P cancels. Esc from help returns to the pending destinations. Use Ctrl+U to clear fields.
 
-During program input Ctrl+K and Ctrl+Q leave subsequent text alone. Use **Ctrl+P, F, X** to exit. Output and diagnostic lists keep their own navigation. Ctrl+Q offers Exit there and Ctrl+K offers Live Problems when available. In Keyboard Help only Exit is available through these two prefixes. Read-only source permits movement without edits. A missing paused frame still allows stepping, Continue, Stop, User Screen and Exit.
+During program input Ctrl+K and Ctrl+Q leave subsequent text alone. Use **Ctrl+P, F, X** to exit. Output and diagnostic lists keep their own navigation. Ctrl+Q offers Exit there and Ctrl+K offers Live Problems when available. In Keyboard Help only Exit is available through these two prefixes. Read-only source supports [Find, Go to Line and Matching Bracket](#exploring-read-only-source). A missing paused frame still allows stepping, Continue, Stop, User Screen and Exit.
 
 Build and Run [save changes in the selected command and its dependencies](#choosing-what-to-build). Open only projects you trust.
 
@@ -119,7 +119,7 @@ Delete Line, Indent and Unindent leave the last line alone if the selection ends
 
 **Enter** copies leading whitespace and adds a tab after a Go opening brace, even with trailing spaces or a comment. Typing a closing brace on a blank line aligns it with the matching opener. Pasted text keeps its indentation. **Ctrl+G** still formats the file explicitly.
 
-In editable source, **Ctrl+]** jumps between matching Go parentheses, brackets or braces. Turbo Go checks the character under the cursor first, then the one just before it, including at the end of a line. It ignores comments, strings and rune literals and works without gopls. Try **Ctrl+P**, **S**, then **M**. If no pair is found, the cursor and selection stay put. **Ctrl+Q, P** returns from a successful jump.
+In source, **Ctrl+]** jumps between matching Go parentheses, brackets or braces. Turbo Go checks the character under the cursor first, then the one just before it, including at the end of a line. It ignores comments, strings and rune literals and works without gopls. Try **Ctrl+P**, **S**, then **M**. If no pair is found, the cursor and selection stay put. In editable source, **Ctrl+Q, P** returns from a successful jump.
 
 ### Clipboard and navigation
 
@@ -127,11 +127,11 @@ If macOS clipboard access fails, Turbo Go reports it and uses its internal copy.
 
 If you type while **Ctrl+V** waits for the clipboard, Turbo Go inserts the paste before your edits. Moving the cursor, clicking or switching windows cancels a pending editor paste. Your edits still apply in order in the original window, including line breaks, tabs and deletions.
 
-**Ctrl+J** opens **Search → Go to Line** in the active editable window, including scratch programs. Type or paste a single line number in the displayed range, which includes unsaved edits. A trailing newline is fine. Tabs or line breaks between digits keep the prompt open for correction.
+**Ctrl+J** opens **Search → Go to Line** for the displayed source, including scratch programs and read-only previews. Type or paste a single line number in the displayed range, which includes unsaved edits. A trailing newline is fine. Tabs or line breaks between digits keep the prompt open for correction.
 
 **Enter** moves to the first column, clears the selection and scrolls the line into view. Correct invalid numbers in the prompt or press **Esc** to leave your position and selection unchanged.
 
-**Ctrl+Q, P** restores your previous position and selection. **Ctrl+Q, O** revisits the destination. A jump that moves the cursor or clears a selection replaces the previous Forward history. Repeating a jump without changing either keeps that history.
+In editable source, **Ctrl+Q, P** restores your previous position and selection. **Ctrl+Q, O** revisits the destination. A jump that moves the cursor or clears a selection replaces the previous Forward history. Repeating a jump without changing either keeps that history.
 
 In editable source, press **Ctrl+D** to list bookmarks **0–9** across open windows. Press a digit to jump, **S** then a digit to set it on the current line, or **C** then a digit to clear it. You can also select a row with ↑/↓ and press **Enter**. Moving an occupied number shows the old and new locations. Press **Enter** to confirm a move or clear. **Esc** returns to the same slot, then **Esc** closes the list. From **Ctrl+P**, press **S** for Search, then **J**, **S** or **C**.
 
@@ -166,6 +166,16 @@ Try **Ctrl+F**, type `count`, then press **Tab**, **C**, **W**, **Enter** with t
 **Ctrl+L** repeats forward once. **Ctrl+Q** then comma repeats backward and period repeats forward. Each wraps once in the last valid scope. All open files includes unsaved edits and follows opening order, reversed for backward search. Selection uses the original bounds, even across lines. Replacements adjust the bounds. After unrelated edits, select the text again and start a new search.
 
 Fresh dialogs start in Current file with From cursor selected. Confirmed matching options and direction carry over. The last 20 distinct queries and 20 replacements, including an empty replacement, stay in memory until you switch workspaces or exit. Cancelling a dialog leaves the defaults alone.
+
+### Exploring read-only source
+
+In a library definition preview, during Build or Run, or when Delve pauses, use the **Search** menu or the usual shortcuts on the source in front of you. Press **Esc** from the User Screen to inspect the source. **Ctrl+Q, U** returns to program input with your draft intact.
+
+- **Ctrl+F** or **Ctrl+Q, F** searches the displayed file only. Selected text and All open files are unavailable, even if an editor has a selection. Case, whole words, direction and origin still work.
+- After a successful Find here, **Ctrl+L** moves forward once. **Ctrl+Q** then **comma** or **period** moves backward or forward. Continue with ↑ or ↓, then press **Esc** to finish in place. A new preview, job or stop needs a new Find. Use ↑ in the field to recall a query. Confirmed queries and matching preferences are shared. Your editable search and its scope stay separate.
+- **Ctrl+J** or **Ctrl+Q, L** jumps to a line. **Ctrl+]** or **Ctrl+Q** then **[** or **]** jumps to the matching bracket. These jumps leave Back and Forward alone. **Esc** cancels the current dialog or repeat before leaving a preview.
+
+At a breakpoint, try finding a different line. **▶** stays on the execution line. **I**, **O** and **Ctrl+R** still step into, step over and continue from there. If the frame changes or the job ends, any open Find or Go to Line closes. Without source, navigation is unavailable. You can still step, continue, stop or open the User Screen. **Ctrl+C** stops the job even from a dialog or help.
 
 ### Reviewing replacements
 

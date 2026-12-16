@@ -216,7 +216,7 @@ func (a *app) hints(available int) []hint {
 	case a.view == "Help":
 		return []hint{back, keyHint(tcell.KeyTab, "Tab", "Index"), {key: "↑↓", label: "Scroll"}, menuKey}
 	case a.lang.preview != nil:
-		return []hint{back, commandHint("definition"), commandHint("hover"), menuKey}
+		return []hint{back, commandHint("find"), menuKey, commandHint("definition"), commandHint("hover")}
 	case a.paused != nil:
 		run := commandHint("run")
 		run.label = "Continue"
@@ -237,7 +237,11 @@ func (a *app) hints(available int) []hint {
 		if available < hintWidth(1, stop, menuKey, screen) {
 			screen.label = "Output"
 		}
-		return []hint{stop, menuKey, screen, {label: "Source read only"}}
+		h := []hint{stop, menuKey, screen}
+		if a.disabled("find") == "" {
+			h = append(h, commandHint("find"))
+		}
+		return append(h, hint{label: "Source read only"})
 	default:
 		h := []hint{menuKey}
 		if a.current().currentProblem() >= 0 {

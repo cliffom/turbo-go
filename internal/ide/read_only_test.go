@@ -301,3 +301,66 @@ func TestReadOnlySearchLifetime(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 }
+
+func TestReadOnlyControls(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	origin := a.bookmark()
+	d := newDocument("preview.go", "{\nword word\n}")
+	a.lang.preview = d
+	for _, size := range [][2]int{{80, 25}, {40, 14}, {132, 43}, {80, 25}} {
+		a.screen.SetSize(size[0], size[1])
+		press(a, tcell.KeyCtrlP, "?")
+		_, help := a.helpTopic()
+		for _, key := range []string{"Ctrl+F", "Ctrl+L", "Ctrl+J", "Ctrl+]"} {
+			if !strings.Contains(help, key) {
+				t.Fatal(help)
+			}
+		}
+		press(a, tcell.KeyEsc)
+		clickHint(t, a, "Ctrl+F Find")
+		if s := screenText(a); !strings.Contains(s, "Current file only") || !strings.Contains(s, "Read only") {
+			t.Fatal(s)
+		}
+		clickModalText(t, a, "All open")
+		clickModalText(t, a, "Selected")
+		if a.focus != 0 || a.searchOptions.all || a.searchOptions.selection != nil {
+			t.Fatal("disabled scope took focus")
+		}
+		press(a, tcell.KeyCtrlP, "?")
+		if _, text := a.helpTopic(); !strings.Contains(text, "All open files are unavailable") {
+			t.Fatal(text)
+		}
+		press(a, tcell.KeyEsc, tcell.KeyEsc, "word", tcell.KeyEnter, tcell.KeyCtrlQ, ".")
+		clickHint(t, a, "↑ Previous")
+		if d.Col() != 0 || a.prefix.repeat != matches {
+			t.Fatal(screenText(a))
+		}
+		clickHint(t, a, "Esc Finish")
+		press(a, tcell.KeyCtrlP, "s")
+		clickModalText(t, a, "Go to Line")
+		press(a, "1", tcell.KeyEnter, tcell.KeyCtrlP, "s")
+		clickModalText(t, a, "Matching Bracket")
+		if d.Row() != 2 || a.current() != origin.doc || a.lang.preview != d {
+			t.Fatal(screenText(a))
+		}
+	}
+	press(a, tcell.KeyEsc)
+	simulatedJob(t, a)
+	a.paused = &debug.Stop{}
+	press(a, tcell.KeyCtrlP, "?")
+	if _, help := a.helpTopic(); !strings.Contains(help, "No source") || !strings.Contains(help, "Ctrl+Q, U") {
+		t.Fatal(help)
+	}
+	press(a, tcell.KeyEsc)
+	a.source = d
+	press(a, tcell.KeyCtrlP, "?")
+	if _, help := a.helpTopic(); !strings.Contains(help, "Ctrl+F") || !strings.Contains(help, "execution") {
+		t.Fatal(help)
+	}
+	press(a, tcell.KeyEsc, tcell.KeyCtrlF, "io?")
+	clickHint(t, a, "Ctrl+C Stop")
+	if !a.job.stopping || len(a.job.commands) != 0 || a.prompt != "" || a.current() != origin.doc {
+		t.Fatal(screenText(a))
+	}
+}

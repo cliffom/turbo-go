@@ -157,6 +157,8 @@ func (a *app) helpTopic() (string, string) {
 	return title, body
 }
 
+const inspectionGuide = "Ctrl+F Find   Ctrl+J Go to Line   Ctrl+] Matching Bracket\nRead only. Search just this source. Ctrl+L finds once. Ctrl+Q then comma or period starts repeat. Use ↑ or ↓ to reverse or continue."
+
 func (a *app) helpContent() (string, string) {
 	if a.topic != nil && a.topic.family != 0 {
 		return keyName(a.topic.family), a.prefixHelp(a.topic.family)
@@ -197,9 +199,15 @@ func (a *app) helpContent() (string, string) {
 			case a.view != "":
 				return a.view, "Use arrows to navigate and Esc to return."
 			case a.paused != nil:
-				return "Paused", "I Step Into   O Step Over\nCtrl+R Continue   Ctrl+C Stop\nCtrl+Q, U User Screen"
-			case a.sourceReadOnly():
-				return "Read only", "Ctrl+Q then arrows moves by word or switches available windows. Esc returns from a preview. Ctrl+C stops a job."
+				controls := "I Step Into   O Step Over\nCtrl+R Continue   Ctrl+C Stop\nCtrl+Q, U User Screen"
+				if a.source == nil {
+					return "Paused", controls + "\n\nNo source for this frame. Navigation is unavailable."
+				}
+				return "Paused", controls + "\n\n" + inspectionGuide + "\n▶ stays on the execution line."
+			case a.lang.preview != nil:
+				return "Read only", inspectionGuide + "\nEsc returns from the preview. Ctrl+Q then arrows moves by word or switches available windows."
+			case a.job != nil:
+				return "Read only", "Ctrl+C Stop   Ctrl+Q, U User Screen\n\n" + inspectionGuide
 			default:
 				return "Editor", "Ctrl+P Menu   Ctrl+K Actions   Ctrl+Q Navigation\nCtrl+R Run   Ctrl+B Build\n? Keyboard Help   Esc Back"
 			}
@@ -220,7 +228,11 @@ func (a *app) helpContent() (string, string) {
 		case "project":
 			return prompts[id].title, "Choose a new directory under an existing parent to save this program as a module and resume the pending command. Esc keeps the draft."
 		case "find", "replace":
-			text := "Tab and Shift+Tab move between fields, panels and buttons. In a field, Up recalls text, Down opens history and Esc restores the draft. Only the active panel shows its letter shortcuts. Use those letters or the arrows. Space toggles a checkbox. Enter runs the focused button or OK. Esc cancels. Ctrl+R resets options.\n\nSelect text before opening to limit the scope. From cursor wraps once. Entire scope starts at the first match forward or last backward. Ctrl+L repeats once. Ctrl+Q then period repeats forward and comma backward."
+			scope := "Select text before opening to limit the scope."
+			if a.sourceReadOnly() {
+				scope = "Read only • Current file only. Selected text and All open files are unavailable. Search again after a new pause or preview."
+			}
+			text := scope + "\n\nTab and Shift+Tab move between fields, panels and buttons. In a field, Up recalls text, Down opens history and Esc restores the draft. Only the active panel shows its letter shortcuts. Use those letters or the arrows. Space toggles a checkbox. Enter runs the focused button or OK. Esc cancels. Ctrl+R resets options.\n\nFrom cursor wraps once. Entire scope starts at the first match forward or last backward. Ctrl+L repeats once. Ctrl+Q then period repeats forward and comma backward."
 			if id == "replace" {
 				text += "\n\nTab to New text. Empty deletes. In history, Delete clears the field and quoted entries insert literal text. OK replaces one. From New text, press Tab then L for Change All. Across files you confirm before applying. Prompt on replace reviews each match."
 			}
@@ -255,6 +267,9 @@ func (a *app) helpContent() (string, string) {
 	c := commandByID(id)
 	keys := a.shortcutList(c, " / ")
 	text := keys + "\n\n" + effects[id]
+	if searchNavigation(id) && a.sourceReadOnly() && a.navigationSource() != nil && a.view == "" {
+		text += "\n\nRead only • Current file only. Navigation leaves execution and editor jump history unchanged."
+	}
 	if tool, ok := toolHints[id]; ok {
 		text += "\n" + tool.invocation + "\n" + tool.scope
 	}
