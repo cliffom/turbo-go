@@ -20,7 +20,6 @@ type pointer struct {
 	drag               *drag
 	listArea           image.Rectangle
 	menuRows           []int
-	menuOffset         int
 	listWheel          func(tcell.Key)
 	listSlide          func(int)
 	thumbOffset        int // one-based grab position, zero when released
@@ -156,7 +155,7 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 		}
 		a.interruptPaste()
 	}
-	if m.size != image.Pt(a.screen.Size()) || a.loading || a.pasting || e.When().Before(a.dialogInvalidated) {
+	if m.size != image.Pt(a.screen.Size()) || a.loading || a.pasting || e.When().Before(a.inputInvalidated) {
 		m.cancelAction()
 		a.cancelDrag()
 		m.thumbOffset = 0
@@ -260,7 +259,7 @@ func (a *app) mousePress(p image.Point) {
 		}
 	}
 	if a.menu >= 0 {
-		a.menu = -1
+		a.closeMenus()
 		return
 	}
 	if !a.editable() {

@@ -1,0 +1,216 @@
+package ide
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/cliffom/turbo-go/internal/debug"
+	"github.com/cliffom/turbo-go/internal/project"
+	"github.com/cliffom/turbo-go/internal/runner"
+)
+
+func TestMenuQueuedInput(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	j := simulatedJob(t, a)
+	j.action, j.running = "build", false
+	press(a, tcell.KeyCtrlP, "e", tcell.KeyEnd)
+	queued := tcell.NewEventKey(tcell.KeyRune, 'd', 0)
+	a.update(update{done: true})
+	a.draw()
+	a.inputEvent(queued)
+	if a.menu != 1 || a.current().dirty() {
+		t.Fatal("queued Duplicate applied after build")
+	}
+	press(a, "d")
+	if !a.current().dirty() || a.menu != -1 {
+		t.Fatal("fresh Duplicate unavailable")
+	}
+}
+
+// Move real commands instead of duplicating their IDs, keys or effects.
+// Only the test binary has this version of the catalog.
+func submenuFixture(t *testing.T, heading string) {
+	t.Helper()
+	original := menus
+	t.Cleanup(func() { menus = original })
+	menus = slices.Clone(menus)
+	var children []command
+	for _, id := range strings.Fields("find findNext findPrevious replace findFiles goToLine matchBracket definition forward jumpBookmark break colors") {
+		children = append(children, commandByID(id))
+	}
+	for i, m := range menus {
+		menus[i].commands = slices.DeleteFunc(slices.Clone(m.commands), func(c command) bool { return slices.Contains(children, c) })
+		if m.name == heading {
+			menus[i].commands = append(menus[i].commands, submenu("T&ools", children...))
+		}
+	}
+}
+
+func TestSubmenuKeys(t *testing.T) {
+	isolateState(t)
+	submenuFixture(t, "Edit")
+	a := setup(t, 40, 14)
+	before := a.bookmark()
+	for _, open := range []any{tcell.KeyEnter, tcell.KeyRight, "O"} {
+		press(a, tcell.KeyCtrlP, "e", tcell.KeyEnd)
+		a.draw()
+		parent := a.menuPosition
+		if parent.offset == 0 {
+			t.Fatal("fixture needs a scrolled parent")
+		}
+		press(a, open)
+		if a.activeMenu().name != "Tools" || a.item != 0 {
+			t.Fatal("opening", open)
+		}
+		press(a, "uhπ", tcell.KeyRight)
+		if a.item != 0 || a.menu != 1 || a.menuParent == nil || a.current().dirty() {
+			t.Fatal("child leaked input")
+		}
+		press(a, tcell.KeyUp)
+		if a.item != a.menuSize()-1 {
+			t.Fatal("wrap up")
+		}
+		press(a, tcell.KeyDown)
+		if a.item != 0 {
+			t.Fatal("wrap down")
+		}
+		press(a, tcell.KeyEnd, tcell.KeyHome, tcell.KeyDown, tcell.KeyEnter, "n")
+		if a.item != 1 || a.menuParent == nil || a.status != "Use Find first" {
+			t.Fatal("disabled command", a.status)
+		}
+		press(a, tcell.KeyLeft)
+		if a.menuParent != nil || a.menuPosition != parent {
+			t.Fatal("Left lost parent")
+		}
+		press(a, "o", tcell.KeyEnd, tcell.KeyEsc)
+		if a.menuParent != nil || a.menuPosition != parent {
+			t.Fatal("Esc lost parent")
+		}
+		press(a, tcell.KeyEsc)
+		if a.menu != 1 || a.item != headingOnly {
+			t.Fatal("missing heading")
+		}
+		press(a, tcell.KeyEsc)
+		if !a.editable() || a.bookmark() != before {
+			t.Fatal("lost focus")
+		}
+	}
+	press(a, tcell.KeyCtrlP, "e", tcell.KeyRight)
+	if a.menu != 2 || a.item != 0 {
+		t.Fatal("next heading")
+	}
+	press(a, tcell.KeyLeft, "of")
+	if a.prompt != "find" || a.menu != -1 || a.menuParent != nil {
+		t.Fatal("F should open Find")
+	}
+	press(a, tcell.KeyEsc, tcell.KeyCtrlP, "eo", tcell.KeyEnter)
+	if a.prompt != "find" {
+		t.Fatal("Enter should open Find")
+	}
+	press(a, tcell.KeyEsc)
+	for _, route := range []string{"", "e", "eo"} {
+		press(a, tcell.KeyCtrlP, route, tcell.KeyCtrlP)
+		if !a.editable() || a.menuParent != nil {
+			t.Fatal("Ctrl+P", route)
+		}
+	}
+}
+
+func TestSubmenuCatalog(t *testing.T) {
+	isolateState(t)
+	submenuFixture(t, "Edit")
+	a := setup(t, 80, 25)
+	for _, tc := range []struct{ id, key, route string }{
+		{"find", "Ctrl+F", "F"}, {"break", "Ctrl+K, T", "B"}, {"colors", "", "S"},
+	} {
+		c := commandByID(tc.id)
+		if a.menuShortcut(c) != tc.key || c.menuKeys() != "Ctrl+P, E, O, "+tc.route {
+			t.Fatal(c)
+		}
+	}
+	press(a, tcell.KeyCtrlF)
+	if a.prompt != "find" {
+		t.Fatal("missing direct shortcut")
+	}
+	press(a, tcell.KeyEsc, tcell.KeyCtrlK, "t")
+	if !a.current().Marked(1) {
+		t.Fatal("missing prefix shortcut")
+	}
+	press(a, tcell.KeyCtrlP, "eos")
+	if a.highlight || a.menu >= 0 {
+		t.Fatal("menu-only command")
+	}
+}
+
+func TestSubmenuOwnership(t *testing.T) {
+	isolateState(t)
+	submenuFixture(t, "Edit")
+	a := setup(t, 40, 14)
+	d := a.current()
+	d.path = "main.go"
+	original := d.Text()
+	a.setTarget(project.Target{Dir: "/example", Root: "/example"})
+	target := a.target
+	press(a, "π", tcell.KeyCtrlK, "t", tcell.KeyCtrlK, "1", tcell.KeyCtrlA)
+	a.draw()
+	before, selection := a.bookmark(), d.Selection()
+	paste := func() {
+		a.inputEvent(tcell.NewEventPaste(true))
+		press(a, "fsπ", tcell.KeyEnter)
+		a.inputEvent(tcell.NewEventPaste(false))
+	}
+	press(a, tcell.KeyCtrlP, "eo", tcell.KeyCtrlQ, tcell.KeyCtrlK)
+	paste()
+	if a.menuParent == nil || a.item != 0 || a.prefix.first != 0 || !a.highlight {
+		t.Fatal("paste or prefix reached child")
+	}
+	press(a, tcell.KeyEsc, tcell.KeyEsc, tcell.KeyEsc)
+	if doc, line := a.bookmarkLocation(1); doc != d || line != 1 || !d.Marked(1) || a.target != target || a.bookmark() != before || selection == "" || d.Selection() != selection {
+		t.Fatal("lost editor state")
+	}
+	press(a, tcell.KeyCtrlZ)
+	if d.Text() != original || d.CanUndo() {
+		t.Fatal("undo changed")
+	}
+	j := simulatedJob(t, a)
+	a.view = "User Screen"
+	press(a, "πdraft", tcell.KeyCtrlP, "eo")
+	paste()
+	press(a, tcell.KeyCtrlP)
+	if !a.acceptingInput() || string(j.line.input) != "πdraft" || len(j.input) != 0 {
+		t.Fatal("draft changed")
+	}
+	press(a, tcell.KeyCtrlP, "eo")
+	letter := tcell.NewEventKey(tcell.KeyRune, 'f', 0)
+	stop := tcell.NewEventKey(tcell.KeyCtrlC, 0, 0)
+	a.update(update{Event: runner.Event{Paused: &debug.Stop{Line: 1, Path: d.path}}})
+	a.inputEvent(letter)
+	if a.prompt != "" || a.menuParent == nil {
+		t.Fatal("queued key reached new pause")
+	}
+	press(a, "u")
+	if a.item != 0 {
+		t.Fatal("unmatched child letter moved selection")
+	}
+	a.inputEvent(stop)
+	if !j.stopping || a.menu >= 0 || a.menuParent != nil {
+		t.Fatal("queued Stop lost priority")
+	}
+}
+
+func TestSubmenuDiscovery(t *testing.T) {
+	isolateState(t)
+	submenuFixture(t, "Edit")
+	a := setup(t, 40, 14)
+	cancelled := false
+	a.discovery = make(chan discovery)
+	a.cancelDiscovery = func() { cancelled = true }
+	press(a, tcell.KeyCtrlP, "eo", tcell.KeyCtrlC)
+	if !cancelled || a.menu >= 0 || a.discovery != nil {
+		t.Fatal("discovery not stopped")
+	}
+}

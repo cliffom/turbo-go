@@ -143,7 +143,7 @@ func (a *app) hints(available int) []hint {
 		}
 		return []hint{{key: "↔↕", label: action}, keyHint(tcell.KeyTab, "Tab", other), keyHint(tcell.KeyEnter, "Enter", "OK"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "Shift+arrows", label: "Resize"}}
 	case a.menu >= 0 && a.item == headingOnly:
-		h := []hint{{label: menus[a.menu].name}}
+		h := []hint{{label: a.activeMenu().name}}
 		if a.disabled("stop") == "" {
 			h = append(h, commandHint("stop"))
 		}
@@ -157,14 +157,14 @@ func (a *app) hints(available int) []hint {
 		}
 		h = append(h, commandHint("help"))
 		if a.menuReason(a.item) == "" {
-			if cmds := menus[a.menu].commands; a.item < len(cmds) {
+			if cmds := a.activeMenu().commands; a.item < len(cmds) {
 				c := cmds[a.item]
 				if seq := c.sequence(); seq != "" && seq != c.shortcut() && (c.id != "exit" || !a.acceptingInput()) {
 					h = append(h, hint{key: seq, binding: c})
 				}
 			}
 			verb := "Choose"
-			if a.item >= len(menus[a.menu].commands) {
+			if a.item >= len(a.activeMenu().commands) {
 				verb = "Switch"
 			}
 			h = append(h, keyHint(tcell.KeyEnter, "Enter", verb))

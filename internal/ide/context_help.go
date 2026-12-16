@@ -169,7 +169,7 @@ func (a *app) helpContent() (string, string) {
 	id := a.prompt
 	menu := a.menu >= 0 && id == "" && a.draft == nil
 	if menu {
-		m := menus[a.menu]
+		m := a.activeMenu()
 		if a.item == headingOnly {
 			return "Menu bar", m.name + " selected. Type a heading letter or use Left and Right. Home and End select the first and last headings. Enter or Down opens the first item. Up opens the last.\n\nInside a menu, letters choose local commands. Esc backs out one level. Ctrl+P closes all menus."
 		}
@@ -317,7 +317,7 @@ func (a *app) contextualHelp() {
 		return
 	}
 	if a.menu >= 0 && a.menuOrigin {
-		a.menu = -1
+		a.closeMenus()
 	}
 	if a.prompt == "" && a.menu < 0 {
 		p := &a.lang.popup

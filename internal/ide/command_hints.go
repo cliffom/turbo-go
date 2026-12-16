@@ -121,7 +121,7 @@ func (a *app) menuEffect(compact bool) string {
 		}
 		return reason
 	}
-	cmds := menus[a.menu].commands
+	cmds := a.activeMenu().commands
 	if a.item >= len(cmds) {
 		return "Focus this window"
 	}

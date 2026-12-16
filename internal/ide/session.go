@@ -100,7 +100,7 @@ func (a *app) inputEvent(ev tcell.Event) {
 			}
 		}
 	case *tcell.EventPaste:
-		if e.Start() && e.When().Before(a.dialogInvalidated) {
+		if e.Start() && e.When().Before(a.inputInvalidated) {
 			a.skippingPaste = true
 			return
 		}

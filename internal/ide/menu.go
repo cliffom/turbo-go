@@ -22,6 +22,20 @@ const (
 	fileRule = -2
 )
 
+type menuPosition struct {
+	item, offset int
+}
+
+// Only navigation changes the preferred scroll position. A resize may
+// temporarily clamp it without losing the old viewport.
+func (a *app) selectMenuItem(item int) {
+	a.item = item
+	m := a.activeMenu()
+	_, h := a.screen.Size()
+	l := layoutMenu(m, a.menuSize()-len(m.commands), max(14, h)-4, item, a.offset)
+	a.offset = max(l.rows[0], l.first)
+}
+
 type menuLayout struct {
 	rows        []int
 	first, last int // visible file range, excluding last
@@ -120,14 +134,13 @@ func (a *app) menuBar(w int) {
 		x += cells
 	}
 	if a.menu < 0 {
-		a.mouse.menuOffset = 0
 		return
 	}
 	a.screen.HideCursor()
 	if a.item == headingOnly {
 		return
 	}
-	m := menus[a.menu]
+	m := a.activeMenu()
 	_, h := a.screen.Size()
 	n := len(m.commands)
 	files := a.menuSize() - n
@@ -138,11 +151,7 @@ func (a *app) menuBar(w int) {
 	}
 	width = floatingWidth(w, width)
 	start = floatingX(w, width, start)
-	l := layoutMenu(m, files, h-4, a.item, a.mouse.menuOffset)
-	a.mouse.menuOffset = l.rows[0]
-	if l.rows[0] == 0 {
-		a.mouse.menuOffset = l.first
-	}
+	l := layoutMenu(m, files, h-4, a.item, a.offset)
 	title := ""
 	if compact {
 		title = " " + m.name + " "
@@ -187,12 +196,12 @@ func (a *app) hoverMenu(p image.Point) {
 	m := &a.mouse
 	i := p.Y - 2
 	if p.In(m.listArea.Inset(1)) && i >= 0 && i < len(m.menuRows) && m.menuRows[i] >= 0 {
-		a.item = m.menuRows[i]
+		a.selectMenuItem(m.menuRows[i])
 	}
 }
 
 func (a *app) menuRow(x, y, w, item int) {
-	commands := menus[a.menu].commands
+	commands := a.activeMenu().commands
 	base, accent := a.palette[menuText], a.palette[mnemonicText]
 	active := item == a.item
 	if active {
@@ -249,12 +258,15 @@ func (a *app) menuRow(x, y, w, item int) {
 			a.put(x+w-pad-widthOf(key), y, widthOf(key), key, base)
 		}
 	}
-	a.actionControl(x, y, w, name, func() { a.item = item; a.menuKey(tcell.NewEventKey(tcell.KeyEnter, 0, 0)) }, nil)
+	a.actionControl(x, y, w, name, func() { a.selectMenuItem(item); a.activateMenuItem() }, nil)
 }
 
 func (a *app) menuReason(item int) string {
-	commands := menus[a.menu].commands
+	commands := a.activeMenu().commands
 	if item < len(commands) {
+		if commands[item].child != nil {
+			return ""
+		}
 		return a.disabled(commands[item].id)
 	}
 	if a.job != nil {

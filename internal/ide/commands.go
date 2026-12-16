@@ -17,6 +17,7 @@ type command struct {
 	mnemonic  rune
 	underline int
 	key       tcell.Key
+	child     *menu
 }
 
 type accessLabel struct {
@@ -43,6 +44,28 @@ func bind(id, marked string, key tcell.Key) command {
 type menu struct {
 	name     string
 	commands []command
+}
+
+func submenu(marked string, children ...command) command {
+	c := bind("", marked, 0)
+	c.child = &menu{c.label, children}
+	return c
+}
+
+// entries visits each row with its opener (zero for top-level rows).
+func (m menu) entries(yield func(opener, row command) bool) {
+	for _, row := range m.commands {
+		if !yield(command{}, row) {
+			return
+		}
+		if row.child != nil {
+			for _, child := range row.child.commands {
+				if !yield(row, child) {
+					return
+				}
+			}
+		}
+	}
 }
 
 var menus = []menu{
@@ -168,8 +191,18 @@ func (c command) shortcut() string {
 
 // Menu paths follow the active catalog, including menu-only commands.
 func (c command) menuKeys() string {
-	m, _ := catalogEntry(c.id)
-	return "Ctrl+P, " + strings.ToUpper(string(m.mnemonic())) + ", " + strings.ToUpper(string(c.mnemonic))
+	for _, m := range menus {
+		for opener, row := range m.entries {
+			if row == c {
+				path := string(m.mnemonic())
+				if opener.child != nil {
+					path += ", " + string(opener.mnemonic)
+				}
+				return "Ctrl+P, " + strings.ToUpper(path+", "+string(c.mnemonic))
+			}
+		}
+	}
+	panic("missing menu route for " + c.label)
 }
 
 func (a *app) menuShortcut(c command) string {
@@ -203,15 +236,10 @@ func (a *app) shortcutList(c command, separator string) string {
 func keyName(k tcell.Key) string { return strings.ReplaceAll(tcell.KeyNames[k], "-", "+") }
 
 func commandByID(id string) command {
-	_, c := catalogEntry(id)
-	return c
-}
-
-func catalogEntry(id string) (menu, command) {
 	for _, m := range menus {
-		for _, c := range m.commands {
+		for _, c := range m.entries {
 			if c.id == id {
-				return m, c
+				return c
 			}
 		}
 	}
@@ -253,7 +281,7 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 		mod &^= tcell.ModCtrl
 	}
 	for _, m := range menus {
-		for _, c := range m.commands {
+		for _, c := range m.entries {
 			if c.key == 0 {
 				continue
 			}
@@ -494,7 +522,7 @@ func (a *app) execute(id string) {
 		}
 		return
 	}
-	a.menu = -1
+	a.closeMenus()
 	a.dismissLanguage()
 	if boundary(id) {
 		a.moveBoundary(id)

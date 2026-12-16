@@ -41,9 +41,9 @@ func (w *workspace) windowName(d *document) string {
 }
 
 func (a *app) menuSize() int {
-	m := menus[a.menu]
+	m := a.activeMenu()
 	n := len(m.commands)
-	if m.name == "Window" {
+	if a.menuParent == nil && m.name == "Window" {
 		n += len(a.windows)
 	}
 	return n
@@ -55,7 +55,7 @@ func (a *app) chooseWindow(index int) {
 	}
 	a.lang.preview = nil
 	a.raise(a.windows[index])
-	a.menu = -1
+	a.closeMenus()
 	a.view, a.status = "", ""
 }
 
