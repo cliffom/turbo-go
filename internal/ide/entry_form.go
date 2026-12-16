@@ -5,8 +5,6 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/gdamore/tcell/v2"
-
 	"github.com/cliffom/turbo-go/internal/project"
 )
 
@@ -29,7 +27,7 @@ func (a *app) cancelDialog() {
 
 func (a *app) cancelButton() formButton { return formButton{markedLabel("Ca&ncel"), a.cancelDialog} }
 func (a *app) helpButton() formButton {
-	return formButton{markedLabel("&Help"), func() { a.key(tcell.NewEventKey(tcell.KeyF1, 0, 0)) }}
+	return formButton{markedLabel("&Help"), func() { a.openContext() }}
 }
 
 func (a *app) entryForm() form {

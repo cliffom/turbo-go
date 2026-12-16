@@ -16,7 +16,7 @@ func TestFoldedReplacementExample(t *testing.T) {
 	one, two := newDocument("one.go", "DEMO demo"), newDocument("two.go", "Demo demo")
 	a.add(one)
 	a.add(two)
-	press(a, tcell.KeyF30, tcell.KeyF2)
+	press(a, tcell.KeyCtrlQ, "a", tcell.KeyCtrlP, "oc", tcell.KeyCtrlP, "t")
 	chooseScope(a, "a")
 	typeText(a, "demo")
 	press(a, tcell.KeyTab)
@@ -30,7 +30,7 @@ func TestFoldedReplacementExample(t *testing.T) {
 				t.Errorf("missing %s in preview", label)
 			}
 		}
-		press(a, tcell.KeyF1)
+		press(a, tcell.KeyCtrlP, "?")
 		if _, text := a.helpTopic(); !strings.Contains(text, change) || !strings.Contains(text, "Case-insensitive") {
 			t.Errorf("missing example in %s", text)
 		}
@@ -140,7 +140,7 @@ func TestDecisionHelpDocument(t *testing.T) {
 		a.dialogState = dialogState{prompt: id}
 		a.batch = &batch{review: review}
 		before := screenText(a)
-		press(a, tcell.KeyF1)
+		press(a, tcell.KeyCtrlP, "?")
 		if _, body := a.helpTopic(); !strings.Contains(body, review.path) || strings.Contains(body, a.current().path) {
 			t.Errorf("wrong document in %s help: %q", id, body)
 		}
@@ -161,7 +161,7 @@ func TestLongReplacementHistory(t *testing.T) {
 	a := setup(t, 40, 14)
 	prefix := strings.Repeat("東京", 18)
 	a.replacements = []string{prefix + "-dev", prefix + "-prod", "new-" + prefix}
-	press(a, tcell.KeyF30, tcell.KeyTab)
+	press(a, tcell.KeyCtrlQ, "a", tcell.KeyTab)
 	typeText(a, "draft")
 	press(a, tcell.KeyDown, tcell.KeyDown)
 	before := screenText(a)
@@ -170,7 +170,7 @@ func TestLongReplacementHistory(t *testing.T) {
 			t.Errorf("missing history distinction %q", part)
 		}
 	}
-	press(a, tcell.KeyF1)
+	press(a, tcell.KeyCtrlP, "?")
 	if _, body := a.helpTopic(); !strings.Contains(body, a.replacements[1]) {
 		t.Error("missing full history value")
 	}
@@ -188,7 +188,7 @@ func TestDoubleClickHistory(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)
 	a.replacements = []string{"", "literal"}
-	press(a, tcell.KeyF30, tcell.KeyTab)
+	press(a, tcell.KeyCtrlQ, "a", tcell.KeyTab)
 	typeText(a, "draft")
 	press(a, tcell.KeyDown)
 	clickModalText(t, a, "literal")
@@ -206,9 +206,9 @@ func TestCompactShortcutsFirstPage(t *testing.T) {
 	a := setup(t, 40, 14)
 	a.dialogState = dialogState{prompt: "open", picker: &picker{root: "/repo"}}
 	typeText(a, "draft")
-	press(a, tcell.KeyF1, tcell.KeyF1)
+	press(a, tcell.KeyCtrlP, "??")
 	first := strings.Join(a.contextForm().lines, "\n")
-	for _, key := range []string{"F4 Browse", "Run", "Stop", "Ctrl+C"} {
+	for _, key := range []string{"Ctrl+B Browse", "Run", "Stop", "Ctrl+C"} {
 		if !strings.Contains(first, key) {
 			t.Errorf("missing %s on first page", key)
 		}
@@ -223,7 +223,7 @@ func TestOpenByteUnits(t *testing.T) {
 		writeFixture(t, root, fmt.Sprintf("%d.txt", i), strings.Repeat("x", i))
 	}
 	a := setup(t, 80, 25)
-	press(a, tcell.KeyF3)
+	press(a, tcell.KeyCtrlO)
 	waitPicker(t, a)
 	for _, want := range []string{"0 bytes ", "1 byte ", "2 bytes "} {
 		next := a.nextFileInfo()

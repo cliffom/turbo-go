@@ -21,7 +21,7 @@ func TestPrefixCancellation(t *testing.T) {
 		t.Fatal("missing selection")
 	}
 	for _, first := range []tcell.Key{tcell.KeyCtrlQ, tcell.KeyCtrlK} {
-		for _, second := range []tcell.Key{first, tcell.KeyEsc, tcell.KeyEnter, tcell.KeyBackspace, tcell.KeyBackspace2, tcell.KeyCtrlS, tcell.KeyF10} {
+		for _, second := range []tcell.Key{first, tcell.KeyEsc, tcell.KeyEnter, tcell.KeyBackspace, tcell.KeyBackspace2, tcell.KeyCtrlB, tcell.KeyF10} {
 			press(a, first, second)
 			if a.prefix.first != 0 || a.exiting || a.menu >= 0 || a.prompt != "" || d.Text() != before || d.Selection() != selected || !d.Marked(1) {
 				t.Fatal(first, second, screenText(a))
@@ -31,7 +31,7 @@ func TestPrefixCancellation(t *testing.T) {
 		if a.prefix.first != first {
 			t.Fatal("third stroke should start another pair")
 		}
-		typeText(a, "z")
+		typeText(a, "b")
 		if !strings.Contains(footerText(a), "Unknown") || d.Selection() != selected {
 			t.Fatal(screenText(a))
 		}
@@ -50,18 +50,18 @@ func TestPrefixHelpAndCommands(t *testing.T) {
 	for _, w := range []int{40, 80} {
 		a.screen.(tcell.SimulationScreen).SetSize(w, 14)
 		row := footerText(a)
-		for _, want := range []string{"Ctrl+K, P Live Problems", "I Indent", "F1", "Esc"} {
+		for _, want := range []string{"Ctrl+K, P Live Problems", "I Indent", "?", "Esc"} {
 			if !strings.Contains(row, want) {
 				t.Fatal(row)
 			}
 		}
 	}
 	a.languageEvent(lsp.Event{Ready: true})
-	press(a, tcell.KeyF1)
+	press(a, "?")
 	if !strings.Contains(screenText(a), "Ctrl+K, P") {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyF1, tcell.KeyEsc)
+	press(a, "?", tcell.KeyEsc)
 	if a.topic == nil || a.topic.shortcuts {
 		t.Fatal("lost family help")
 	}
@@ -130,7 +130,7 @@ func TestPrefixOwnerChanges(t *testing.T) {
 	if a.lang.query.ID != 0 || a.lang.popup.visible() || a.prefix.first == 0 {
 		t.Fatal("popup retained input")
 	}
-	press(a, tcell.KeyF1)
+	press(a, "?")
 	a.inputEvent(tcell.NewEventFocus(false))
 	press(a, tcell.KeyEsc)
 	if a.prefix.first != 0 {
@@ -182,10 +182,14 @@ func TestPrefixJob(t *testing.T) {
 	a.view = ""
 	a.paused = &debug.Stop{}
 	press(a, tcell.KeyCtrlK)
-	if a.prefix.first != 0 {
+	if strings.Contains(footerText(a), "Indent") {
 		t.Fatal("no source")
 	}
-	press(a, tcell.KeyCtrlQ, tcell.KeyF1, tcell.KeyCtrlC)
+	press(a, tcell.KeyEsc, tcell.KeyCtrlQ, "?")
+	if a.topic == nil || a.topic.family != tcell.KeyCtrlQ {
+		t.Fatal("missing prefix help while paused")
+	}
+	press(a, tcell.KeyCtrlC)
 	if a.topic != nil || a.prefix.first != 0 || !j.stopping {
 		t.Fatal("Stop lost to Help")
 	}
@@ -199,7 +203,7 @@ func TestPrefixMouseAndDiscovery(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyEsc, tcell.KeyCtrlQ)
-	clickHint(t, a, "F1")
+	clickHint(t, a, "?")
 	if a.topic == nil {
 		t.Fatal(screenText(a))
 	}
@@ -218,7 +222,7 @@ func TestPrefixMouseAndDiscovery(t *testing.T) {
 func TestPrefixFrameChanges(t *testing.T) {
 	a := setup(t, 80, 25)
 	j := simulatedJob(t, a)
-	press(a, tcell.KeyCtrlQ, tcell.KeyF1)
+	press(a, tcell.KeyCtrlQ, "?")
 	a.paused = &debug.Stop{}
 	a.source = newDocument("debug.go", "package main")
 	press(a, tcell.KeyEsc)
@@ -325,18 +329,15 @@ func TestFindNextAndMessages(t *testing.T) {
 	if a.view != "" || a.status != "Use Find first" {
 		t.Fatal(screenText(a))
 	}
-	for _, key := range []tcell.Key{tcell.KeyCtrlP, tcell.KeyF10} {
-		press(a, key)
-		typeText(a, "cm")
-		if a.view != "Messages" {
-			t.Fatal(screenText(a))
-		}
-		press(a, tcell.KeyEsc)
+	press(a, tcell.KeyCtrlP, "c", tcell.KeyDown, tcell.KeyDown, tcell.KeyEnter)
+	if a.view != "Messages" {
+		t.Fatal(screenText(a))
 	}
-	a.key(tcell.NewEventKey(tcell.KeyRune, 'c', tcell.ModAlt))
+	press(a, tcell.KeyEsc)
+	press(a, tcell.KeyCtrlP, "c")
 	typeText(a, "m")
 	if a.view != "Messages" {
-		t.Fatal("Alt+C, M lost Messages")
+		t.Fatal("Ctrl+P, C, M lost Messages")
 	}
 	press(a, tcell.KeyEsc, tcell.KeyCtrlF)
 	typeText(a, "x")
@@ -344,7 +345,7 @@ func TestFindNextAndMessages(t *testing.T) {
 	for _, step := range []struct {
 		key tcell.Key
 		col int
-	}{{tcell.KeyCtrlL, 2}, {tcell.KeyCtrlL, 4}, {tcell.KeyF31, 0}} {
+	}{{tcell.KeyCtrlL, 2}, {tcell.KeyCtrlL, 4}, {tcell.KeyCtrlL, 0}} {
 		press(a, step.key)
 		if a.view != "" || d.Col() != step.col {
 			t.Fatal(screenText(a))
@@ -368,17 +369,20 @@ func TestPrefixPopupOwnership(t *testing.T) {
 		{docPage: docPage{doc: "documentation"}},
 		{details: true, docPage: docPage{doc: "diagnostic"}},
 	} {
-		for _, first := range []tcell.Key{tcell.KeyCtrlQ, tcell.KeyCtrlK, tcell.KeyCtrlP, tcell.KeyF10} {
+		for _, first := range []tcell.Key{tcell.KeyCtrlQ, tcell.KeyCtrlK, tcell.KeyCtrlP} {
 			press(a, tcell.KeyCtrlSpace)
 			old := a.lang.query.ID
 			a.lang.popup = p
 			press(a, first)
+			if first == tcell.KeyCtrlP {
+				press(a, tcell.KeyHome)
+			}
 			if a.lang.popup.visible() || a.lang.query.ID != 0 {
 				t.Fatal("popup survived", first)
 			}
 			switch first {
 			case tcell.KeyCtrlQ:
-				typeText(a, "l")
+				typeText(a, "b")
 				if !strings.Contains(a.prefix.notice, "Unknown") {
 					t.Fatal("lost second stroke")
 				}
@@ -444,18 +448,18 @@ func TestTerminalShortcutHelp(t *testing.T) {
 	for _, size := range [][2]int{{40, 14}, {80, 25}} {
 		a := setup(t, size[0], size[1])
 		help := strings.Join(a.helpRows(size[0]), "\n")
-		for _, key := range []string{"Ctrl+K, T", "Ctrl+K, M", "Ctrl+L", "Ctrl+P, C, M", "Ctrl+P, O, G", "Alt+G"} {
+		for _, key := range []string{"Ctrl+K, T", "Ctrl+K, M", "Ctrl+L", "Ctrl+P, C, M", "Ctrl+P, O, G"} {
 			if !strings.Contains(help, key) {
 				t.Errorf("missing %s at %d", key, size[0])
 			}
 		}
 		press(a, tcell.KeyCtrlK)
 		if size[0] == 80 {
-			for _, hint := range []string{"T Breakpoint", "M Complete", "F1 More", "Esc Cancel"} {
+			for _, hint := range []string{"T Breakpoint", "M Complete", "? More", "Esc Cancel"} {
 				requireHint(t, a, hint)
 			}
 		}
-		press(a, tcell.KeyF1)
+		press(a, "?")
 		if s := screenText(a); !strings.Contains(s, "Ctrl+K, T") || !strings.Contains(s, "Ctrl+K, M") {
 			t.Fatal(s)
 		}
@@ -463,5 +467,55 @@ func TestTerminalShortcutHelp(t *testing.T) {
 		if !a.current().Marked(1) {
 			t.Fatal("lost prefix after help")
 		}
+	}
+}
+
+func TestPrefixHelpAvailability(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 40, 14)
+	a.lang.preview = newDocument("preview.go", "one two")
+	press(a, tcell.KeyCtrlQ, "?")
+	_, guide := a.helpTopic()
+	if !strings.Contains(guide, "Shift+→  Next Word\n") || !strings.Contains(guide, "Shift+←  Previous Word\n") || strings.Contains(guide, "Shift to select") {
+		t.Error("read-only guide should describe movement without selection")
+	}
+	press(a, tcell.KeyEsc)
+	a.key(tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModShift))
+	if a.active().Col() != 3 || a.active().Selected() {
+		t.Fatal("read-only shortcut disagrees with help")
+	}
+	press(a, tcell.KeyEsc)
+	a.lang.preview = nil
+	simulatedJob(t, a)
+	a.paused = &debug.Stop{}
+	press(a, tcell.KeyCtrlQ, "?")
+	_, guide = a.helpTopic()
+	if strings.Contains(guide, "Only Exit") || !strings.Contains(guide, "U  User Screen\n") || !strings.Contains(guide, "Q  Exit\n") {
+		t.Error("guide must offer both Exit and User Screen without source")
+	}
+	press(a, tcell.KeyEsc, "u")
+	if a.view != "User Screen" {
+		t.Fatal("User Screen unavailable from missing frame")
+	}
+}
+
+func TestUserScreenInputHelp(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	j := simulatedJob(t, a)
+	a.view = "User Screen"
+	press(a, "draft", tcell.KeyCtrlP, "?")
+	_, help := a.helpTopic()
+	if !strings.Contains(help, "Enter sends") || !strings.Contains(help, "Ctrl+D") {
+		t.Fatal(help)
+	}
+	press(a, tcell.KeyEsc, tcell.KeyEnter, tcell.KeyCtrlD, tcell.KeyCtrlP, "?")
+	_, help = a.helpTopic()
+	if !j.eof || strings.Contains(help, "Ctrl+D") || strings.Contains(help, "Enter sends") || !strings.Contains(help, "Enter") {
+		t.Fatal(help)
+	}
+	press(a, tcell.KeyEsc, tcell.KeyEnter)
+	if a.view != "" || len(j.input) != 1 || <-j.input != "draft\n" {
+		t.Fatal("output-only Enter must return without sending input")
 	}
 }

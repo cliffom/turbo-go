@@ -16,20 +16,20 @@ func TestWindowOrderAndClose(t *testing.T) {
 	first := openPath(t, a, fixture(t, dir, "first.go"))
 	second := openPath(t, a, fixture(t, dir, "second.go"))
 	third := openPath(t, a, fixture(t, dir, "third.go"))
-	press(a, tcell.KeyF6)
+	press(a, tcell.KeyCtrlQ, tcell.KeyDown)
 	if a.current() != first {
 		t.Fatal("cycle did not wrap")
 	}
-	a.key(tcell.NewEventKey(tcell.KeyF6, 0, tcell.ModShift))
+	press(a, tcell.KeyCtrlQ, tcell.KeyUp)
 	if a.current() != third {
 		t.Fatal("reverse cycle did not wrap")
 	}
-	press(a, tcell.KeyF18)
+	press(a, tcell.KeyCtrlQ, tcell.KeyUp)
 	if a.current() != second {
 		t.Fatal("terminal alias missed previous window")
 	}
 	typeText(a, "// edited")
-	a.key(tcell.NewEventKey(tcell.KeyF3, 0, tcell.ModAlt))
+	press(a, tcell.KeyCtrlW)
 	if a.prompt != "discard" || !strings.Contains(screenText(a), "second.go") {
 		t.Fatal("wrong close target")
 	}
@@ -42,7 +42,7 @@ func TestWindowOrderAndClose(t *testing.T) {
 	if a.current() != third || len(a.windows) != 2 {
 		t.Fatal("did not reveal last focused window")
 	}
-	press(a, tcell.KeyF51, tcell.KeyCtrlW)
+	press(a, tcell.KeyCtrlW, tcell.KeyCtrlW)
 	if !a.editable() || len(a.windows) != 1 || a.current().path != "" {
 		t.Fatal("last window did not recover")
 	}
@@ -59,9 +59,9 @@ func TestWindowMenu(t *testing.T) {
 		openPath(t, a, fixture(t, path, "main.go"))
 	}
 	typeText(a, "// unsaved")
-	a.key(tcell.NewEventKey(tcell.KeyRune, 'w', tcell.ModAlt))
+	press(a, tcell.KeyCtrlP, "w")
 	s := screenText(a)
-	for _, label := range []string{"2 open", "alpha/main.go", "beta/main.go *", "✓", "Next Window", "Shift+F6", "Alt+F3"} {
+	for _, label := range []string{"2 open", "alpha/main.go", "beta/main.go *", "✓", "Next Window", "Ctrl+Q, ↑", "Ctrl+W"} {
 		if !strings.Contains(s, label) {
 			t.Fatal(label, s)
 		}
@@ -70,7 +70,7 @@ func TestWindowMenu(t *testing.T) {
 	if a.menu != -1 || a.current() != a.windows[0] {
 		t.Fatal("numeric switch failed")
 	}
-	a.key(tcell.NewEventKey(tcell.KeyRune, 'w', tcell.ModAlt))
+	press(a, tcell.KeyCtrlP, "w")
 	press(a, tcell.KeyEnd, tcell.KeyEnter)
 	if a.current() != a.windows[1] {
 		t.Fatal("menu selection failed")
@@ -79,7 +79,7 @@ func TestWindowMenu(t *testing.T) {
 		openPath(t, a, fixture(t, root, fmt.Sprintf("file-%02d.go", i)))
 	}
 	a.screen.(tcell.SimulationScreen).SetSize(40, 14)
-	a.key(tcell.NewEventKey(tcell.KeyRune, 'w', tcell.ModAlt))
+	press(a, tcell.KeyCtrlP, "w")
 	press(a, tcell.KeyEnd)
 	if s := screenText(a); !strings.Contains(s, "file-15.go") || !strings.Contains(s, "Focus this window") {
 		t.Fatal(s)
@@ -95,18 +95,18 @@ func TestModalFocus(t *testing.T) {
 	dir := t.TempDir()
 	openPath(t, a, fixture(t, dir, "a.go"))
 	active := openPath(t, a, fixture(t, dir, "b.go"))
-	press(a, tcell.KeyF3, tcell.KeyF6, tcell.KeyCtrlW)
+	press(a, tcell.KeyCtrlO, tcell.KeyCtrlQ, tcell.KeyDown, tcell.KeyCtrlW)
 	typeText(a, "only in dialog")
 	if a.current() != active || a.prompt != "open" || active.dirty() {
 		t.Fatal("dialog leaked keys")
 	}
 	press(a, tcell.KeyEsc)
 	a.messages("b.go:1:1: example")
-	press(a, tcell.KeyF1, tcell.KeyF3, tcell.KeyEsc)
+	press(a, tcell.KeyCtrlP, "hh", tcell.KeyCtrlO, tcell.KeyEsc)
 	if a.view != "Help" || a.prompt != "" {
 		t.Fatal("cancelled dialog lost the help page")
 	}
-	press(a, tcell.KeyF10, tcell.KeyRight, tcell.KeyEsc)
+	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyEsc)
 	if a.menu != -1 || a.view != "Help" {
 		t.Fatal("menu lost previous layer")
 	}

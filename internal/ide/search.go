@@ -159,21 +159,11 @@ func (a *app) findText(s search, includeCursor bool) error {
 
 func (a *app) searchShortcut(key tcell.Key) bool {
 	switch key {
-	case tcell.KeyF5:
-		if a.prompt == "replace" {
-			a.promptEach = !a.promptEach
-		}
-	case tcell.KeyF6, tcell.KeyCtrlR:
+	case tcell.KeyCtrlR:
 		a.promptEach = false
 		a.searchOptions = search{}
 		a.problem = ""
 		a.newText.problem = ""
-	case tcell.KeyF4:
-		a.searchOptions.backward = !a.searchOptions.backward
-	case tcell.KeyF2:
-		a.searchOptions.fold = !a.searchOptions.fold
-	case tcell.KeyF3:
-		a.searchOptions.whole = !a.searchOptions.whole
 	default:
 		return false
 	}

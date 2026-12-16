@@ -146,7 +146,11 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 	p := image.Pt(e.Position())
 	buttons := e.Buttons()
 	if buttons != tcell.ButtonNone && !m.held {
-		if a.topic == nil && (buttons != tcell.Button1 || p.Y != m.size.Y-1) {
+		// Only a visible footer control may use a pending command.
+		footerHit := buttons == tcell.Button1 && p.Y == m.size.Y-1 &&
+			slices.ContainsFunc(m.controls, func(c control) bool { return p.In(c.rect) })
+		if a.topic == nil && !footerHit {
+			a.localNav = false
 			a.prefix = pendingPrefix{}
 		}
 		a.interruptPaste()
@@ -361,14 +365,24 @@ func (a *app) dragTo(p image.Point) {
 // pending picker actions and the unsaved-changes review.
 func (a *app) hintControl(x, y, size int, h hint) {
 	bind := func(x, n int, c command) {
-		run := func() { a.key(tcell.NewEventKey(c.key, c.mnemonic, c.mod)) }
+		run := func() {
+			if c.id == "help" {
+				a.contextualHelp()
+				return
+			}
+			if c.key == 0 {
+				a.execute(c.id)
+				return
+			}
+			a.key(tcell.NewEventKey(c.key, c.mnemonic, 0))
+		}
 		if a.prompt != "" || a.topic != nil {
 			a.actionControl(x, y, n, "hint:"+h.key+" "+h.label, run, nil)
 			return
 		}
 		a.control(x, y, n, run)
 	}
-	if h.binding.key != 0 {
+	if h.binding.key != 0 || h.binding.id != "" {
 		bind(x, size, h.binding)
 		return
 	}

@@ -7,6 +7,8 @@ import (
 	"unicode"
 
 	"github.com/gdamore/tcell/v2"
+
+	"github.com/cliffom/turbo-go/internal/debug"
 )
 
 func TestCommandCatalog(t *testing.T) {
@@ -20,11 +22,6 @@ func TestCommandCatalog(t *testing.T) {
 		access[m.mnemonic()] = true
 		letters := map[rune]bool{}
 		for _, c := range m.commands {
-			// Option may produce text. Restart gopls is infrequent maintenance
-			// with a dedicated offline menu hint, so it alone needs no direct alias.
-			if c.key == tcell.KeyRune && c.mod&tcell.ModAlt != 0 && c.alternate == 0 && c.sequence() == "" && c.id != "restart" {
-				t.Errorf("%s needs a direct shortcut without Alt", c.label)
-			}
 			if effects[c.id] == "" {
 				t.Errorf("no help for %s", c.id)
 			}
@@ -54,26 +51,24 @@ func TestCommandCatalog(t *testing.T) {
 				}
 				continue
 			}
+			if c.id == "stepIn" || c.id == "next" {
+				a.paused = &debug.Stop{}
+			}
 			if c.bookmarkChoice() {
-				if a.shortcut(tcell.NewEventKey(c.key, c.mnemonic, c.mod)) != "" {
+				if a.shortcut(tcell.NewEventKey(c.key, c.mnemonic, 0)) != "" {
 					t.Fatal("bookmark shortcut intercepted normal typing")
 				}
 				press(a, tcell.KeyCtrlD)
 			}
-			if !strings.Contains(help, c.shortcut()) || a.shortcut(tcell.NewEventKey(c.key, c.mnemonic, c.mod)) != c.id {
+			if !strings.Contains(help, c.shortcut()) || a.shortcut(tcell.NewEventKey(c.key, c.mnemonic, 0)) != c.id {
 				t.Errorf("help or shortcut mismatch: %v", c)
 			}
 			if c.bookmarkChoice() {
 				press(a, tcell.KeyEsc)
 			}
 			a.job = nil
-			if c.alternate != 0 {
-				key := keyName(c.alternate)
-				if keys[key] || !strings.Contains(help, key) || a.shortcut(tcell.NewEventKey(c.alternate, 0, tcell.ModCtrl)) != c.id {
-					t.Error("bad alias", key)
-				}
-				keys[key] = true
-			}
+			a.paused = nil
+
 		}
 	}
 }
@@ -81,7 +76,7 @@ func TestCommandCatalog(t *testing.T) {
 func TestMenuFocus(t *testing.T) {
 	a := setup(t, 80, 25)
 	for i, m := range menus {
-		a.key(tcell.NewEventKey(tcell.KeyRune, unicode.ToUpper(m.mnemonic()), tcell.ModAlt))
+		press(a, tcell.KeyCtrlP, string(unicode.ToUpper(m.mnemonic())))
 		if a.menu != i {
 			t.Fatal(m.name)
 		}
@@ -159,15 +154,15 @@ func TestResponsiveScreen(t *testing.T) {
 			}
 			continue
 		}
-		if !strings.Contains(text, "F10 Menu") || !strings.Contains(text, "package main") {
+		if !strings.Contains(text, "Ctrl+P Menu") || !strings.Contains(text, "package main") {
 			t.Fatal(text)
 		}
-		press(a, tcell.KeyF1)
+		press(a, tcell.KeyCtrlP, "?")
 		text = screenText(a)
 		if !strings.Contains(text, "Ctrl+P") {
 			t.Fatal(text)
 		}
-		press(a, tcell.KeyEsc, tcell.KeyF10, tcell.KeyEnter)
+		press(a, tcell.KeyEsc, tcell.KeyCtrlP, tcell.KeyEnter)
 		text = screenText(a)
 		if !strings.Contains(text, "New Program") {
 			t.Fatal(text)
@@ -179,7 +174,7 @@ func TestResponsiveScreen(t *testing.T) {
 func TestHelpReturnsToDiagnostic(t *testing.T) {
 	a := setup(t, 80, 25)
 	a.messages("main.go:8:2: typo")
-	press(a, tcell.KeyF1, tcell.KeyPgDn, tcell.KeyEsc)
+	press(a, tcell.KeyCtrlP, "?", tcell.KeyPgDn, tcell.KeyEsc)
 	if a.view != "Messages" || a.selected != 0 {
 		t.Fatal("help lost the diagnostic", screenText(a))
 	}
@@ -193,10 +188,10 @@ func TestFooterFitsAndUsesBindings(t *testing.T) {
 		strip := lines[24]
 		for _, id := range []string{"help", "run", "save", "open", "build", "exit"} {
 			c := commandByID(id)
-			if w < 80 && id != "help" && id != "run" {
+			if w < 80 && id != "run" && id != "build" || w < 132 && (id == "exit" || id == "open") {
 				continue
 			}
-			if !strings.Contains(strip, c.shortcut()+" "+commandHint(id).label) {
+			if !strings.Contains(strip, commandHint(c.id).key+" "+commandHint(id).label) {
 				t.Errorf("%d missing %s in %q", w, id, strip)
 			}
 		}
@@ -207,7 +202,7 @@ func TestPasteNeverDispatchesCommands(t *testing.T) {
 	a := setup(t, 80, 25)
 	a.pasting = true
 	typeText(a, "// pasted")
-	press(a, tcell.KeyEnter, tcell.KeyCtrlQ, tcell.KeyF9)
+	press(a, tcell.KeyEnter, tcell.KeyCtrlQ, tcell.KeyCtrlB)
 	if a.job != nil || a.exiting || a.paste.String() != "// pasted\n" {
 		t.Fatal("paste reached the command handler")
 	}
@@ -232,7 +227,7 @@ func TestWordCommands(t *testing.T) {
 		screen.SetSize(size[0], size[1])
 		d.Move(0, 4)
 		focusSelectNextWord(a)
-		if s := screenText(a); !strings.Contains(s, "Select Next Word Ctrl+Opt+Shift+→") {
+		if s := screenText(a); !strings.Contains(strings.Join(strings.Fields(s), " "), "Select Next Word Ctrl+Q, Shift+→") {
 			t.Fatal(s)
 		}
 		press(a, tcell.KeyEnter)
@@ -249,7 +244,7 @@ func TestWordCommands(t *testing.T) {
 			t.Fatal(d.Selection(), d.Col())
 		}
 		d.Move(0, 10)
-		a.key(tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModCtrl|tcell.ModAlt))
+		press(a, tcell.KeyCtrlQ, tcell.KeyRight)
 		a.draw()
 		x, y, on := screen.GetCursor()
 		if !on || x >= size[0]-1 || y >= size[1]-2 || d.top == 0 || d.left == 0 || d.Col() != 81 || d.Row() != 51 {

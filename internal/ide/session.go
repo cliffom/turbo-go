@@ -93,6 +93,7 @@ func (a *app) inputEvent(ev tcell.Event) {
 	case *tcell.EventFocus:
 		if !e.Focused {
 			a.prefix = pendingPrefix{}
+			a.localNav = false
 			// A buffered first stroke only becomes pending during replay.
 			if a.loading && len(a.queued) > 0 {
 				a.queued = append(a.queued, e)
@@ -100,6 +101,7 @@ func (a *app) inputEvent(ev tcell.Event) {
 		}
 	case *tcell.EventPaste:
 		a.prefix = pendingPrefix{}
+		a.localNav = false
 	}
 	// Ignore a paste that began during a switch or contextual help, including
 	// any keys still in flight when the new workspace becomes active.
@@ -129,13 +131,10 @@ func (a *app) inputEvent(ev tcell.Event) {
 		a.cancelDrag()
 	}
 	if a.loading {
-		if key, ok := ev.(*tcell.EventKey); ok && !a.queuedPaste && (key.Key() == tcell.KeyCtrlC || (len(a.queued) == 0 && a.shortcut(key) == "exit")) {
+		if key, ok := ev.(*tcell.EventKey); ok && !a.queuedPaste && key.Key() == tcell.KeyCtrlC {
 			a.stopStartup()
 			a.status = ""
 			a.replay()
-			if a.shortcut(key) == "exit" {
-				a.execute("exit")
-			}
 			return
 		}
 		if paste, ok := ev.(*tcell.EventPaste); ok {
@@ -332,7 +331,7 @@ func (a *app) switchWorkspace(path string) {
 		case path != "" && r.file == (project.SessionFile{}):
 			r.err = errors.New(r.status)
 		case p.file.SameWorkspace(r.file):
-			r.err = errors.New("workspace already open • use F3 to open a file")
+			r.err = errors.New("workspace already open • use Ctrl+O to open a file")
 		default:
 			if err := p.saveBeforeSwitch(ctx, state, recent); err != nil {
 				r.err = fmt.Errorf("saving current workspace: %w", err)

@@ -99,7 +99,7 @@ func (a *app) pickerForm() form {
 		}
 		f.buttons = append(f.buttons, browse)
 		if browse.run != nil {
-			f.extra = []hint{keyHint(tcell.KeyF4, "F4", browse.label), keyHint(tcell.KeyCtrlU, "Ctrl+U", "Clear")}
+			f.extra = []hint{keyHint(tcell.KeyCtrlB, "Ctrl+B", browse.label), keyHint(tcell.KeyCtrlU, "Ctrl+U", "Clear")}
 		} else if filepath.Dir(p.root) != p.root {
 			l.parent = a.parentDir
 			f.extra = []hint{keyHint(tcell.KeyBackspace, "Bksp", "Parent")}
@@ -223,7 +223,7 @@ func (a *app) pickerShortcut(key tcell.Key) bool {
 			a.parentDir()
 			return true
 		}
-	case tcell.KeyF4:
+	case tcell.KeyCtrlB:
 		if a.prompt == "open" {
 			a.browsePath()
 			return true

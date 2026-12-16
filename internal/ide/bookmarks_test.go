@@ -115,20 +115,20 @@ func TestBookmarkStarterAndSave(t *testing.T) {
 	if !a.jumpBookmark(1) || a.current() != d || d.name() != "NONAME.GO" {
 		t.Fatal("lost marked starter")
 	}
-	submitName(a, tcell.KeyF2, filepath.Join(root, "first.go"))
+	submitName(a, tcell.KeyCtrlS, filepath.Join(root, "first.go"))
 	checkSlot(t, a, 1, d, 3)
 	if a.windowName(d) != "first.go" {
 		t.Fatal(screenText(a))
 	}
-	submitName(a, tcell.KeyF26, "renamed.go")
+	submitName(a, "fa", "renamed.go")
 	checkSlot(t, a, 1, d, 3)
 	d.Insert("draft")
-	submitName(a, tcell.KeyF17, "copy.go")
-	submitName(a, tcell.KeyF26, "other.go")
+	submitName(a, "fc", "copy.go")
+	submitName(a, "fa", "other.go")
 	if a.problem == "" {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyEsc, tcell.KeyF26, tcell.KeyEsc)
+	press(a, tcell.KeyEsc, tcell.KeyCtrlP, "fa", tcell.KeyEsc)
 	checkSlot(t, a, 1, d, 3)
 	if a.windowName(d) != "renamed.go *" || a.current() != d {
 		t.Fatal(screenText(a))
@@ -149,7 +149,7 @@ func TestBookmarkStarterAndSave(t *testing.T) {
 	if a.jumpBookmark(1) || a.bookmark() != before {
 		t.Fatal("stale assignment changed focus")
 	}
-	press(a, tcell.KeyF15)
+	press(a, tcell.KeyCtrlP, "wo")
 	if a.bookmarks != [10]bookmarkSlot{} {
 		t.Fatal("Close All retained bookmarks")
 	}
@@ -161,15 +161,15 @@ func TestBookmarkWorkspaceLifetime(t *testing.T) {
 	a := launch(t, root, false, 80, 25)
 	d := a.current()
 	a.setBookmark(8)
-	submitName(a, tcell.KeyF27, filepath.Join(root, "missing"))
+	submitName(a, "fw", filepath.Join(root, "missing"))
 	finishSwitch(t, a)
 	checkSlot(t, a, 8, d, 1)
 	press(a, tcell.KeyEsc)
-	submitName(a, tcell.KeyF27, other)
+	submitName(a, "fw", other)
 	press(a, tcell.KeyEsc)
 	finishSwitch(t, a)
 	checkSlot(t, a, 8, d, 1)
-	submitName(a, tcell.KeyF27, other)
+	submitName(a, "fw", other)
 	finishSwitch(t, a)
 	if a.current() == d || a.bookmarks != [10]bookmarkSlot{} {
 		t.Fatal("switch retained bookmarks")

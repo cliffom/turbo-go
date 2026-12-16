@@ -234,7 +234,7 @@ func session(ctx context.Context, s tcell.Screen, t *tap, tests []probe) ([]resu
 }
 
 func run() error {
-	quick := flag.Bool("quick", false, "run the eight-chord prefix and navigation audit")
+	quick := flag.Bool("quick", false, "run the prefix and navigation audit")
 	resume := flag.String("resume", "", "continue from a previous Markdown report")
 	from := flag.String("from", "", "rewind -resume to this chord, e.g. F1")
 	only := flag.String("only", "", "comma-separated chords from -list")

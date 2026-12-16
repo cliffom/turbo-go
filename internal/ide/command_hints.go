@@ -1,7 +1,13 @@
 package ide
 
-// Complete phrases also fit alongside Stop and F1 on a compact terminal.
+// Complete phrases also fit alongside Stop and ? on a compact terminal.
 var briefEffects = map[string]string{
+	"viewBottom":      "Go to bottom row",
+	"viewTop":         "Go to Viewport Top",
+	"fileEnd":         "Go to End of File",
+	"fileStart":       "Go to File Start",
+	"lineEnd":         "Go to Line End",
+	"lineStart":       "Go to Line Start",
 	"new":             "Create a Go module",
 	"newFile":         "Create a file",
 	"open":            "Open file or folder",

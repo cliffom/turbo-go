@@ -52,7 +52,7 @@ func Add(x int) int {
 	excluded := writeFixture(t, root, "cmd/app/skip.go", "//go:build ignore\n\npackage main\n")
 	a := setup(t, 80, 25)
 	caller := openPath(t, a, main)
-	press(a, tcell.KeyF21, tcell.KeyHome, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlP, "ct", tcell.KeyHome, tcell.KeyEnter)
 	waitPicker(t, a)
 	target := a.target
 	if target.Label() != "./cmd/app" {
@@ -61,7 +61,7 @@ func Add(x int) int {
 	helper := openPath(t, a, lib)
 	helper.Move(3, 8)
 	typeText(a, "z")
-	press(a, tcell.KeyF6, tcell.KeyF9)
+	press(a, tcell.KeyCtrlQ, tcell.KeyDown, tcell.KeyCtrlB)
 	wait(t, a)
 	if a.current() != caller || !strings.Contains(screenText(a), "undefined: zy") {
 		t.Fatal(screenText(a), a.items)
@@ -71,20 +71,20 @@ func Add(x int) int {
 	if a.current() != helper || helper.Row() != 3 || helper.Col() != 8 || a.target != target {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyDelete, tcell.KeyF9)
+	press(a, tcell.KeyDelete, tcell.KeyCtrlB)
 	wait(t, a)
 	if a.status != "Build successful" || helper.dirty() {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyF32, tcell.KeyF6)
+	press(a, tcell.KeyCtrlK, "t", tcell.KeyCtrlQ, tcell.KeyDown)
 	caller.Move(4, 0)
 	press(a, tcell.KeyCtrlK)
 	typeText(a, "t")
 	other := openPath(t, a, unrelated)
 	other.Insert("// unsaved\n")
-	press(a, tcell.KeyF32)
+	press(a, tcell.KeyCtrlK, "t")
 	skip := openPath(t, a, excluded)
-	press(a, tcell.KeyF32)
+	press(a, tcell.KeyCtrlK, "t")
 	launch := openPath(t, a, writeFixture(t, root, "notes.txt", "notes"))
 	launch.Insert("draft ")
 	checkLaunch := func() {
@@ -103,14 +103,14 @@ func Add(x int) int {
 			t.Fatal(screenText(a), a.items, a.paused)
 		}
 	}
-	stopAt(tcell.KeyF33, caller, 5, "n = 40")
-	press(a, tcell.KeyF7)
+	stopAt(tcell.KeyCtrlR, caller, 5, "n = 40")
+	press(a, "i")
 	wait(t, a)
 	waitSource(t, a)
 	if a.active() != helper || a.paused == nil || !strings.Contains(screenText(a), "x = 40") {
 		t.Fatal(screenText(a))
 	}
-	stopAt(tcell.KeyF33, helper, 4, "y = 41")
+	stopAt(tcell.KeyCtrlR, helper, 4, "y = 41")
 	for _, size := range [][2]int{{132, 43}, {80, 25}} {
 		a.screen.(tcell.SimulationScreen).SetSize(size[0], size[1])
 		s := screenText(a)
@@ -126,9 +126,9 @@ func Add(x int) int {
 	}
 	typeText(a, "x")
 	press(a, tcell.KeyCtrlZ)
-	stopAt(tcell.KeyF33, caller, 5, "n = 40")
-	stopAt(tcell.KeyF33, helper, 4, "y = 41")
-	press(a, tcell.KeyF33)
+	stopAt(tcell.KeyCtrlR, caller, 5, "n = 40")
+	stopAt(tcell.KeyCtrlR, helper, 4, "y = 41")
+	press(a, tcell.KeyCtrlR)
 	wait(t, a)
 	if a.status != "Program finished" || !strings.Contains(a.output, "42") {
 		t.Fatal(screenText(a))
@@ -139,9 +139,9 @@ func Add(x int) int {
 	// Reject an additional non-executable breakpoint, then navigate to it.
 	a.raise(helper)
 	helper.Move(0, 0)
-	press(a, tcell.KeyF32)
+	press(a, tcell.KeyCtrlK, "t")
 	a.raise(launch)
-	press(a, tcell.KeyF33)
+	press(a, tcell.KeyCtrlR)
 	wait(t, a)
 	if a.view != "Messages" || !strings.Contains(strings.Join(a.items, "\n"), "add.go:1: unverified breakpoint") {
 		t.Fatal(screenText(a), a.items)
@@ -151,11 +151,11 @@ func Add(x int) int {
 	if a.current() != helper || helper.Row() != 0 || !a.editable() {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyF32, tcell.KeyCtrlW)
+	press(a, tcell.KeyCtrlK, "t", tcell.KeyCtrlW)
 	a.raise(launch)
 	count := len(a.windows)
-	stopAt(tcell.KeyF33, caller, 5, "n = 40")
-	press(a, tcell.KeyF7)
+	stopAt(tcell.KeyCtrlR, caller, 5, "n = 40")
+	press(a, "i")
 	wait(t, a)
 	waitSource(t, a)
 	if a.source == nil || a.source == helper || a.source.path != helper.path || len(a.windows) != count || !strings.Contains(screenText(a), "[read only]") {
@@ -189,7 +189,7 @@ func TestDiagnosticLocations(t *testing.T) {
 	d.Move(2, 0)
 	d.Insert("// draft")
 	d.ToggleBreakpoint()
-	press(a, tcell.KeyF6)
+	press(a, tcell.KeyCtrlQ, tcell.KeyDown)
 	a.messages(fmt.Sprintf("../link.go:2:%d: bad name\n../other/c.go:2:9: missing\n../some dir/b.go:1: package", len(prefix)+1))
 	a.setTarget(project.Target{Dir: root, Root: root})
 	press(a, tcell.KeyEnter)
@@ -267,7 +267,7 @@ func TestUnavailableDebugSource(t *testing.T) {
 	if strings.Contains(screenText(a), "package main") || !strings.Contains(screenText(a), "Cannot open gone.go") || !strings.Contains(screenText(a), "x = 3") {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyF8)
+	press(a, "o")
 	if a.paused != nil || <-a.job.commands != debug.StepOver {
 		t.Fatal(screenText(a))
 	}
@@ -292,14 +292,14 @@ func main() {
 	a := launch(t, file, false, 80, 25)
 	main := a.current()
 	main.Move(4, 0)
-	press(a, tcell.KeyF32, tcell.KeyF33)
+	press(a, tcell.KeyCtrlK, "t", tcell.KeyCtrlR)
 	wait(t, a)
 	if a.active() != main || a.paused == nil {
 		t.Fatal(screenText(a))
 	}
 	target := a.target
 	recent := len(a.recent)
-	press(a, tcell.KeyF7)
+	press(a, "i")
 	wait(t, a)
 	waitSource(t, a)
 	if a.source == nil || a.source.name() != "strings.go" || !strings.Contains(screenText(a), "▶") || len(a.windows) != 1 || len(a.recent) != recent {
@@ -374,7 +374,7 @@ func TestStepSupersedesPendingSource(t *testing.T) {
 	}
 	pause("late.go", 1)
 	stale := a.navigation
-	press(a, tcell.KeyF7)
+	press(a, "i")
 	pause("main.go", 2)
 	select {
 	case <-stale:
@@ -406,7 +406,7 @@ func TestRunSelectedTargetFromScratch(t *testing.T) {
 			waitDiscovery(t, a)
 		}
 		target := a.target
-		press(a, tcell.KeyF6, tcell.KeyCtrlR)
+		press(a, tcell.KeyCtrlQ, tcell.KeyDown, tcell.KeyCtrlR)
 		wait(t, a)
 		if a.current() != scratch || !scratch.dirty() || !scratch.Marked(2) || a.target.Dir == "" || (discovered && a.target != target) || !strings.Contains(a.output, "Hello, Turbo Go! 42") {
 			t.Fatal(discovered, screenText(a), a.items)
@@ -433,7 +433,7 @@ func TestDebugLinkedSource(t *testing.T) {
 	linked.Move(2, 7)
 	linked.Insert("2")
 	linked.Move(3, 0)
-	press(a, tcell.KeyF32, tcell.KeyF6, tcell.KeyF33)
+	press(a, tcell.KeyCtrlK, "t", tcell.KeyCtrlQ, tcell.KeyDown, tcell.KeyCtrlR)
 	wait(t, a)
 	waitSource(t, a)
 	if a.source != linked || linked.dirty() || !strings.Contains(screenText(a), "n = 42") || a.current() != caller {
@@ -457,7 +457,7 @@ func TestStopDrainsQueuedOutput(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 	a.update(update{done: true})
-	press(a, tcell.KeyF53)
+	press(a, tcell.KeyCtrlQ, "u")
 	if !strings.Contains(screenText(a), "last line") {
 		t.Fatal(screenText(a))
 	}

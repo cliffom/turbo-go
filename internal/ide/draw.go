@@ -215,7 +215,7 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 		start += 1 + b.digits
 	}
 	rows, cols := rect.Dy()-2, rect.Max.X-start-1
-	first := max(0, min(b.Row(), b.Len()-rows, max(b.top, b.Row()-rows+1)))
+	first := b.firstVisible(rows)
 	cx := cursorWidth(b.Line(b.Row()), b.Col())
 	left := max(0, min(cx, max(b.left, cx-cols+1)))
 	// A resize under a navigation dialog must not change the starting viewport.
@@ -323,7 +323,7 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 		}
 	}
 	if status == "" && a.target.Dir == "" && a.targetHint != "" {
-		status = commandByID("target").shortcut() + " Select Target"
+		status = commandByID("target").menuKeys() + " Select Target"
 	}
 	if status == "" && b.path == "" {
 		status = starterHint(w - len(loc) - 9)
@@ -452,6 +452,11 @@ func (a *app) overlay(w, h int) {
 	list := a.view == "Messages"
 	selected, offset := a.selected, a.messageOffset
 	if a.view == "Help" {
+		a.index.resize(w, &a.scroll, a.helpRows)
+		if a.index.open {
+			a.drawRows(w, h, "Index", a.index.list(h-6), false, 0, 0, 0)
+			return
+		}
 		rows = a.helpRows(w)
 	}
 	if !list {

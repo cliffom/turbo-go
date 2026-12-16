@@ -112,7 +112,7 @@ func (a *app) menuBar(w int) {
 			label = label[:1]
 		}
 		cells := widthOf(label) + 2
-		a.control(x, 0, cells, func() { a.key(tcell.NewEventKey(tcell.KeyRune, m.mnemonic(), tcell.ModAlt)) })
+		a.control(x, 0, cells, func() { a.dismissLanguage(); a.focusMenu(i, 0) })
 		a.mnemonic(x, 0, " "+label+" ", m.mnemonic(), base, accent)
 		if i == a.menu && a.item == headingOnly {
 			a.put(x, 0, 1, "›", base)

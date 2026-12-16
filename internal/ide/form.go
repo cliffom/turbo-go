@@ -35,6 +35,7 @@ type form struct {
 }
 
 type formState struct {
+	localNav   bool
 	focus      int
 	listTop    int
 	recall     int
@@ -167,7 +168,7 @@ func (f form) handle(k *tcell.EventKey) bool {
 		if history != nil {
 			// Leave Up and Down for the file list in Open.
 			if f.list != nil {
-				if k.Key() == tcell.KeyF2 {
+				if k.Key() == tcell.KeyCtrlY {
 					f.showHistory()
 					return true
 				}
@@ -359,7 +360,7 @@ func (a *app) closeBox(x, y int) {
 
 // Lay panels out in pairs, sharing the taller panel's row count.
 func (a *app) drawForm(w, h int, f form) {
-	f.inactive = f.history != nil || a.topic != nil && f.formState != &a.topic.formState
+	f.inactive = f.localNav || f.history != nil || a.topic != nil && f.formState != &a.topic.formState
 	preferred := f.width
 	if preferred == 0 {
 		preferred = 64
@@ -674,7 +675,7 @@ func (f form) hints() []hint {
 	}
 	h := slices.Concat(traversal, action, []hint{escape})
 	if f.field() != nil && f.list != nil && f.fields[f.focus].history != nil {
-		f.extra = append([]hint{keyHint(tcell.KeyF2, "F2", "History")}, f.extra...)
+		f.extra = append([]hint{keyHint(tcell.KeyCtrlY, "Ctrl+Y", "History")}, f.extra...)
 	}
 	if len(f.extra) > 0 {
 		// Keep the current action and the way out ahead of traversal hints.

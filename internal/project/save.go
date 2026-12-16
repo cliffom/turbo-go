@@ -70,7 +70,7 @@ func checkReplacement(path string, info os.FileInfo) error {
 }
 
 // ErrMixedEndings asks the caller to obtain an explicit conversion choice.
-var ErrMixedEndings = errors.New("mixed line endings, use F2 to choose LF or CRLF")
+var ErrMixedEndings = errors.New("mixed line endings, use Ctrl+S to choose LF or CRLF")
 
 // Save checks the exact disk revision before committing a user-selected format.
 // Interactive saves run on the event loop, so keep lock waits short.

@@ -70,7 +70,7 @@ func TestLanguageLargeEditAndCancelledJump(t *testing.T) {
 	d := a.current()
 	d.Insert(strings.Repeat("// pasted text 🙂\n", 25000))
 	a.syncLanguage()
-	press(a, tcell.KeyF12)
+	press(a, tcell.KeyCtrlQ, "g")
 	a.syncLanguage()
 	id := a.lang.query.ID
 	press(a, tcell.KeyEsc)
@@ -95,7 +95,7 @@ func TestLanguagePopup(t *testing.T) {
 	d := a.current()
 	d.Move(7, 6)
 	a.syncLanguage()
-	press(a, tcell.KeyF13)
+	press(a, tcell.KeyCtrlQ, "h")
 	a.languageEvent(lsp.Event{ID: a.lang.query.ID, Documentation: strings.Repeat("Wide 🙂 documentation.\n", 30)})
 	for _, size := range [][2]int{{80, 25}, {40, 14}, {132, 43}} {
 		a.screen.(tcell.SimulationScreen).SetSize(size[0], size[1])
@@ -226,14 +226,14 @@ func TestCompletionHelp(t *testing.T) {
 			Documentation: "Appendf formats the result.\n" + strings.Repeat("More details.\n", 20)},
 	}
 	a.languageEvent(lsp.Event{ID: a.lang.query.ID, Suggestions: items})
-	click(a, 1, 24) // F1 Help
+	click(a, 1, 24) // Ctrl+P, ? Help
 	if s := screenText(a); !strings.Contains(s, "func Append(") || !strings.Contains(s, "No documentation available") {
 		t.Fatal(s)
 	}
 	click(a, 1, 24) // Esc Back
 	press(a, tcell.KeyDown)
 	list := screenText(a)
-	press(a, tcell.KeyF1)
+	press(a, tcell.KeyCtrlP, "?")
 	if s := screenText(a); !strings.Contains(s, "func Appendf(") || !strings.Contains(s, "Appendf formats") || !strings.Contains(s, "Esc Back") {
 		t.Fatal(s)
 	}
@@ -242,7 +242,7 @@ func TestCompletionHelp(t *testing.T) {
 		t.Fatal(s)
 	}
 	press(a, tcell.KeyEsc)
-	if screenText(a) != list || !strings.Contains(list, "F1 Help") || !strings.Contains(list, "›Appendf") {
+	if screenText(a) != list || !strings.Contains(list, "Ctrl+P, ? Help") || !strings.Contains(list, "›Appendf") {
 		t.Fatal("lost completion selection or help hint", screenText(a))
 	}
 	if d.Text() != before || d.CanUndo() || d.Col() != 5 || d.Row() != 7 {
@@ -254,7 +254,7 @@ func TestCompletionHelp(t *testing.T) {
 	}
 	press(a, tcell.KeyCtrlZ, tcell.KeyCtrlSpace)
 	a.languageEvent(lsp.Event{ID: a.lang.query.ID, Suggestions: items})
-	press(a, tcell.KeyF1, tcell.KeyEsc, tcell.KeyEsc, tcell.KeyF1)
+	press(a, tcell.KeyCtrlP, "?", tcell.KeyEsc, tcell.KeyEsc, tcell.KeyCtrlP, "hh")
 	if a.lang.popup.visible() || a.view != "Help" || d.Text() != before {
 		t.Fatal(screenText(a))
 	}
@@ -291,7 +291,7 @@ func TestLanguageChangedUnderPopup(t *testing.T) {
 			t.Fatal("missing suggestion")
 		}
 		if help {
-			press(a, tcell.KeyF1)
+			press(a, tcell.KeyCtrlP, "?")
 		}
 		change()
 		if a.lang.popup.visible() {
@@ -414,7 +414,7 @@ func TestLiveLanguageWorkspace(t *testing.T) {
 	if !found {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyF1, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlP, "?", tcell.KeyEnter)
 	if !strings.Contains(scratch.Text(), "\"strings\"") || !strings.Contains(scratch.Text(), "strings.ToUpper") {
 		t.Fatal(scratch.Text())
 	}
@@ -423,7 +423,7 @@ func TestLiveLanguageWorkspace(t *testing.T) {
 		t.Fatal(scratch.Text())
 	}
 	// Verify diagnostics from a fresh server before opening the saved modules.
-	press(a, tcell.KeyF10)
+	press(a, tcell.KeyCtrlP)
 	typeText(a, "og")
 	scratch.ReplaceText("package main\nfunc main(){ scratchAfterRestart() }\n")
 	await(func() bool {
@@ -454,7 +454,7 @@ func TestLiveLanguageWorkspace(t *testing.T) {
 	await(check)
 	a.raise(scratch)
 	scratch.Move(1, 7)
-	press(a, tcell.KeyF13)
+	press(a, tcell.KeyCtrlQ, "h")
 	waitLanguageQuery(t, a)
 	if !strings.Contains(a.lang.popup.doc, "scratchAfterRestart") {
 		t.Fatal("missing unsaved scratch declaration after restart", a.lang.popup.doc, a.status)
@@ -470,7 +470,7 @@ func TestLiveLanguageWorkspace(t *testing.T) {
 	if err != nil || string(saved) != project.Starter() {
 		t.Fatal("unexpected write", err)
 	}
-	press(a, tcell.KeyF26)
+	press(a, tcell.KeyCtrlP, "fa")
 	typeText(a, filepath.Join(root, "loose.go"))
 	press(a, tcell.KeyEnter)
 	if scratch.path == "" || a.current() != scratch {
@@ -509,7 +509,7 @@ func TestLiveLanguageWorkFile(t *testing.T) {
 	a.raise(d)
 	d.Move(2, 19)
 	a.startLanguage(exe)
-	press(a, tcell.KeyF12)
+	press(a, tcell.KeyCtrlQ, "g")
 	waitLanguageQuery(t, a)
 	if a.current() != other || other.Row() != 2 || !other.dirty() {
 		t.Fatal("unsaved cross-module definition", screenText(a))
@@ -618,7 +618,7 @@ func TestDefinitionHistoryAfterServerFailure(t *testing.T) {
 	a.syncLanguage()
 	a.languageEvent(lsp.Event{Status: "gopls unavailable", Failed: true})
 	// The other file occurs in both directions. Only its visits should go.
-	press(a, tcell.KeyF6, tcell.KeyCtrlW)
+	press(a, tcell.KeyCtrlQ, tcell.KeyDown, tcell.KeyCtrlW)
 	a.syncLanguage()
 	if len(a.lang.back) != 1 || a.lang.back[0].doc != first || a.disabled("back") != "" {
 		t.Error("Back should retain only the open document")
@@ -729,7 +729,7 @@ func TestLiveLanguageManifestSave(t *testing.T) {
 			check := func(want string) {
 				t.Helper()
 				a.raise(d)
-				press(a, tcell.KeyF13)
+				press(a, tcell.KeyCtrlQ, "h")
 				waitLanguageQuery(t, a)
 				if !d.dirty() || !strings.Contains(a.lang.popup.doc, "Hello from "+want) {
 					t.Fatalf("want %s with unsaved source, got %q (%s)", want, a.lang.popup.doc, a.status)
@@ -742,7 +742,7 @@ func TestLiveLanguageManifestSave(t *testing.T) {
 			a.syncLanguage()
 			check("original")
 			a.raise(manifest)
-			press(a, tcell.KeyF2)
+			press(a, tcell.KeyCtrlS)
 			if manifest.dirty() {
 				t.Fatal("manifest save failed", screenText(a))
 			}
@@ -809,7 +809,7 @@ func TestLiveLanguageCaseAlias(t *testing.T) {
 	lib.ReplaceText("package shared\n// Hello from the unsaved alias.\nfunc Hello(){ missing() }\n")
 	lib.Move(2, 6)
 	a.startLanguage(exe)
-	press(a, tcell.KeyF13)
+	press(a, tcell.KeyCtrlQ, "h")
 	waitLanguageQuery(t, a)
 	if !strings.Contains(a.lang.popup.doc, "unsaved alias") {
 		t.Fatal(screenText(a))
@@ -817,7 +817,7 @@ func TestLiveLanguageCaseAlias(t *testing.T) {
 	press(a, tcell.KeyEsc)
 	a.raise(entry)
 	entry.Move(2, 20)
-	press(a, tcell.KeyF12)
+	press(a, tcell.KeyCtrlQ, "g")
 	waitLanguageQuery(t, a)
 	waitSource(t, a)
 	if a.active() != lib || lib.Row() != 2 || len(a.windows) != 2 {
@@ -853,7 +853,7 @@ func TestLanguageRecoveryHint(t *testing.T) {
 			t.Fatal(s)
 		}
 		a.status = strings.Repeat("x", size[0]-23)
-		if s := screenText(a); !strings.Contains(s, a.status) || strings.Contains(s, "Ctrl+P,") {
+		if s := screenText(a); !strings.Contains(s, a.status) || strings.Contains(strings.Split(s, "\n")[size[1]-2], "Ctrl+P,") {
 			t.Fatal(s)
 		}
 		a.status = ""
@@ -893,14 +893,9 @@ func TestManualLanguageRecovery(t *testing.T) {
 			}
 		}
 		checkUnassigned()
-		for _, key := range []tcell.Key{tcell.KeyCtrlP, tcell.KeyF10, tcell.KeyRune} {
+		for range 3 {
 			old := a.lang.done
-			if key == tcell.KeyRune {
-				a.key(tcell.NewEventKey(key, 'g', tcell.ModAlt))
-			} else {
-				press(a, key)
-				typeText(a, "og")
-			}
+			press(a, tcell.KeyCtrlP, "og")
 			if s := screenText(a); a.lang.done == old || !strings.Contains(s, "Restarting gopls") || strings.Contains(s, "Ctrl+P, O, G") {
 				t.Fatal(s)
 			}
@@ -919,6 +914,51 @@ func TestManualLanguageRecovery(t *testing.T) {
 				t.Fatal(s)
 			}
 			checkUnassigned()
+		}
+	}
+}
+
+func TestMenuDuringCompletionRefresh(t *testing.T) {
+	isolateState(t)
+	for _, help := range []bool{false, true} {
+		for _, late := range []bool{false, true} {
+			a := setup(t, 80, 25)
+			a.lang.inbox = make(chan lsp.State, 1)
+			d := a.current()
+			d.ReplaceText("fmt.")
+			d.Move(0, 4)
+			press(a, tcell.KeyCtrlSpace)
+			items := []lsp.Suggestion{{Label: "Println"}}
+			a.languageEvent(lsp.Event{ID: a.lang.query.ID, Suggestions: items})
+			press(a, "P")
+			refresh := a.lang.query.ID
+			if refresh == 0 || a.lang.popup.message == "" {
+				t.Fatal("expected completion refresh")
+			}
+			press(a, tcell.KeyCtrlP)
+			if help {
+				press(a, "?")
+			}
+			reply := lsp.Event{ID: refresh, Suggestions: items}
+			if !late {
+				a.languageEvent(reply)
+			}
+			if help {
+				press(a, tcell.KeyEsc)
+			} else {
+				press(a, tcell.KeyCtrlP)
+			}
+			if late {
+				a.languageEvent(reply)
+			}
+			if !a.editable() || a.lang.popup.visible() || a.lang.query.ID != 0 || d.Text() != "fmt.P" {
+				t.Errorf("help=%v late=%v: stale completion %q", help, late, a.lang.popup.message)
+			}
+			press(a, tcell.KeyCtrlSpace)
+			a.languageEvent(lsp.Event{ID: a.lang.query.ID, Suggestions: items})
+			if len(a.lang.popup.items) != 1 || a.lang.popup.message != "" {
+				t.Fatal("fresh completion unavailable")
+			}
 		}
 	}
 }

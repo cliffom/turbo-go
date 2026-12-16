@@ -142,7 +142,7 @@ func TestProbes(t *testing.T) {
 		}
 		seen[p.chord] = true
 	}
-	if len(seen) != 51 {
+	if len(seen) != 53 {
 		t.Fatal(len(seen))
 	}
 	if _, err := selectProbes("Ctrl+X"); err == nil {
@@ -153,17 +153,17 @@ func TestProbes(t *testing.T) {
 func TestQuick(t *testing.T) {
 	results, err := exercise(t, quickAudit, func(send func(string), _ context.CancelFunc) {
 		send("\r")
-		for _, key := range []string{"\x11", "\x0b", "\x10", "\x1b[32;5u", "\x1b[1;5D", "\x1b[1;5C", "ß", "©"} {
+		for _, key := range []string{"\x11", "\x0b", "\x10", "\x1b[32;5u", "\x0c", "\x1b[D", "\x1b[C", "\x1b[1;2D", "\x1b[1;2C", "\x1b[A", "\x1b[B", ",", ".", "?", "i", "o", "ß", "©"} {
 			send(key)
 			time.Sleep(250 * time.Millisecond)
 			synctest.Wait()
 		}
 	})
-	if err != nil || len(results) != 8 {
+	if err != nil || len(results) != 18 {
 		t.Fatalf("%+v %v", results, err)
 	}
 	for i, r := range results {
-		if i < 6 && (r.status != "Match" && r.status != "Alias" || r.note != "") || i >= 6 && r.note != "Character" {
+		if i < 16 && (r.status != "Match" && r.status != "Alias" || r.note != "") || i >= 16 && r.note != "Character" {
 			t.Errorf("prompt %d: %+v", i, r)
 		}
 	}
@@ -172,7 +172,7 @@ func TestQuick(t *testing.T) {
 func TestResume(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "keyboard.md")
 	tests := probes()
-	md := report(environment{}, tests, make([]result, 37))
+	md := report(environment{}, tests, make([]result, len(tests)-14))
 	if err := os.WriteFile(path, []byte(md), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +197,7 @@ func TestResume(t *testing.T) {
 		t.Fatal("rewind without report")
 	}
 	quick, err := plan(true, "", "", "")
-	if err != nil || len(quick) != 8 {
+	if err != nil || len(quick) != 18 {
 		t.Fatal(quick, err)
 	}
 }
@@ -219,5 +219,24 @@ func TestSections(t *testing.T) {
 	})
 	if err != nil || len(results) != 3 || results[1].status != "Match" || results[2].note != "Terminal action" {
 		t.Fatal(results, err)
+	}
+}
+
+func TestDirectWordProbes(t *testing.T) {
+	results, err := exercise(t, "Ctrl+Left,Ctrl+Right,Ctrl+Shift+Left,Ctrl+Shift+Right", func(send func(string), _ context.CancelFunc) {
+		send("\r")
+		for _, seq := range []string{"\x1b[1;5D", "\x1b[1;5C", "\x1b[1;6D", "\x1b[1;6C"} {
+			send(seq)
+			time.Sleep(250 * time.Millisecond)
+			synctest.Wait()
+		}
+	})
+	if err != nil || len(results) != 4 {
+		t.Fatalf("%+v %v", results, err)
+	}
+	for _, r := range results {
+		if r.status != "Match" {
+			t.Error(r)
+		}
 	}
 }

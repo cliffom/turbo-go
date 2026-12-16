@@ -226,7 +226,7 @@ func (a *app) finishJob(u update) {
 			a.messageDir = j.dir
 		}
 		if u.prepared != nil {
-			a.items = append(a.items, commandByID("target").shortcut()+" Select Target")
+			a.items = append(a.items, commandByID("target").menuKeys()+" Select Target")
 		}
 	case u.prepared != nil:
 		a.targetHint = "Choose…"

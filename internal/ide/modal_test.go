@@ -99,9 +99,9 @@ func TestOpenFormMouseAndPaste(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 	before := screenText(a)
-	press(a, tcell.KeyF1, tcell.KeyF1)
+	press(a, tcell.KeyCtrlP, "??")
 	click(a, x, y)
-	press(a, tcell.KeyEsc, tcell.KeyEsc)
+	press(a, tcell.KeyEsc, tcell.KeyEsc, tcell.KeyEsc)
 	if before != screenText(a) {
 		t.Fatal("nested help changed selection", screenText(a))
 	}
@@ -215,7 +215,7 @@ func TestOpenPathAndListOwnership(t *testing.T) {
 	dir := t.TempDir()
 	first := openPath(t, a, fixture(t, dir, "first.go"))
 	fixture(t, dir, "last.go")
-	press(a, tcell.KeyF3)
+	press(a, tcell.KeyCtrlO)
 	waitPicker(t, a)
 	typeText(a, "first.go")
 	press(a, tcell.KeyTab, tcell.KeyEnd)
@@ -242,13 +242,13 @@ func TestHistoryDropdown(t *testing.T) {
 		a := setup(t, size[0], size[1])
 		a.queries = []string{"one", "two", "three", "four", "five", "six", "東京"}
 		a.replacements = []string{"", "replacement"}
-		press(a, tcell.KeyF30)
+		press(a, tcell.KeyCtrlQ, "a")
 		typeText(a, "draft")
 		press(a, tcell.KeyLeft, tcell.KeyDown, tcell.KeyEnd)
 		if s := screenText(a); !strings.Contains(s, "› 東京") || !strings.Contains(s, "7 / 7") || strings.Contains(s, "«") {
 			t.Fatal(s)
 		}
-		press(a, tcell.KeyF1, tcell.KeyEsc)
+		press(a, tcell.KeyCtrlP, "?", tcell.KeyEsc)
 		a.inputEvent(tcell.NewEventPaste(true))
 		typeText(a, "xxx")
 		a.inputEvent(tcell.NewEventPaste(false))
@@ -280,7 +280,7 @@ func TestListMouseAndDisabledHints(t *testing.T) {
 	a := setup(t, 80, 25)
 	p := &picker{root: t.TempDir(), rows: make([]project.Item, 80), total: 80}
 	a.dialogState = dialogState{prompt: "open", picker: p}
-	if strings.Contains(footerText(a), "F4 Browse") {
+	if strings.Contains(footerText(a), "Ctrl+B Browse") {
 		t.Fatal("unavailable hint")
 	}
 	typeText(a, "typed")
@@ -306,7 +306,7 @@ func TestListMouseAndDisabledHints(t *testing.T) {
 			if p.index != 78 {
 				t.Fatal(screenText(a))
 			}
-			press(a, tcell.KeyF1)
+			press(a, tcell.KeyCtrlP, "?")
 			mouse(a, x-2, y, tcell.WheelUp)
 			if p.index != 78 {
 				t.Fatal("wheel leaked through help")
@@ -324,7 +324,7 @@ func TestListMouseAndDisabledHints(t *testing.T) {
 	}
 	press(a, tcell.KeyEsc)
 	a.dialogState = dialogState{prompt: "findFiles"}
-	press(a, tcell.KeyF5)
+	press(a, tcell.KeyCtrlQ, "z")
 	if a.problem != "" || strings.Contains(footerText(a), "F5 Previous") {
 		t.Fatal(screenText(a))
 	}
@@ -337,7 +337,7 @@ func TestListMouseAndDisabledHints(t *testing.T) {
 func TestModalOverflowAndShadows(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 40, 14)
-	press(a, tcell.KeyF26)
+	press(a, tcell.KeyCtrlP, "fa")
 	value := strings.Repeat("東京", 30) + ".go"
 	typeText(a, value)
 	clickModalText(t, a, "‹")
@@ -353,12 +353,12 @@ func TestModalOverflowAndShadows(t *testing.T) {
 	if screenText(a) != before {
 		t.Fatal("shadow activated button")
 	}
-	press(a, tcell.KeyF1, tcell.KeyF1)
+	press(a, tcell.KeyCtrlP, "??")
 	if s := screenText(a); !strings.Contains(s, "Enter Save") || !strings.Contains(s, "Ctrl+C") {
 		t.Fatal(s)
 	}
 	press(a, tcell.KeyEnd)
-	if s := screenText(a); !strings.Contains(s, "choose an action.") || !strings.Contains(s, "dialog.") {
+	if s := screenText(a); !strings.Contains(s, "Undo/Redo") || !strings.Contains(s, "or exiting clears all marks.") {
 		t.Fatal(s)
 	}
 	press(a, tcell.KeyEsc, tcell.KeyEsc)

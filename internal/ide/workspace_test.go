@@ -22,7 +22,7 @@ func fixture(t *testing.T, dir, name string) string {
 
 func openPath(t *testing.T, a *app, path string) *document {
 	t.Helper()
-	press(a, tcell.KeyF3)
+	press(a, tcell.KeyCtrlO)
 	typeText(a, path)
 	press(a, tcell.KeyEnter)
 	if a.prompt != "" || a.view != "" {
@@ -116,9 +116,9 @@ func TestBuildSavesSiblingsAndReusesDiagnosticWindow(t *testing.T) {
 	sibling.Insert("var x = missingName")
 	main := openPath(t, a, dir)
 	// The first window belongs to another project. Select this module.
-	press(a, tcell.KeyF21, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlP, "ct", tcell.KeyEnter)
 	waitPicker(t, a)
-	press(a, tcell.KeyF9)
+	press(a, tcell.KeyCtrlB)
 	wait(t, a)
 	if a.current() != main || sibling.dirty() || !other.dirty() || !strings.Contains(screenText(a), "undefined: missingName") {
 		t.Fatal(screenText(a))
@@ -150,7 +150,7 @@ func TestSaveAllConflict(t *testing.T) {
 	if err := os.WriteFile(d.path, []byte("// external"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	press(a, tcell.KeyF14)
+	press(a, tcell.KeyCtrlP, "fl")
 	checkFile(t, first.path, first.Text())
 	if first.dirty() || a.current() != d || a.batch != nil || !strings.Contains(screenText(a), "Cannot save conflict.go") ||
 		!d.dirty() || !other.dirty() {
@@ -176,7 +176,7 @@ func TestScratchSaveAll(t *testing.T) {
 	typeText(a, "// scratch")
 	next := openPath(t, a, fixture(t, dir, "next.go"))
 	typeText(a, "// second")
-	a.key(tcell.NewEventKey(tcell.KeyF2, 0, tcell.ModShift))
+	press(a, tcell.KeyCtrlP, "fl")
 	if a.prompt != "save" || a.current() != scratch {
 		t.Fatal("did not ask for scratch filename")
 	}
@@ -209,7 +209,7 @@ func TestPackageSaveScope(t *testing.T) {
 	main := openPath(t, a, fixture(t, dir, "main.go"))
 	main.Move(1, 0)
 	main.Insert("func main(){}")
-	press(a, tcell.KeyF9)
+	press(a, tcell.KeyCtrlB)
 	wait(t, a)
 	if a.status != "Build successful" || main.dirty() || a.current() != main {
 		t.Fatal("could not prepare build")
@@ -222,7 +222,7 @@ func TestPackageSaveScope(t *testing.T) {
 	if err := os.WriteFile(sibling.path, []byte("// external"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	press(a, tcell.KeyF9)
+	press(a, tcell.KeyCtrlB)
 	wait(t, a)
 	if a.view != "Messages" || a.current() != sibling || !strings.Contains(screenText(a), "changed on disk") {
 		t.Fatal("build would use source different from the open sibling")
@@ -243,7 +243,7 @@ func TestSaveAsRespectsOpenPath(t *testing.T) {
 	if err := os.Symlink(dir, link); err != nil {
 		t.Fatal(err)
 	}
-	press(a, tcell.KeyF6, tcell.KeyF2)
+	press(a, tcell.KeyCtrlQ, tcell.KeyDown, tcell.KeyCtrlS)
 	typeText(a, filepath.Join(link, "gone.go"))
 	press(a, tcell.KeyEnter)
 	if a.current() != scratch || a.prompt != "save" || !strings.Contains(a.problem, "open") || scratch.path != "" || !file.dirty() {
@@ -293,7 +293,7 @@ func TestCancelCloseRestoresView(t *testing.T) {
 	a := setup(t, 80, 25)
 	typeText(a, "// scratch")
 	a.messages("demo.go:1:2: test")
-	press(a, tcell.KeyF1, tcell.KeyPgDn)
+	press(a, tcell.KeyCtrlP, "hh", tcell.KeyPgDn)
 	before := screenText(a)
 	press(a, tcell.KeyCtrlW)
 	typeText(a, "s")
@@ -318,7 +318,7 @@ func TestLongDiscardNamesRemainDistinct(t *testing.T) {
 		openPath(t, a, fixture(t, t.TempDir(), name))
 		typeText(a, "// draft")
 	}
-	press(a, tcell.KeyF15)
+	press(a, tcell.KeyCtrlP, "wo")
 	title := func() string {
 		t.Helper()
 		for _, row := range strings.Split(screenText(a), "\n") {

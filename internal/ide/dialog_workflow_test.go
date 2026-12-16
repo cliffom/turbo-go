@@ -17,11 +17,11 @@ func TestReviewLongMatch(t *testing.T) {
 	from, to := prefix+"before"+prefix+"old", prefix+"after"+prefix+"new"
 	d := newDocument("main.go", "// "+from)
 	a.add(d)
-	press(a, tcell.KeyF30)
+	press(a, tcell.KeyCtrlQ, "a")
 	typeText(a, from)
 	press(a, tcell.KeyTab)
 	typeText(a, to)
-	press(a, tcell.KeyF5, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlP, "op", tcell.KeyCtrlP, "t", tcell.KeyEnter)
 	for _, w := range []int{40, 80, 132} {
 		a.screen.SetSize(w, 14)
 		f := a.proposalForm()
@@ -29,7 +29,7 @@ func TestReviewLongMatch(t *testing.T) {
 			t.Errorf("incomplete match at %d: %q", w, line)
 		}
 		before := screenText(a)
-		press(a, tcell.KeyF1)
+		press(a, tcell.KeyCtrlP, "?")
 		if _, body := a.helpTopic(); !strings.Contains(body, from) || !strings.Contains(body, to) {
 			t.Error("missing full edit in help")
 		}
@@ -50,7 +50,7 @@ func TestPreviewFileIdentity(t *testing.T) {
 	for _, side := range []string{"client", "server"} {
 		a.add(newDocument(filepath.Join("/repo", side, "services/platform/internal/generated/production/shared/configuration/settings.json"), "NEEDLE needle"))
 	}
-	press(a, tcell.KeyF30, tcell.KeyF2)
+	press(a, tcell.KeyCtrlQ, "a", tcell.KeyCtrlP, "oc", tcell.KeyCtrlP, "t")
 	chooseScope(a, "a")
 	typeText(a, "needle")
 	press(a, tcell.KeyTab)
@@ -64,7 +64,7 @@ func TestPreviewFileIdentity(t *testing.T) {
 				t.Errorf("missing directory at %d: %q", w, row)
 			}
 		}
-		press(a, tcell.KeyF1)
+		press(a, tcell.KeyCtrlP, "?")
 		if _, body := a.helpTopic(); !strings.Contains(body, a.preview[i].doc.path) || !strings.Contains(body, "NEEDLE") {
 			t.Errorf("missing %s identity or example", side)
 		}
@@ -79,12 +79,12 @@ func TestEntryFeedback(t *testing.T) {
 	name := strings.Repeat("service-", 14) + "東京.go"
 	a := setup(t, 40, 14)
 	openPath(t, a, fixture(t, root, name))
-	for _, key := range []tcell.Key{tcell.KeyF25, tcell.KeyF26, tcell.KeyF17} {
+	for _, key := range []string{"ff", "fa", "fc"} {
 		submitName(a, key, name)
 		if !strings.Contains(screenText(a), "already open") || string(a.input) != name {
 			t.Error("missing conflict reason or draft", key)
 		}
-		press(a, tcell.KeyF1)
+		press(a, tcell.KeyCtrlP, "?")
 		if _, body := a.helpTopic(); !strings.Contains(body, name) || !strings.Contains(body, "already open") {
 			t.Error("missing conflict details", key)
 		}
@@ -133,7 +133,7 @@ func TestLongFileQuery(t *testing.T) {
 				t.Errorf("match at %d hides truncation", w)
 			}
 		}
-		press(a, tcell.KeyF1)
+		press(a, tcell.KeyCtrlP, "?")
 		if _, text := a.helpTopic(); !strings.Contains(text, "\""+query+"\"") {
 			t.Error("query missing in help", n)
 		}
@@ -144,11 +144,11 @@ func TestLongFileQuery(t *testing.T) {
 func TestShortcutPageFit(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 40, 14)
-	press(a, tcell.KeyCtrlF, tcell.KeyTab, tcell.KeyF1, tcell.KeyF1)
+	press(a, tcell.KeyCtrlF, tcell.KeyTab, tcell.KeyCtrlP, "??")
 	for w := 40; w <= 82; w++ {
 		a.screen.SetSize(w, 14)
 		first := strings.Join(a.contextForm().lines, "\n")
-		if !strings.Contains(first, "Ctrl+F9") || !strings.Contains(first, "Ctrl+C") || strings.Contains(first, "/  \n") {
+		if !strings.Contains(first, "Ctrl+R") || !strings.Contains(first, "Ctrl+C") || strings.Contains(first, "/  \n") {
 			t.Errorf("incomplete shortcuts at %d: %s", w, first)
 			break
 		}
@@ -175,20 +175,20 @@ func TestOpenPathHistory(t *testing.T) {
 	t.Chdir(root)
 	file := fixture(t, root, "other.go")
 	a := setup(t, 80, 25)
-	press(a, tcell.KeyF3)
+	press(a, tcell.KeyCtrlO)
 	waitPicker(t, a)
 	path := filepath.Join(a.picker.root, filepath.Base(file))
 	typeText(a, "other.go")
-	press(a, tcell.KeyEnter, tcell.KeyF3)
+	press(a, tcell.KeyEnter, tcell.KeyCtrlO)
 	waitPicker(t, a)
 	typeText(a, "draft")
 	press(a, tcell.KeyLeft)
 	before := screenText(a)
-	press(a, tcell.KeyF2)
+	press(a, tcell.KeyCtrlY)
 	if a.history == nil {
 		t.Fatal("F2 did not open path history")
 	}
-	press(a, tcell.KeyF1)
+	press(a, tcell.KeyCtrlP, "?")
 	if _, body := a.helpTopic(); !strings.Contains(body, path) {
 		t.Fatal("missing absolute path", body)
 	}
@@ -209,7 +209,7 @@ func TestOpenPathHistory(t *testing.T) {
 	}
 	press(a, tcell.KeyCtrlU)
 	typeText(a, "missing.go")
-	press(a, tcell.KeyEnter, tcell.KeyF2)
+	press(a, tcell.KeyEnter, tcell.KeyCtrlY)
 	if a.history == nil || a.history.count != 1 {
 		t.Fatal("failed lookup entered history")
 	}
@@ -283,7 +283,7 @@ func TestOverlayChrome(t *testing.T) {
 		a.drawForm(w, h, a.pickerForm())
 		check("Open")
 		a.openHistory = []string{"/repo/main.go"}
-		press(a, tcell.KeyF2)
+		press(a, tcell.KeyCtrlY)
 		a.drawForm(w, h, a.pickerForm())
 		a.dialogState = dialogState{}
 		check("History")
@@ -313,7 +313,7 @@ func TestOpenBrowseHistory(t *testing.T) {
 		fixture(t, root, name)
 	}
 	a := setup(t, 40, 14)
-	press(a, tcell.KeyF3, tcell.KeyTab)
+	press(a, tcell.KeyCtrlO, tcell.KeyTab)
 	typeText(a, "ban")
 	waitPicker(t, a)
 	if a.picker.index != 1 {
@@ -321,7 +321,7 @@ func TestOpenBrowseHistory(t *testing.T) {
 	}
 	press(a, tcell.KeyBacktab)
 	typeText(a, "missing")
-	press(a, tcell.KeyF4)
+	press(a, tcell.KeyCtrlB)
 	waitPicker(t, a)
 	if len(a.openHistory) != 0 || string(a.input) != "missing" {
 		t.Fatal("failed Browse")
@@ -329,18 +329,18 @@ func TestOpenBrowseHistory(t *testing.T) {
 	press(a, tcell.KeyCtrlU)
 	typeText(a, ".")
 	dir := a.picker.root
-	press(a, tcell.KeyF4)
+	press(a, tcell.KeyCtrlB)
 	waitPicker(t, a)
 	if len(a.openHistory) != 1 || a.openHistory[0] != dir {
 		t.Fatal("expected resolved directory", a.openHistory)
 	}
-	press(a, tcell.KeyF2, tcell.KeyEnter, tcell.KeyF4)
+	press(a, tcell.KeyCtrlY, tcell.KeyEnter, tcell.KeyCtrlB)
 	waitPicker(t, a)
 	if len(a.openHistory) != 1 {
 		t.Fatal("duplicate directory")
 	}
 	typeText(a, "..")
-	press(a, tcell.KeyF4, tcell.KeyEsc)
+	press(a, tcell.KeyCtrlB, tcell.KeyEsc)
 	if a.results != nil || len(a.openHistory) != 1 {
 		t.Fatal("cancelled Browse")
 	}
@@ -360,7 +360,7 @@ func TestOpenHistoryScroll(t *testing.T) {
 	press(a, tcell.KeyTab, tcell.KeyEnd, tcell.KeyBacktab)
 	before := screenText(a)
 	top := a.listTop
-	press(a, tcell.KeyF2, tcell.KeyHome)
+	press(a, tcell.KeyCtrlY, tcell.KeyHome)
 	a.draw()
 	if a.listTop != top || top == 0 {
 		t.Fatal("history scrolled folder")
@@ -369,7 +369,7 @@ func TestOpenHistoryScroll(t *testing.T) {
 	if screenText(a) != before {
 		t.Fatal("history moved selection")
 	}
-	press(a, tcell.KeyF2, tcell.KeyEnd, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlY, tcell.KeyEnd, tcell.KeyEnter)
 	if string(a.input) != "/repo/a.go" || a.picker.useRow {
 		t.Fatal("history did not restore the typed target")
 	}

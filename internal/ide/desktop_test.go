@@ -227,18 +227,18 @@ func TestTargetFooterStates(t *testing.T) {
 	for _, index := range []int{1, 4} {
 		a.setTarget(list[index])
 		a.targetList = list
-		if s := footerText(a); !strings.HasSuffix(s, fmt.Sprintf("F10 Menu│telemetr… #%d", index+1)) {
+		if s := footerText(a); !strings.HasSuffix(s, fmt.Sprintf("Ctrl+P Menu│telemetr… #%d", index+1)) {
 			t.Fatal(s)
 		}
 	}
 	a.menu = 4
 	a.item = 1
-	press(a, tcell.KeyF1)
+	press(a, "?")
 	_, body := a.helpTopic()
 	if !strings.Contains(body, "Unavailable") || !strings.Contains(body, a.target.Dir) || !strings.Contains(body, "Module root\n/p") {
 		t.Fatal(body)
 	}
-	press(a, tcell.KeyF1, tcell.KeyEsc, tcell.KeyEsc)
+	press(a, "?", tcell.KeyEsc, tcell.KeyEsc)
 	if a.item != 1 || a.menu != 4 || a.target != list[4] {
 		t.Fatal(screenText(a))
 	}
@@ -260,7 +260,7 @@ func TestMenuDescriptions(t *testing.T) {
 			}
 		}
 	}
-	if count != 71 {
+	if count != 77 {
 		t.Fatal(count)
 	}
 	a.menu, a.item = 4, 0
@@ -283,7 +283,7 @@ func TestMenuPointerInspection(t *testing.T) {
 	if a.item != 2 || !strings.HasPrefix(footerText(a), "Select text first") {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyF1, tcell.KeyF1)
+	press(a, "??")
 	a.screen.SetSize(132, 43)
 	press(a, tcell.KeyEsc, tcell.KeyEsc)
 	if a.item != 2 || a.menu != 1 {
@@ -344,14 +344,14 @@ func TestSameNameTargetAcrossWindows(t *testing.T) {
 	a := setup(t, 80, 25)
 	east := openPath(t, a, root+"/commands/east/server/main.go")
 	waitDiscovery(t, a)
-	press(a, tcell.KeyF21, tcell.KeyEnd, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlP, "ct", tcell.KeyEnd, tcell.KeyEnter)
 	waitPicker(t, a)
 	east.Insert("// unsaved\n")
 	a.status = strings.Repeat("notice", 20)
 	if s := footerText(a); !strings.Contains(s, "w") || !strings.HasSuffix(s, "/server") {
 		t.Fatal(s)
 	}
-	press(a, tcell.KeyF21, tcell.KeyEsc)
+	press(a, tcell.KeyCtrlP, "ct", tcell.KeyEsc)
 	a.screen.SetSize(40, 14)
 	if strings.Contains(footerText(a), "│") {
 		t.Fatal(footerText(a))
@@ -419,7 +419,7 @@ func TestDiagnosticBuildWithLongTarget(t *testing.T) {
 	if !strings.Contains(row, "Ctrl+U Details") || !strings.HasSuffix(row, "│./long-command-name") {
 		t.Fatal(row)
 	}
-	clickHint(t, a, "F9 Build")
+	clickHint(t, a, "Ctrl+B Build")
 	if a.job == nil || a.job.action != "build" {
 		t.Fatal("Build did not start")
 	}
@@ -435,7 +435,7 @@ func TestWrappedLiveProblemAfterResize(t *testing.T) {
 	a.add(d)
 	d.problems = []lsp.Diagnostic{{Range: lsp.Range{Start: lsp.Position{Line: 9, Character: 9}}, Message: "check"}}
 	a.execute("tile")
-	press(a, tcell.KeyCtrlK, tcell.KeyCtrlP, tcell.KeyEsc, tcell.KeyF56)
+	press(a, tcell.KeyCtrlK, tcell.KeyCtrlP, tcell.KeyEsc, tcell.KeyCtrlQ, "n")
 	for _, w := range []int{80, 64, 132} {
 		a.screen.SetSize(w, 25)
 		row := strings.Split(screenText(a), "\n")[23]
@@ -450,7 +450,7 @@ func TestTargetPickerOwnsMenuPointer(t *testing.T) {
 	a := launch(t, commandsFixture(t), false, 80, 25)
 	waitDiscovery(t, a)
 	// Open File before the Build worker returns two commands.
-	press(a, tcell.KeyF9, tcell.KeyCtrlP, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlB, tcell.KeyCtrlP, tcell.KeyEnter)
 	wait(t, a)
 	if a.prompt != "target" || a.menu != 0 || a.item != 0 {
 		t.Fatal(screenText(a))
@@ -481,7 +481,7 @@ func TestLiveProblemCountInNarrowTile(t *testing.T) {
 		d.problems = append(d.problems, lsp.Diagnostic{Range: lsp.Range{Start: lsp.Position{Line: 9, Character: col}}, Message: "check"})
 	}
 	a.execute("tile")
-	press(a, tcell.KeyCtrlK, tcell.KeyCtrlP, tcell.KeyEsc, tcell.KeyF56)
+	press(a, tcell.KeyCtrlK, tcell.KeyCtrlP, tcell.KeyEsc, tcell.KeyCtrlQ, "n")
 	for _, w := range []int{64, 80} {
 		a.screen.SetSize(w, 25)
 		row := strings.Split(screenText(a), "\n")[23]
@@ -498,10 +498,10 @@ func TestDiagnosticBuildDuringDiscovery(t *testing.T) {
 	a := setup(t, 80, 25)
 	openPath(t, a, writeFixture(t, root, "main.go", "package main\nfunc main() {}\n"))
 	a.current().problems = []lsp.Diagnostic{{Message: "check"}}
-	for _, label := range []string{"Ctrl+U Details", "Ctrl+C Stop", "Ctrl+F9 Run", "│Finding…"} {
+	for _, label := range []string{"Ctrl+U Details", "Ctrl+C Stop", "Ctrl+R Run", "│Finding…"} {
 		requireHint(t, a, label)
 	}
-	clickHint(t, a, "F9 Build")
+	clickHint(t, a, "Ctrl+B Build")
 	wait(t, a)
 	if a.discovery != nil || a.status != "Build successful" {
 		t.Fatal(screenText(a))

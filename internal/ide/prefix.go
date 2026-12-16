@@ -13,19 +13,58 @@ import (
 // Second strokes refer to the same commands as menu selections.
 type sequence struct {
 	first  tcell.Key
-	second rune
+	second string
 	id     string
 }
 
 var sequences = []sequence{
-	{tcell.KeyCtrlQ, 'Q', "exit"},
-	{tcell.KeyCtrlK, 'P', "problems"},
-	{tcell.KeyCtrlK, 'I', "indent"},
-	{tcell.KeyCtrlK, 'T', "break"},
-	{tcell.KeyCtrlK, 'M', "completion"},
+	{tcell.KeyCtrlK, "P", "problems"},
+	{tcell.KeyCtrlK, "I", "indent"},
+	{tcell.KeyCtrlK, "T", "break"},
+	{tcell.KeyCtrlK, "M", "completion"},
+	{tcell.KeyCtrlK, "D", "duplicate"},
+	{tcell.KeyCtrlK, "L", "deleteLine"},
+	{tcell.KeyCtrlK, "←", "deleteLeft"},
+	{tcell.KeyCtrlK, "→", "deleteRight"},
+	{tcell.KeyCtrlK, "U", "unindent"},
+	{tcell.KeyCtrlK, "S", "save"},
+	{tcell.KeyCtrlK, "F", "format"},
+	{tcell.KeyCtrlK, "0–9", "setBookmark"},
+	{tcell.KeyCtrlK, "Tab", "indent"},
+	{tcell.KeyCtrlQ, "Q", "exit"},
+	{tcell.KeyCtrlQ, "←", "wordLeft"},
+	{tcell.KeyCtrlQ, "→", "wordRight"},
+	{tcell.KeyCtrlQ, "Shift+←", "selectWordLeft"},
+	{tcell.KeyCtrlQ, "Shift+→", "selectWordRight"},
+	{tcell.KeyCtrlQ, "↑", "prevWindow"},
+	{tcell.KeyCtrlQ, "↓", "nextWindow"},
+	{tcell.KeyCtrlQ, "Z", "zoom"},
+	{tcell.KeyCtrlQ, "U", "screen"},
+	{tcell.KeyCtrlQ, "S", "lineStart"},
+	{tcell.KeyCtrlQ, "D", "lineEnd"},
+	{tcell.KeyCtrlQ, "R", "fileStart"},
+	{tcell.KeyCtrlQ, "C", "fileEnd"},
+	{tcell.KeyCtrlQ, "E", "viewTop"},
+	{tcell.KeyCtrlQ, "X", "viewBottom"},
+	{tcell.KeyCtrlQ, "]", "matchBracket"},
+	{tcell.KeyCtrlQ, "[", "matchBracket"},
+	{tcell.KeyCtrlQ, "L", "goToLine"},
+	{tcell.KeyCtrlQ, "F", "find"},
+	{tcell.KeyCtrlQ, "A", "replace"},
+	{tcell.KeyCtrlQ, "I", "findFiles"},
+	{tcell.KeyCtrlQ, "Tab", "findFiles"},
+	{tcell.KeyCtrlQ, ",", "findPrevious"},
+	{tcell.KeyCtrlQ, ".", "findNext"},
+	{tcell.KeyCtrlQ, "G", "definition"},
+	{tcell.KeyCtrlQ, "H", "hover"},
+	{tcell.KeyCtrlQ, "P", "back"},
+	{tcell.KeyCtrlQ, "O", "forward"},
+	{tcell.KeyCtrlQ, "V", "prevError"},
+	{tcell.KeyCtrlQ, "N", "nextError"},
+	{tcell.KeyCtrlQ, "0–9", "jumpBookmark"},
 }
 
-func (s sequence) name() string { return keyName(s.first) + ", " + string(s.second) }
+func (s sequence) name() string { return keyName(s.first) + ", " + s.second }
 
 func (c command) sequence() string {
 	for _, s := range sequences {
@@ -45,7 +84,18 @@ type prefixOwner struct {
 	view, workspace string
 }
 
+type repetition int
+
+const (
+	single repetition = iota
+	words
+	windows
+	matches
+)
+
 type pendingPrefix struct {
+	repeat repetition
+
 	first   tcell.Key
 	owner   prefixOwner
 	notice  string
@@ -62,22 +112,44 @@ func (a *app) prefixOwner() prefixOwner {
 }
 
 func (a *app) validatePrefix() {
-	if a.prefix.first == 0 && a.prefix.notice == "" {
+	if a.prefix.first == 0 && a.prefix.notice == "" && a.prefix.repeat == single {
 		return
 	}
-	if a.prefix.owner != a.prefixOwner() || a.menu >= 0 || a.prompt != "" || a.switching || a.draft != nil || a.acceptingInput() {
+	if a.prefix.owner != a.prefixOwner() || a.lang.popup.visible() || a.menu >= 0 || a.prompt != "" || a.switching || a.draft != nil || a.acceptingInput() {
 		a.prefix = pendingPrefix{}
 	}
 }
 
-func (a *app) sequenceReason(s sequence) string {
-	if s.id != "exit" && (a.view == "Help" || a.paused != nil && a.source == nil) {
-		return "Only Exit is available here"
+// Shift extends a word selection only in editable source. Resolve the
+// effective command before presenting its label or checking availability.
+func (a *app) resolveSequence(s sequence) (command, string) {
+	if a.sourceReadOnly() {
+		switch s.id {
+		case "selectWordLeft":
+			s.id = "wordLeft"
+		case "selectWordRight":
+			s.id = "wordRight"
+		}
 	}
-	if a.view != "" && (s.id == "break" || s.id == "completion") {
-		return "Focus a source window first"
+	c := commandByID(s.id)
+	switch {
+	case c.id == "exit":
+		return c, ""
+	case a.view != "" && (c.id != "problems" || a.view == "Help"):
+		return c, "Return to source first"
+	case a.paused != nil && a.source == nil && c.id != "screen":
+		return c, "No source for this frame"
 	}
-	return a.disabled(s.id)
+	return c, a.disabled(c.id)
+}
+
+func lookupSequence(first tcell.Key, second string) (sequence, bool) {
+	for _, s := range sequences {
+		if s.first == first && s.second == second {
+			return s, true
+		}
+	}
+	return sequence{}, false
 }
 
 func (a *app) prefixKey(k *tcell.EventKey) bool {
@@ -92,15 +164,23 @@ func (a *app) prefixKey(k *tcell.EventKey) bool {
 		}
 		a.dismissLanguage()
 		for _, s := range sequences {
-			if s.first == key && a.sequenceReason(s) == "" {
+			if s.first != key {
+				continue
+			}
+			if _, reason := a.resolveSequence(s); reason == "" {
 				a.prefix = pendingPrefix{first: key, owner: a.prefixOwner()}
 				return true
 			}
 		}
-		a.showPrefixNotice(keyName(key) + " unavailable here")
+		if a.paused != nil && a.view == "" {
+			// Consume a second stroke even here: I must never escape as Step Into.
+			a.prefix = pendingPrefix{first: key, owner: a.prefixOwner()}
+		} else {
+			a.showPrefixNotice(keyName(key) + " unavailable here")
+		}
 		return true
 	}
-	if key == tcell.KeyF1 && k.Modifiers() == 0 {
+	if stroke(k) == "?" {
 		a.topic = &contextHelp{family: first}
 		return true
 	}
@@ -108,35 +188,112 @@ func (a *app) prefixKey(k *tcell.EventKey) bool {
 	switch key {
 	case first, tcell.KeyEsc, tcell.KeyEnter, tcell.KeyBackspace, tcell.KeyBackspace2:
 		return true
-	case tcell.KeyCtrlC:
-		if a.job != nil || a.discovery != nil {
-			a.execute("stop")
-			return true
-		}
 	}
-	var letter rune
-	if k.Modifiers()&^(tcell.ModCtrl|tcell.ModShift) == 0 {
-		switch {
-		case key == tcell.KeyTab && first == tcell.KeyCtrlK:
-			letter = 'I'
-		case key >= tcell.KeyCtrlA && key <= tcell.KeyCtrlZ:
-			letter = 'A' + rune(key-tcell.KeyCtrlA)
-		case key == tcell.KeyRune && k.Rune() <= unicode.MaxASCII && k.Modifiers()&tcell.ModCtrl == 0:
-			letter = unicode.ToUpper(k.Rune())
-		}
+	second := stroke(k)
+	if second == strings.TrimPrefix(keyName(first), "Ctrl+") && k.Modifiers()&tcell.ModCtrl != 0 {
+		return true
 	}
-	for _, s := range sequences {
-		if s.first == first && s.second == letter {
-			if reason := a.sequenceReason(s); reason != "" {
-				a.showPrefixNotice(reason)
-			} else {
-				a.execute(s.id)
-			}
-			return true
-		}
+	if s, ok := lookupSequence(first, second); ok {
+		a.invokeSequence(s, k)
+	} else {
+		a.showPrefixNotice("Unknown " + keyName(first) + " command")
 	}
-	a.showPrefixNotice("Unknown " + keyName(first) + " command")
 	return true
+}
+
+var arrows = map[tcell.Key]string{tcell.KeyLeft: "←", tcell.KeyRight: "→", tcell.KeyUp: "↑", tcell.KeyDown: "↓"}
+
+func stroke(k *tcell.EventKey) string {
+	key, mod := k.Key(), k.Modifiers()
+	if mod & ^(tcell.ModShift|tcell.ModCtrl) != 0 {
+		return ""
+	}
+	switch {
+	case key == tcell.KeyTab:
+		return "Tab"
+	case key == tcell.KeyCtrlRightSq || key == tcell.KeyGS:
+		return "]"
+	case key == tcell.KeyCtrlLeftSq:
+		return "["
+	case key >= tcell.KeyCtrlA && key <= tcell.KeyCtrlZ:
+		return string('A' + rune(key-tcell.KeyCtrlA))
+	case key == tcell.KeyRune && k.Rune() <= unicode.MaxASCII:
+		if k.Rune() >= '0' && k.Rune() <= '9' {
+			return "0–9"
+		}
+		return string(unicode.ToUpper(k.Rune()))
+	}
+	return arrowStroke(key, mod)
+}
+
+func arrowStroke(key tcell.Key, mod tcell.ModMask) string {
+	switch mod {
+	case 0:
+		return arrows[key]
+	case tcell.ModShift:
+		return "Shift+" + arrows[key]
+	}
+	return ""
+}
+
+func (a *app) invokeSequence(s sequence, k *tcell.EventKey) {
+	c, reason := a.resolveSequence(s)
+	if reason != "" {
+		a.showPrefixNotice(reason)
+		return
+	}
+	a.execute(c.id)
+	if a.prefix.notice != "" {
+		return
+	}
+	var mode repetition
+	switch c.id {
+	case "wordLeft", "wordRight", "selectWordLeft", "selectWordRight":
+		mode = words
+	case "prevWindow", "nextWindow":
+		mode = windows
+	case "findNext", "findPrevious":
+		mode = matches
+	}
+	if mode != single {
+		// Only a successful command can transfer ownership to a new document.
+		a.prefix = pendingPrefix{repeat: mode, owner: a.prefixOwner()}
+	}
+	if s.second == "0–9" {
+		a.bookmarkDigit = int(k.Rune() - '0')
+		a.chooseBookmark()
+	}
+}
+
+// False hands the original event to the normal dispatcher exactly once.
+func (a *app) repeatKey(k *tcell.EventKey) bool {
+	mode := a.prefix.repeat
+	if mode == single {
+		return false
+	}
+	a.prefix = pendingPrefix{}
+	if k.Key() == tcell.KeyEsc {
+		return true
+	}
+	second := stroke(k)
+	switch {
+	case mode == words:
+		if k.Key() != tcell.KeyLeft && k.Key() != tcell.KeyRight {
+			return false
+		}
+	case k.Modifiers() != 0 || (k.Key() != tcell.KeyUp && k.Key() != tcell.KeyDown):
+		return false
+	case mode == matches:
+		second = ","
+		if k.Key() == tcell.KeyDown {
+			second = "."
+		}
+	}
+	if s, ok := lookupSequence(tcell.KeyCtrlQ, second); ok {
+		a.invokeSequence(s, k)
+		return true
+	}
+	return false
 }
 
 func (a *app) prefixHelp(first tcell.Key) string {
@@ -145,14 +302,21 @@ func (a *app) prefixHelp(first tcell.Key) string {
 		if s.first != first {
 			continue
 		}
-		line := s.name() + "  " + commandByID(s.id).label
-		if reason := a.sequenceReason(s); reason != "" {
+		c, reason := a.resolveSequence(s)
+		line := s.name() + "  " + c.label
+		if reason != "" {
 			line += " — " + reason
 		}
 		lines = append(lines, line)
 	}
 	lines = append(lines, "", "Use either case. Ctrl may stay down for a different letter. Release Ctrl before repeating Q or K as a letter.",
 		"Repeat the prefix, or press Esc, Enter or Backspace to cancel. Ctrl+C stops an active job.")
+	if first == tcell.KeyCtrlQ {
+		lines = append(lines, "Release Ctrl before arrows, H or [.")
+		if a.view == "" && (a.paused == nil || a.source != nil) {
+			lines = append(lines, a.repeatGuide())
+		}
+	}
 	if first == tcell.KeyCtrlK {
 		lines = append(lines, "Tab also indents once. Release Ctrl before M if Ctrl+M sends Enter.")
 	}
@@ -163,8 +327,43 @@ func (a *app) prefixFooter(w, y int) bool {
 	if a.topic != nil || a.prompt != "" || a.menu >= 0 {
 		return false
 	}
+	if a.prefix.repeat != single {
+		label := "↑↓ Windows"
+		if a.prefix.repeat == words {
+			label = "←→ Words Shift Select"
+		}
+		if a.prefix.repeat == matches {
+			label = "↑ Previous ↓ Next"
+		}
+		if a.prefix.repeat == words && (a.sourceReadOnly() || a.discovery != nil && w < 48) {
+			label = "←→ Words"
+		}
+		if a.disabled("stop") == "" && w < 45 && a.prefix.repeat == matches {
+			label = "↑↓ Matches"
+		}
+		a.put(0, y, w, label+"  Esc Finish", a.palette[menuText])
+		if a.prefix.repeat == words {
+			a.hintControl(0, y, widthOf("←→"), hint{key: "←→"})
+		} else if label == "↑ Previous ↓ Next" {
+			a.hintControl(0, y, 10, keyHint(tcell.KeyUp, "↑", "Previous"))
+			a.hintControl(11, y, 6, keyHint(tcell.KeyDown, "↓", "Next"))
+		} else {
+			a.hintControl(0, y, widthOf(label), hint{key: "↑↓"})
+		}
+		a.hintControl(widthOf(label)+2, y, 10, keyHint(tcell.KeyEsc, "Esc", "Finish"))
+		if a.disabled("stop") == "" {
+			a.put(w-11, y, 11, "Ctrl+C Stop", a.palette[menuText])
+			a.hintControl(w-11, y, 11, commandHint("stop"))
+		}
+		return true
+	}
 	if a.prefix.notice != "" {
-		a.put(0, y, w, a.prefix.notice, a.palette[menuText])
+		if a.disabled("stop") == "" {
+			a.put(w-11, y, 11, "Ctrl+C Stop", a.palette[menuText])
+			a.hintControl(w-11, y, 11, commandHint("stop"))
+			w -= 12
+		}
+		a.put(0, y, w, shortName(a.prefix.notice, w), a.palette[menuText])
 		return true
 	}
 	first := a.prefix.first
@@ -189,9 +388,9 @@ func (a *app) prefixFooter(w, y int) bool {
 		x += size + 1
 	}
 	put(keyName(first)+",", 0, 0, a.palette[mnemonicText].Bold(true))
-	help, cancel := "F1", "Esc"
+	help, cancel := "?", "Esc"
 	if w >= 65 {
-		help, cancel = "F1 More", "Esc Cancel"
+		help, cancel = "? More", "Esc Cancel"
 	}
 	// Leave room for help, cancellation and Stop even as families grow.
 	limit := w - len(help) - len(cancel) - 2
@@ -200,19 +399,31 @@ func (a *app) prefixFooter(w, y int) bool {
 		limit -= len("Ctrl+C Stop ")
 	}
 	for _, s := range sequences {
-		if s.first != first || a.sequenceReason(s) != "" {
+		if s.second == "0–9" || s.first != first {
 			continue
 		}
-		label := commandByID(s.id).label
-		if s.id == "break" {
+		c, reason := a.resolveSequence(s)
+		if reason != "" {
+			continue
+		}
+		label := c.label
+		if c.id == "break" {
 			label = "Breakpoint"
 		}
-		hint := string(s.second) + " " + label
+		hint := s.second + " " + label
 		if x+widthOf(hint) <= limit {
-			put(hint, tcell.KeyRune, s.second, a.palette[menuText])
+			start := x
+			put(hint, 0, 0, a.palette[menuText])
+			owner := a.prefix
+			a.control(start, y, widthOf(hint), func() {
+				if owner == a.prefix {
+					a.prefix = pendingPrefix{}
+					a.invokeSequence(s, nil)
+				}
+			})
 		}
 	}
-	put(help, tcell.KeyF1, 0, a.palette[menuText])
+	put(help, tcell.KeyRune, '?', a.palette[menuText])
 	put(cancel, tcell.KeyEsc, 0, a.palette[menuText])
 	if stop {
 		put("Ctrl+C Stop", tcell.KeyCtrlC, 0, a.palette[menuText])
