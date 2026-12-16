@@ -81,10 +81,10 @@ type drag struct {
 }
 
 func (a *app) enableMouse(disabled bool) {
+	a.screen.EnableFocus()
 	a.mouse.disabled = disabled || !a.screen.HasMouse()
 	if !a.mouse.disabled {
 		a.screen.EnableMouse(tcell.MouseDragEvents)
-		a.screen.EnableFocus()
 	}
 }
 
@@ -148,7 +148,6 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 	if buttons != tcell.ButtonNone && !m.held {
 		if a.topic == nil && (buttons != tcell.Button1 || p.Y != m.size.Y-1) {
 			a.prefix = pendingPrefix{}
-			a.prefixNotice = ""
 		}
 		a.interruptPaste()
 	}

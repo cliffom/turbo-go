@@ -70,7 +70,9 @@ func (a *app) hiddenModal() bool {
 // contents never reach mnemonic or shortcut dispatch.
 func (a *app) key(k *tcell.EventKey) {
 	a.lang.restarted = false
-	a.prefixNotice = ""
+	if a.prefix.notice != "" {
+		a.prefix = pendingPrefix{}
+	}
 	a.validatePrefix()
 	a.mouse.cancelAction()
 	a.mouse.thumbOffset = 0

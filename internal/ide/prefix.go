@@ -2,6 +2,7 @@ package ide
 
 import (
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/gdamore/tcell/v2"
@@ -43,8 +44,15 @@ type prefixOwner struct {
 }
 
 type pendingPrefix struct {
-	first tcell.Key
-	owner prefixOwner
+	first   tcell.Key
+	owner   prefixOwner
+	notice  string
+	expires <-chan time.Time
+}
+
+// Only feedback expires. A first stroke waits indefinitely for its second key.
+func (a *app) showPrefixNotice(message string) {
+	a.prefix = pendingPrefix{owner: a.prefixOwner(), notice: message, expires: time.After(2 * time.Second)}
 }
 
 func (a *app) prefixOwner() prefixOwner {
@@ -52,7 +60,10 @@ func (a *app) prefixOwner() prefixOwner {
 }
 
 func (a *app) validatePrefix() {
-	if a.prefix.first != 0 && (a.prefix.owner != a.prefixOwner() || a.menu >= 0 || a.prompt != "" || a.switching || a.draft != nil || a.acceptingInput()) {
+	if a.prefix.first == 0 && a.prefix.notice == "" {
+		return
+	}
+	if a.prefix.owner != a.prefixOwner() || a.menu >= 0 || a.prompt != "" || a.switching || a.draft != nil || a.acceptingInput() {
 		a.prefix = pendingPrefix{}
 	}
 }
@@ -77,11 +88,11 @@ func (a *app) prefixKey(k *tcell.EventKey) bool {
 		a.dismissLanguage()
 		for _, s := range sequences {
 			if s.first == key && a.sequenceReason(s) == "" {
-				a.prefix = pendingPrefix{key, a.prefixOwner()}
+				a.prefix = pendingPrefix{first: key, owner: a.prefixOwner()}
 				return true
 			}
 		}
-		a.prefixNotice = keyName(key) + " unavailable here"
+		a.showPrefixNotice(keyName(key) + " unavailable here")
 		return true
 	}
 	if key == tcell.KeyF1 && k.Modifiers() == 0 {
@@ -112,14 +123,14 @@ func (a *app) prefixKey(k *tcell.EventKey) bool {
 	for _, s := range sequences {
 		if s.first == first && s.second == letter {
 			if reason := a.sequenceReason(s); reason != "" {
-				a.prefixNotice = reason
+				a.showPrefixNotice(reason)
 			} else {
 				a.execute(s.id)
 			}
 			return true
 		}
 	}
-	a.prefixNotice = "Unknown " + keyName(first) + " command"
+	a.showPrefixNotice("Unknown " + keyName(first) + " command")
 	return true
 }
 
@@ -147,8 +158,8 @@ func (a *app) prefixFooter(w, y int) bool {
 	if a.topic != nil || a.prompt != "" || a.menu >= 0 {
 		return false
 	}
-	if a.prefixNotice != "" {
-		a.put(0, y, w, a.prefixNotice, a.palette[menuText])
+	if a.prefix.notice != "" {
+		a.put(0, y, w, a.prefix.notice, a.palette[menuText])
 		return true
 	}
 	first := a.prefix.first

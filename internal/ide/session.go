@@ -93,6 +93,10 @@ func (a *app) inputEvent(ev tcell.Event) {
 	case *tcell.EventFocus:
 		if !e.Focused {
 			a.prefix = pendingPrefix{}
+			// A buffered first stroke only becomes pending during replay.
+			if a.loading && len(a.queued) > 0 {
+				a.queued = append(a.queued, e)
+			}
 		}
 	case *tcell.EventPaste:
 		a.prefix = pendingPrefix{}

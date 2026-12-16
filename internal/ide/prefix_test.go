@@ -235,3 +235,54 @@ func TestPrefixFrameChanges(t *testing.T) {
 		t.Fatal("pending prefix intercepted stop")
 	}
 }
+
+type focusScreen struct {
+	tcell.SimulationScreen
+	enabled bool
+}
+
+func (s *focusScreen) EnableFocus() { s.enabled = true }
+
+func TestPrefixKeyboardOnlyFocus(t *testing.T) {
+	a := setup(t, 80, 25)
+	s := &focusScreen{SimulationScreen: a.screen.(tcell.SimulationScreen)}
+	a.screen = s
+	a.enableMouse(true)
+	if !s.enabled || !a.mouse.disabled {
+		t.Fatal("--no-mouse must keep focus reporting enabled")
+	}
+	press(a, tcell.KeyCtrlQ)
+	a.inputEvent(tcell.NewEventFocus(false))
+	typeText(a, "q")
+	if a.exiting || !strings.HasPrefix(a.current().Text(), "q") {
+		t.Fatal("focus loss did not cancel Exit")
+	}
+}
+
+func TestPrefixStartupFocus(t *testing.T) {
+	a := setup(t, 80, 25)
+	a.loading = true
+	a.inputEvent(tcell.NewEventKey(tcell.KeyCtrlQ, 0, 0))
+	a.inputEvent(tcell.NewEventFocus(false))
+	a.inputEvent(tcell.NewEventFocus(true))
+	a.inputEvent(tcell.NewEventKey(tcell.KeyRune, 'q', 0))
+	a.stopStartup()
+	a.replay()
+	if a.exiting || !strings.HasPrefix(a.current().Text(), "q") {
+		t.Fatal("queued Exit survived focus loss")
+	}
+}
+
+func TestPrefixNoticeJobTransition(t *testing.T) {
+	a := setup(t, 40, 14)
+	j := simulatedJob(t, a)
+	j.running = false
+	press(a, tcell.KeyCtrlK)
+	requireHint(t, a, "unavailable")
+	a.update(update{Event: runner.Event{Started: true}})
+	requireHint(t, a, "Enter Send")
+	clickHint(t, a, "Ctrl+C Stop")
+	if !j.stopping {
+		t.Fatal("Stop control was not restored")
+	}
+}

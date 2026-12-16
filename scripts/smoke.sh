@@ -97,6 +97,10 @@ start_ide() {
 }
 start_ide
 expect 'NONAME.GO'
+# Feedback must yield to the normal controls without another keystroke.
+keys C-k z
+expect 'Unknown Ctrl+K command' 50 24
+expect 'F9 Build' 50 24
 # Replay the control bytes and CSI-u sequences observed in Terminal.app and Kitty.
 for encoding in legacy extended; do
   if [[ $encoding == legacy ]]; then

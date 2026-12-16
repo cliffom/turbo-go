@@ -89,9 +89,9 @@ In dialogs, **▶** marks focus and **« »** marks the action Enter will run. T
 
 A comma separates two keystrokes. For **Ctrl+Q, Q**, press Ctrl+Q, release Ctrl, then press Q to exit. For **Ctrl+K, P**, press Ctrl+K then P to open Live Problems. **Ctrl+K, I** or **Ctrl+K, Tab** indents once. Letters work in either case. You can keep Ctrl down for a different letter.
 
-After the first key, the footer lists available commands. There is no timeout. **F1** opens the family guide and **Esc** returns one layer at a time. To cancel, repeat the same Ctrl chord or press Esc, Enter or Backspace. An unknown second key cancels without typing or running another shortcut. **Ctrl+C** still stops a job or cancels discovery.
+After the first key, the footer lists available commands. There is no timeout. **F1** opens the family guide and **Esc** returns one layer at a time. To cancel, repeat the same Ctrl chord or press Esc, Enter or Backspace. An unknown second key cancels without typing or running another shortcut. The footer explains unknown or unavailable commands for up to two seconds. **Ctrl+C** still stops a job or cancels discovery.
 
-The prefixes dismiss editor popups. Switching documents, changing focus or pasting cancels a pending command. Read-only source and lists offer only available actions. Standalone Help and a paused debugger without source offer only Exit. Menus and dialogs handle their own keys. While the User Screen accepts input, use **Ctrl+P, X** for File → Exit. Both prefixes and direct Alt+X are inactive there.
+The prefixes dismiss editor popups. Switching documents, pasting or losing terminal focus cancels a pending command. Focus reporting stays enabled with `--no-mouse` on terminals that support it. Read-only source and lists offer only available actions. Standalone Help and a paused debugger without source offer only Exit. Menus and dialogs handle their own keys. While the User Screen accepts input, use **Ctrl+P, X** for File → Exit. Both prefixes and direct Alt+X are inactive there.
 
 If the terminal intercepts a shortcut or Option types a character, use **Ctrl+P** or **F10** and the menu listed above. For Go to Line, press **Ctrl+P**, **Right** twice, then **L**.
 
