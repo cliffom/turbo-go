@@ -778,6 +778,43 @@ class Terminal:
         self.exit()
         print("PASS editing, bracket pairs, help, reopen, error navigation and repair", flush=True)
 
+    def mouse_selection(self):
+        self.repo = self.tmp / "mouse"
+        self.repo.mkdir()
+        (self.repo / "go.mod").write_text("module example.org/mouse\ngo 1.22\n")
+        main, other = self.repo / "main.go", self.repo / "other.go"
+        src = "package main\n// 東京e\u0301 tail\nfunc main() {}\n"
+        main.write_text(src)
+        other.write_text("package main\n// alpha_2.end\n")
+        self.start("│. (mouse)")
+        self.keys("C-o", str(other), "Enter", "C-p", "w", "t")
+        tiled = self.expect("┐╔", "// 東京", "// alpha_2.end")
+        y, row = next((i, s) for i, s in enumerate(tiled.splitlines(), 1) if "// 東京" in s)
+        x = row.index("// 東京") + 4
+        # Cross into the other tile, then reverse past the original anchor.
+        self.keys("-l", f"\033[<0;{x+5};{y}M\033[<32;76;{y}M\033[<32;{x};{y}M\033[<0;{x};{y}m")
+        self.keys("Z")
+        capture("selection-80", self.expect("main.go *", "// Z tail", "// alpha_2.end"))
+        self.keys("C-z", "C-p", "w", "a")
+        # Cascaded frames stop short of the rightmost column.
+        run(*self.tmux, "resize-window", "-x", "132", "-y", "43")
+        self.expect("Ctrl+Q, Q Exit")
+        self.keys("C-q", "Down", "Escape")
+        cascade = self.expect("// alpha_2.end", "other.go", "main.go")
+        y, row = next((i, s) for i, s in enumerate(cascade.splitlines(), 1) if "alpha_2.end" in s)
+        x = row.index("alpha_2.end") + 2
+        self.keys("-l", f"\033[<0;{x};{y}M\033[<0;{x};{y}m" * 2)
+        self.keys("Z")
+        capture("selection-132", self.expect("other.go *", "// Z.end"))
+        self.keys("C-z", "C-p", "w", "t")
+        self.expect("┐╔", "// alpha_2.end")
+        self.resize(40, 14)
+        self.resize(80, 25)
+        self.expect("// 東京", "// alpha_2.end")
+        self.exit()
+        check(main.read_text() == src, "Mouse selection wrote source")
+        print("PASS tiled Unicode drag, overlap double-click, undo and compact recovery", flush=True)
+
     def dialogs(self):
         # Use a separate module to keep extra files out of the search fixture.
         self.repo = self.tmp / "dialogs"
@@ -1365,6 +1402,7 @@ if __name__ == "__main__":
             terminal.tab_width()
             terminal.bookmarks()
             terminal.productivity()
+            terminal.mouse_selection()
             terminal.dialogs()
             terminal.search()
             terminal.exit_status()
