@@ -84,7 +84,18 @@ type prefixOwner struct {
 	view, workspace string
 }
 
+type repetition int
+
+const (
+	single repetition = iota
+	words
+	windows
+	matches
+)
+
 type pendingPrefix struct {
+	repeat repetition
+
 	first   tcell.Key
 	owner   prefixOwner
 	notice  string
@@ -101,10 +112,10 @@ func (a *app) prefixOwner() prefixOwner {
 }
 
 func (a *app) validatePrefix() {
-	if a.prefix.first == 0 && a.prefix.notice == "" {
+	if a.prefix.first == 0 && a.prefix.notice == "" && a.prefix.repeat == single {
 		return
 	}
-	if a.prefix.owner != a.prefixOwner() || a.menu >= 0 || a.prompt != "" || a.switching || a.draft != nil || a.acceptingInput() {
+	if a.prefix.owner != a.prefixOwner() || a.lang.popup.visible() || a.menu >= 0 || a.prompt != "" || a.switching || a.draft != nil || a.acceptingInput() {
 		a.prefix = pendingPrefix{}
 	}
 }
@@ -115,9 +126,6 @@ func (a *app) sequenceReason(s sequence) string {
 	}
 	if a.view != "" && (s.id != "problems" || a.view == "Help") || a.paused != nil && a.source == nil && s.id != "screen" {
 		return "Only Exit is available here"
-	}
-	if a.view != "" && (s.id == "break" || s.id == "completion") {
-		return "Focus a source window first"
 	}
 	return a.disabled(s.id)
 }
@@ -139,7 +147,12 @@ func (a *app) prefixKey(k *tcell.EventKey) bool {
 				return true
 			}
 		}
-		a.showPrefixNotice(keyName(key) + " unavailable here")
+		if a.paused != nil && a.view == "" {
+			// Consume a second stroke even here: I must never escape as Step Into.
+			a.prefix = pendingPrefix{first: key, owner: a.prefixOwner()}
+		} else {
+			a.showPrefixNotice(keyName(key) + " unavailable here")
+		}
 		return true
 	}
 	if stroke(k) == "?" {
@@ -150,14 +163,9 @@ func (a *app) prefixKey(k *tcell.EventKey) bool {
 	switch key {
 	case first, tcell.KeyEsc, tcell.KeyEnter, tcell.KeyBackspace, tcell.KeyBackspace2:
 		return true
-	case tcell.KeyCtrlC:
-		if a.job != nil || a.discovery != nil {
-			a.execute("stop")
-			return true
-		}
 	}
 	second := stroke(k)
-	if second == keyName(first)[5:] && k.Modifiers()&tcell.ModCtrl != 0 {
+	if second == strings.TrimPrefix(keyName(first), "Ctrl+") && k.Modifiers()&tcell.ModCtrl != 0 {
 		return true
 	}
 	for _, s := range sequences {
@@ -208,10 +216,59 @@ func (a *app) invokeSequence(s sequence, k *tcell.EventKey) {
 		return
 	}
 	a.execute(s.id)
+	if a.prefix.notice != "" {
+		return
+	}
+	var mode repetition
+	switch s.id {
+	case "wordLeft", "wordRight", "selectWordLeft", "selectWordRight":
+		mode = words
+	case "prevWindow", "nextWindow":
+		mode = windows
+	case "findNext", "findPrevious":
+		mode = matches
+	}
+	if mode != single {
+		// Only a successful command can transfer ownership to a new document.
+		a.prefix = pendingPrefix{repeat: mode, owner: a.prefixOwner()}
+	}
 	if s.second == "0–9" {
 		a.bookmarkDigit = int(k.Rune() - '0')
 		a.chooseBookmark()
 	}
+}
+
+// False hands the original event to the normal dispatcher exactly once.
+func (a *app) repeatKey(k *tcell.EventKey) bool {
+	mode := a.prefix.repeat
+	if mode == single {
+		return false
+	}
+	a.prefix = pendingPrefix{}
+	if k.Key() == tcell.KeyEsc {
+		return true
+	}
+	if mode == words && (k.Key() == tcell.KeyLeft || k.Key() == tcell.KeyRight) && k.Modifiers()&^tcell.ModShift == 0 {
+		a.prefix = pendingPrefix{first: tcell.KeyCtrlQ, owner: a.prefixOwner()}
+		return a.prefixKey(k)
+	}
+	if mode == words || k.Modifiers() != 0 || (k.Key() != tcell.KeyUp && k.Key() != tcell.KeyDown) {
+		return false
+	}
+	second := arrows[k.Key()]
+	if mode == matches {
+		second = ","
+		if k.Key() == tcell.KeyDown {
+			second = "."
+		}
+	}
+	for _, s := range sequences {
+		if s.first == tcell.KeyCtrlQ && s.second == second {
+			a.invokeSequence(s, k)
+			return true
+		}
+	}
+	return false
 }
 
 func (a *app) prefixHelp(first tcell.Key) string {
@@ -238,8 +295,43 @@ func (a *app) prefixFooter(w, y int) bool {
 	if a.topic != nil || a.prompt != "" || a.menu >= 0 {
 		return false
 	}
+	if a.prefix.repeat != single {
+		label := "↑↓ Windows"
+		if a.prefix.repeat == words {
+			label = "←→ Words Shift Select"
+		}
+		if a.prefix.repeat == matches {
+			label = "↑ Previous ↓ Next"
+		}
+		if a.prefix.repeat == words && (a.sourceReadOnly() || a.discovery != nil && w < 48) {
+			label = "←→ Words"
+		}
+		if a.disabled("stop") == "" && w < 45 && a.prefix.repeat == matches {
+			label = "↑↓ Matches"
+		}
+		a.put(0, y, w, label+"  Esc Finish", a.palette[menuText])
+		if a.prefix.repeat == words {
+			a.hintControl(0, y, widthOf(label), hint{key: "←→"})
+		} else if label == "↑ Previous ↓ Next" {
+			a.hintControl(0, y, 10, keyHint(tcell.KeyUp, "↑", "Previous"))
+			a.hintControl(11, y, 6, keyHint(tcell.KeyDown, "↓", "Next"))
+		} else {
+			a.hintControl(0, y, widthOf(label), hint{key: "↑↓"})
+		}
+		a.hintControl(widthOf(label)+2, y, 10, keyHint(tcell.KeyEsc, "Esc", "Finish"))
+		if a.disabled("stop") == "" {
+			a.put(w-11, y, 11, "Ctrl+C Stop", a.palette[menuText])
+			a.hintControl(w-11, y, 11, commandHint("stop"))
+		}
+		return true
+	}
 	if a.prefix.notice != "" {
-		a.put(0, y, w, a.prefix.notice, a.palette[menuText])
+		if a.disabled("stop") == "" {
+			a.put(w-11, y, 11, "Ctrl+C Stop", a.palette[menuText])
+			a.hintControl(w-11, y, 11, commandHint("stop"))
+			w -= 12
+		}
+		a.put(0, y, w, shortName(a.prefix.notice, w), a.palette[menuText])
 		return true
 	}
 	first := a.prefix.first

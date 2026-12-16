@@ -110,7 +110,7 @@ func TestRecoverConflict(t *testing.T) {
 			d, target := a.current(), a.target
 			other := openPath(t, a, fixture(t, root, "other.go"))
 			a.setBookmark(2)
-			press(a, tcell.KeyCtrlQ, tcell.KeyDown, tcell.KeyDown, tcell.KeyCtrlK, "t", tcell.KeyEnd)
+			press(a, tcell.KeyCtrlQ, tcell.KeyDown, tcell.KeyEsc, tcell.KeyDown, tcell.KeyCtrlK, "t", tcell.KeyEnd)
 			a.setBookmark(7)
 			press(a, tcell.KeyCtrlP, "fd")
 			checkSlot(t, a, 7, d, 2)

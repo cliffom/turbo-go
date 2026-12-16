@@ -112,7 +112,7 @@ func TestTileRecoveryAndDebugPanel(t *testing.T) {
 	if !strings.Contains(screenText(a), "file1.go") {
 		t.Fatal("fallback blocked cycling")
 	}
-	press(a, tcell.KeyCtrlQ, tcell.KeyUp)
+	press(a, tcell.KeyCtrlQ, tcell.KeyUp, tcell.KeyEsc)
 	s.SetSize(80, 25)
 	if text := screenText(a); text != before {
 		t.Fatal("terminal recovery lost tiles", text)

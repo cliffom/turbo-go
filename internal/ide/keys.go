@@ -159,6 +159,9 @@ func (a *app) key(k *tcell.EventKey) {
 	if a.hiddenModal() && key != tcell.KeyCtrlC && key != tcell.KeyEsc {
 		return
 	}
+	if a.repeatKey(k) {
+		return
+	}
 	if k.Modifiers()&(tcell.ModAlt|tcell.ModMeta) != 0 || key >= tcell.KeyF1 && key <= tcell.KeyF64 {
 		if a.prefix.first != 0 {
 			a.showPrefixNotice("Unknown command")

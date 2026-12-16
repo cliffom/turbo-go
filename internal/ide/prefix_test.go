@@ -182,7 +182,7 @@ func TestPrefixJob(t *testing.T) {
 	a.view = ""
 	a.paused = &debug.Stop{}
 	press(a, tcell.KeyCtrlK)
-	if a.prefix.first != 0 {
+	if strings.Contains(footerText(a), "Indent") {
 		t.Fatal("no source")
 	}
 	press(a, tcell.KeyCtrlQ, "?", tcell.KeyCtrlC)

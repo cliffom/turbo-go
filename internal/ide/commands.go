@@ -277,9 +277,42 @@ func wordMotion(id string) (direction int, extend bool) {
 	return 0, false
 }
 
+func boundary(id string) bool {
+	switch id {
+	case "lineStart", "lineEnd", "fileStart", "fileEnd", "viewTop", "viewBottom":
+		return true
+	}
+	return false
+}
+
+func (d *document) firstVisible(rows int) int {
+	return max(0, min(d.Row(), d.Len()-rows, max(d.top, d.Row()-rows+1)))
+}
+
+func (a *app) moveBoundary(id string) {
+	d := a.active()
+	switch id {
+	case "lineStart":
+		d.Move(d.Row(), 0)
+	case "lineEnd":
+		d.Move(d.Row(), d.Length())
+	case "fileStart":
+		d.Move(0, 0)
+	case "fileEnd":
+		d.Move(d.Len()-1, len(d.Line(d.Len()-1)))
+	case "viewTop", "viewBottom":
+		rows := a.pageSize() + 1
+		row := d.firstVisible(rows)
+		if id == "viewBottom" {
+			row += rows - 1
+		}
+		d.Move(row, d.Col())
+	}
+}
+
 // disabled returns the same explanation for menu and shortcut invocation.
 func (a *app) disabled(id string) string {
-	if dir, extend := wordMotion(id); dir != 0 {
+	if dir, extend := wordMotion(id); dir != 0 || boundary(id) {
 		if a.view != "" || (a.paused != nil && a.source == nil) {
 			return "Focus a source window first"
 		}
@@ -419,6 +452,10 @@ func (a *app) execute(id string) {
 	}
 	a.menu = -1
 	a.dismissLanguage()
+	if boundary(id) {
+		a.moveBoundary(id)
+		return
+	}
 	if dir, extend := wordMotion(id); dir != 0 {
 		if a.job == nil {
 			a.status = ""
@@ -617,6 +654,7 @@ func (a *app) execute(id string) {
 		s.entire = false
 		s.backward = id == "findPrevious"
 		if err := a.findText(s, false); err != nil {
+			a.showPrefixNotice(err.Error())
 			a.status = err.Error()
 		}
 	case "tile", "cascade":
