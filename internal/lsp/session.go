@@ -175,9 +175,10 @@ func (s *session) initialize() error {
 	params := object{
 		"processId": os.Getpid(), "workspaceFolders": folders,
 		"capabilities": object{
-			"workspace": object{"workspaceFolders": true, "configuration": true},
+			"workspace": object{"workspaceFolders": true, "configuration": true, "workspaceEdit": object{"documentChanges": true}},
 			"textDocument": object{
-				"hover": object{"contentFormat": []string{"plaintext"}},
+				"codeAction": object{"codeActionLiteralSupport": object{"codeActionKind": object{"valueSet": []string{organizeKind}}}},
+				"hover":      object{"contentFormat": []string{"plaintext"}},
 				"completion": object{"completionItem": object{
 					"snippetSupport": false, "documentationFormat": []string{"plaintext"},
 				}},
@@ -364,6 +365,14 @@ func (s *session) sync() error {
 	}
 	s.pending = q
 	s.deadline = time.After(15 * time.Second)
+	if q.Method == "organizeImports" {
+		start := object{"line": 0, "character": 0}
+		return s.send(object{"id": q.ID, "method": "textDocument/codeAction", "params": object{
+			"textDocument": object{"uri": s.fileURI(q.Path)},
+			"range":        object{"start": start, "end": start},
+			"context":      object{"diagnostics": []object{}, "only": []string{organizeKind}},
+		}})
+	}
 	if q.Method == "resolve" {
 		id := s.fileURI(q.Path)
 		if q.Target.Path != "" {
