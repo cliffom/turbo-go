@@ -10,6 +10,7 @@ usable with default terminal settings. Do not assign function or Alt keys.
 | Build | Ctrl+B | C, B |
 | Run or Continue | Ctrl+R | R, R |
 | Step Into / Step Over | I / O in paused source | D, I / O |
+| Locals | While paused | D, L |
 | User Screen | Ctrl+Q, U from source | W, U |
 | Stop | Ctrl+C during a job | R, S |
 
@@ -38,6 +39,11 @@ Moving to another line leaves ▶, Locals and the next step tied to the
 original stop. A new stop invalidates the old search even in the same file.
 Keep User Screen and debugger controls available while source loads or fails.
 
+Debug → Locals opens a read-only list for the current stop, even when
+source is missing or still loading. Use ↑↓, PgUp/PgDn, Home and End for
+rows and ←→ for long values. Esc returns to the same pause. Stepping and
+Continue wait until the list closes. Ctrl+C stops from the list or help.
+
 ## Verification
 
 Follow the [first program](../README.md#first-program) at 80×25 and 40×14.
@@ -46,6 +52,8 @@ a call, then Continue, Stop and rerun. Exercise both menu and keyboard
 routes. Check the compact footer and click each visible step hint once.
 
 Run the [live integration and packaged tests](CONTRIBUTING.md#before-opening-a-pull-request).
+TestPausedLocals, TestLocalsMouse and TestLocalsLifetime exercise the
+summary, scrolling, help, missing source and invalidation across stops.
 TestStepOwnershipBurst checks input priority and duplicate suppression.
 TestCrossFileWorkflow and TestStepIntoStandardLibrary use real Delve.
 Packaged acceptance checks a blocking read, Stop, restart, EOF and restoration.

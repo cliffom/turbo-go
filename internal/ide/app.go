@@ -147,7 +147,7 @@ func (a *app) invalidateInput() {
 }
 
 func (a *app) invalidateNavigationDialog() {
-	if a.navigationOwner.doc != nil {
+	if a.navigationOwner.doc != nil || a.navigationOwner.frame != nil {
 		a.invalidateInput()
 		a.dialogState = dialogState{}
 	}
@@ -168,6 +168,10 @@ func (a *app) validateInput() {
 	}
 	if a.prefix.owner != owner || a.lang.popup.visible() || a.menu >= 0 || a.prompt != "" || a.switching || a.draft != nil || a.acceptingInput() && a.prefix.notice == "" {
 		a.prefix = pendingPrefix{}
+	}
+	// Locals belongs to the stop even while its source is loading.
+	if a.prompt == "locals" {
+		owner.doc = a.navigationOwner.doc
 	}
 	if a.navigationOwner != owner || stopping {
 		a.invalidateNavigationDialog()

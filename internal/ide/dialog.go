@@ -15,6 +15,8 @@ import (
 )
 
 type dialogState struct {
+	localIndex      int
+	localOffset     int
 	navigationOwner inputOwner
 	parent          *dialogState
 	executable      *project.Destination
@@ -85,6 +87,8 @@ func (a *app) activeForm() (form, bool) {
 		return a.commandForm(), true
 	case "bookmarks":
 		return a.bookmarkForm(), true
+	case "locals":
+		return a.localsForm(), true
 	case "discard", "reload", "endings":
 		return a.decisionForm(), true
 	case "findFiles", "scanning":

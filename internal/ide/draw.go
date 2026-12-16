@@ -399,8 +399,16 @@ func (a *app) sourceLine(b *document, row int, line string, start, y, cols, left
 
 func (a *app) panel(w, h int) {
 	y := h - 7
-	a.box(0, y, w, 6, " Locals ", a.palette[activeFrame], doubleFrame)
 	lines := a.paused.Locals
+	count := strconv.Itoa(len(lines))
+	if len(lines) > 4 {
+		count = "1–4 of " + count
+	}
+	title := " Locals • " + count + " "
+	if route := commandByID("locals").menuKeys(); widthOf(title+route)+3 <= w-4 {
+		title += "• " + route + " "
+	}
+	a.box(0, y, w, 6, title, a.palette[activeFrame], doubleFrame)
 	if len(lines) == 0 {
 		lines = []string{"(no local variables)"}
 	}
