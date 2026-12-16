@@ -245,3 +245,63 @@ func TestDebuggerFailure(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 }
+
+func TestProgramExitStatus(t *testing.T) {
+	if _, err := exec.LookPath("dlv"); err != nil {
+		t.Skip("requires dlv")
+	}
+	isolateState(t)
+	file, err := project.Create(filepath.Join(t.TempDir(), "exit"), `package main
+import "os"
+func main() {
+	println("before exit")
+	os.Exit(7)
+}
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := launch(t, file, false, 80, 25)
+	a.current().Move(3, 0)
+	run := func(debugging bool) {
+		t.Helper()
+		press(a, tcell.KeyCtrlR)
+		wait(t, a)
+		if debugging {
+			if a.paused == nil || a.paused.Line != 4 {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyCtrlR)
+			wait(t, a)
+		}
+	}
+	for _, debugging := range []bool{false, true} {
+		if debugging {
+			press(a, tcell.KeyCtrlK, "t")
+		}
+		run(debugging)
+		if a.view != "Messages" || a.status != "Failed" || !strings.Contains(screenText(a), "exit status 7") {
+			t.Fatalf("debug=%v: %s", debugging, screenText(a))
+		}
+		press(a, tcell.KeyEsc, tcell.KeyCtrlQ, "u")
+		if !strings.Contains(screenText(a), "before exit") {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyEsc)
+	}
+
+	// Reuse the breakpoint after a fix. The previous status must not leak.
+	a.current().Move(4, len("\tos.Exit("))
+	press(a, tcell.KeyDelete, "0")
+	for _, debugging := range []bool{true, false} {
+		run(debugging)
+		if a.view != "User Screen" || a.status != "Program finished" || !strings.Contains(a.output, "before exit") {
+			t.Fatalf("debug=%v: %s", debugging, screenText(a))
+		}
+		press(a, tcell.KeyEsc)
+		if debugging {
+			a.current().Move(3, 0)
+			press(a, tcell.KeyCtrlK, "t")
+		}
+	}
+}

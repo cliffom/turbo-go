@@ -85,6 +85,7 @@ func TestBreakpointProtocol(t *testing.T) {
 				if _, ok := read().(*dap.ConfigurationDoneRequest); !ok {
 					t.Fatal("missing configurationDone")
 				}
+				write(`{"type":"event","event":"exited","body":{"exitCode":0}}`)
 				write(`{"type":"event","event":"terminated"}`)
 			}
 			if req, ok := read().(*dap.DisconnectRequest); !ok || !req.Arguments.TerminateDebuggee {
