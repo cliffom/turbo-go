@@ -16,6 +16,9 @@ import (
 	"github.com/cliffom/turbo-go/internal/project"
 )
 
+// First source cell in a window with the default three-digit line numbers.
+const defaultSourceX = 8
+
 func TestDesktopGeometry(t *testing.T) {
 	for _, size := range [][2]int{{40, 14}, {80, 25}, {132, 43}} {
 		w, h := size[0], size[1]
@@ -25,7 +28,7 @@ func TestDesktopGeometry(t *testing.T) {
 			d.Insert(strings.Repeat("x", w))
 			a.draw()
 			v := a.mouse.windows[0]
-			if v.start != 5 || v.rows() != h-4 {
+			if !a.lineNumbers || v.start != defaultSourceX || v.rows() != h-4 {
 				t.Fatalf("source starts at %d, rows %d", v.start, v.rows())
 			}
 		})
@@ -70,11 +73,11 @@ func TestDesktopMarkers(t *testing.T) {
 				d.problems = []lsp.Diagnostic{{Message: "check"}}
 			}
 			d.Move(0, 1)
-			start := 5
-			if numbers {
+			start := defaultSourceX
+			if !numbers {
 				press(a, tcell.KeyCtrlP, tcell.KeyLeft, tcell.KeyLeft, tcell.KeyLeft, tcell.KeyEnter)
 				typeText(a, "l")
-				start = 9
+				start = 5
 			}
 			a.draw()
 			for i, glyph := range []string{"▶", "●", "!"} {
@@ -86,9 +89,11 @@ func TestDesktopMarkers(t *testing.T) {
 				}
 			}
 			x, _, _ := a.screen.(tcell.SimulationScreen).GetCursor()
-			gap, st, _ := a.screen.Get(start-1, 2)
-			_, _, attrs := st.Decompose()
-			if x != start+4 || gap != " " || attrs&tcell.AttrUnderline == 0 || d.dirty() {
+			divider, rule, _ := a.screen.Get(start-1, 2)
+			if !numbers && bits&1 == 0 && rule != a.palette[currentLine] {
+				t.Fatal("missing current line cue", screenText(a))
+			}
+			if x != start+4 || divider != "│" || rule.GetUnderlineStyle() != tcell.UnderlineStyleNone || d.dirty() {
 				t.Fatal(screenText(a))
 			}
 		}
@@ -99,7 +104,6 @@ func TestNumberFieldLifetime(t *testing.T) {
 	a := setup(t, 80, 25)
 	d := newDocument("large.go", strings.Repeat("x\n", 998)+"x")
 	a.add(d)
-	a.execute("numbers")
 	check := func(x int) {
 		t.Helper()
 		a.draw()
@@ -107,17 +111,17 @@ func TestNumberFieldLifetime(t *testing.T) {
 			t.Fatal(screenText(a))
 		}
 	}
-	check(9)
+	check(defaultSourceX)
 	d.Insert("\n")
-	check(10)
+	check(defaultSourceX + 1)
 	d.Undo()
 	a.execute("numbers")
 	check(5)
 	a.execute("numbers")
-	check(10)
+	check(defaultSourceX + 1)
 	a.closeCurrent()
 	a.add(newDocument(d.path, d.Text()))
-	check(9)
+	check(defaultSourceX)
 }
 
 func TestSourceEdges(t *testing.T) {
@@ -127,7 +131,7 @@ func TestSourceEdges(t *testing.T) {
 			a.lineNumbers = numbers
 			cols := w - 6
 			if numbers {
-				cols -= 4
+				cols -= 3
 			}
 			for _, rows := range []int{20, 21, 22} {
 				d := newDocument("edge.go", strings.Repeat("x", cols-3)+"界e\u0301"+strings.Repeat("\nx", rows-1))
@@ -150,7 +154,7 @@ func TestSourceEdges(t *testing.T) {
 
 func TestFrameOverflow(t *testing.T) {
 	a := setup(t, 40, 14)
-	d := newDocument("test.go", strings.Repeat("x", 34)+"\n"+strings.Repeat("a", 80))
+	d := newDocument("test.go", strings.Repeat("x", 40-defaultSourceX-1)+"\n"+strings.Repeat("a", 80))
 	a.add(d)
 	a.status = strings.Repeat("s", 50)
 	check := func(left, right string) {
@@ -381,7 +385,8 @@ func TestLiveProblemWrapFitsTile(t *testing.T) {
 
 func TestFrameOverflowUsesPaintedCells(t *testing.T) {
 	a := setup(t, 40, 14)
-	for _, line := range []string{"\x01" + strings.Repeat("x", 34), strings.Repeat("x", 33) + "界", strings.Repeat("x", 33) + "\t", strings.Repeat("\t", 8192)} {
+	const cols = 40 - defaultSourceX - 1
+	for _, line := range []string{"\x01" + strings.Repeat("x", cols), strings.Repeat("x", cols-1) + "界", strings.Repeat("x", cols-1) + "\t", strings.Repeat("\t", 8192)} {
 		a.add(newDocument("test.go", line))
 		if !strings.HasSuffix(strings.Split(screenText(a), "\n")[12], "›╝") {
 			t.Errorf("missing overflow marker for %q", line[:4])

@@ -3,6 +3,7 @@ package ide
 
 import (
 	"context"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -45,6 +46,7 @@ type app struct {
 	targetWidth          int
 	targetLabel          string
 	lineNumbers          bool
+	underlineStyle       tcell.UnderlineStyle
 	tabWidth             int
 	targetOrigin         string
 	discovery            <-chan discovery
@@ -88,14 +90,16 @@ type app struct {
 
 func create(screen tcell.Screen) *app {
 	a := &app{
-		screen:    screen,
-		clip:      clipboard{access: runner.Clipboard},
-		palette:   classicPalette(),
-		menu:      -1,
-		highlight: true,
-		tabWidth:  defaultTabWidth,
-		updates:   make(chan update, 32),
-		quit:      make(chan struct{}),
+		screen:         screen,
+		clip:           clipboard{access: runner.Clipboard},
+		palette:        classicPalette(),
+		menu:           -1,
+		highlight:      true,
+		lineNumbers:    true,
+		underlineStyle: tcell.UnderlineStyleCurly,
+		tabWidth:       defaultTabWidth,
+		updates:        make(chan update, 32),
+		quit:           make(chan struct{}),
 	}
 	a.reset()
 	return a
@@ -190,6 +194,15 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, 
 	defer a.shutdown()
 	if s.Colors() <= 16 {
 		a.palette = limitedPalette()
+	}
+	// tcell emits a basic underline first and adds extended styles for
+	// xterm-like terminals. Keep a gutter cue if even the basic one is absent.
+	a.underlineStyle = tcell.UnderlineStyleNone
+	if ti, err := tcell.LookupTerminfo(os.Getenv("TERM")); err == nil && ti.Underline != "" {
+		a.underlineStyle = tcell.UnderlineStyleSolid
+		if ti.XTermLike && s.Colors() > 16 {
+			a.underlineStyle = tcell.UnderlineStyleCurly
+		}
 	}
 	s.EnablePaste()
 	a.enableMouse(noMouse)

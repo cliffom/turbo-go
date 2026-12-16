@@ -29,6 +29,7 @@ expect() {
 check_language() {
   keys Down Down Down Down Down Down Down Home Right Right Right Right t
   expect 'undefined: fmtt' 450
+  expect '║     8│    fmtt.Println'
   keys C-k p
   expect ' Live Problems '
   expect 'undefined: fmtt'

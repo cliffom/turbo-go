@@ -218,7 +218,7 @@ func TestDiagnosticLocations(t *testing.T) {
 		s.SetSize(size[0], size[1])
 		a.draw()
 		x, y, ok := s.GetCursor()
-		if x != 17 || y != 3 || !ok {
+		if x != defaultSourceX+12 || y != 3 || !ok {
 			t.Fatal(x, y, screenText(a))
 		}
 	}

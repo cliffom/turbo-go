@@ -3,6 +3,7 @@
 import difflib
 import json
 import os
+import re
 from pathlib import Path
 import shlex
 import signal
@@ -107,19 +108,27 @@ class Terminal:
         if args:
             run(*self.tmux, "send-keys", *args)
 
-    def expect(self, *parts, timeout=10, size=None, row=None):
+    def expect(self, *parts, timeout=10, size=None, row=None, underline=None):
+        # tmux emits SGR 4 or 4:style, optionally followed by color changes.
+        if underline:
+            pattern = re.compile(r"\033\[4(?::[1-5])?m(?:\033\[(?:[3459]\d|10\d)[\d;:]*m)*" + re.escape(underline))
         end = time.monotonic() + timeout
         while True:
-            screen = run(*self.tmux, "capture-pane", "-p")
+            pane = run(*self.tmux, "capture-pane", "-pe" if underline else "-p")
+            screen = re.sub(r"\033\[[\d;:]*m", "", pane) if underline else pane
             rows = screen.splitlines()
             # A resize can leave an old frame visible until tcell repaints.
             ready = not size or (
                 len(rows) == size[1] and len(rows[1]) == size[0] and "Ctrl+P Menu" in rows[-1]
             )
             content = screen if row is None else "\n".join(rows[row : row + 1])
+            if underline and not pattern.search(pane):
+                ready = False
             if ready and all(part in content for part in parts):
                 return screen
             if time.monotonic() >= end:
+                if underline:
+                    raise RuntimeError(f"Expected {parts} with {underline!r} underlined\n{screen}")
                 raise RuntimeError(f"Expected {parts}\n{screen}")
             time.sleep(0.1)
 
@@ -177,7 +186,7 @@ class Terminal:
     def debug(self, line, window):
         self.keys("C-r")
         first = self.expect(
-            f"▶●  {line:3} ",
+            f"▶● {line:3}│",
             "clean := flags.Bool",
             " Locals ",
             'name: "tgo"',
@@ -198,11 +207,11 @@ class Terminal:
         self.keys("Escape")
         self.expect("Enter Open")
         self.keys("Escape")
-        self.expect(f"▶●  {line:3} ", "O Step Over")
+        self.expect(f"▶● {line:3}│", "O Step Over")
         self.keys("o")
         step = [
-            f"▶   {line + 1:3} ",
-            f"●  {line:3} ",
+            f"▶  {line + 1:3}│",
+            f"● {line:3}│",
             f"step  main.go:{line + 1}",
             "noMouse := flags.Bool",
             "clean = *false",
@@ -229,9 +238,9 @@ class Terminal:
         self.expect("40×21  [1,1]")
         self.keys("Enter", "C-q", "Down", "Escape")
         parts = [TARGET, " 1/2 ", "main.go", " 2/2 ", "app.go", f"{line}:14", f"{app_line}:5"]
-        before = self.expect(*parts, "┐╔", f"●  {line:3} ", f"●  {app_line:3} ")
+        before = self.expect(*parts, "┐╔", f"● {line:3}│", f"● {app_line:3}│")
         self.resize(132, 43)
-        wide = self.expect(*parts, f"●  {line:3} ", f"●  {app_line:3} ")
+        wide = self.expect(*parts, f"● {line:3}│", f"● {app_line:3}│")
         self.exit()
 
         folder = self.tmp / "home/Library/Application Support/turbo-go/workspaces"
@@ -251,7 +260,6 @@ class Terminal:
             f"Unexpected workspace: {saved}",
         )
         self.start()
-        self.keys("C-p", "o", "l")
         for width, height, original in [(80, 25, before), (132, 43, wide)]:
             self.resize(width, height)
             actual = self.expect(*parts)
@@ -533,6 +541,36 @@ class Terminal:
         self.exit()
         print("PASS Organize Imports, unsaved edit, alias, restart, undo and retry", flush=True)
 
+    def gutter(self):
+        self.repo = self.tmp / "gutter"
+        self.repo.mkdir()
+        (self.repo / "go.mod").write_text("module example.org/gutter\ngo 1.22\n")
+        src = 'package main\nfunc main() {\n\tprintln("A long line of text", missing)\n}\n'
+        main = self.repo / "main.go"
+        main.write_text(src)
+        self.start("│. (gutter)")
+        self.keys("C-j", "3", "Enter")
+        row = "║     3│    println"
+        capture("gutter-80", self.expect(row, "undefined: missing", underline="missing", timeout=45))
+        self.keys("C-p", "o", "l")
+        self.expect("║   │    println", "3:1 ", underline="missing")
+        self.keys("C-p", "o", "l")
+        self.expect(row)
+        # The diagnostic starts beyond the right edge at 40 columns.
+        run(*self.tmux, "resize-window", "-x", "40", "-y", "14")
+        capture("gutter-40", self.expect("║  !  3│    println", "3:1 ", size=(40, 14)))
+        self.keys("C-u")
+        self.expect("Problem Details", "undefined: missing")
+        self.keys("Escape", "End")
+        self.expect("║     3│", "missing)", underline="missing")
+        self.keys("Home")
+        self.expect("║  !  3│    println")
+        self.resize(132, 43)
+        capture("gutter-132", self.expect(row, underline="missing"))
+        self.exit()
+        check(main.read_text() == src, "Gutter navigation changed the source")
+        print("PASS numbered gutter, inline diagnostics, compact fallback and Problem Details", flush=True)
+
     def language(self):
         self.repo = self.tmp / "language"
         self.repo.mkdir()
@@ -667,17 +705,17 @@ class Terminal:
             self.resize(width, height)
             self.keys("C-q", "Down", "Escape", "C-d", "s1", "C-d", "s2", "C-q", "Down", "Escape")
             self.keys("C-j", "4", "Enter", "End", " //x" if attempt == 0 else "x")
-            self.expect("    func main", "helper.go *", "//" + "x" * (attempt + 1))
+            self.expect("  3│func main", "helper.go *", "//" + "x" * (attempt + 1))
             self.keys("C-d", "s2")
             self.expect("Move bookmark 2?")
             self.keys("Enter", "C-d", "1")
-            self.expect("╗┌", "    func main", target)
+            self.expect("╗┌", "  3│func main", target)
             self.keys("C-d", "2", "C-d", "c2")
             self.expect("Clear bookmark 2?")
             self.keys("Escape")
             self.expect("Clear Bookmark", "▶ 2 ")
             self.keys("Escape")
-            self.expect("Ctrl+B Build", "┐╔", "!   fmt.Printf", "4:3", "helper.go *", timeout=45)
+            self.expect("Ctrl+B Build", "┐╔", "   4│  fmt.Printf", "4:3", "helper.go *", underline="%d", timeout=45)
             check(helper.read_text() == src, "Bookmark jump saved the helper")
             if width == 132:
                 self.keys("C-d", "1")
@@ -685,16 +723,16 @@ class Terminal:
                 self.resize(40, 14)
                 self.resize(80, 25)
                 self.keys("C-d", "2")
-                self.expect("┐╔", "!   fmt.Printf")
+                self.expect("┐╔", "   4│  fmt.Printf", underline="%d")
             if attempt == 2:
                 break
             self.keys("C-d", "c1", "Enter", "C-d", "c2", "Enter")
             self.expect("Bookmark 2 cleared")
 
         self.keys("C-k", "t", "C-k", "t")
-        self.expect("Breakpoint cleared", "!   fmt.Printf")
+        self.expect("Breakpoint cleared", "   4│  fmt.Printf", underline="%d")
         self.keys("C-k", "t", "C-d", "s3")
-        self.expect("●!   fmt.Printf", "Bookmark 3 set")
+        self.expect("●   4│  fmt.Printf", "Bookmark 3 set", underline="%d")
         self.keys("C-d")
         self.expect("2  #2 helper.go *:4", "3  #2 helper.go *:4")
         self.keys("Escape")
@@ -704,9 +742,9 @@ class Terminal:
         self.keys("C-d")
         capture("marks-list", self.expect("1  #1 main.go:3", "2  #2 helper.go *:4", "3  Empty"))
         self.keys("Escape")
-        capture("marks-tiled", self.expect("Ctrl+B Build", "●!   fmt.Printf", "Bookmark 3 cleared"))
+        capture("marks-tiled", self.expect("Ctrl+B Build", "●   4│  fmt.Printf", "Bookmark 3 cleared", underline="%d"))
         self.keys("C-r")
-        capture("marks-paused", self.expect("▶●!   fmt.Printf", " Locals ", target, timeout=120))
+        capture("marks-paused", self.expect("▶●   4│  fmt.Printf", " Locals ", target, underline="%d", timeout=120))
         self.keys("C-r")
         self.expect("Program finished", "%!d(string=x)")
         self.keys("Escape")
@@ -772,22 +810,23 @@ class Terminal:
             self.keys("}")
             self.expect("3:2")
             self.keys("C-z", "C-z", "C-j", "3", "Enter", "C-k", "t", "C-k", "d")
-            self.expect("●      π := 42", "4:1 ")
+            self.expect("●   3│    π := 42", "4:1 ")
             self.expect("π := 42", row=5)
             self.keys("C-k", "l", "C-j", "3", "Enter", "End", "C-k", "Left")
             self.expect("3:10")
             self.keys("C-z", "Home", "C-k", "Right")
-            self.expect("3:1 ", "●!  := 42")
+            # The parser supplies an empty diagnostic range for the missing name.
+            self.expect("3:1 ", "●!  3│ := 42")
             self.keys("C-z", "Home", "S-Down", "Tab")
-            self.expect("●          π := 42")
+            self.expect("●   3│        π := 42")
             self.keys("BTab")
-            self.expect("●      π := 42")
+            self.expect("●   3│    π := 42")
             self.keys("C-j", "3", "Enter", "End", "BTab")
-            self.expect("●  π := 42", "3:8 ")
+            self.expect("●   3│π := 42", "3:8 ")
             self.keys("Home", "Tab")
-            self.expect("●      π := 42", "3:5 ")
+            self.expect("●   3│    π := 42", "3:5 ")
             self.keys("End", "Tab", "BTab")
-            self.expect("3:12 ", "●      π := 42")
+            self.expect("3:12 ", "●   3│    π := 42")
             self.keys("Home", "C-k", "t", "C-p", "f", "a", "draft", "C-p", "?")
             capture(f"context-{width}", self.expect("Help • Save As", "Ctrl+P, F, A", "? Shortcuts"))
             self.keys("?")
@@ -805,7 +844,7 @@ class Terminal:
             self.keys("Escape")
             self.expect("Ctrl+B Build")
             self.keys("C-z")
-            self.expect("        π := 42", target)
+            self.expect("  3│    π := 42", target)
             self.keys("C-p", "e")
             capture(f"edit-{width}", self.expect("Duplicate", "Ctrl+K, ←", "Shift+Tab"))
             self.keys("C-p")
@@ -1133,7 +1172,7 @@ func main() {
             self.keys("cafx", "BSpace", "é")
             capture("input", self.expect("café", "Enter Send"))
             self.keys("Enter")
-            self.expect("▶       second := s.Text()", " Locals ")
+            self.expect("▶    8│    second := s.Text()", " Locals ")
             self.keys("C-r")
             self.expect("Enter Send")
             self.keys("C-d")
@@ -1267,11 +1306,10 @@ func main() {
         self.expect("// Command tgo", " 2/2 ", TARGET)
         self.keys("C-q", "Down", "Up", "Down", "Escape", "C-w")
         self.expect("// Command tgo", TARGET)
-        self.keys("C-p", "o", "l")
-        self.expect("║      1 ")
+        self.expect("║     1│// Command tgo")
         self.word_navigation()
         self.keys("C-f", "clean :=", "Enter", "C-k", "t")
-        self.expect(f"●  {line:3} ", "Breakpoint set")
+        self.expect(f"● {line:3}│", "Breakpoint set")
         self.debug(line, "main.go")
 
         self.keys("C-f", "// Command", "Enter", "End", " acceptance-main")
@@ -1286,9 +1324,9 @@ func main() {
         self.keys("-l", "\033[<0;51;5M\033[<0;51;5m")
         self.expect("┐╔", " 1/2 ", "main.go *", " 2/2 ", "app.go *")
         self.keys("-l", "\033[<65;51;8M")
-        self.expect(f"║    {app_line - 17:3} ", row=2)
+        self.expect(f"║   {app_line - 17:3}│", row=2)
         self.keys("C-q", "Down", "Escape", "C-f", "clean :=", "Enter", "Home", "C-q", "Down", "Escape")
-        self.expect(TARGET, f"●  {line:3} ", f"●  {app_line:3} ", "a.reset()", "┐╔")
+        self.expect(TARGET, f"● {line:3}│", f"● {app_line:3}│", "a.reset()", "┐╔")
         self.keys("C-b")
         built = self.expect("Build successful", "┐╔", timeout=120)
         check(all(path.read_text() == text for path, text in edited.items()), "Missing edits")
@@ -1312,7 +1350,7 @@ func main() {
         self.expect(" Messages ", f"›./main.go:{line}:11: undefined: xflags")
         self.idle()
         self.keys("Enter")
-        jumped = self.expect("clean := xflags", "╗┌", f"{line}:14", f"●! {line:3} ", f"●  {app_line:3} ")
+        jumped = self.expect("clean := xflags", "╗┌", f"{line}:14", f"● {line:3}│", f"● {app_line:3}│", underline="xflags")
 
         # Compare the other window's entire viewport, excluding its changed frame.
         def viewport(screen):
@@ -1455,6 +1493,7 @@ if __name__ == "__main__":
             terminal.inspect_locals()
             terminal.diagnostics()
             terminal.organize_imports()
+            terminal.gutter()
             terminal.language()
             terminal.documentation()
             terminal.tab_width()

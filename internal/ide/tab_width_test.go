@@ -26,11 +26,11 @@ func TestTabWidth(t *testing.T) {
 			t.Helper()
 			s := screenText(a)
 			x, _, shown := a.screen.(tcell.SimulationScreen).GetCursor()
-			if !shown || x != 5+width || d.Col() != 1 || d.Selection() != "\t" || d.dirty() || !d.Marked(1) || d.CanUndo() || d.Version() != version {
+			if !shown || x != defaultSourceX+width || d.Col() != 1 || d.Selection() != "\t" || d.dirty() || !d.Marked(1) || d.CanUndo() || d.Version() != version {
 				t.Fatal(s)
 			}
 			for i := range width {
-				if _, st, _ := a.screen.Get(5+i, 2); st != a.palette[selection] {
+				if _, st, _ := a.screen.Get(defaultSourceX+i, 2); st != a.palette[selection] {
 					t.Fatal("missing selection", s)
 				}
 			}
@@ -108,7 +108,7 @@ func TestTabWidthReadOnly(t *testing.T) {
 	a.paused = &debug.Stop{Path: d.path, Line: 1}
 	a.source = d
 	press(a, tcell.KeyCtrlP, "ot2", tcell.KeyEnter)
-	if s := screenText(a); !strings.Contains(s, "1:3 ") || !strings.Contains(s, "▶     value") {
+	if s := screenText(a); !strings.Contains(s, "1:3 ") || !strings.Contains(s, "▶    1│  value") {
 		t.Fatal(s)
 	}
 }

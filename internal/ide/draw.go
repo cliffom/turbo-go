@@ -143,7 +143,7 @@ func (a *app) editors() {
 		return
 	}
 	if a.fullDesktopEditor() {
-		a.editor(a.active(), area, a.status)
+		a.editor(a.active(), area, a.status, nil)
 		return
 	}
 	rects := a.restored(area)
@@ -152,7 +152,7 @@ func (a *app) editors() {
 		if status == "" {
 			status = "Too small to tile"
 		}
-		a.editor(a.current(), area, status)
+		a.editor(a.current(), area, status, nil)
 		return
 	}
 	status := a.status
@@ -164,11 +164,13 @@ func (a *app) editors() {
 	// Cascade offsets repeat on crowded desktops. Skip fully covered
 	// documents so scrolling never highlights a stack of hidden files.
 	front := make(map[image.Rectangle]*document)
-	for _, d := range a.stack {
-		front[rects[d]] = d
+	layers := make([]image.Rectangle, len(a.stack))
+	for i, d := range a.stack {
+		layers[i] = rects[d]
+		front[layers[i]] = d
 	}
 	for i, d := range a.stack {
-		r := rects[d]
+		r := layers[i]
 		if front[r] != d {
 			continue
 		}
@@ -178,7 +180,7 @@ func (a *app) editors() {
 				a.fill(r.Min.X+1, y, r.Dx()-2, a.palette[sourceText])
 			}
 		}
-		a.editor(d, r, status)
+		a.editor(d, r, status, layers[i+1:])
 	}
 }
 
@@ -202,7 +204,7 @@ func (a *app) cursorWidth(line string, col int) int {
 	return x
 }
 
-func (a *app) editor(b *document, rect image.Rectangle, status string) {
+func (a *app) editor(b *document, rect image.Rectangle, status string, above []image.Rectangle) {
 	x, top := rect.Min.X, rect.Min.Y
 	w, bottom := rect.Dx(), rect.Max.Y
 	active := b == a.active()
@@ -219,13 +221,12 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 		emphasis = a.palette[sourceText].Bold(true)
 	}
 	a.windowTitle(b, rect, emphasis)
-	b.digits = max(3, b.digits, len(strconv.Itoa(b.Len())))
-	start := x + 5
-	if a.lineNumbers {
-		start += 1 + b.digits
-	}
+	// Execution, breakpoint and diagnostic cells never shift the source.
+	gutter := a.sourceGutter(b, x+4)
+	start := gutter.start()
 	rows, cols := rect.Dy()-2, rect.Max.X-start-1
 	first := b.firstVisible(rows)
+	gutter.extend(a, top+1, rows, b.Len()-first)
 	cx := a.cursorWidth(b.Line(b.Row()), b.Col())
 	left := max(0, min(cx, max(b.left, cx-cols+1)))
 	// A resize under a navigation dialog must not change the starting viewport.
@@ -242,10 +243,7 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 		}
 		spans = b.colors
 	}
-	issues := map[int]bool{}
-	for _, diag := range b.problems {
-		issues[diag.Range.Start.Line] = true
-	}
+	issues := a.diagnosticLines(b, first, rows)
 	offset := 0
 	rightOverflow := false
 	for i := 0; i < b.Len(); i++ {
@@ -260,37 +258,24 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 		y := top + 1 + i - first
 		point := b.Marked(i + 1)
 		stopped := a.paused != nil && a.paused.Path == b.path && a.paused.Line == i+1
-		var bar tcell.Style
-		number := a.palette[lineNumber]
-		if point || stopped {
-			bar = a.palette[breakpoint]
-			if stopped {
-				bar = a.palette[execution]
-			}
+		bar := a.palette[lineNumber]
+		if stopped {
+			bar = a.palette[execution]
 			a.fill(x+1, y, w-2, bar)
-			if stopped {
-				a.put(x+1, y, 1, "▶", bar)
-			}
-			if point {
-				a.put(x+2, y, 1, "●", bar)
-			}
-			number = bar
+			a.put(x+1, y, 1, "▶", bar)
 		}
-		if issues[i] {
+		if point {
+			dot := a.palette[breakpoint]
+			if stopped {
+				dot = bar
+			}
+			a.put(x+2, y, 1, "●", dot)
+		}
+		gutter.draw(a, i, y, bar, active && i == b.Row(), stopped)
+		overflow := a.sourceLine(b, i, line, start, y, cols, left, offset, spans, bar, stopped, issues[i], above)
+		if issues[i].fallback() {
 			a.put(x+3, y, 1, "!", a.palette[diagnosticText])
 		}
-		if active && i == b.Row() {
-			if point || stopped {
-				number = bar.Bold(true)
-			} else {
-				number = a.palette[currentLine]
-			}
-			a.put(start-1, y, 1, " ", number.Underline(true))
-		}
-		if a.lineNumbers {
-			a.put(x+5, y, b.digits, fmt.Sprintf("%*d", b.digits, i+1), number)
-		}
-		overflow := a.sourceLine(b, i, line, start, y, cols, left, offset, spans, bar, point || stopped)
 		if i == b.Row() {
 			rightOverflow = overflow
 		}
@@ -353,8 +338,54 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 	}
 }
 
-// sourceLine reports whether any text extends past the right edge.
-func (a *app) sourceLine(b *document, row int, line string, start, y, cols, left, offset int, spans map[int]span, bar tcell.Style, marked bool) bool {
+// A gutter shares its geometry with the viewport, including mouse hit testing.
+type sourceGutter struct {
+	from, divider int
+}
+
+func (a *app) sourceGutter(d *document, from int) sourceGutter {
+	d.digits = max(3, d.digits, len(strconv.Itoa(d.Len())))
+	g := sourceGutter{from: from, divider: from}
+	if a.lineNumbers {
+		g.divider += d.digits
+	}
+	return g
+}
+
+func (g sourceGutter) start() int { return g.divider + 1 }
+
+// Continue the divider through the unused rows below the file.
+func (g sourceGutter) extend(a *app, top, rows, used int) {
+	for i := used; i < rows; i++ {
+		a.put(g.divider, top+i, 1, "│", a.palette[lineNumber])
+	}
+}
+
+func (g sourceGutter) draw(a *app, row, y int, style tcell.Style, current, fullRow bool) {
+	rule := a.palette[lineNumber]
+	if fullRow {
+		rule = style
+	}
+	if current {
+		if style == a.palette[lineNumber] {
+			style = a.palette[currentLine]
+		} else if style == style.Bold(true) {
+			// The limited palette already uses bold for execution.
+			style = style.Reverse(true)
+		} else {
+			style = style.Bold(true)
+		}
+	}
+	if digits := g.divider - g.from; digits > 0 {
+		a.put(g.from, y, digits, fmt.Sprintf("%*d", digits, row+1), style)
+	} else if current {
+		rule = style
+	}
+	a.put(g.divider, y, 1, "│", rule)
+}
+
+// sourceLine reports right overflow and records which diagnostics are visible.
+func (a *app) sourceLine(b *document, row int, line string, start, y, cols, left, offset int, spans map[int]span, bar tcell.Style, marked bool, issues diagnosticLine, above []image.Rectangle) bool {
 	lo, hi, selected := b.Highlight(row)
 	var current span
 	x, col := 0, 0
@@ -377,7 +408,6 @@ func (a *app) sourceLine(b *document, row int, line string, start, y, cols, left
 		}
 		next := col + len(g.Runes())
 		paint := col < hi && next > lo
-		col = next
 		if paint {
 			if selected {
 				st = a.palette[selection]
@@ -386,19 +416,25 @@ func (a *app) sourceLine(b *document, row int, line string, start, y, cols, left
 			}
 		}
 		end := nextSourceCell(g, x, a.tabWidth)
-		if g.Str() == "\t" {
-			if paint {
-				for i := max(x, left); i < min(end, left+cols); i++ {
-					a.screen.Put(start+i-left, y, " ", st)
-				}
+		tab := g.Str() == "\t"
+		visible := x >= left && end <= left+cols || tab && end > left
+		if visible {
+			st, underline := issues.style(st, col, next)
+			from, to := start+max(x, left)-left, start+min(end, left+cols)-left
+			if underline && underlineVisible(above, y, from, to, tab) {
+				issues.reveal(col, next)
 			}
-		} else if x >= left && end <= left+cols {
-			if unicode.IsControl(g.Runes()[0]) {
-				a.screen.Put(start+x-left, y, " ", st)
-			} else {
-				a.screen.Put(start+x-left, y, g.Str(), st)
+			if tab && (paint || underline) {
+				a.fill(from, y, to-from, st)
+			} else if !tab {
+				glyph := g.Str()
+				if unicode.IsControl(g.Runes()[0]) {
+					glyph = " "
+				}
+				a.screen.Put(start+x-left, y, glyph, st)
 			}
 		}
+		col = next
 		x = end
 	}
 	if selected && hi > col && x >= left && x < left+cols {

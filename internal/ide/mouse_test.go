@@ -32,7 +32,7 @@ func TestMouseOverlap(t *testing.T) {
 	if a.menu != -1 || a.current() != front || back.Col() != 0 || len(a.custom) != 0 {
 		t.Fatal("dismissal leaked")
 	}
-	click(a, 10, 2)
+	click(a, defaultSourceX+5, 2)
 	if a.current() != back || back.Col() != 5 {
 		t.Fatal(screenText(a))
 	}
@@ -45,7 +45,7 @@ func TestMouseOverlap(t *testing.T) {
 	if a.custom[back] != image.Rect(3, 3, 79, 24) {
 		t.Fatal(a.custom, screenText(a))
 	}
-	click(a, 14, 4)
+	click(a, 3+defaultSourceX+6, 4)
 	if a.current() != back || back.Col() != 6 || front.Col() != 0 {
 		t.Fatal("covered window received click")
 	}
@@ -166,18 +166,21 @@ func TestMouseSourceCells(t *testing.T) {
 	d.Move(0, 0)
 	d.ToggleBreakpoint()
 	before := d.Text()
-	for _, tc := range []struct{ x, col, cursor int }{{1, 0, 5}, {4, 0, 5}, {5, 0, 5}, {8, 0, 5}, {9, 1, 9}, {10, 1, 9}, {11, 2, 11}, {12, 4, 12}} {
+	for _, tc := range []struct{ x, col, cursor int }{
+		{1, 0, 0}, {4, 0, 0}, {6, 0, 0}, {7, 0, 0}, {8, 0, 0},
+		{11, 0, 0}, {12, 1, 4}, {13, 1, 4}, {14, 2, 6}, {15, 4, 7},
+	} {
 		click(a, tc.x, 2)
 		a.draw()
 		x, y, on := a.screen.(tcell.SimulationScreen).GetCursor()
-		if d.Col() != tc.col || !on || x != tc.cursor || y != 2 || !d.Marked(1) || d.Text() != before {
+		if d.Col() != tc.col || !on || x != defaultSourceX+tc.cursor || y != 2 || !d.Marked(1) || d.Text() != before {
 			t.Fatal(tc, x, y, d.Col(), screenText(a))
 		}
 	}
 	press(a, tcell.KeyEnd)
 	a.draw()
 	left := d.left
-	click(a, 6, 2)
+	click(a, defaultSourceX+1, 2)
 	if left == 0 || d.Col() != left+1-3 {
 		t.Fatal(left, d.Col(), screenText(a))
 	}
@@ -202,7 +205,7 @@ func TestMouseScroll(t *testing.T) {
 	if d.top != 3 || d.Row() != 3 || d.Col() != 2 {
 		t.Fatal(screenText(a))
 	}
-	click(a, 6, 4)
+	click(a, defaultSourceX+1, 4)
 	if d.Row() != 5 || d.Col() != 1 {
 		t.Fatal(screenText(a))
 	}
@@ -399,10 +402,12 @@ func TestMouseFocusAfterShrink(t *testing.T) {
 	d.Move(45, 80)
 	press(a, tcell.KeyCtrlP, "wt")
 	a.screen.(tcell.SimulationScreen).SetSize(80, 25)
-	click(a, 8, 3)
+	click(a, defaultSourceX+3, 3)
 	a.draw()
 	x, y, on := a.screen.(tcell.SimulationScreen).GetCursor()
-	if a.current() != d || !on || x != 8 || y != 3 || d.Row() != 26 || d.Col() != 50 {
+	// After shrinking, column 80 occupies the last source cell in a 40-cell tile.
+	const first = 80 - (40 - defaultSourceX - 2)
+	if a.current() != d || !on || x != defaultSourceX+3 || y != 3 || d.Row() != 26 || d.Col() != first+3 {
 		t.Fatal(x, y, d.Row(), d.Col(), screenText(a))
 	}
 }

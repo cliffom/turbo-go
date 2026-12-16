@@ -25,7 +25,7 @@ func TestEditingClipboard(t *testing.T) {
 		t.Fatal(d.Selection())
 	}
 	a.draw()
-	if _, style, _ := a.screen.Get(7, 2); style != a.palette[selection] {
+	if glyph, style, _ := a.screen.Get(defaultSourceX+2, 2); glyph != "京" || style != a.palette[selection] {
 		t.Fatal("missing selection")
 	}
 	a.clip.access = func(context.Context, *string) (string, error) { return "", errors.New("failed write") }
