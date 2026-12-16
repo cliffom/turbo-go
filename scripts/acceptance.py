@@ -415,6 +415,44 @@ class Terminal:
         self.exit()
         print("PASS protected Run, mixed endings, recovery copy and retry", flush=True)
 
+    def inspect_locals(self):
+        self.repo = self.tmp / "locals"
+        self.repo.mkdir()
+        (self.repo / "go.mod").write_text("module example.org/locals\ngo 1.22\n")
+        (self.repo / "main.go").write_text(
+            'package main\nfunc main() {\n    a, b, c, d, e := 1, 2, 3, 4, 5\n'
+            '    f := "01234567890123456789012345678901234567890123456789東京"\n'
+            '    println(a, b, c, d, e, f)\n}\n'
+        )
+        self.start("│. (locals)")
+        self.keys("C-j", "5", "Enter", "C-k", "t", "C-r")
+        self.expect("▶●", "1–4 of 6", timeout=120)
+        self.keys("C-p", "d", "l", "End")
+        capture("locals-80", self.expect("Variables", "6 / 6", 'f = "0123'))
+        run(*self.tmux, "resize-window", "-x", "40", "-y", "14")
+        self.expect("F  E  S  R", "6 / 6", "Variables")
+        self.keys("Right", "Right", "Right", "Right")
+        capture("locals-40", self.expect("6 / 6", '東京"'))
+        self.keys("C-p", "?")
+        self.expect("Read the values")
+        self.keys("Escape")
+        self.expect("6 / 6", '東京"')
+        self.keys("Tab")
+        buttons = self.expect("▶«Back»")
+        check("←→ Scroll" not in buttons, buttons)
+        self.keys("BTab")
+        self.expect("▶ Variables", "6 / 6", '東京"')
+        run(*self.tmux, "resize-window", "-x", "132", "-y", "43")
+        self.keys("Home")
+        capture("locals-132", self.expect("File  Edit", "1 / 6", "a = 1", '東京"'))
+        self.keys("Escape", "o")
+        self.expect("main.go:6", " Locals ", "Ctrl+C Stop")
+        self.keys("C-p", "d", "l", "C-p", "?", "C-c")
+        self.expect("Stopped", "Ctrl+B Build")
+        self.idle()
+        self.exit()
+        print("PASS paused locals, long values, help, resize, step and Stop", flush=True)
+
     def diagnostics(self):
         self.repo = self.tmp / "errors"
         self.repo.mkdir()
@@ -1280,6 +1318,7 @@ if __name__ == "__main__":
             terminal.desktop()
             terminal.literal_directory()
             terminal.save_recovery()
+            terminal.inspect_locals()
             terminal.diagnostics()
             terminal.language()
             terminal.documentation()

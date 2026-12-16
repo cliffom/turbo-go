@@ -146,6 +146,7 @@ var menus = []menu{
 		bind("break", "Toggle &Breakpoint", 0),
 		bind("stepIn", "Step &Into", tcell.KeyRune),
 		bind("next", "Step &Over", tcell.KeyRune),
+		bind("locals", "&Locals", 0),
 	}},
 	{"Options", []command{
 		bind("colors", "&Syntax Colors", 0),
@@ -453,6 +454,11 @@ func (a *app) disabled(id string) string {
 			return "No program is running"
 		}
 		return ""
+	case "locals":
+		if a.paused == nil {
+			return "Pause to inspect"
+		}
+		return ""
 	case "stepIn", "next":
 		if a.paused == nil {
 			return "Pause at a breakpoint to step"
@@ -542,6 +548,9 @@ func (a *app) execute(id string) {
 		return
 	}
 	switch id {
+	case "locals":
+		a.dialogState = dialogState{prompt: id, navigationOwner: a.inputOwner()}
+		return
 	case "find", "goToLine":
 		a.dialogState = dialogState{prompt: id, navigationOwner: a.inputOwner(), searchOptions: a.defaults}
 		return

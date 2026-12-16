@@ -85,6 +85,7 @@ var effects = map[string]string{
 	"nextError":       "Jump to the next usable location in Messages or Live Problems, wrapping at the end.",
 	"diagnostics":     "Keep Messages or Live Problems below the editor. " + diagnosticGuide,
 	"break":           "Set or clear a breakpoint on this line for debugging.",
+	"locals":          "Read the values supplied by Delve for this stop. Use ↑↓, PgUp/PgDn or Home and End to select a variable. Scroll a long row with ←→. Esc returns to the pause. Ctrl+C stops the program.",
 	"stepIn":          "Advance execution into a call and show the next stop.",
 	"next":            "Execute this line, stepping over calls, and show the next stop.",
 	"numbers":         "Show or hide line numbers in all windows and previews for this session.",
@@ -218,7 +219,7 @@ func (a *app) helpContent() (string, string) {
 			case a.view != "":
 				return a.view, "Use arrows to navigate and Esc to return."
 			case a.paused != nil:
-				controls := "I Step Into   O Step Over\nCtrl+R Continue   Ctrl+C Stop\nCtrl+Q, U User Screen"
+				controls := "I Step Into   O Step Over\nCtrl+R Continue   Ctrl+C Stop\nCtrl+Q, U User Screen\n" + commandByID("locals").menuKeys() + " Locals"
 				if a.source == nil {
 					return "Paused", controls + "\n\nNo source for this frame. Navigation is unavailable."
 				}

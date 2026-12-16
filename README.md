@@ -85,14 +85,14 @@ In the following table press the prefix once, then the second key. A slash separ
 | S Search | F Find, N Next, P Previous, R Replace, I Find in Files, L Line, M Bracket, D Definition, B/O Back/Forward, J/S/C jump/set/clear bookmark, T/E line start/end, A/X file start/end, V/W viewport top/bottom |
 | R Run | R Run or Continue, S Stop, A Arguments |
 | C Compile | B Build, T Select Target, M Messages, P Live Problems, D Problem Details, V/N previous/next error, A Build As, L Diagnostic Panel |
-| D Debug | B Breakpoint, I Step Into, O Step Over |
+| D Debug | B Breakpoint, I Step Into, O Step Over, L Locals |
 | O Options | S Syntax Colors, L Line Numbers, G Restart gopls |
 | W Window | N/P Next/Previous, T Tile, A Cascade, M Maximize or Restore, S Size/Move, C Close, O Close All, U User Screen, 1–9 select a window |
 | H Help | H Keyboard Help, G Go Documentation |
 
 **Dialog routes.** Ctrl+P shows local destinations. In Find and Replace use T for text, N for replacement, O for options, D for direction, S for scope or R for origin. In Open use P for path or F for files. In Quick Open use F for find or P for project files. Find in Files offers T and O. A letter moves focus once. Esc or Ctrl+P cancels. Esc from help returns to the pending destinations. Use Ctrl+U to clear fields.
 
-During program input Ctrl+K and Ctrl+Q leave subsequent text alone. Use **Ctrl+P, F, X** to exit. Output and diagnostic lists keep their own navigation. Ctrl+Q offers Exit there and Ctrl+K offers Live Problems when available. In Keyboard Help only Exit is available through these two prefixes. Read-only source supports [Find, Go to Line and Matching Bracket](#exploring-read-only-source). A missing paused frame still allows stepping, Continue, Stop, User Screen and Exit.
+During program input Ctrl+K and Ctrl+Q leave subsequent text alone. Use **Ctrl+P, F, X** to exit. Output and diagnostic lists keep their own navigation. Ctrl+Q offers Exit there and Ctrl+K offers Live Problems when available. In Keyboard Help only Exit is available through these two prefixes. Read-only source supports [Find, Go to Line and Matching Bracket](#exploring-read-only-source). A pause without source still allows Locals, stepping, Continue, Stop, User Screen and Exit.
 
 Build and Run [save changes in the selected command and its dependencies](#choosing-what-to-build). Open only projects you trust.
 
@@ -345,6 +345,8 @@ From source, press **Ctrl+Q, V** for the previous error or **Ctrl+Q, N** for the
 The status line shows the list, row number and whether the jump wrapped. Turbo Go skips unusable locations and leaves you in place if none are available. Live Problems follows the selected diagnostic as the list changes. If you fix it, Next Error visits the row that took its place and Previous Error visits the row before it. **Esc** cancels a pending file lookup.
 
 Press **Ctrl+K, T** to toggle breakpoints on executable lines in the command and its imported packages. **Ctrl+R** starts debugging from any source window. Breakpoints in other commands, tests and files excluded by build constraints stay in their windows. If Delve rejects a breakpoint, execution stops before the program runs. Press Enter on the message, clear the breakpoint with Ctrl+K, T, choose an executable line and run again.
+
+The **Locals** panel shows up to four variables and the total count. While paused, press **Ctrl+P, D, L** or choose **Debug → Locals** to inspect all the values Delve supplied for the current frame. Use ↑↓, Page Up/Down, Home or End to select a row and ←→ to scroll a long value. You can also click a row or use the wheel in long lists. Delve may shorten a value before sending it. **Esc** returns to the same pause. **Ctrl+C** stops the program even from Locals help.
 
 A pause expands the source above Locals. **●** marks a breakpoint, **▶** marks the execution line and **▶●** shows both. **I** steps into a call, **O** steps over it and **Ctrl+R** continues. A stop in an open file uses that buffer. Other files, including standard-library code, appear temporarily as read-only source. They leave the window list and recent files unchanged. You can still step, continue or stop if source is unavailable.
 
