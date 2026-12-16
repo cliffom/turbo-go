@@ -43,10 +43,17 @@ func (w *workspace) windowName(d *document) string {
 func (a *app) menuSize() int {
 	m := a.activeMenu()
 	n := len(m.commands)
-	if a.menuParent == nil && m.name == "Window" {
-		n += len(a.windows)
+	if a.menuParent == nil {
+		n += a.windowCount(m)
 	}
 	return n
+}
+
+func (a *app) windowCount(m menu) int {
+	if m.name == "Window" {
+		return len(a.windows)
+	}
+	return 0
 }
 
 func (a *app) chooseWindow(index int) {

@@ -87,7 +87,7 @@ type toolHint struct{ invocation, scope string }
 var toolHints = map[string]toolHint{}
 
 func (a *app) menuEffect(compact bool) string {
-	if reason := a.menuReason(a.item); reason != "" {
+	if reason := a.menuReason(a.activeMenu(), a.item); reason != "" {
 		if compact {
 			switch reason {
 			case "Stop the current job first":

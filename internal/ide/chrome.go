@@ -156,7 +156,7 @@ func (a *app) hints(available int) []hint {
 			h = append(h, commandHint("stop"))
 		}
 		h = append(h, commandHint("help"))
-		if a.menuReason(a.item) == "" {
+		if a.menuReason(a.activeMenu(), a.item) == "" {
 			if cmds := a.activeMenu().commands; a.item < len(cmds) {
 				c := cmds[a.item]
 				if seq := c.sequence(); seq != "" && seq != c.shortcut() && (c.id != "exit" || !a.acceptingInput()) {
