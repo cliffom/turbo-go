@@ -3,9 +3,9 @@ package ide
 import (
 	"unicode"
 
-	"github.com/cliffom/turbo-go/internal/lsp"
-
 	"github.com/gdamore/tcell/v2"
+
+	"github.com/cliffom/turbo-go/internal/lsp"
 )
 
 // A focused heading has no selected row until its dropdown opens.
@@ -212,6 +212,12 @@ func (a *app) key(k *tcell.EventKey) {
 	popup := a.lang.popup.visible()
 	if a.languageKey(k) || popup && a.paused != nil && key == tcell.KeyRune {
 		return
+	}
+	if a.view == "Help" {
+		w, _ := a.screen.Size()
+		if a.index.handle(key, &a.scroll, a.helpRows(max(w, 40))) {
+			return
+		}
 	}
 	if id := a.shortcut(k); id != "" {
 		if (id == "indent" || id == "unindent") && !a.editable() {

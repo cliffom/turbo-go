@@ -297,6 +297,7 @@ func TestBookmarkHelpFits(t *testing.T) {
 	for _, size := range [][2]int{{40, 14}, {80, 25}, {132, 43}} {
 		w, h := size[0], size[1]
 		a.screen.SetSize(w, h)
+		a.draw()
 		rows := a.helpRows(w)
 		start := slices.Index(rows, "Bookmarks in editable source")
 		if start < 0 {

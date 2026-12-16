@@ -358,7 +358,7 @@ func TestModalOverflowAndShadows(t *testing.T) {
 		t.Fatal(s)
 	}
 	press(a, tcell.KeyEnd)
-	if s := screenText(a); !strings.Contains(s, "choose an action.") || !strings.Contains(s, "dialog.") {
+	if s := screenText(a); !strings.Contains(s, "Undo/Redo") || !strings.Contains(s, "or exiting clears all marks.") {
 		t.Fatal(s)
 	}
 	press(a, tcell.KeyEsc, tcell.KeyEsc)

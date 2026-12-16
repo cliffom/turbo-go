@@ -38,7 +38,7 @@ func TestProtectedSave(t *testing.T) {
 					disk = strings.ReplaceAll(disk, "\n", "\r\n")
 					writeFixture(t, root, "main.go", disk)
 				}
-				if path, ok := any(key).(string); ok {
+				if path, ok := key.(string); ok {
 					press(a, tcell.KeyCtrlP, path)
 				} else {
 					press(a, key)

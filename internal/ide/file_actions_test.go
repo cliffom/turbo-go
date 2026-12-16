@@ -14,7 +14,7 @@ import (
 )
 
 func submitName(a *app, key any, name string) {
-	if path, ok := any(key).(string); ok {
+	if path, ok := key.(string); ok {
 		press(a, tcell.KeyCtrlP, path)
 	} else {
 		press(a, key)
@@ -121,7 +121,7 @@ func TestRecoverConflict(t *testing.T) {
 			if key != tcell.KeyCtrlS {
 				press(a, tcell.KeyCtrlQ, tcell.KeyDown)
 			}
-			if path, ok := any(key).(string); ok {
+			if path, ok := key.(string); ok {
 				press(a, tcell.KeyCtrlP, path)
 			} else {
 				press(a, key)

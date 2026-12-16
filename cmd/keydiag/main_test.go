@@ -153,17 +153,17 @@ func TestProbes(t *testing.T) {
 func TestQuick(t *testing.T) {
 	results, err := exercise(t, quickAudit, func(send func(string), _ context.CancelFunc) {
 		send("\r")
-		for _, key := range []string{"\x11", "\x0b", "\x10", "\x1b[32;5u", "\x1b[1;5D", "\x1b[1;5C", "ß", "©"} {
+		for _, key := range []string{"\x11", "\x0b", "\x10", "\x1b[32;5u", "\x0c", "\x1b[D", "\x1b[C", "\x1b[1;2D", "\x1b[1;2C", "\x1b[A", "\x1b[B", ",", ".", "?", "i", "o", "ß", "©"} {
 			send(key)
 			time.Sleep(250 * time.Millisecond)
 			synctest.Wait()
 		}
 	})
-	if err != nil || len(results) != 8 {
+	if err != nil || len(results) != 18 {
 		t.Fatalf("%+v %v", results, err)
 	}
 	for i, r := range results {
-		if i < 6 && (r.status != "Match" && r.status != "Alias" || r.note != "") || i >= 6 && r.note != "Character" {
+		if i < 16 && (r.status != "Match" && r.status != "Alias" || r.note != "") || i >= 16 && r.note != "Character" {
 			t.Errorf("prompt %d: %+v", i, r)
 		}
 	}
@@ -197,7 +197,7 @@ func TestResume(t *testing.T) {
 		t.Fatal("rewind without report")
 	}
 	quick, err := plan(true, "", "", "")
-	if err != nil || len(quick) != 8 {
+	if err != nil || len(quick) != 18 {
 		t.Fatal(quick, err)
 	}
 }

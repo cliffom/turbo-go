@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cliffom/turbo-go/internal/debug"
-
 	"github.com/gdamore/tcell/v2"
+
+	"github.com/cliffom/turbo-go/internal/debug"
 )
 
 func TestRetiredKeys(t *testing.T) {
@@ -28,6 +28,11 @@ func TestRetiredKeys(t *testing.T) {
 		}
 		for _, r := range "abcdefghijklmnopqrstuvwxyz" {
 			a.key(tcell.NewEventKey(tcell.KeyRune, r, tcell.ModAlt))
+		}
+		for _, arrow := range []tcell.Key{tcell.KeyLeft, tcell.KeyRight} {
+			for _, extra := range []tcell.ModMask{0, tcell.ModCtrl, tcell.ModShift, tcell.ModShift | tcell.ModCtrl} {
+				a.key(tcell.NewEventKey(arrow, 0, tcell.ModAlt|extra))
+			}
 		}
 		if screenText(a) != before || a.exiting || a.job != nil {
 			t.Fatal(screenText(a))
@@ -270,6 +275,111 @@ func TestStepOwnershipBurst(t *testing.T) {
 		press(a, "o")
 		if len(j.commands) != 1 || <-j.commands != debug.StepOver {
 			t.Fatal("fresh step")
+		}
+	}
+}
+
+func TestHelpIndex(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 40, 14)
+	press(a, tcell.KeyCtrlP, "hh", tcell.KeyDown, tcell.KeyTab, tcell.KeyDown, tcell.KeyDown, tcell.KeyDown)
+	if !strings.Contains(screenText(a), "› Ctrl+Q") {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEnter)
+	for _, w := range []int{40, 60, 80, 132, 40} {
+		a.screen.SetSize(w, 14)
+		if !strings.Contains(screenText(a), "Previous Word") {
+			t.Fatal(screenText(a))
+		}
+		for _, row := range a.helpRows(w) {
+			if widthOf(row) > overlayWidth(w)-4 {
+				t.Fatal(w, row)
+			}
+		}
+	}
+	press(a, tcell.KeyEsc)
+	if a.view != "Help" || a.scroll != 1 {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc, tcell.KeyCtrlF, "draft", tcell.KeyCtrlP, "??", tcell.KeyTab, tcell.KeyEnd, tcell.KeyEnter)
+	if !strings.Contains(screenText(a), "Bookmarks in editable source") {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc, tcell.KeyEsc, tcell.KeyEsc, tcell.KeyEsc)
+	if a.prompt != "find" || string(a.input) != "draft" || a.localNav || a.topic != nil {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestReservedStrokesAndSingleEdits(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("words", "one two three")
+	a.add(d)
+	press(a, tcell.KeyCtrlA)
+	for first, letters := range map[tcell.Key]string{tcell.KeyCtrlK: "bkhcvyg", tcell.KeyCtrlQ: "bk"} {
+		for _, r := range letters {
+			press(a, first, string(r))
+			requireHint(t, a, "Unknown")
+			if d.Selection() != d.Text() || d.dirty() || a.clip.writing != nil || a.clip.reading != nil || a.prefix.first != 0 {
+				t.Fatal(first, r, screenText(a))
+			}
+		}
+	}
+	press(a, tcell.KeyCtrlQ, "s", tcell.KeyCtrlK, tcell.KeyRight, tcell.KeyRight)
+	if d.Text() != " two three" || d.Col() != 1 || a.prefix.repeat != single {
+		t.Fatal(d.Text(), d.Col())
+	}
+	press(a, tcell.KeyCtrlQ, "d", tcell.KeyCtrlK, tcell.KeyLeft, tcell.KeyLeft)
+	if d.Text() != " two " || d.Col() != 4 {
+		t.Fatal(d.Text(), d.Col())
+	}
+	press(a, tcell.KeyCtrlZ)
+	if d.Text() != " two three" {
+		t.Fatal(d.Text())
+	}
+	press(a, tcell.KeyCtrlZ)
+	if d.Text() != "one two three" || d.dirty() {
+		t.Fatal(d.Text())
+	}
+}
+
+func TestFooterOwnership(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 40, 14)
+	press(a, tcell.KeyCtrlF, "draft", tcell.KeyCtrlP)
+	clickHint(t, a, "? Help")
+	requireHint(t, a, "? Shortcuts")
+	press(a, tcell.KeyEsc)
+	clickHint(t, a, "Esc")
+	if a.localNav || a.prompt != "find" || string(a.input) != "draft" {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc, tcell.KeyCtrlQ, tcell.KeyRight)
+	requireHint(t, a, "Words")
+	click(a, 39, 13)
+	if a.prefix.repeat != single {
+		t.Fatal("empty footer retained repeat")
+	}
+	simulatedJob(t, a)
+	press(a, tcell.KeyCtrlP, "hh", tcell.KeyTab)
+	requireHint(t, a, "Ctrl+C Stop")
+	clickHint(t, a, "Ctrl+C Stop")
+	if !a.job.stopping {
+		t.Fatal("help index intercepted Stop")
+	}
+}
+
+func TestHelpAlternatives(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 40, 14)
+	for _, width := range []int{40, 47, 64, 65, 79, 80, 132} {
+		rows := strings.Join(a.helpRows(width), "\n")
+		for _, s := range sequences {
+			if !strings.Contains(rows, s.name()) {
+				t.Errorf("missing %s at width %d", s.name(), width)
+			}
 		}
 	}
 }

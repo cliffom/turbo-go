@@ -285,6 +285,9 @@ func (a *app) prefixHelp(first tcell.Key) string {
 	}
 	lines = append(lines, "", "Use either case. Ctrl may stay down for a different letter. Release Ctrl before repeating Q or K as a letter.",
 		"Repeat the prefix, or press Esc, Enter or Backspace to cancel. Ctrl+C stops an active job.")
+	if first == tcell.KeyCtrlQ {
+		lines = append(lines, "Release Ctrl before arrows, H or [. Repeat words with ←/→ and Shift to select. Repeat windows and matches with ↑/↓. Esc finishes in place. Ctrl+L finds once.")
+	}
 	if first == tcell.KeyCtrlK {
 		lines = append(lines, "Tab also indents once. Release Ctrl before M if Ctrl+M sends Enter.")
 	}

@@ -146,10 +146,11 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 	p := image.Pt(e.Position())
 	buttons := e.Buttons()
 	if buttons != tcell.ButtonNone && !m.held {
-		if a.topic == nil && p.Y != m.size.Y-1 {
+		// Only a visible footer control may use a pending command.
+		footerHit := buttons == tcell.Button1 && p.Y == m.size.Y-1 &&
+			slices.ContainsFunc(m.controls, func(c control) bool { return p.In(c.rect) })
+		if a.topic == nil && !footerHit {
 			a.localNav = false
-		}
-		if a.topic == nil && (buttons != tcell.Button1 || p.Y != m.size.Y-1) {
 			a.prefix = pendingPrefix{}
 		}
 		a.interruptPaste()
@@ -366,16 +367,7 @@ func (a *app) hintControl(x, y, size int, h hint) {
 	bind := func(x, n int, c command) {
 		run := func() {
 			if c.id == "help" {
-				if a.topic != nil {
-					a.topic.openShortcuts()
-				} else {
-					if a.menu >= 0 {
-						a.openContext()
-					} else {
-						a.key(tcell.NewEventKey(tcell.KeyCtrlP, 0, 0))
-						a.key(tcell.NewEventKey(tcell.KeyRune, '?', 0))
-					}
-				}
+				a.contextualHelp()
 				return
 			}
 			if c.key == 0 {

@@ -452,6 +452,11 @@ func (a *app) overlay(w, h int) {
 	list := a.view == "Messages"
 	selected, offset := a.selected, a.messageOffset
 	if a.view == "Help" {
+		a.index.resize(w, &a.scroll, a.helpRows)
+		if a.index.open {
+			a.drawRows(w, h, "Index", a.index.list(h-6), false, 0, 0, 0)
+			return
+		}
 		rows = a.helpRows(w)
 	}
 	if !list {

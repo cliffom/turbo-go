@@ -105,11 +105,11 @@ Use the [dialog inventory](DIALOGS.md) to check direct and indirect entry points
 
 For every modal, register its builder in `activeForm` in `internal/ide/dialog.go`. Follow `searchForm` in `search_dialog.go`. Keep draft values in `dialogState` and build controls from them on each event and draw. Commit preferences and edits only after validation and confirmation.
 
-`form.go` owns the frame, tab order, history, paste, focus markers, footer and mouse targets. Declare fields first, then paired panels or a list, then buttons with a safe default first. A nil button action disables it. Reserve destructive actions for explicit confirmation. Explain unavailable choices in the F1 topic. Keep button, shortcut and footer availability in sync. The Enter decoration follows button focus. Leave the painted shadow outside every hit target. Use `actionControl` for modal actions so only release over the same live control activates it. Keep the hit area stable while showing the pressed state. The frame close box dispatches Esc to the top layer. Only the active layer displays focus and the Enter action. Use the double frame for active dialogs, single rules for inset lists and the input background for list rows.
+`form.go` owns the frame, tab order, history, paste, focus markers, footer and mouse targets. Declare fields first, then paired panels or a list, then buttons with a safe default first. A nil button action disables it. Reserve destructive actions for explicit confirmation. Explain unavailable choices in the contextual topic. Keep button, shortcut and footer availability in sync. The Enter decoration follows button focus. Leave the painted shadow outside every hit target. Use `actionControl` for modal actions so only release over the same live control activates it. Keep the hit area stable while showing the pressed state. The frame close box dispatches Esc to the top layer. Only the active layer displays focus and the Enter action. Use the double frame for active dialogs, single rules for inset lists and the input background for list rows.
 
 Size raised surfaces with `floatingWidth` and constrain the origin with `floatingX`. Include the shadow when reserving the outer frame and scrollbar columns. Use `formInner` for text that wraps inside a dialog. Check the painted edges on both sides, including popups near the rightmost column. Locate mouse targets from the rendered controls in terminal tests.
 
-Use static lines for instructions and the notice for transient feedback. A list can use the idle notice row for selected file details. Keep metadata reads off the UI thread, bound the outstanding requests and discard stale replies. Preserve a press across a background refresh only when the layer, action and target still match. For lists, supply the selection, number of visible rows, and a formatter that fits the available cells. Keep scanning, ranking and pending operations with the feature. Use the change callback for live queries so paste and typing refresh the same results. Reset form focus when changing the control set. For a nested decision keep its parent state until confirmation. Cancel superseded work inside shared actions, including mouse paths that bypass keyboard dispatch. Derive progress from pending work. Share the Enter action with double-click for files, directories, matches and history entries. A history choice fills the field and leaves the dialog open. Keep clipped rows distinguishable and show the selected path in F1. Invalidate cached path labels when replacing rows. Format history values for display only and insert the original value. Use actual pending matches for case-insensitive replacement previews. In decision help, use the document under review. Contextual help has its own form state so its controls never change the underlying draft.
+Use static lines for instructions and the notice for transient feedback. A list can use the idle notice row for selected file details. Keep metadata reads off the UI thread, bound the outstanding requests and discard stale replies. Preserve a press across a background refresh only when the layer, action and target still match. For lists, supply the selection, number of visible rows, and a formatter that fits the available cells. Keep scanning, ranking and pending operations with the feature. Use the change callback for live queries so paste and typing refresh the same results. Reset form focus when changing the control set. For a nested decision keep its parent state until confirmation. Cancel superseded work inside shared actions, including mouse paths that bypass keyboard dispatch. Derive progress from pending work. Share the Enter action with double-click for files, directories, matches and history entries. A history choice fills the field and leaves the dialog open. Keep clipped rows distinguishable and show the selected path in contextual help. Invalidate cached path labels when replacing rows. Format history values for display only and insert the original value. Use actual pending matches for case-insensitive replacement previews. In decision help, use the document under review. Contextual help has its own form state so its controls never change the underlying draft.
 
 Give checkbox panels a cursor and radio panels one checked choice. Use unique letters within each panel and keep button letters distinct from all panel letters. Underline only active mnemonics. Check short labels at 40×14, full labels at 80×25 and focus after resize. Test both tab directions, literal input, help and cancellation. For a long list check its wheel and thumb with nested help open. Drag the thumb to the midpoint from both directions and verify the same viewport. Wrap help to the inner width before paging. At 40×14 and 60×14 check that the first shortcut page includes the active form’s bindings, Run and Stop.
 
@@ -117,7 +117,7 @@ Give checkbox panels a cursor and radio panels one checked choice. Use unique le
 
 Keep one server per IDE workspace. Combine queued updates into the latest complete set of open Go documents. Check document versions for diagnostics and request identity, cursor and focus for replies. Convert between UTF-16 positions and editor runes at the boundary. Keep completion and import edits in one undo record. Keep live Problems separate from build Messages and definition previews separate from paused debugger sources.
 
-Run `make integration` for offline scratch, multi-module, Go workspace and unsaved edit tests with the pinned server. The manifest tests check that saving `go.mod` or `go.work` changes dependency resolution for unsaved Go source. Use the packaged smoke test to check that F1 shows the highlighted completion’s documentation and Esc restores the selection with empty caches. Verify restart while stopped in Delve and operation without gopls. Packaged acceptance checks arrow navigation and the return to text scrolling in **See also**, follows both links from `log.Fatal` and checks that Esc restores the selection. It terminates only the disposable server, edits the buffer during recovery and checks the new diagnostic, undo and build.
+Run `make integration` for offline scratch, multi-module, Go workspace and unsaved edit tests with the pinned server. The manifest tests check that saving `go.mod` or `go.work` changes dependency resolution for unsaved Go source. Use the packaged smoke test to check that Ctrl+P, ? shows the highlighted completion’s documentation and Esc restores the selection with empty caches. Verify restart while stopped in Delve and operation without gopls. Packaged acceptance checks arrow navigation and the return to text scrolling in **See also**, follows both links from `log.Fatal` and checks that Esc restores the selection. It terminates only the disposable server, edits the buffer during recovery and checks the new diagnostic, undo and build.
 
 ## Workspace persistence
 
@@ -125,21 +125,26 @@ Keep the exact saved source revision separate from the editor's LF text. Carry i
 
 Keep the versioned metadata in `internal/project` separate from loaded source. Resolve the launch scope using the same rules as target discovery. The UI owns the document stack and snapshots it only after unsaved-file review succeeds on switch or exit. Stage the incoming workspace before saving the outgoing layout. Keep the original windows until both steps succeed. Save requested bounds, keeping automatic geometry responsive. Revalidate a saved target on both startup and the early Build or Run path.
 
-Use disposable projects with isolated `HOME` and `XDG_CONFIG_HOME` for restoration tests. Exercise fresh app instances, cancellation, two writers, malformed state and a smaller terminal. For a packaged check, launch `tgo .` from a disposable checkout, select a command, tile multiple packages and exit with Alt+X. Compare the reopened screen and check `tgo --clean .` separately. Keep the offline scratch smoke test independent.
+Use disposable projects with isolated `HOME` and `XDG_CONFIG_HOME` for restoration tests. Exercise fresh app instances, cancellation, two writers, malformed state and a smaller terminal. For a packaged check, launch `tgo .` from a disposable checkout, select a command, tile multiple packages and exit with Ctrl+Q, Q. Compare the reopened screen and check `tgo --clean .` separately. Keep the offline scratch smoke test independent.
 
 ## Terminal review
 
-Choose a primary shortcut that works without changing macOS or terminal settings.
-Option plus a letter can type a character. Keep Alt menu mnemonics as an extra
-route and verify access through Ctrl+P and the menu keys. For example, Go to
-Line uses Ctrl+J and also works with Ctrl+P, S, L.
+Follow the [keyboard reference](../README.md#keyboard-reference) and
+[#128](https://github.com/cliffom/turbo-go/issues/128) for every change.
+Use one model with default terminal settings. Never bind function keys, Alt,
+Option or encoded variants. Do not add profiles or compatibility shortcuts.
+Keep direct Ctrl commands, Ctrl+P for menus, local destinations and help,
+Ctrl+K for actions and Ctrl+Q for navigation and search. Reserve block keys
+without advertising unfinished commands. Keep Ctrl+K, G unassigned.
 
-`TestCommandCatalog` checks that new Alt+letter bindings have a direct
-alternative. Restart gopls is the only exception. It is infrequent maintenance,
-and the offline notice shows **Ctrl+P, O, G**. Keep **Alt+G** optional and
-leave **Ctrl+K, G** unassigned. Test the shortcut in a real terminal
-as well. Sending an Alt sequence through tmux bypasses the
-terminal’s handling of the physical Option key. Record any unverified paths.
+Share commands, sequences and availability across dispatch, menus, mouse
+targets, hints and help. Show one primary per row and leave menu-only rows
+blank. Keep complete bindings and test the index and resize at 40×14,
+intermediate widths and 80×25. Only prefixed words, windows and matches
+repeat. Ctrl+L, menu actions and destructive edits are single-step. Test
+reversals, loss of ownership, Stop, cancellation, Unicode, literal punctuation,
+paste, inactive bindings and both terminal encodings. Keep physical, injected
+and simulated evidence separate.
 
 1. Register each action in `internal/ide/commands.go`. Choose a unique key and a distinct mnemonic within the menu. In `bind`, put `&` before the exact letter to underline. Check both the keyboard path and the menu path. Help and footer hints should use the same binding. Explain unavailable actions in context.
 2. Preserve focus. Escape unwinds one layer. Keep invalid input editable. Intercept paste before shortcuts. Never use color as the only signal for focus, a breakpoint or the current line.
@@ -163,8 +168,10 @@ go build -o bin/keydiag ./cmd/keydiag
 bin/keydiag -quick -layout 'U.S.' -fn 'media keys' -option 'Meta off'
 ```
 
-The quick audit checks Ctrl+Q, Ctrl+K, Ctrl+P, Ctrl+Space, Ctrl+Left,
-Ctrl+Right, Option+S and Option+G. Omit `-quick` for all 51 prompts.
+The quick audit covers prefixes, Ctrl+Space, Ctrl+L, plain and shifted
+arrows, punctuation, paused step letters and two Unicode controls.
+The full audit includes unbound delivery controls. A decoded Match records
+the event even for a key with no IDE command.
 Use `bin/keydiag -list` to preview them or `-only 'Option+G,Ctrl+Space'`
 for a focused run. Keep Terminal.app and Kitty results separate.
 
@@ -289,10 +296,10 @@ follows a failed Run to `main.go`, undoes the typo and repeats the debugger
 check. It compares the reopened screens at 80×25 and 132×43, allowing only
 the session-only breakpoint dots to disappear. It also checks the saved
 metadata, rebuilds and exercises compact layout recovery. Sibling modules named
-`demo[1]` and `demo1` check that the displayed source, F2 and Run use the
+`demo[1]` and `demo1` check that the displayed source, Ctrl+S and Run use the
 requested folder. A separate fixture checks the manifest fallback.
 The recovery fixture blocks Run on a read-only file and Build on mixed line
-endings, saves an LF copy, then chooses CRLF with F2 and retries Run.
+endings, saves an LF copy, then chooses CRLF with Ctrl+S and retries Run.
 The bookmark fixture jumps between tiled files at both sizes and after compact
 recovery. It uses a deliberate Printf format mismatch so gopls can flag an
 executable line during a real Delve stop. Check the bookmark locations in the
@@ -305,10 +312,10 @@ between build and live diagnostics and checks the repaired bytes. Inspect the
 Edit menu and Save As help captures. The self-hosting debugger check opens
 help for a disabled command at a real breakpoint and verifies Stop stays visible.
 Keep the short footer descriptions in `internal/ide/command_hints.go` and
-the F1 effects in `internal/ide/context_help.go` in sync with the catalog.
+the contextual effects in `internal/ide/context_help.go` in sync with the catalog.
 Check `acceptance-desktop-*.txt` for the starter breakpoint at all three
 sizes. The self-hosting fixture enables line numbers for precise row checks.
-The desktop fixture uses the default gutter. Test every new prompt with F1, including Esc back to the same draft.
+The desktop fixture uses the default gutter. Test every new prompt with Ctrl+P, ?, including Esc back to the same draft.
 
 The search fixture checks the Find options, forward and reverse repeat,
 selection-only review, history recall and a workspace scan with an unsaved
@@ -319,7 +326,7 @@ in `internal/editor`, file traversal in `internal/project` and the worker
 that connects them in `internal/ide`. Include cancellation and stale matches
 in focused tests.
 
-Another disposable module exercises Unicode selection and replacement review, then reads input under Delve and during a normal run. At a breakpoint it checks why Copy is disabled and steps over a silent read using the clickable F8 hint. After Stop and restart it repeats the step by keyboard and checks EOF and cursor restoration. Use an injected clipboard in automated tests because a private HOME still shares the host pasteboard. Inspect
+Another disposable module exercises Unicode selection and replacement review, then reads input under Delve and during a normal run. At a breakpoint it checks why Copy is disabled and steps over a silent read using the clickable O hint. After Stop and restart it repeats the step by keyboard and checks EOF and cursor restoration. Use an injected clipboard in automated tests because a private HOME still shares the host pasteboard. Inspect
 `dist/acceptance-*.txt` after a successful run for the terminal captures.
 
 To run the deterministic tcell screen checks separately, then confirm the

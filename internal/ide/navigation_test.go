@@ -6,9 +6,9 @@ import (
 	"testing"
 	"unicode"
 
-	"github.com/cliffom/turbo-go/internal/debug"
-
 	"github.com/gdamore/tcell/v2"
+
+	"github.com/cliffom/turbo-go/internal/debug"
 )
 
 func TestCommandCatalog(t *testing.T) {

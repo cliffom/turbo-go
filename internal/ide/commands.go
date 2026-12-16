@@ -494,6 +494,7 @@ func (a *app) execute(id string) {
 			return
 		}
 		a.priorView, a.priorScroll = a.view, a.scroll
+		a.index = helpIndex{}
 		a.view, a.scroll = "Help", 0
 		return
 	}

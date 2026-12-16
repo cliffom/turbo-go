@@ -14,8 +14,8 @@ import (
 // Look up effects by catalog ID. Labels, keys and availability come from
 // the live command so a topic cannot advertise a different binding.
 var effects = map[string]string{
-	"viewBottom":      "Go to Viewport Bottom",
-	"viewTop":         "Go to Viewport Top",
+	"viewBottom":      "Move to the last visible line, keeping the column where possible.",
+	"viewTop":         "Move to the first visible line, keeping the column where possible.",
 	"fileEnd":         "Go to End of File",
 	"fileStart":       "Go to File Start",
 	"lineEnd":         "Go to Line End",
@@ -80,7 +80,7 @@ var effects = map[string]string{
 	"next":            "Execute this line, stepping over calls, and show the next stop.",
 	"numbers":         "Show or hide line numbers in all windows and previews for this session.",
 	"colors":          "Toggle syntax highlighting without changing the text.",
-	"restart":         "Restart gopls with Ctrl+P, O, G. The server receives the latest open text, including unsaved edits.",
+	"restart":         "Ctrl+P, O, G restarts gopls. The server receives the latest open text, including unsaved edits.",
 	"nextWindow":      "Focus the next file in opening order. Keep the build target.",
 	"prevWindow":      "Focus the previous file in opening order. Keep the build target.",
 	"tile":            "Arrange windows side by side, replacing manual adjustments.",
@@ -131,6 +131,7 @@ func (a *app) destinations() []accessLabel {
 }
 
 type contextHelp struct {
+	index  helpIndex
 	family tcell.Key
 	formState
 	priorFocus    int
@@ -291,16 +292,36 @@ func (a *app) helpContent() (string, string) {
 	return a.label(c), text
 }
 
+// Keyboard and footer requests explain the surface that had focus before
+// Ctrl+P. Once the menu selection moves, the menu itself owns help.
+func (a *app) contextualHelp() {
+	if a.topic != nil {
+		a.topic.openShortcuts()
+		return
+	}
+	if a.menu >= 0 && a.menuOrigin {
+		a.menu = -1
+	}
+	if a.prompt == "" && a.menu < 0 {
+		p := &a.lang.popup
+		if len(p.items) > 0 {
+			if p.doc == "" {
+				p.docPage = newDocPage(completionHelp(p.items[p.index]), true)
+			}
+			return
+		}
+	}
+	a.localNav = len(a.destinations()) > 0
+	a.openContext()
+}
+
 func (a *app) contextKey(k *tcell.EventKey) bool {
 	h := a.topic
 	question := k.Key() == tcell.KeyRune && k.Rune() == '?' && k.Modifiers()&^tcell.ModShift == 0
 	if h == nil {
 		if a.localNav {
 			if question {
-				if len(a.destinations()) == 0 {
-					a.localNav = false
-				}
-				a.openContext()
+				a.contextualHelp()
 				return true
 			}
 			a.localNav = false
@@ -319,20 +340,16 @@ func (a *app) contextKey(k *tcell.EventKey) bool {
 			return true
 		}
 		if question && a.menu >= 0 {
-			if a.menuOrigin {
-				a.menu = -1
-				p := &a.lang.popup
-				if len(p.items) > 0 {
-					if p.doc == "" {
-						p.docPage = newDocPage(completionHelp(p.items[p.index]), true)
-					}
-					return true
-				}
-			}
-			a.openContext()
+			a.contextualHelp()
 			return true
 		}
 		return false
+	}
+	if h.shortcuts {
+		w, _ := a.screen.Size()
+		if h.index.handle(k.Key(), &h.scroll, a.shortcutRows(max(40, w))) {
+			return true
+		}
 	}
 	if question {
 		h.openShortcuts()
@@ -346,6 +363,7 @@ func (a *app) contextKey(k *tcell.EventKey) bool {
 
 func (h *contextHelp) openShortcuts() {
 	if !h.shortcuts {
+		h.index = helpIndex{}
 		h.shortcuts = true
 		h.prior, h.priorFocus = h.scroll, h.focus
 		h.scroll, h.focus = 0, 0
@@ -362,20 +380,8 @@ func (a *app) backFromHelp() {
 	a.topic = nil
 }
 
-// Keep each key with its action. On the smallest page leave room for
-// the menu shortcut and the first two commands, Run and Stop.
-func (a *app) shortcutRows(w, page int) []string {
+func (a *app) shortcutRows(w int) []string {
 	width := overlayWidth(w) - 4
-	if w >= 60 {
-		full := a.helpRows(w)
-		needed := 0
-		for _, line := range full[:len(helpIntro)+2] {
-			needed += len(wrapDoc(line, width))
-		}
-		if needed <= page {
-			return full
-		}
-	}
 	var rows []string
 	if f, ok := a.activeForm(); ok {
 		for _, h := range f.hints() {
@@ -388,9 +394,7 @@ func (a *app) shortcutRows(w, page int) []string {
 			}
 		}
 	}
-	rows = append(rows, "Ctrl+P       Menus")
-	rows = append(rows, a.shortcutCatalog(w, true)...)
-	return append(rows, helpIntro...)
+	return append(rows, a.helpRows(w)...)
 }
 
 func (a *app) contextForm() form {
@@ -410,10 +414,14 @@ func (a *app) contextForm() form {
 	f := form{formState: &h.formState, width: overlayWidth(w), buttons: []formButton{{markedLabel("&Back"), a.backFromHelp}}}
 	if h.shortcuts {
 		title = "Shortcuts"
-		rows = nil
-		for _, line := range a.shortcutRows(w, page) {
-			rows = append(rows, wrapDoc(line, overlayWidth(w)-4)...)
+		h.index.resize(w, &h.scroll, a.shortcutRows)
+		if h.index.open {
+			f.title = "Index"
+			f.lines = h.index.list(page)
+			f.buttons[0].run = func() { h.index.open = false }
+			return f
 		}
+		rows = a.shortcutRows(w)
 	} else {
 		f.buttons = append(f.buttons, formButton{markedLabel("&Shortcuts"), h.openShortcuts})
 	}

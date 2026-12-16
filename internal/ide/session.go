@@ -131,11 +131,10 @@ func (a *app) inputEvent(ev tcell.Event) {
 		a.cancelDrag()
 	}
 	if a.loading {
-		if key, ok := ev.(*tcell.EventKey); ok && !a.queuedPaste && (key.Key() == tcell.KeyCtrlC) {
+		if key, ok := ev.(*tcell.EventKey); ok && !a.queuedPaste && key.Key() == tcell.KeyCtrlC {
 			a.stopStartup()
 			a.status = ""
 			a.replay()
-
 			return
 		}
 		if paste, ok := ev.(*tcell.EventPaste); ok {

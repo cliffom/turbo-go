@@ -185,7 +185,11 @@ func TestPrefixJob(t *testing.T) {
 	if strings.Contains(footerText(a), "Indent") {
 		t.Fatal("no source")
 	}
-	press(a, tcell.KeyCtrlQ, "?", tcell.KeyCtrlC)
+	press(a, tcell.KeyEsc, tcell.KeyCtrlQ, "?")
+	if a.topic == nil || a.topic.family != tcell.KeyCtrlQ {
+		t.Fatal("missing prefix help while paused")
+	}
+	press(a, tcell.KeyCtrlC)
 	if a.topic != nil || a.prefix.first != 0 || !j.stopping {
 		t.Fatal("Stop lost to Help")
 	}
@@ -325,14 +329,11 @@ func TestFindNextAndMessages(t *testing.T) {
 	if a.view != "" || a.status != "Use Find first" {
 		t.Fatal(screenText(a))
 	}
-	for _, key := range []tcell.Key{tcell.KeyCtrlP} {
-		press(a, key)
-		typeText(a, "cm")
-		if a.view != "Messages" {
-			t.Fatal(screenText(a))
-		}
-		press(a, tcell.KeyEsc)
+	press(a, tcell.KeyCtrlP, "c", tcell.KeyDown, tcell.KeyDown, tcell.KeyEnter)
+	if a.view != "Messages" {
+		t.Fatal(screenText(a))
 	}
+	press(a, tcell.KeyEsc)
 	press(a, tcell.KeyCtrlP, "c")
 	typeText(a, "m")
 	if a.view != "Messages" {

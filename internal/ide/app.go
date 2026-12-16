@@ -17,6 +17,7 @@ import (
 type app struct {
 	prefix     pendingPrefix
 	menuOrigin bool
+	index      helpIndex
 	lang       language
 	clip       clipboard
 	pasteOwner pasteDestination
