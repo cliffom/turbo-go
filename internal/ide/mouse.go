@@ -7,6 +7,8 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/uniseg"
+
+	"github.com/cliffom/turbo-go/internal/editor"
 )
 
 // Keep only the last frame's painted cells. Windows are in paint order,
@@ -18,6 +20,7 @@ type pointer struct {
 	controls              []control
 	windows               []viewport
 	drag                  *drag
+	selecting             *sourceDrag
 	listArea              image.Rectangle
 	menuRows              []int
 	listWheel             func(tcell.Key)
@@ -45,7 +48,10 @@ type control struct {
 
 func (m *pointer) cancelAction() {
 	m.pressed, m.lastClick = actionTarget{}, actionTarget{}
+	m.selecting = nil
 }
+
+const doubleClickInterval = 400 * time.Millisecond
 
 func (m *pointer) releaseAction(p image.Point, when time.Time) {
 	target, last := m.pressed, m.lastClick
@@ -58,7 +64,7 @@ func (m *pointer) releaseAction(p image.Point, when time.Time) {
 			continue
 		}
 		if c.double != nil {
-			if last == target && when.Sub(m.lastWhen) <= 400*time.Millisecond {
+			if last == target && when.Sub(m.lastWhen) <= doubleClickInterval {
 				c.double()
 				return
 			}
@@ -73,6 +79,13 @@ type viewport struct {
 	doc                *document
 	rect               image.Rectangle
 	first, left, start int
+}
+
+type sourceDrag struct {
+	viewport
+	anchor editor.Position
+	last   image.Point
+	moved  bool
 }
 
 type drag struct {
@@ -111,6 +124,9 @@ func (a *app) beginFrame(w, h int) {
 		m.trackingMenu = active
 		m.cancelAction()
 		m.thumbOffset = 0
+	}
+	if d := m.selecting; d != nil && (!a.editable() || a.current() != d.doc) {
+		m.cancelAction()
 	}
 	if m.size != size || !a.sourceFocused() || a.job != nil {
 		a.cancelDrag()
@@ -193,6 +209,11 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 			a.hoverMenu(p)
 		}
 		m.held = false
+		if d := m.selecting; d != nil {
+			d.extend(p)
+			a.finishSelection(d, e.When())
+			return
+		}
 		if m.pressed.name != "" {
 			m.releaseAction(p, e.When())
 			return
@@ -207,6 +228,10 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 		}
 	case tcell.Button1:
 		if m.held {
+			if m.selecting != nil {
+				m.selecting.extend(p)
+				return
+			}
 			m.inside = p.In(m.pressed.rect)
 			if m.thumbOffset != 0 && m.listSlide != nil && a.topic == nil {
 				m.listSlide(p.Y - m.thumbOffset + 1)
@@ -218,7 +243,7 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 		}
 		m.held, m.pressedAt = true, e.When()
 		a.mousePress(p)
-		if m.pressed.name == "" {
+		if m.pressed.name == "" && m.selecting == nil {
 			m.cancelAction()
 		}
 	case tcell.WheelUp, tcell.WheelDown:
@@ -331,12 +356,77 @@ func (a *app) pressWindow(v viewport, p image.Point) {
 	if !p.In(r.Inset(1)) {
 		return
 	}
-	row := min(v.first+p.Y-r.Min.Y-1, v.doc.Len()-1)
+	pos := v.sourcePosition(p)
+	v.doc.Move(pos.Row, pos.Col)
+	if p.X >= v.start && v.first+p.Y-r.Min.Y-1 < v.doc.Len() {
+		a.mouse.selecting = &sourceDrag{viewport: v, anchor: pos, last: p}
+	}
+}
+
+// Keep the pointer tied to the original window, including when the drag
+// crosses another window or its controls. Clamp to the visible source edges.
+func (v viewport) sourcePosition(p image.Point) editor.Position {
+	row := v.first + max(0, min(v.rows()-1, p.Y-v.rect.Min.Y-1))
+	row = min(row, v.doc.Len()-1)
 	col := 0
 	if p.X >= v.start {
-		col = sourceColumn(v.doc.Line(row), p.X-v.start+v.left)
+		cell := min(p.X, v.rect.Max.X-1) - v.start + v.left
+		col = sourceColumn(v.doc.Line(row), cell)
 	}
-	v.doc.Move(row, col)
+	return editor.Position{Row: row, Col: col}
+}
+
+func (d *sourceDrag) extend(p image.Point) {
+	// The cursor may have scrolled the view since the last report.
+	// Button-up at the same cell must not extend into newly revealed text.
+	if p == d.last {
+		return
+	}
+	d.last, d.moved = p, true
+	// A gutter click goes to column zero. Dragging into the gutter
+	// stops at the first visible cell, even on a scrolled line.
+	p.X = max(p.X, d.start)
+	d.left = d.doc.left
+	pos := d.sourcePosition(p)
+	d.doc.Move(pos.Row, pos.Col)
+	d.doc.SelectFrom(d.anchor)
+}
+
+func (a *app) finishSelection(d *sourceDrag, when time.Time) {
+	m := &a.mouse
+	last := m.lastClick
+	m.cancelAction()
+	if d.moved {
+		return
+	}
+	cell := image.Rectangle{Min: d.last, Max: d.last.Add(image.Pt(1, 1))}
+	click := actionTarget{cell, "source", a.inputOwner()}
+	if last == click && when.Sub(m.lastWhen) <= doubleClickInterval {
+		selectSourceWord(d.doc)
+		return
+	}
+	m.lastClick, m.lastWhen = click, when
+}
+
+// Use the editor's identifier rule on the leading rune of each displayed
+// grapheme so replacing a selected word never strands a combining mark.
+func selectSourceWord(d *document) {
+	col, start := 0, 0
+	g := uniseg.NewGraphemes(d.Line(d.Row()))
+	for g.Next() {
+		word := editor.WordRune(g.Runes()[0])
+		if !word && col >= d.Col() {
+			break
+		}
+		col += len(g.Runes())
+		if !word {
+			start = col
+		}
+	}
+	if start <= d.Col() && d.Col() < col {
+		d.Move(d.Row(), col)
+		d.SelectFrom(editor.Position{Row: d.Row(), Col: start})
+	}
 }
 
 // Both halves of a wide glyph and all cells of a tab belong to its

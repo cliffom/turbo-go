@@ -226,6 +226,7 @@ In terminals that report mouse events, click a menu heading and then a command o
 Pressing a dialog button hides its shadow. Release on the same button to activate it. Drag off and release to cancel the click, including on Discard and Reload. Dialog shortcuts in the footer also wait for release.
 
 - Click visible source to focus that window and place the cursor. Clicking a line number or marker goes to the start of the line. **Ctrl+K, T** still toggles the breakpoint.
+- In editable source, drag from one cursor position to another to select text. Reverse direction to extend past the starting point. The selection stays in the original window. Double-click a word to select its letters, digits and underscores. Press **Esc** to clear the selection.
 - Wheel over a source window to focus it and scroll three lines. Long files have a scrollbar just inside the right edge. Click the track to page or drag the solid block. The cursor stays on its line until it reaches the edge, then moves with the page.
 - Drag the lower right corner to resize, then drag the top border to move within the desktop. Release to accept. **Esc** or a terminal resize cancels a pending move or resize. **Ctrl+Q, Z** still maximizes and restores the window.
 
