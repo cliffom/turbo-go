@@ -60,6 +60,7 @@ func (a *app) chooseWindow(index int) {
 	if a.job != nil || index < 0 || index >= len(a.windows) {
 		return
 	}
+	a.stopPreview()
 	a.lang.preview = nil
 	a.raise(a.windows[index])
 	a.closeMenus()

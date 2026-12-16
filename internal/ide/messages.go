@@ -13,6 +13,7 @@ import (
 var diagnostic = regexp.MustCompile(`^(?i)(.+?\.go):(\d+)(?::(-?\d+))?:\s*(.*)$`)
 
 func (a *app) messages(msg string) {
+	a.stopPreview()
 	a.interruptNavigation()
 	a.useProblems = false
 	a.failedPath = ""

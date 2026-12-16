@@ -138,6 +138,7 @@ var menus = []menu{
 		bind("problemDetails", "Problem &Details", tcell.KeyCtrlU),
 		bind("prevError", "Pre&vious Error", 0),
 		bind("nextError", "&Next Error", 0),
+		bind("diagnostics", "Diagnostic Pane&l", 0),
 	}},
 	{"Debug", []command{
 		bind("break", "Toggle &Breakpoint", 0),
@@ -523,6 +524,9 @@ func (a *app) execute(id string) {
 		return
 	}
 	a.closeMenus()
+	if id != "numbers" && id != "colors" {
+		a.stopPreview()
+	}
 	a.dismissLanguage()
 	if boundary(id) {
 		a.moveBoundary(id)
@@ -612,6 +616,9 @@ func (a *app) execute(id string) {
 			step = -1
 		}
 		a.stepDiagnostic(step)
+		return
+	case "diagnostics":
+		a.focusPanel()
 		return
 	case "problems":
 		a.useProblems = true

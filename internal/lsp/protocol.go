@@ -76,6 +76,7 @@ func (s Suggestion) Member() bool { return s.Kind == 2 || s.Kind == 5 }
 // producers have no matching local topics and must not drop the report.
 type DiagnosticCode string
 
+// UnmarshalJSON accepts string codes and ignores non-string codes.
 func (c *DiagnosticCode) UnmarshalJSON(data []byte) error {
 	*c = ""
 	if len(data) > 0 && data[0] == '"' {

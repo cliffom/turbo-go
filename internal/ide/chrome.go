@@ -197,30 +197,11 @@ func (a *app) hints(available int) []hint {
 			h = append(h, commandHint("stop"))
 		}
 		return append(h, hint{key: "", label: a.status})
-	case a.view == "Live Problems":
-		count := 0
-		for _, d := range a.windows {
-			count += len(d.problems)
-		}
-		if count == 0 {
-			return []hint{back}
-		}
-		h := []hint{back, keyHint(tcell.KeyEnter, "Enter", "Jump")}
-		if a.lang.problemLimit > 0 {
-			h = append(h, hint{key: "←→", label: "Scroll"})
-		}
-		if count > 1 {
-			h = append(h, hint{key: "↑↓", label: "Select"})
-		}
-		if count > 8 {
-			h = append(h, hint{key: "PgUp/Dn", label: "Page"})
-		}
-		return h
-	case a.view == "Messages":
-		if a.failedPath != "" && a.failedPath == a.current().path && a.job == nil {
+	case a.diagnosticList():
+		if a.view == "Messages" && a.failedPath != "" && a.failedPath == a.current().path && a.job == nil {
 			return []hint{back, commandHint("reload"), commandHint("copy"), commandHint("saveAs")}
 		}
-		return []hint{back, keyHint(tcell.KeyEnter, "Enter", "Go to error"), {key: "↑↓", label: "Select"}, {key: "←→", label: "Scroll text"}}
+		return a.diagnosticHints(back)
 	case a.view == "Help":
 		return []hint{back, keyHint(tcell.KeyTab, "Tab", "Index"), {key: "↑↓", label: "Scroll"}, menuKey}
 	case a.lang.preview != nil:

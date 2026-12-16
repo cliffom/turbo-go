@@ -146,7 +146,7 @@ func (a *app) menuKey(k *tcell.EventKey) {
 }
 
 func (a *app) hiddenModal() bool {
-	if a.prompt == "" && a.topic == nil && a.menu < 0 {
+	if a.prompt == "" && a.topic == nil && a.menu < 0 && !a.diagnosticList() {
 		return false
 	}
 	w, h := a.screen.Size()
@@ -292,6 +292,9 @@ func (a *app) key(k *tcell.EventKey) {
 		return
 	}
 	if a.view != "" {
+		if a.diagnosticKey(k) {
+			return
+		}
 		a.viewKey(key)
 		return
 	}

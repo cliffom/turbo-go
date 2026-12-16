@@ -62,6 +62,7 @@ var briefEffects = map[string]string{
 	"problemDetails":  "Read line problems",
 	"prevError":       "Jump to prior error",
 	"nextError":       "Jump to next error",
+	"diagnostics":     "Focus lower panel",
 	"break":           "Set a breakpoint",
 	"stepIn":          "Step into a call",
 	"next":            "Step over a call",

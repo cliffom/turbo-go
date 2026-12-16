@@ -365,6 +365,8 @@ Delve frame, steps after inspection and stops from Find help. The self-hosting
 fixture enables line numbers for precise row checks.
 The desktop fixture uses the default gutter. Test every new prompt with Ctrl+P, ?, including Esc back to the same draft.
 
+The diagnostics fixture previews an unopened source and explains a compiler error. It then fixes the error in a tiled window and checks a new unsaved diagnostic with gopls. The test clicks Explain, resizes the preview to 40×14, jumps back to the edit and verifies the panel yields to Locals while stepping. Inspect `acceptance-panel-80.txt`, `acceptance-explain.txt` and `acceptance-preview-{40,80,132}.txt` under `dist/`.
+
 The search fixture checks the Find options, forward and reverse repeat,
 selection-only review, history recall and a workspace scan with an unsaved
 edit. Inspect `acceptance-find.txt`, `acceptance-search-review.txt` and the

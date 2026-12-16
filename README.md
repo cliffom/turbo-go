@@ -84,7 +84,7 @@ In the following table press the prefix once, then the second key. A slash separ
 | E Edit | U Undo, R Redo, T Cut, C Copy, P Paste, A Select All, M Complete, F Format, V/W previous/next word, S/X select by word, L/G delete word, E Delete Line, D Duplicate, I/N Indent/Unindent |
 | S Search | F Find, N Next, P Previous, R Replace, I Find in Files, L Line, M Bracket, D Definition, B/O Back/Forward, J/S/C jump/set/clear bookmark, T/E line start/end, A/X file start/end, V/W viewport top/bottom |
 | R Run | R Run or Continue, S Stop |
-| C Compile | B Build, T Select Target, M Messages, P Live Problems, D Problem Details, V/N previous/next error |
+| C Compile | B Build, T Select Target, M Messages, P Live Problems, D Problem Details, V/N previous/next error, L Diagnostic Panel |
 | D Debug | B Breakpoint, I Step Into, O Step Over |
 | O Options | S Syntax Colors, L Line Numbers, G Restart gopls |
 | W Window | N/P Next/Previous, T Tile, A Cascade, M Maximize or Restore, S Size/Move, C Close, O Close All, U User Screen, 1–9 select a window |
@@ -317,6 +317,12 @@ Before a build, Turbo Go checks open Go sources in the command and its dependenc
 ## Following errors and execution
 
 On a failed build, select a diagnostic in Messages with ↑/↓ and press **Enter**. Turbo Go opens the file at the reported token or brings its existing window forward. **Ctrl+P, C, M** (Compile → Messages) recalls the last list and selection, even after switching targets. Relative paths still use the original build directory. Use ←/→ to read long messages. If a file or position is unavailable, choose another row or press Esc.
+
+**Keep errors beside your code.** Press **Ctrl+P, C, L** for **Compile → Diagnostic Panel**. It opens the last selected list below the editor, using Live Problems if there are no Messages. **▶** marks the focused list. Press **Esc** to edit with the panel visible or **Enter** to jump to the selected error. Use **Ctrl+P, C, L** again to focus the panel and **L** to hide it. In a full list, **L** moves it to the panel. Messages shows the last build or job report. Live Problems follows unsaved edits and marks modified files with an asterisk. The panel gives way to dialogs, jobs and Locals.
+
+**Preview a diagnostic.** With either list focused, press **Space** for a single preview or **P** to follow the selection as you move. The read-only preview uses open edits first. Previewing another file leaves your windows, cursor and recent paths alone. Press **Enter** to jump, or **Esc** to return to the list. Press **Esc** again for source.
+
+**Understand an error.** In either list, press **E** for an offline explanation of an undefined name, unused import, type mismatch or missing return. Other errors show the original message. **Esc** returns to the list.
 
 From source, press **Ctrl+Q, V** for the previous error or **Ctrl+Q, N** for the next. For the keyboard menu route, press **Ctrl+P**, **C** for Compile, then **V** or **N**. A failed build selects Messages. Open Live Problems with **Ctrl+K, P** or Messages with **Ctrl+P, C, M** to choose a list, then return to source. Each list remembers its own selection.
 

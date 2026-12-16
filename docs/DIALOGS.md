@@ -27,6 +27,8 @@ TestNavigationQueuedInput covers Find and Go to Line across job transitions. Tes
 
 Messages, Problems, standalone Help and User Screen are views with their own selection, scroll or program input. They allow IDE commands and can sit behind a dialog. Locals and source previews belong to the debugger or editor. Completion, documentation and diagnostic details are editor popups that permit editing or global shortcuts. Menus dispatch commands. Size/Move edits window geometry directly. Workspace loading blocks navigation while waiting for a worker and has no form controls. Keep these paths independent. See TestMouseModalOwnership, TestWorkspaceScreen and TestModalFocus. TestOverlayChrome checks the frame and scrollbar columns after drawing raised surfaces and shadows, including Problems at 108×48.
 
+Use **Ctrl+P, C, L** to show a diagnostic list in a lower panel. Preview keeps focus in that list. Explain uses the contextual help form with a snapshot of the selected diagnostic. Check TestDiagnosticPanel, TestDiagnosticPreview, TestExplainMessages and TestExplainLiveProblems.
+
 ## Terminal evidence
 
 Run the [packaged workflow](CONTRIBUTING.md#multi-file-acceptance-on-turbo-go-itself). Compare the local acceptance captures for line entry, Open, bookmarks, unsaved changes before and after Tab, mixed endings, Find, history, replacement review, file results and help. Open exercises a real mouse press and release at 132×43 after recovery from below minimum and 40×14. The packaged run also checks compact shortcuts and double-clicking a history entry to continue editing. Keep captures outside commits and redact local paths in reviews.

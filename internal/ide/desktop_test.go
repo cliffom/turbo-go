@@ -259,7 +259,7 @@ func TestMenuDescriptions(t *testing.T) {
 			}
 		}
 	}
-	if count != 77 {
+	if count != len(briefEffects) || count != len(effects) {
 		t.Fatal(count)
 	}
 	a.menu, a.item = 4, 0

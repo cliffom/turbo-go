@@ -219,7 +219,8 @@ func (a *app) applyStartup(r startup) error {
 		a.workspacePath = ""
 		a.searchSession = searchSession{}
 		a.recent, a.items = nil, nil
-		a.useProblems = false
+		a.useProblems, a.docked = false, false
+		a.stopPreview()
 		a.messageDir, a.failedPath, a.output, a.priorView = "", "", "", ""
 		a.selected, a.scroll, a.messageOffset, a.priorScroll = 0, 0, 0, 0
 		a.status = ""

@@ -31,6 +31,8 @@ func (a *app) desktop() image.Rectangle {
 	w, h := a.screen.Size()
 	if a.paused != nil {
 		h -= 6 // Locals
+	} else {
+		h -= a.diagnosticHeight()
 	}
 	return image.Rect(0, 1, w, h-1)
 }
@@ -140,7 +142,7 @@ func (a *app) adjustKey(k *tcell.EventKey) {
 		a.draft = nil
 		return
 	}
-	if area.Dx() < 40 || area.Dy() < 12 || (a.tiled && !canTile(area, len(a.windows))) {
+	if area.Dx() < 40 || area.Dy()+a.diagnosticHeight() < 12 || (a.tiled && !canTile(area, len(a.windows))) {
 		return
 	}
 	r := fit(draft.rect, area)

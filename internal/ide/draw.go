@@ -480,6 +480,10 @@ func (a *app) drawRows(w, h int, title string, rows []string, list bool, selecte
 		info := fmt.Sprintf(" %d–%d / %d ", start+1, start+n, len(rows))
 		a.put(x+width-3-uniseg.StringWidth(info), y+n+1, width-4, info, a.palette[dialogText])
 	}
+	a.paintRows(x, y, width, start, n, rows, list, selected, offset)
+}
+
+func (a *app) paintRows(x, y, width, start, n int, rows []string, list bool, selected, offset int) {
 	for i := 0; i < n; i++ {
 		st := a.palette[dialogText]
 		if list {
@@ -516,8 +520,18 @@ func (a *app) draw() {
 	if a.paused != nil {
 		a.panel(w, h)
 	}
-	a.editors()
-	if a.view != "" {
+	if a.peek != nil && a.useProblems && a.topic == nil {
+		a.syncProblemPreview()
+	}
+	panelHeight := a.diagnosticHeight()
+	if panelHeight > 0 && a.peek != nil {
+		a.drawPreview()
+	} else {
+		a.editors()
+	}
+	if panelHeight > 0 {
+		a.drawDiagnostics(w, h, panelHeight)
+	} else if a.view != "" && (!a.diagnosticList() || a.topic == nil && a.prompt == "") {
 		a.overlay(w, h)
 	}
 	if a.lang.popup.visible() && a.sourceFocused() {
