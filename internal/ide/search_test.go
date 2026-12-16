@@ -115,7 +115,7 @@ func TestSearchReverse(t *testing.T) {
 	if a.current() != two || two.Col() != 3 {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyRight)
+	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyRight, tcell.KeyEnter)
 	typeText(a, "p")
 	if a.current() != two || two.Col() != 0 {
 		t.Fatal(screenText(a))
@@ -564,7 +564,7 @@ func TestSearchFormKeyboard(t *testing.T) {
 	if d.Col() != 0 || a.prompt != "" || !a.defaults.whole || !a.defaults.fold {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyRight)
+	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyRight, tcell.KeyEnter)
 	typeText(a, "r")
 	press(a, tcell.KeyUp, tcell.KeyTab)
 	typeText(a, "total")

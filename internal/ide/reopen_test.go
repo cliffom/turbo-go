@@ -34,7 +34,7 @@ func TestReopenClosed(t *testing.T) {
 	press(a, tcell.KeyCtrlW)
 	typeText(a, "d")
 	press(a, tcell.KeyCtrlP)
-	typeText(a, "e")
+	typeText(a, "fe")
 	waitSource(t, a)
 	if a.current().Text() != "original" || a.current().CanUndo() || a.target.Dir != root {
 		t.Fatal(screenText(a))

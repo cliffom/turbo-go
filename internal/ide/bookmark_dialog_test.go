@@ -108,7 +108,7 @@ func TestBookmarkRoutes(t *testing.T) {
 		}
 		for _, id := range []string{"setBookmark", "jumpBookmark", "clearBookmark"} {
 			c := commandByID(id)
-			press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyRight)
+			press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyRight, tcell.KeyEnter)
 			typeText(a, string(c.mnemonic))
 			if a.bookmarkAction != id {
 				t.Fatal(screenText(a))

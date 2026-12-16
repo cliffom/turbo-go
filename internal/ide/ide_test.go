@@ -74,7 +74,7 @@ func TestKeyboard(t *testing.T) {
 			if s := screenText(a); !strings.Contains(s, "package main") || !strings.Contains(s, "F10 Menu") {
 				t.Fatal(s)
 			}
-			press(a, tcell.KeyF10, tcell.KeyRight, tcell.KeyLeft)
+			press(a, tcell.KeyF10, tcell.KeyRight, tcell.KeyLeft, tcell.KeyEnter)
 			if s := screenText(a); !strings.Contains(s, "New Program") {
 				t.Fatal(s)
 			}

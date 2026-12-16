@@ -252,7 +252,7 @@ func TestInputAndModals(t *testing.T) {
 		t.Fatal("shortcut took program input", screenText(a))
 	}
 	press(a, tcell.KeyCtrlU, tcell.KeyCtrlP)
-	typeText(a, "x")
+	typeText(a, "fx")
 	if a.prompt != "discard" || len(j.line.input) != 0 {
 		t.Fatal("File > Exit did not start exit review")
 	}

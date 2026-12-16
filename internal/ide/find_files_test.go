@@ -59,7 +59,7 @@ func TestFindFiles(t *testing.T) {
 		hidden := newDocument(three, "k")
 		hidden.ReplaceText("gone")
 		a.add(hidden)
-		press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyRight)
+		press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyRight, tcell.KeyEnter)
 		typeText(a, "i")
 		waitFileSearch(t, a)
 		if !strings.Contains(screenText(a), "Root:") {

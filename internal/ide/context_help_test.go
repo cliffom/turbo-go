@@ -72,7 +72,7 @@ func TestContextHelp(t *testing.T) {
 		if a.batch != nil || a.bookmark() != before || !d.dirty() {
 			t.Fatal("lost review state")
 		}
-		press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyDown, tcell.KeyF1)
+		press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyEnter, tcell.KeyDown, tcell.KeyF1)
 		click(a, 12, 2)
 		if !strings.Contains(screenText(a), "Nothing to redo") || a.item != 1 || a.menu != 1 {
 			t.Fatal(screenText(a))
@@ -82,7 +82,7 @@ func TestContextHelp(t *testing.T) {
 		press(a, tcell.KeyPgDn)
 		a.draw()
 		screen.SetSize(size[0], size[1])
-		press(a, tcell.KeyEsc, tcell.KeyEsc)
+		press(a, tcell.KeyEsc, tcell.KeyEsc, tcell.KeyEsc)
 		if a.bookmark() != before || !a.editable() {
 			t.Fatal(screenText(a))
 		}
@@ -95,7 +95,7 @@ func TestContextStop(t *testing.T) {
 	j := simulatedJob(t, a)
 	a.paused = &debug.Stop{Line: 1}
 	a.source = a.current()
-	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyF1)
+	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyEnter, tcell.KeyF1)
 	if !strings.Contains(screenText(a), "Stop the current job first") {
 		t.Fatal(screenText(a))
 	}

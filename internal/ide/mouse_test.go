@@ -133,7 +133,7 @@ func TestMouseMenusAndHints(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 	s.SetSize(132, 43)
-	press(a, tcell.KeyEsc)
+	press(a, tcell.KeyEsc, tcell.KeyEsc)
 	click(a, 10, 42)
 	if a.menu != 0 {
 		t.Fatal(screenText(a))
@@ -288,6 +288,12 @@ func TestMouseModalOwnership(t *testing.T) {
 		before := screenText(a)
 		click(a, 10, 2)
 		click(a, 2, 0)
+		if a.view != "" && a.prompt == "" {
+			if a.menu != 0 || a.item != 0 {
+				t.Fatal("heading click did not open File", screenText(a))
+			}
+			press(a, tcell.KeyEsc, tcell.KeyEsc)
+		}
 		mouse(a, 16, 10, tcell.WheelDown)
 		if screenText(a) != before || a.current() != d || d.top != 0 || a.exiting {
 			t.Fatal(id, screenText(a))
@@ -318,7 +324,7 @@ func TestMouseFallback(t *testing.T) {
 		if !a.editable() {
 			t.Fatal(screenText(a))
 		}
-		press(a, tcell.KeyF10, tcell.KeyEnter)
+		press(a, tcell.KeyF10, tcell.KeyEnter, tcell.KeyEnter)
 		if a.prompt != "new" {
 			t.Fatal(screenText(a))
 		}

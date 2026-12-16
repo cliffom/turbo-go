@@ -185,10 +185,12 @@ class Terminal:
             and any(p.split(maxsplit=1)[1].startswith(f"{self.tmp}/tgo-build-") for p in jobs),
             f"Missing live Delve or debuggee: {jobs}",
         )
-        self.keys("C-p", "Right", "F1")
+        self.keys("C-p", "e", "F1")
         capture("paused-help", self.expect("Help • Undo", "Stop the current job first", "Ctrl+C Stop"))
         self.keys("Escape")
         self.expect("Stop the current job first", "F1 Help")
+        self.keys("Escape")
+        self.expect("Enter Open")
         self.keys("Escape")
         self.expect(f"▶●  {line:3} ", "F8 Step Over")
         self.keys("F8")
@@ -281,12 +283,12 @@ class Terminal:
             self.start(f"│. (launch{width})")
             run(*self.tmux, "resize-window", "-x", str(width), "-y", str(height))
             self.expect("F10 Menu", size=(width, height))
-            self.keys("C-p", "Enter", str(self.tmp / f"demo{width}"), "Enter")
+            self.keys("C-p", "f", "n", str(self.tmp / f"demo{width}"), "Enter")
             target = [f"│. (demo{width})"] if width >= 80 else []
             self.expect("answer += 2", *target)
-            self.keys("C-p", "Right", "Right", "Right", "Right", "b")
+            self.keys("C-p", "c", "b")
             self.expect("Build successful", timeout=120)
-            self.keys("C-p", "Right", "Right", "Right", "r")
+            self.keys("C-p", "r", "r")
             self.expect("Hello, Turbo Go! 42", "Program finished", timeout=120)
             self.keys("Escape")
             self.expect("F10 Menu", "answer += 2")
@@ -588,9 +590,9 @@ class Terminal:
             self.expect("F9 Build")
             self.keys("C-z")
             self.expect("        π := 42", target)
-            self.keys("C-p", "Right")
-            capture(f"edit-{width}", self.expect("Duplicate (O)", "Ctrl+F11", "Shift+Tab"))
-            self.keys("Escape")
+            self.keys("C-p", "e")
+            capture(f"edit-{width}", self.expect("Duplicate", "Ctrl+F11", "Shift+Tab"))
+            self.keys("C-p")
             self.expect("F9 Build")
             self.keys("F6")
         self.keys("F6", "C-j", "4", "Enter", "End")
@@ -733,7 +735,7 @@ class Terminal:
         notes.write_text("東京 Count\n")
         target = "│. (search)"
         self.start(target)
-        self.keys("C-p", "Right", "Right", "r", "count", "BTab")
+        self.keys("C-p", "s", "r", "count", "BTab")
         self.expect("▶« Help »")
         self.keys("-l", "\033[<0;35;8M\033[<0;35;8m")
         self.keys("total")
@@ -832,7 +834,7 @@ func main() {
                 # Check Edit > Copy while Stop owns Ctrl+C, then click Step Over.
                 self.keys("M-e", "Down", "Down", "Down")
                 capture("ownership", self.expect("› Copy", "Esc Cancel", "Stop the current job first"))
-                self.keys("Escape")
+                self.keys("C-p")
                 paused = self.expect("▶●  ", " Locals ", "F8 Step Over")
                 col = paused.splitlines()[-1].index("F8 Step Over") + 1
                 self.keys("-l", f"\033[<0;{col};25M\033[<0;{col};25m")
@@ -875,13 +877,13 @@ func main() {
             for route in ("option", "ctrl", "menu"):
                 self.keys("Home")
                 for letter, arrow, column in [
-                    ("n", "C", 11), ("v", "D", 4), ("x", "C", 11), ("s", "D", 4)
+                    ("w", "C", 11), ("v", "D", 4), ("x", "C", 11), ("s", "D", 4)
                 ]:
                     select = letter in ("x", "s")
                     if route == "menu":
-                        self.keys("C-p", "Right")
+                        self.keys("C-p", "e")
                         screen = self.expect("Select Next Word Ctrl+Opt+Shift+→")
-                        if letter == "n":
+                        if letter == "w":
                             capture(f"word-menu-{width}", screen)
                         self.keys(letter)
                     else:

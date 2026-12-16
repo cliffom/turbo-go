@@ -47,7 +47,7 @@ func TestCompactWindowRows(t *testing.T) {
 	for i := range 12 {
 		openPath(t, a, writeFixture(t, t.TempDir(), fmt.Sprintf("file%d.go", i), "package p"))
 	}
-	press(a, tcell.KeyCtrlP, tcell.KeyLeft, tcell.KeyLeft, tcell.KeyEnd)
+	press(a, tcell.KeyCtrlP, tcell.KeyLeft, tcell.KeyLeft, tcell.KeyEnter, tcell.KeyEnd)
 	if s := screenText(a); !strings.Contains(s, "file11.go") || !strings.Contains(s, "file3.go") {
 		t.Fatal(s)
 	}
@@ -72,7 +72,7 @@ func TestDesktopMarkers(t *testing.T) {
 			d.Move(0, 1)
 			start := 5
 			if numbers {
-				press(a, tcell.KeyCtrlP, tcell.KeyLeft, tcell.KeyLeft, tcell.KeyLeft)
+				press(a, tcell.KeyCtrlP, tcell.KeyLeft, tcell.KeyLeft, tcell.KeyLeft, tcell.KeyEnter)
 				typeText(a, "l")
 				start = 9
 			}
@@ -274,7 +274,7 @@ func TestMenuDescriptions(t *testing.T) {
 
 func TestMenuPointerInspection(t *testing.T) {
 	a := setup(t, 40, 14)
-	press(a, tcell.KeyCtrlP, tcell.KeyRight)
+	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyEnter)
 	mouse(a, 10, 3, tcell.ButtonNone)
 	if a.item != 1 || !strings.HasPrefix(footerText(a), "Nothing to redo") {
 		t.Fatal(screenText(a))
@@ -289,7 +289,7 @@ func TestMenuPointerInspection(t *testing.T) {
 	if a.item != 2 || a.menu != 1 {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyEsc, tcell.KeyCtrlP)
+	press(a, tcell.KeyCtrlP, tcell.KeyCtrlP, tcell.KeyEnter)
 	mouse(a, 6, 2, tcell.Button1)
 	a.screen.SetSize(40, 14)
 	mouse(a, 6, 2, tcell.ButtonNone)
@@ -450,7 +450,7 @@ func TestTargetPickerOwnsMenuPointer(t *testing.T) {
 	a := launch(t, commandsFixture(t), false, 80, 25)
 	waitDiscovery(t, a)
 	// Open File before the Build worker returns two commands.
-	press(a, tcell.KeyF9, tcell.KeyCtrlP)
+	press(a, tcell.KeyF9, tcell.KeyCtrlP, tcell.KeyEnter)
 	wait(t, a)
 	if a.prompt != "target" || a.menu != 0 || a.item != 0 {
 		t.Fatal(screenText(a))

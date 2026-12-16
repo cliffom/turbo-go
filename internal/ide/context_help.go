@@ -119,6 +119,9 @@ func (a *app) helpContent() (string, string) {
 	menu := a.menu >= 0 && id == "" && a.draft == nil
 	if menu {
 		m := menus[a.menu]
+		if a.item == headingOnly {
+			return "Menu bar", m.name + " selected. Type a heading letter or use Left and Right. Home and End select the first and last headings. Enter or Down opens the first item. Up opens the last.\n\nInside a menu, letters choose local commands. Esc backs out one level. F10 or Ctrl+P closes all menus."
+		}
 		if a.item >= len(m.commands) {
 			d := a.windows[a.item-len(m.commands)]
 			text := cmp.Or(d.path, d.name()) + "\n\nEnter focuses this window without changing the build target."
@@ -182,10 +185,7 @@ func (a *app) helpContent() (string, string) {
 		}
 	}
 	c := commandByID(id)
-	keys := c.shortcutList(" or ")
-	if id == "exit" && a.acceptingInput() {
-		keys = "Use File > Exit during program input."
-	}
+	keys := a.shortcutList(c, " / ")
 	text := keys + "\n\n" + effects[id]
 	if tool, ok := toolHints[id]; ok {
 		text += "\n" + tool.invocation + "\n" + tool.scope
@@ -216,6 +216,9 @@ func (a *app) helpContent() (string, string) {
 		}
 	}
 	if menu {
+		if route := c.menuKeys(); route != keys {
+			text += "\n\n" + route
+		}
 		if reason := a.disabled(id); reason != "" {
 			text = "Unavailable • " + reason + "\n\n" + text
 		}

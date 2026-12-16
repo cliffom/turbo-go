@@ -100,7 +100,7 @@ func TestStepErrors(t *testing.T) {
 	if a.current() != second || !strings.Contains(a.status, "wrapped") {
 		t.Fatal(a.status)
 	}
-	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyRight, tcell.KeyRight, tcell.KeyRight)
+	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyRight, tcell.KeyRight, tcell.KeyRight, tcell.KeyEnter)
 	typeText(a, "n")
 	if a.current() != d || d.Text() != "aπ" || a.target != target {
 		t.Fatal(screenText(a))

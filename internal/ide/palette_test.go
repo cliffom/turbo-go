@@ -72,7 +72,7 @@ func TestLimitedColorCues(t *testing.T) {
 	if !strings.Contains(text, "●      answer") || !strings.Contains(text, "▶       fmt") {
 		t.Fatal(text)
 	}
-	press(a, tcell.KeyF10)
+	press(a, tcell.KeyF10, tcell.KeyEnter)
 	text = screenText(a)
 	cells, w, _ := a.screen.(tcell.SimulationScreen).GetContents()
 	_, _, attrs := cells[2].Style.Decompose()

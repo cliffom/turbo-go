@@ -6,52 +6,90 @@ import (
 	"github.com/gdamore/tcell/v2"
 )
 
+// A focused heading has no selected row until its dropdown opens.
+const headingOnly = -1
+
+func (a *app) focusMenu(index, item int) {
+	a.menu, a.item = index, item
+	a.mouse.menuOffset = 0
+}
+
+func (a *app) openHeading(letter rune) bool {
+	for i, m := range menus {
+		if m.mnemonic() == letter {
+			a.focusMenu(i, 0)
+			return true
+		}
+	}
+	return false
+}
+
 func (a *app) menuKey(k *tcell.EventKey) {
-	m := menus[a.menu]
 	if id := a.shortcut(k); id != "" {
 		a.execute(id)
 		return
 	}
+	if k.Modifiers()&^tcell.ModShift != 0 {
+		return
+	}
+	bar := a.item == headingOnly
 	switch k.Key() {
-	case tcell.KeyEsc, tcell.KeyF10, tcell.KeyCtrlP:
-		a.menu = -1
+	case tcell.KeyEsc:
+		if bar {
+			a.menu = -1
+		} else {
+			a.focusMenu(a.menu, headingOnly)
+		}
 	case tcell.KeyRight, tcell.KeyLeft:
 		dir := 1
 		if k.Key() == tcell.KeyLeft {
 			dir = -1
 		}
-		a.menu = (a.menu + dir + len(menus)) % len(menus)
-		a.item = 0
+		item := 0
+		if bar {
+			item = headingOnly
+		}
+		a.focusMenu((a.menu+dir+len(menus))%len(menus), item)
 	case tcell.KeyHome:
-		a.item = 0
+		if bar {
+			a.focusMenu(0, headingOnly)
+		} else {
+			a.item = 0
+		}
 	case tcell.KeyEnd:
-		a.item = a.menuSize() - 1
+		if bar {
+			a.focusMenu(len(menus)-1, headingOnly)
+		} else {
+			a.item = a.menuSize() - 1
+		}
 	case tcell.KeyDown:
 		a.item = (a.item + 1) % a.menuSize()
 	case tcell.KeyUp:
-		a.item = (a.item + a.menuSize() - 1) % a.menuSize()
+		a.item = (max(0, a.item) + a.menuSize() - 1) % a.menuSize()
 	case tcell.KeyEnter:
-		if a.item < len(m.commands) {
-			a.execute(m.commands[a.item].id)
+		commands := menus[a.menu].commands
+		if bar {
+			a.item = 0
+		} else if a.item < len(commands) {
+			a.execute(commands[a.item].id)
 		} else {
-			a.chooseWindow(a.item - len(m.commands))
+			a.chooseWindow(a.item - len(commands))
 		}
 	case tcell.KeyRune:
 		r := unicode.ToLower(k.Rune())
+		if bar {
+			a.openHeading(r)
+			return
+		}
+		m := menus[a.menu]
 		if m.name == "Window" && r >= '1' && r <= '9' {
 			a.chooseWindow(int(r - '1'))
 			return
 		}
-		for _, c := range m.commands {
+		for i, c := range m.commands {
 			if c.mnemonic == r {
+				a.item = i
 				a.execute(c.id)
-				return
-			}
-		}
-		for i, m := range menus {
-			if r == m.mnemonic() {
-				a.menu = i
-				a.item = 0
 				return
 			}
 		}
@@ -136,6 +174,15 @@ func (a *app) key(k *tcell.EventKey) {
 	if a.menu < 0 && a.prefixKey(k) {
 		return
 	}
+	if key == tcell.KeyF10 && k.Modifiers() == 0 || key == tcell.KeyCtrlP {
+		a.dismissLanguage()
+		if a.menu >= 0 {
+			a.menu = -1
+		} else {
+			a.focusMenu(0, headingOnly)
+		}
+		return
+	}
 	if a.languageKey(k) {
 		return
 	}
@@ -144,21 +191,12 @@ func (a *app) key(k *tcell.EventKey) {
 		if a.acceptingInput() && a.shortcut(k) == "exit" {
 			return
 		}
-		for i, m := range menus {
-			if unicode.ToLower(k.Rune()) == m.mnemonic() {
-				a.menu = i
-				a.item = 0
-				return
-			}
+		if a.openHeading(unicode.ToLower(k.Rune())) {
+			return
 		}
 	}
 	if a.menu >= 0 {
 		a.menuKey(k)
-		return
-	}
-	if key == tcell.KeyF10 && k.Modifiers() == 0 || key == tcell.KeyCtrlP {
-		a.menu = 0
-		a.item = 0
 		return
 	}
 	if id := a.shortcut(k); id != "" {

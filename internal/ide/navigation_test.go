@@ -29,6 +29,12 @@ func TestCommandCatalog(t *testing.T) {
 				t.Errorf("no help for %s", c.id)
 			}
 			binding := c.shortcut()
+			if binding == "" {
+				if c.key != 0 || !strings.Contains(help, c.menuKeys()) {
+					t.Fatalf("menu-only command missing from help: %v", c)
+				}
+				binding = c.menuKeys()
+			}
 			if c.id == "stop" {
 				if binding != "Ctrl+C" || !keys[binding] {
 					t.Fatal("expected shared Copy/Stop binding")
@@ -43,14 +49,8 @@ func TestCommandCatalog(t *testing.T) {
 			letters[c.mnemonic] = true
 			keys[binding] = true
 			if c.key == 0 {
-				if c.sequence() == "" || !strings.Contains(help, binding) {
+				if !strings.Contains(help, binding) {
 					t.Errorf("missing two-stroke binding: %v", c)
-				}
-				continue
-			}
-			if c.id == "numbers" {
-				if a.shortcut(tcell.NewEventKey(c.key, c.mnemonic, c.mod)) != "" || !strings.Contains(help, binding) {
-					t.Fatal("menu-only option intercepted typing or missing help")
 				}
 				continue
 			}
@@ -91,11 +91,11 @@ func TestMenuFocus(t *testing.T) {
 		}
 		s := screenText(a)
 		for _, c := range m.commands {
-			if !strings.Contains(s, c.label) || !strings.Contains(s, c.shortcut()) {
+			if !strings.Contains(s, c.label) || !strings.Contains(s, a.menuShortcut(c)) {
 				t.Fatal(m.name, s)
 			}
 		}
-		press(a, tcell.KeyEsc)
+		press(a, tcell.KeyEsc, tcell.KeyEsc)
 		if a.menu != -1 || !a.editable() {
 			t.Fatal("focus lost")
 		}
@@ -167,12 +167,12 @@ func TestResponsiveScreen(t *testing.T) {
 		if !strings.Contains(text, "Ctrl+P") {
 			t.Fatal(text)
 		}
-		press(a, tcell.KeyEsc, tcell.KeyF10)
+		press(a, tcell.KeyEsc, tcell.KeyF10, tcell.KeyEnter)
 		text = screenText(a)
 		if !strings.Contains(text, "New Program") {
 			t.Fatal(text)
 		}
-		press(a, tcell.KeyEsc)
+		press(a, tcell.KeyEsc, tcell.KeyEsc)
 	}
 }
 
@@ -214,7 +214,7 @@ func TestPasteNeverDispatchesCommands(t *testing.T) {
 }
 
 func focusSelectNextWord(a *app) {
-	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyEnd)
+	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyEnter, tcell.KeyEnd)
 	for menus[a.menu].commands[a.item].id != "selectWordRight" && a.item > 0 {
 		press(a, tcell.KeyUp)
 	}
@@ -243,7 +243,7 @@ func TestWordCommands(t *testing.T) {
 		if d.Selection() != "π_" {
 			t.Fatal(d.Selection())
 		}
-		press(a, tcell.KeyCtrlP, tcell.KeyRight)
+		press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyEnter)
 		typeText(a, "s")
 		if d.Selected() || d.Col() != 4 {
 			t.Fatal(d.Selection(), d.Col())
@@ -260,7 +260,7 @@ func TestWordCommands(t *testing.T) {
 		}
 	}
 	d.Move(0, 4)
-	press(a, tcell.KeyCtrlP, tcell.KeyRight)
+	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyEnter)
 	click(a, 42, 16)
 	if d.Selection() != "π_2" {
 		t.Fatal(screenText(a))

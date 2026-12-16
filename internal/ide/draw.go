@@ -320,7 +320,7 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 		status = commandByID("target").shortcut() + " Select Target"
 	}
 	if status == "" && b.path == "" {
-		status = commandByID("new").shortcut() + " New Program   Ctrl+P Menu"
+		status = starterHint(w - len(loc) - 9)
 	}
 	if status != "" {
 		a.put(x+4+len(loc), bottom-1, w-len(loc)-7, " "+prefixCells(status, w-len(loc)-9)+" ", a.palette[statusText])

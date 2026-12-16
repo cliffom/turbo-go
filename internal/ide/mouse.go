@@ -91,7 +91,7 @@ func (a *app) enableMouse(disabled bool) {
 func (a *app) beginFrame(w, h int) {
 	m := &a.mouse
 	// Request motion only for menu inspection, avoiding editor redraws on hover.
-	if inspect := a.menu >= 0 && a.topic == nil && a.prompt == ""; !m.disabled && inspect != m.trackingMenu {
+	if inspect := a.menu >= 0 && a.item != headingOnly && a.topic == nil && a.prompt == ""; !m.disabled && inspect != m.trackingMenu {
 		m.trackingMenu = inspect
 		if inspect {
 			a.screen.EnableMouse(tcell.MouseMotionEvents)
@@ -233,7 +233,7 @@ func (a *app) mousePress(p image.Point) {
 		}
 		return
 	}
-	if (a.draft != nil || (a.view != "" && a.menu < 0)) && p.Y != m.size.Y-1 {
+	if (a.draft != nil || (a.view != "" && a.menu < 0 && p.Y != 0)) && p.Y != m.size.Y-1 {
 		return
 	}
 	if p.Y != m.size.Y-1 {

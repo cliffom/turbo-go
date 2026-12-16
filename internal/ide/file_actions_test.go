@@ -250,7 +250,7 @@ func TestSwitchWorkspaces(t *testing.T) {
 	if b.current().Col() != col || b.tiled || len(b.windows) != 1 {
 		t.Fatal(screenText(b))
 	}
-	press(b, tcell.KeyF10, tcell.KeyEnd)
+	press(b, tcell.KeyF10, tcell.KeyEnter, tcell.KeyEnd)
 	click(b, 5, 9)
 	if b.prompt != "openWorkspace" {
 		t.Fatal(screenText(b))
