@@ -478,7 +478,12 @@ func (a *app) execute(id string) {
 	a.interruptNavigation()
 	a.prefix = pendingPrefix{}
 	if reason := a.disabled(id); reason != "" {
-		a.status = reason
+		// Keep the job status or frame load error visible after the hint expires.
+		if a.job != nil && a.view == "" && searchNavigation(id) {
+			a.showPrefixNotice(reason)
+		} else {
+			a.status = reason
+		}
 		return
 	}
 	a.menu = -1

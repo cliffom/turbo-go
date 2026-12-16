@@ -345,7 +345,7 @@ To run the deterministic tcell screen checks separately, then confirm the
 live definition and Delve cases with verbose output after `make integration`, use
 
 ```sh
-go test -count=1 -v -run '^Test(ReadOnly.*|NavigationDialogOwner|MissingSourceCommands|WorkspaceScreen|InputOwnership|CommandRoutes|CompactOwnership|KeyboardOnlyPendingPaste|StoppingOwnership)$' ./internal/ide
+go test -count=1 -v -run '^Test(ReadOnly.*|BuildSearchEndsWithJob|NavigationDialogOwner|MissingSourceCommands|WorkspaceScreen|InputOwnership|CommandRoutes|CompactOwnership|KeyboardOnlyPendingPaste|StoppingOwnership)$' ./internal/ide
 PATH="$PWD/bin:$PATH" go test -race -count=1 -v -run '^(TestLiveDefinitionNavigation|TestCrossFileWorkflow|TestStepIntoStandardLibrary|TestEditorDelve)$' ./internal/ide
 ```
 

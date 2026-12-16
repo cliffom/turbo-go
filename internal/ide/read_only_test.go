@@ -19,6 +19,7 @@ func TestMissingSourceCommands(t *testing.T) {
 	a.lastFind = search{query: "main", all: true}
 	simulatedJob(t, a)
 	a.paused = &debug.Stop{Path: "missing.go", Line: 7}
+	a.status = "Cannot open missing.go"
 	for _, id := range []string{"find", "findNext", "findPrevious", "goToLine", "matchBracket"} {
 		c := commandByID(id)
 		reason := a.disabled(id)
@@ -38,8 +39,8 @@ func TestMissingSourceCommands(t *testing.T) {
 		}
 		if c.key != 0 {
 			press(a, c.key)
-			if a.status != reason {
-				t.Errorf("%s: %q", id, a.status)
+			if a.prefix.notice != reason || a.status != "Cannot open missing.go" {
+				t.Errorf("%s: %q, %q", id, a.prefix.notice, a.status)
 			}
 		}
 		press(a, tcell.KeyCtrlP, "s", string(c.mnemonic), "?")
@@ -361,6 +362,36 @@ func TestReadOnlyControls(t *testing.T) {
 	press(a, tcell.KeyEsc, tcell.KeyCtrlF, "io?")
 	clickHint(t, a, "Ctrl+C Stop")
 	if !a.job.stopping || len(a.job.commands) != 0 || a.prompt != "" || a.current() != origin.doc {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestBuildSearchEndsWithJob(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := a.current()
+	d.Insert("// before after after\n")
+	d.Move(0, 21)
+	d.SelectFrom(editor.Position{Row: 0, Col: 10})
+	press(a, tcell.KeyCtrlF)
+	chooseScope(a, "s")
+	press(a, "after", tcell.KeyEnter)
+	previous := a.lastFind
+	if previous.selection == nil {
+		t.Fatal("missing editor scope")
+	}
+	a.job = &job{action: "build"}
+	defer func() { a.job = nil }()
+	press(a, tcell.KeyCtrlF, "before", tcell.KeyEnter, tcell.KeyCtrlQ, ".")
+	if lo, hi, _ := d.Highlight(0); lo != 3 || hi != 9 || a.prefix.repeat != matches {
+		t.Fatal(screenText(a))
+	}
+	a.update(update{done: true})
+	if lo, hi, _ := d.Highlight(0); lo != hi || a.prefix.repeat != single || a.lastFind != previous || d.Col() != 3 {
+		t.Fatal("stale build search", screenText(a))
+	}
+	press(a, tcell.KeyCtrlL)
+	if d.Col() != 10 || !d.dirty() || !d.CanUndo() {
 		t.Fatal(screenText(a))
 	}
 }

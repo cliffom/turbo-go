@@ -129,6 +129,7 @@ func (a *app) validateInput() bool {
 	owner := a.inputOwner()
 	stopping := a.job != nil && a.job.stopping
 	if a.inspection != nil && (a.inspection.owner != owner.sourceOwner || stopping) {
+		a.inspection.owner.doc.ClearMatch()
 		a.inspection = nil
 	}
 	if a.prefix.owner != owner || a.lang.popup.visible() || a.menu >= 0 || a.prompt != "" || a.switching || a.draft != nil || a.acceptingInput() {
