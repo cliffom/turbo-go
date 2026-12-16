@@ -177,6 +177,8 @@ In a library definition preview, during Build or Run, or when Delve pauses, use 
 
 At a breakpoint, try finding a different line. **▶** stays on the execution line. **I**, **O** and **Ctrl+R** still step into, step over and continue from there. If the frame changes or the job ends, any open Find or Go to Line closes. Without source, navigation is unavailable. You can still step, continue, stop or open the User Screen. **Ctrl+C** stops the job even from a dialog or help.
 
+At narrow widths, **Ctrl+P** in Find shows **T O D S R** for Text, Options, Direction, Scope and Origin so **Ctrl+C Stop** stays visible during a job.
+
 ### Reviewing replacements
 
 Use **OK** to replace one match. From **New text**, press **Tab** then **L** for Change A**l**l across the scope. With All open files, Change All first lists the affected files and actual change counts. For a case-insensitive search, move through the files with ↑ and ↓ to see an example from each file. Replacing `demo` with `demo` can still change `DEMO`. **Delete** indicates removal. Quoted replacement text is literal, including `"(delete)"`. Long previews keep the changed part visible. Press **Ctrl+P, ?** to read the full values and the selected file’s path. Press **Enter** to apply or **Esc** to cancel. Undo once per changed file with **Ctrl+Z**.

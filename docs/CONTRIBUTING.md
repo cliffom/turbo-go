@@ -104,6 +104,10 @@ frame before dispatch. Keep the repeat query tied to the document, job and
 stop. A dialog or pending stroke also belongs to its view. Keep read-only
 jumps out of editor history. Test the same document at two successive stops
 and preserve the editor’s previous selection or all-files search.
+Queue terminal events before a job transition and deliver them after redraw.
+Check that stale dialog input cannot edit source, send stdin or step Delve,
+and that fresh typing and Stop still work. Hold a menu press across a job
+change even when the command is enabled in both contexts.
 
 ### Dialog forms
 
@@ -324,7 +328,8 @@ the contextual effects in `internal/ide/context_help.go` in sync with the catalo
 Check `acceptance-desktop-*.txt` for the starter breakpoint at all three
 sizes. Compare `acceptance-preview-find-*.txt` for the single-file scope and
 `acceptance-inspect-*.txt` for the inspection cursor on line 6 with execution
-on line 7. The packaged run navigates a real gopls definition and a temporary
+on line 7. Check `acceptance-find-destinations-*.txt` for Stop beside the
+Find destinations. The packaged run navigates a real gopls definition and a temporary
 Delve frame, steps after inspection and stops from Find help. The self-hosting
 fixture enables line numbers for precise row checks.
 The desktop fixture uses the default gutter. Test every new prompt with Ctrl+P, ?, including Esc back to the same draft.
@@ -345,7 +350,7 @@ To run the deterministic tcell screen checks separately, then confirm the
 live definition and Delve cases with verbose output after `make integration`, use
 
 ```sh
-go test -count=1 -v -run '^Test(ReadOnly.*|BuildSearchEndsWithJob|NavigationDialogOwner|MissingSourceCommands|WorkspaceScreen|InputOwnership|CommandRoutes|CompactOwnership|KeyboardOnlyPendingPaste|StoppingOwnership)$' ./internal/ide
+go test -count=1 -v -run '^Test(ReadOnly.*|BuildSearchEndsWithJob|Navigation.*|MissingSource.*|WorkspaceScreen|InputOwnership|CommandRoutes|CompactOwnership|KeyboardOnlyPendingPaste|StoppingOwnership)$' ./internal/ide
 PATH="$PWD/bin:$PATH" go test -race -count=1 -v -run '^(TestLiveDefinitionNavigation|TestCrossFileWorkflow|TestStepIntoStandardLibrary|TestEditorDelve)$' ./internal/ide
 ```
 

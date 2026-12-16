@@ -21,6 +21,8 @@
 
 See [dialog routes](../README.md#keyboard-reference) for Ctrl+P focus destinations. TestLocalNavigation checks every destination and nested help. Esc returns to navigation before returning to the draft.
 
+TestNavigationQueuedInput covers Find and Go to Line across job transitions. TestNavigationMenuPress covers mouse releases after a build or pause changes. TestReadOnlyFindDestinationStop checks the compact Stop control. TestMissingSourceStatusAcrossViews checks the frame error after returning from User Screen.
+
 ## Other input layers
 
 Messages, Problems, standalone Help and User Screen are views with their own selection, scroll or program input. They allow IDE commands and can sit behind a dialog. Locals and source previews belong to the debugger or editor. Completion, documentation and diagnostic details are editor popups that permit editing or global shortcuts. Menus dispatch commands. Size/Move edits window geometry directly. Workspace loading blocks navigation while waiting for a worker and has no form controls. Keep these paths independent. See TestMouseModalOwnership, TestWorkspaceScreen and TestModalFocus. TestOverlayChrome checks the frame and scrollbar columns after drawing raised surfaces and shadows, including Problems at 108×48.
