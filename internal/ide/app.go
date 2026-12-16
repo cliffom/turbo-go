@@ -5,6 +5,7 @@ import (
 	"context"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/gdamore/tcell/v2"
 
@@ -15,12 +16,13 @@ import (
 
 // The event loop is the sole owner of app and the tcell screen.
 type app struct {
-	prefix     pendingPrefix
-	menuOrigin bool
-	index      helpIndex
-	lang       language
-	clip       clipboard
-	pasteOwner pasteDestination
+	prefix            pendingPrefix
+	menuOrigin        bool
+	index             helpIndex
+	lang              language
+	clip              clipboard
+	pasteOwner        pasteDestination
+	dialogInvalidated time.Time
 	searchSession
 	workspacePath string
 	priorView     string
@@ -95,6 +97,61 @@ func (a *app) active() *document {
 		return a.lang.preview
 	}
 	return a.current()
+}
+
+// A missing frame has no navigation target. active still supplies a workspace
+// document for callers such as language synchronization behind the pause.
+func (a *app) navigationSource() *document {
+	if a.paused != nil {
+		return a.source
+	}
+	return a.active()
+}
+
+// A new stop can borrow the same document. Visiting the User Screen ends
+// a pending stroke but leaves a search valid at the same stop.
+type sourceOwner struct {
+	doc   *document
+	frame *debug.Stop
+	job   *job
+}
+
+type inputOwner struct {
+	sourceOwner
+	view, workspace string
+}
+
+func (a *app) sourceOwner() sourceOwner {
+	return sourceOwner{a.navigationSource(), a.paused, a.job}
+}
+
+func (a *app) inputOwner() inputOwner {
+	return inputOwner{a.sourceOwner(), a.view, a.workspacePath}
+}
+
+// The terminal and job channels can both be ready. Remember the boundary
+// even after redraw so queued input cannot reach the next surface.
+func (a *app) invalidateNavigationDialog() {
+	if a.navigationOwner.doc != nil {
+		a.dialogInvalidated = time.Now()
+		a.mouse.cancelAction()
+		a.dialogState = dialogState{}
+	}
+}
+
+func (a *app) validateInput() {
+	owner := a.inputOwner()
+	stopping := a.job != nil && a.job.stopping
+	if a.inspection != nil && (a.inspection.owner != owner.sourceOwner || stopping) {
+		a.inspection.owner.doc.ClearMatch()
+		a.inspection = nil
+	}
+	if a.prefix.owner != owner || a.lang.popup.visible() || a.menu >= 0 || a.prompt != "" || a.switching || a.draft != nil || a.acceptingInput() && a.prefix.notice == "" {
+		a.prefix = pendingPrefix{}
+	}
+	if a.navigationOwner != owner || stopping {
+		a.invalidateNavigationDialog()
+	}
 }
 
 // Run initializes the terminal, processes events and restores the screen on exit.

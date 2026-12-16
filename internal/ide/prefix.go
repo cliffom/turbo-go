@@ -6,8 +6,6 @@ import (
 	"unicode"
 
 	"github.com/gdamore/tcell/v2"
-
-	"github.com/cliffom/turbo-go/internal/debug"
 )
 
 // Second strokes refer to the same commands as menu selections.
@@ -75,15 +73,6 @@ func (c command) sequence() string {
 	return ""
 }
 
-// A pending stroke belongs to the exact surface on which it was started.
-// Diagnostic refreshes, resizing and nested help do not change that surface.
-type prefixOwner struct {
-	doc             *document
-	frame           *debug.Stop
-	job             *job
-	view, workspace string
-}
-
 type repetition int
 
 const (
@@ -97,27 +86,14 @@ type pendingPrefix struct {
 	repeat repetition
 
 	first   tcell.Key
-	owner   prefixOwner
+	owner   inputOwner
 	notice  string
 	expires <-chan time.Time
 }
 
 // Only feedback expires. A first stroke waits indefinitely for its second key.
 func (a *app) showPrefixNotice(message string) {
-	a.prefix = pendingPrefix{owner: a.prefixOwner(), notice: message, expires: time.After(2 * time.Second)}
-}
-
-func (a *app) prefixOwner() prefixOwner {
-	return prefixOwner{a.active(), a.paused, a.job, a.view, a.workspacePath}
-}
-
-func (a *app) validatePrefix() {
-	if a.prefix.first == 0 && a.prefix.notice == "" && a.prefix.repeat == single {
-		return
-	}
-	if a.prefix.owner != a.prefixOwner() || a.lang.popup.visible() || a.menu >= 0 || a.prompt != "" || a.switching || a.draft != nil || a.acceptingInput() {
-		a.prefix = pendingPrefix{}
-	}
+	a.prefix = pendingPrefix{owner: a.inputOwner(), notice: message, expires: time.After(2 * time.Second)}
 }
 
 // Shift extends a word selection only in editable source. Resolve the
@@ -133,6 +109,8 @@ func (a *app) resolveSequence(s sequence) (command, string) {
 	}
 	c := commandByID(s.id)
 	switch {
+	case searchNavigation(c.id):
+		return c, a.disabled(c.id)
 	case c.id == "exit":
 		return c, ""
 	case a.view != "" && (c.id != "problems" || a.view == "Help"):
@@ -168,13 +146,13 @@ func (a *app) prefixKey(k *tcell.EventKey) bool {
 				continue
 			}
 			if _, reason := a.resolveSequence(s); reason == "" {
-				a.prefix = pendingPrefix{first: key, owner: a.prefixOwner()}
+				a.prefix = pendingPrefix{first: key, owner: a.inputOwner()}
 				return true
 			}
 		}
 		if a.paused != nil && a.view == "" {
 			// Consume a second stroke even here: I must never escape as Step Into.
-			a.prefix = pendingPrefix{first: key, owner: a.prefixOwner()}
+			a.prefix = pendingPrefix{first: key, owner: a.inputOwner()}
 		} else {
 			a.showPrefixNotice(keyName(key) + " unavailable here")
 		}
@@ -257,7 +235,7 @@ func (a *app) invokeSequence(s sequence, k *tcell.EventKey) {
 	}
 	if mode != single {
 		// Only a successful command can transfer ownership to a new document.
-		a.prefix = pendingPrefix{repeat: mode, owner: a.prefixOwner()}
+		a.prefix = pendingPrefix{repeat: mode, owner: a.inputOwner()}
 	}
 	if s.second == "0–9" {
 		a.bookmarkDigit = int(k.Rune() - '0')

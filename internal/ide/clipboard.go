@@ -14,17 +14,19 @@ import (
 // A terminal paste can straddle a debugger pause or a job finishing. Never
 // redirect its tail to the source window that happens to be focused later.
 type pasteDestination struct {
-	doc          *document
-	job          *job
-	view, prompt string
-	row, col     int
-	anchor       editor.Position
-	input        bool
+	owner    inputOwner
+	prompt   string
+	row, col int
+	anchor   editor.Position
+	input    bool
 }
 
 func (a *app) destination() pasteDestination {
-	d := a.current()
-	return pasteDestination{d, a.job, a.view, a.prompt, d.Row(), d.Col(), d.Anchor(), a.acceptingInput()}
+	dest := pasteDestination{owner: a.inputOwner(), prompt: a.prompt, input: a.acceptingInput()}
+	if d := dest.owner.doc; d != nil {
+		dest.row, dest.col, dest.anchor = d.Row(), d.Col(), d.Anchor()
+	}
+	return dest
 }
 
 type clipboard struct {

@@ -216,7 +216,7 @@ func (a *app) hints(available int) []hint {
 	case a.view == "Help":
 		return []hint{back, keyHint(tcell.KeyTab, "Tab", "Index"), {key: "↑↓", label: "Scroll"}, menuKey}
 	case a.lang.preview != nil:
-		return []hint{back, commandHint("definition"), commandHint("hover"), menuKey}
+		return []hint{back, commandHint("find"), menuKey, commandHint("definition"), commandHint("hover")}
 	case a.paused != nil:
 		run := commandHint("run")
 		run.label = "Continue"
@@ -237,7 +237,11 @@ func (a *app) hints(available int) []hint {
 		if available < hintWidth(1, stop, menuKey, screen) {
 			screen.label = "Output"
 		}
-		return []hint{stop, menuKey, screen, {label: "Source read only"}}
+		h := []hint{stop, menuKey, screen}
+		if a.disabled("find") == "" {
+			h = append(h, commandHint("find"))
+		}
+		return append(h, hint{label: "Source read only"})
 	default:
 		h := []hint{menuKey}
 		if a.current().currentProblem() >= 0 {
@@ -261,9 +265,16 @@ func (a *app) footer(w, y int) {
 	a.fill(0, y, w, a.palette[menuText])
 	if a.localNav && a.topic == nil {
 		x := 0
-		for _, d := range a.destinations() {
+		destinations := a.destinations()
+		stop := a.disabled("stop") == ""
+		// Keep Help, Esc and Stop clickable even in a 40-column Find.
+		initials := stop && len(destinations)*5+22 > w
+		for _, d := range destinations {
 			label := d.label
-			if w < 60 {
+			if initials {
+				label = strings.ToUpper(string(d.key))
+				d.underline = 0
+			} else if w < 60 {
 				label = label[:min(4, len(label))]
 			}
 			a.mnemonicAt(x, y, label, d.underline, a.palette[menuText], a.palette[mnemonicText])
@@ -273,7 +284,7 @@ func (a *app) footer(w, y int) {
 		a.put(x, y, w-x, "? Help Esc", a.palette[menuText])
 		a.hintControl(x, y, 6, commandHint("help"))
 		a.hintControl(x+7, y, 3, keyHint(tcell.KeyEsc, "Esc", "Cancel"))
-		if a.disabled("stop") == "" && x+22 <= w {
+		if stop {
 			a.put(w-11, y, 11, "Ctrl+C Stop", a.palette[menuText])
 			a.hintControl(w-11, y, 11, commandHint("stop"))
 		}

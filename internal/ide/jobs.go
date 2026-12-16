@@ -139,7 +139,7 @@ func (a *app) start(action string) {
 }
 
 func (a *app) update(u update) {
-	defer a.validatePrefix()
+	defer a.validateInput()
 	if a.job.stopping {
 		u.err = context.Canceled
 	}
@@ -195,6 +195,8 @@ func (a *app) update(u update) {
 }
 
 func (a *app) finishJob(u update) {
+	// A target picker or exit review may replace the dialog below.
+	a.invalidateNavigationDialog()
 	j := a.job
 	a.cancelRead()
 	if j.finished != nil {

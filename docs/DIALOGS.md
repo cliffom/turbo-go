@@ -4,7 +4,7 @@
 
 | Entry points | Form and interaction | Regression coverage in internal/ide |
 | --- | --- | --- |
-| Ctrl+J and Search menu | Go to Line shows the live range and keeps invalid input editable | TestGoToLineValidation, TestCompactLineBounds, TestGoToLinePasteSeparators, TestActiveFrameAndListSurface |
+| Ctrl+J and Search menu | Go to Line shows the displayed source range and keeps invalid input editable. A changed source owner closes the dialog | TestGoToLineAvailability, TestNavigationDialogOwner, TestGoToLineValidation, TestCompactLineBounds, TestGoToLinePasteSeparators, TestActiveFrameAndListSurface |
 | Ctrl+N, Ctrl+P, F, F, Ctrl+P, F, W | New Program, New File and Open Workspace accept paths. Workspace changes can lead to batch review | TestModalResizeRecovery, TestBatchReview, TestEntrySpacing |
 | Ctrl+S, Ctrl+P, F, A, Ctrl+P, F, C, Save All and unnamed buffers during close | Save As and Save a Copy distinguish changing identity from writing a separate file | TestScratchSaveAll, TestSaveAsRespectsOpenPath, TestContextHelp, TestEntryFeedback |
 | Build or Run on an unnamed starter | Save Program creates a module and resumes the pending command on success | TestScratchRun, TestModalResizeRecovery |
@@ -14,12 +14,14 @@
 | Ctrl+T and Ctrl+E | Quick Open filters a scan. Open Recent removes history with Delete and can enter Open | TestQueuedPickerSelection, TestRecentModuleWithoutRootSource, TestPathGroups |
 | Ctrl+P, C, T and pending Build or Run | Select Target marks the active command separately from the candidate | TestSelectTarget, TestPendingTargetNotice, TestTargetQueuedBoundaries, TestCancelImplicitSelectorRestoresView |
 | Ctrl+D and Search menu | Bookmark list, digit selection, move and clear confirmation | TestBookmarkDialog, TestBookmarkRoutes |
-| Ctrl+F and Ctrl+Q, A | Find and Replace have separate histories, grouped options and limited selection scope | TestHistoryDropdown, TestReplacementHistoryIntent, TestLongReplacementHistory, TestDoubleClickHistory, TestSearchFormFocus, TestSearchFormDraft, TestCompactReplaceButtonGap, TestActiveDialogMnemonics, TestReplaceIgnoresCtrlA, TestReplaceMnemonicScope, TestPreviousResultsMnemonic |
+| Ctrl+F and Ctrl+Q, A | Find and Replace have grouped options and separate query and replacement histories. Read-only Find limits scope to Current file | TestReadOnlyNavigation, TestReadOnlyControls, TestReadOnlySearchLifetime, TestHistoryDropdown, TestReplacementHistoryIntent, TestLongReplacementHistory, TestDoubleClickHistory, TestSearchFormFocus, TestSearchFormDraft, TestCompactReplaceButtonGap, TestActiveDialogMnemonics, TestReplaceIgnoresCtrlA, TestReplaceMnemonicScope, TestPreviousResultsMnemonic |
 | Ctrl+Q, I then Tab, P for previous results or S in results | Find in Files resolves the root, scans, then shows navigable results. Cancel keeps earlier results | TestNewSearchSupersedesOpeningMatch, TestFindFiles, TestFindFilesHelpDuringScan, TestFindFilesChangedPath, TestResultTabCancelsNotice, TestCancelDuringRootLookup, TestPathGroups, TestLongFileQuery |
 | Prompt on replace, Change All across files and All Remaining | Per-match review moves around source. The file preview counts in-memory edits before applying | TestReviewPlacement, TestReviewReplace, TestClippedReplacePreview, TestReplacementIntent, TestFoldedReplacementExample, TestReviewLongMatch, TestPreviewFileIdentity |
 | Ctrl+P, ? in a dialog or Size/Move, ? in menus, then ? again | Contextual help and nested shortcuts scroll independently and restore focus | TestModalOverflowAndShadows, TestContextHelp, TestContextStop, TestContextHelpEndsWithPicker, TestDialogCloseBox, TestHelpOwnsFocus, TestCompactShortcutsFirstPage, TestShortcutPageFit |
 
 See [dialog routes](../README.md#keyboard-reference) for Ctrl+P focus destinations. TestLocalNavigation checks every destination and nested help. Esc returns to navigation before returning to the draft.
+
+TestNavigationQueuedInput covers Find and Go to Line across job transitions. TestNavigationMenuPress covers mouse releases after a build or pause changes. TestReadOnlyFindDestinationStop checks the compact Stop control. TestMissingSourceStatusAcrossViews checks the frame error after returning from User Screen.
 
 ## Other input layers
 

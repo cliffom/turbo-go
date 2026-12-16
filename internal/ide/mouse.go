@@ -32,8 +32,9 @@ type pointer struct {
 // Identify an action across redraws without retaining its callback. Only a
 // matching control on the current top layer can handle a release.
 type actionTarget struct {
-	rect image.Rectangle
-	name string
+	rect  image.Rectangle
+	name  string
+	owner inputOwner
 }
 
 type control struct {
@@ -124,7 +125,7 @@ func (a *app) control(x, y, width int, invoke func()) {
 // and window drags still take ownership on mouse-down.
 func (a *app) actionControl(x, y, width int, name string, invoke, double func()) bool {
 	m := &a.mouse
-	target := actionTarget{image.Rect(x, y, x+width, y+1), name}
+	target := actionTarget{image.Rect(x, y, x+width, y+1), name, a.inputOwner()}
 	m.controls = append(m.controls, control{target, invoke, double})
 	return m.pressed == target && m.inside
 }
@@ -155,7 +156,7 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 		}
 		a.interruptPaste()
 	}
-	if m.size != image.Pt(a.screen.Size()) || a.loading || a.pasting {
+	if m.size != image.Pt(a.screen.Size()) || a.loading || a.pasting || e.When().Before(a.dialogInvalidated) {
 		m.cancelAction()
 		a.cancelDrag()
 		m.thumbOffset = 0

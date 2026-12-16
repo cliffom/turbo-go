@@ -104,13 +104,29 @@ func Add(x int) int {
 		}
 	}
 	stopAt(tcell.KeyCtrlR, caller, 5, "n = 40")
+	press(a, tcell.KeyCtrlF, "println", tcell.KeyEnter, tcell.KeyCtrlJ, "3", tcell.KeyEnter, tcell.KeyEnd, tcell.KeyCtrlRightSq)
+	if caller.Row() != 6 || a.paused.Line != 5 || !strings.Contains(screenText(a), "▶●") || a.disabled("findNext") != "" {
+		t.Fatal(screenText(a))
+	}
+	checkLaunch()
 	press(a, "i")
 	wait(t, a)
 	waitSource(t, a)
 	if a.active() != helper || a.paused == nil || !strings.Contains(screenText(a), "x = 40") {
 		t.Fatal(screenText(a))
 	}
+	if a.disabled("findNext") == "" {
+		t.Fatal("step reused caller search")
+	}
+	execution := a.paused.Line
+	press(a, tcell.KeyCtrlQ, "f", "return", tcell.KeyEnter)
+	if helper.Row() != 3 || a.paused.Line != execution {
+		t.Fatal(screenText(a))
+	}
 	stopAt(tcell.KeyCtrlR, helper, 4, "y = 41")
+	if a.disabled("findNext") == "" {
+		t.Fatal("continued into stale search")
+	}
 	for _, size := range [][2]int{{132, 43}, {80, 25}} {
 		a.screen.(tcell.SimulationScreen).SetSize(size[0], size[1])
 		s := screenText(a)
@@ -315,6 +331,14 @@ func main() {
 	}
 	if state := a.snapshot(); len(state.Windows) != 1 || state.Windows[0].Path != main.path {
 		t.Fatal(state)
+	}
+	press(a, tcell.KeyCtrlF, "func ToUpper(", tcell.KeyEnter, tcell.KeyCtrlQ, ".", tcell.KeyEsc)
+	if a.prompt != "" || !strings.HasPrefix(frame.Line(frame.Row()), "func ToUpper(") || a.paused.Line != row+1 {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyCtrlJ, "1", tcell.KeyEnter)
+	if frame.Row() != 0 || frame.Text() != text || a.paused.Line != row+1 || main.Row() != 4 || len(a.windows) != 1 {
+		t.Fatal(screenText(a))
 	}
 	footer := strings.Split(screenText(a), "\n")[24]
 	x := strings.Index(footer, "Continue")

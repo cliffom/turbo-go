@@ -15,6 +15,7 @@ import (
 )
 
 type dialogState struct {
+	navigationOwner inputOwner
 	parent          *dialogState
 	progress        <-chan int
 	scanned         int
@@ -152,18 +153,15 @@ func (a *app) confirm(choice rune) {
 }
 
 func (a *app) goToLine(input string) {
-	d := a.current()
+	d := a.dialogDocument()
 	line, err := strconv.ParseUint(input, 10, strconv.IntSize-1)
 	origin := a.bookmark()
 	if err != nil || !d.Jump(int(line), 1) {
 		a.problem = fmt.Sprintf("Enter a line from 1 to %d", d.Len())
 		return
 	}
-	if a.bookmark() != origin {
-		a.lang.recordJump(origin)
-	}
+	a.finishJump(origin)
 	a.dialogState = dialogState{}
-	a.status = ""
 }
 
 func (a *app) submit() {

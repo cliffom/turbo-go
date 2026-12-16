@@ -98,6 +98,8 @@ func (a *app) menuEffect(compact bool) string {
 				return "Find a marked line"
 			case "Read only • cannot select text", "Read only • return with Esc":
 				return "Read only"
+			case "No source for this frame":
+				return "No frame source"
 			case "Focus a source window first":
 				return "Focus source first"
 			case "Select source text first":
@@ -129,6 +131,9 @@ func (a *app) menuEffect(compact bool) string {
 			return tool.invocation + " • " + tool.scope
 		}
 		return tool.invocation
+	}
+	if id == "find" && a.sourceReadOnly() {
+		return "Find in this source"
 	}
 	if id == "run" && a.paused != nil {
 		return "Continue execution"

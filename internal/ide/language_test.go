@@ -962,3 +962,53 @@ func TestMenuDuringCompletionRefresh(t *testing.T) {
 		}
 	}
 }
+
+func TestLiveDefinitionNavigation(t *testing.T) {
+	exe, err := exec.LookPath("gopls")
+	if err != nil {
+		t.Skip("make integration installs gopls")
+	}
+	isolateState(t)
+	t.Setenv("GOPROXY", "off")
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Resolve an offline dependency under a disposable Go module cache.
+	t.Setenv("GOMODCACHE", filepath.Join(root, "cache"))
+	writeFixture(t, root, "cache/example.org/lib@v1.0.0/go.mod", "module example.org/lib\ngo 1.22\n")
+	writeFixture(t, root, "cache/example.org/lib@v1.0.0/lib.go", "package lib\nfunc Value() int { return 42 }\n")
+	writeFixture(t, root, "app/go.mod", "module example.org/app\ngo 1.22\nrequire example.org/lib v1.0.0\nreplace example.org/lib => ../cache/example.org/lib@v1.0.0\n")
+	path := writeFixture(t, root, "app/main.go", "package main\n")
+	a := setup(t, 80, 25)
+	if err := a.workspace.open(path); err != nil {
+		t.Fatal(err)
+	}
+	d := a.current()
+	const src = "package main\nimport (\"fmt\"; \"example.org/lib\")\nfunc main() { fmt.Println(lib.Value()) }\n"
+	d.ReplaceText(src)
+	a.startLanguage(exe)
+	for _, tc := range []struct{ symbol, file string }{{"Println", "print.go"}, {"Value", "lib.go"}} {
+		d.Move(2, strings.Index(d.Line(2), tc.symbol))
+		origin := a.bookmark()
+		press(a, tcell.KeyCtrlQ, "g")
+		waitLanguageQuery(t, a)
+		waitSource(t, a)
+		preview := a.lang.preview
+		if preview == nil || preview.name() != tc.file || len(a.windows) != 1 || len(a.recent) != 0 {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyCtrlJ, "1", tcell.KeyEnter, tcell.KeyCtrlF, "func "+tc.symbol+"(", tcell.KeyEnter)
+		if a.prompt != "" || !strings.HasPrefix(preview.Line(preview.Row()), "func "+tc.symbol+"(") || preview.Col() != 0 {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyCtrlF, "(", tcell.KeyEnter, tcell.KeyCtrlRightSq)
+		if []rune(preview.Line(preview.Row()))[preview.Col()] != ')' || preview.dirty() || preview.CanUndo() {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyEsc)
+		if a.bookmark() != origin || a.lang.preview != nil || d.Text() != src || !d.dirty() || !d.CanUndo() {
+			t.Fatal("lost unsaved caller", screenText(a))
+		}
+	}
+}

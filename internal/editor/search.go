@@ -92,6 +92,9 @@ func (b *Buffer) ShowMatch(m Match) {
 	b.match = m.End.Col - m.Start.Col
 }
 
+// ClearMatch removes a search highlight without disturbing a restored selection.
+func (b *Buffer) ClearMatch() { b.match = 0 }
+
 // PreviewMatch temporarily reveals a proposal. The returned function restores
 // the complete selection or previous highlight if the text is still current.
 func (b *Buffer) PreviewMatch(m Match) func() {

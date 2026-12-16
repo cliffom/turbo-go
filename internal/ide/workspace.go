@@ -139,6 +139,9 @@ type batch struct {
 
 // A job keeps its source focused even while Exit reviews other documents.
 func (a *app) dialogDocument() *document {
+	if d := a.navigationOwner.doc; d != nil {
+		return d
+	}
 	if a.batch != nil {
 		return a.batch.review
 	}

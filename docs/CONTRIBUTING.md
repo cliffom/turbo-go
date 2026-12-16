@@ -99,6 +99,16 @@ The linter configuration in `.golangci.yml` checks package imports in production
 - Diagnostic jumps may add an editor window. A pause borrows an open document or uses a temporary read-only source. Keep that view out of window order, history and workspace persistence. Cancel pending source reads when the location changes or the job ends.
 - Define colors in `internal/ide/palette.go` and look up named roles at draw time. Cache syntax roles instead of resolved styles. Exercise the classic and limited-color palettes and verify that changing styles preserves cursor position, markers and geometry.
 
+For source navigation, use the displayed document and check for an unavailable
+frame before dispatch. Keep the repeat query tied to the document, job and
+stop. A dialog or pending stroke also belongs to its view. Keep read-only
+jumps out of editor history. Test the same document at two successive stops
+and preserve the editor’s previous selection or all-files search.
+Queue terminal events before a job transition and deliver them after redraw.
+Check that stale dialog input cannot edit source, send stdin or step Delve,
+and that fresh typing and Stop still work. Hold a menu press across a job
+change even when the command is enabled in both contexts.
+
 ### Dialog forms
 
 Use the [dialog inventory](DIALOGS.md) to check direct and indirect entry points.
@@ -316,7 +326,12 @@ help for a disabled command at a real breakpoint and verifies Stop stays visible
 Keep the short footer descriptions in `internal/ide/command_hints.go` and
 the contextual effects in `internal/ide/context_help.go` in sync with the catalog.
 Check `acceptance-desktop-*.txt` for the starter breakpoint at all three
-sizes. The self-hosting fixture enables line numbers for precise row checks.
+sizes. Compare `acceptance-preview-find-*.txt` for the single-file scope and
+`acceptance-inspect-*.txt` for the inspection cursor on line 6 with execution
+on line 7. Check `acceptance-find-destinations-*.txt` for Stop beside the
+Find destinations. The packaged run navigates a real gopls definition and a temporary
+Delve frame, steps after inspection and stops from Find help. The self-hosting
+fixture enables line numbers for precise row checks.
 The desktop fixture uses the default gutter. Test every new prompt with Ctrl+P, ?, including Esc back to the same draft.
 
 The search fixture checks the Find options, forward and reverse repeat,
@@ -332,11 +347,11 @@ Another disposable module exercises Unicode selection and replacement review, th
 `dist/acceptance-*.txt` after a successful run for the terminal captures.
 
 To run the deterministic tcell screen checks separately, then confirm the
-live Delve cases with verbose output after `make integration`, use
+live definition and Delve cases with verbose output after `make integration`, use
 
 ```sh
-go test -count=1 -v -run '^Test(WorkspaceScreen|InputOwnership|CommandRoutes|CompactOwnership|KeyboardOnlyPendingPaste|StoppingOwnership)$' ./internal/ide
-PATH="$PWD/bin:$PATH" go test -race -count=1 -v -run '^(TestCrossFileWorkflow|TestStepIntoStandardLibrary|TestEditorDelve)$' ./internal/ide
+go test -count=1 -v -run '^Test(ReadOnly.*|BuildSearchEndsWithJob|Navigation.*|MissingSource.*|WorkspaceScreen|InputOwnership|CommandRoutes|CompactOwnership|KeyboardOnlyPendingPaste|StoppingOwnership)$' ./internal/ide
+PATH="$PWD/bin:$PATH" go test -race -count=1 -v -run '^(TestLiveDefinitionNavigation|TestCrossFileWorkflow|TestStepIntoStandardLibrary|TestEditorDelve)$' ./internal/ide
 ```
 
 ## Release checks

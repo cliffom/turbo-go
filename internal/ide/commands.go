@@ -328,11 +328,30 @@ func (a *app) moveBoundary(id string) {
 	}
 }
 
+func searchNavigation(id string) bool {
+	switch id {
+	case "find", "findNext", "findPrevious", "goToLine", "matchBracket":
+		return true
+	}
+	return false
+}
+
 // disabled returns the same explanation for menu and shortcut invocation.
 func (a *app) disabled(id string) string {
-	if dir, extend := wordMotion(id); dir != 0 || boundary(id) {
-		if a.view != "" || (a.paused != nil && a.source == nil) {
-			return "Focus a source window first"
+	dir, extend := wordMotion(id)
+	movement := dir != 0 || boundary(id)
+	if searchNavigation(id) || movement {
+		if a.view != "" {
+			return "Return to source first"
+		}
+		if a.navigationSource() == nil {
+			return "No source for this frame"
+		}
+		if a.job != nil && a.job.stopping && !movement {
+			return "Stopping..."
+		}
+		if (id == "findNext" || id == "findPrevious") && a.repeatSearch().query == "" {
+			return "Use Find first"
 		}
 		if extend && a.sourceReadOnly() {
 			return "Read only • cannot select text"
@@ -371,7 +390,7 @@ func (a *app) disabled(id string) string {
 		if a.view != "" || !a.current().Selected() {
 			return "Select source text first"
 		}
-	case "indent", "unindent", "deleteLeft", "deleteRight", "deleteLine", "duplicate", "prevError", "nextError", "matchBracket":
+	case "indent", "unindent", "deleteLeft", "deleteRight", "deleteLine", "duplicate", "prevError", "nextError":
 		if a.view != "" {
 			return "Focus a source window first"
 		}
@@ -392,14 +411,6 @@ func (a *app) disabled(id string) string {
 		}
 		if a.active().currentProblem() < 0 {
 			return "No problems on this line"
-		}
-	case "goToLine":
-		if a.view != "" {
-			return "Return to the editor to go to a line"
-		}
-	case "findNext", "findPrevious":
-		if a.lastFind.query == "" {
-			return "Use Find first"
 		}
 	case "help", "numbers", "colors", "screen", "exit":
 		return ""
@@ -462,12 +473,25 @@ func (a *app) label(c command) string {
 	return c.label
 }
 
+// A job owns its status across views, including any frame load error.
+func (a *app) navigationFeedback(message string) {
+	if a.job != nil {
+		a.showPrefixNotice(message)
+	} else {
+		a.status = message
+	}
+}
+
 func (a *app) execute(id string) {
 	// A footer command can arrive without a preceding keyboard event.
 	a.interruptNavigation()
 	a.prefix = pendingPrefix{}
 	if reason := a.disabled(id); reason != "" {
-		a.status = reason
+		if searchNavigation(id) {
+			a.navigationFeedback(reason)
+		} else {
+			a.status = reason
+		}
 		return
 	}
 	a.menu = -1
@@ -484,6 +508,28 @@ func (a *app) execute(id string) {
 		return
 	}
 	switch id {
+	case "find", "goToLine":
+		a.dialogState = dialogState{prompt: id, navigationOwner: a.inputOwner(), searchOptions: a.defaults}
+		return
+	case "matchBracket":
+		origin := a.bookmark()
+		if a.navigationSource().MatchBracket() {
+			a.finishJump(origin)
+		} else {
+			a.navigationFeedback("No matching Go bracket")
+		}
+		return
+	case "findNext", "findPrevious":
+		s := a.repeatSearch()
+		s.entire = false
+		s.backward = id == "findPrevious"
+		if err := a.findText(s, false); err != nil {
+			a.showPrefixNotice(err.Error())
+			if a.job == nil {
+				a.status = err.Error()
+			}
+		}
+		return
 	case "numbers":
 		a.lineNumbers = !a.lineNumbers
 		return
@@ -574,10 +620,10 @@ func (a *app) execute(id string) {
 	case "findFiles":
 		a.startFileSearch()
 		return
-	case "find", "replace":
+	case "replace":
 		a.dialogState = dialogState{prompt: id, searchOptions: a.defaults}
 		return
-	case "new", "goToLine", "newFile", "copy", "openWorkspace":
+	case "new", "newFile", "copy", "openWorkspace":
 		a.prompt = id
 		return
 	case "exit", "saveAll", "closeAll", "close", "closeWorkspace":
@@ -619,6 +665,7 @@ func (a *app) execute(id string) {
 		a.stopNavigation()
 		a.source, a.paused = nil, nil
 		a.job.stopping = true
+		a.validateInput()
 		a.job.cancel()
 		a.status = "Stopping..."
 		return
@@ -636,6 +683,7 @@ func (a *app) execute(id string) {
 		a.job.commands <- command
 		a.paused = nil
 		a.source = nil
+		a.validateInput()
 		a.status = "Running"
 		return
 	}
@@ -661,23 +709,6 @@ func (a *app) execute(id string) {
 		d.SelectFrom(editor.Position{})
 	case "cut", "clipCopy":
 		a.copySelection(id == "cut")
-	case "matchBracket":
-		d := a.current()
-		origin := a.bookmark()
-		if d.MatchBracket() {
-			a.lang.recordJump(origin)
-			a.status = ""
-		} else {
-			a.status = "No matching Go bracket"
-		}
-	case "findNext", "findPrevious":
-		s := a.lastFind
-		s.entire = false
-		s.backward = id == "findPrevious"
-		if err := a.findText(s, false); err != nil {
-			a.showPrefixNotice(err.Error())
-			a.status = err.Error()
-		}
 	case "tile", "cascade":
 		a.layout = layout{tiled: id == "tile"}
 		a.status = ""
