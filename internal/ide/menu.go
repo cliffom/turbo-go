@@ -27,19 +27,27 @@ type menuPosition struct {
 	item, offset int
 }
 
-// Only navigation changes the preferred scroll position. A resize may
-// temporarily clamp it without losing the old viewport.
+// Resizing only clamps the displayed viewport. When navigation resumes,
+// start from that viewport so hovering a visible row cannot move it.
 func (a *app) selectMenuItem(item int) {
-	a.item = item
-	m := a.activeMenu()
+	m := *a.activeMenu()
 	_, h := a.screen.Size()
-	l := layoutMenu(m, a.menuSize()-len(m.commands), max(14, h)-4, item, a.offset)
-	a.offset = max(l.rows[0], l.first)
+	files, budget := a.menuSize()-len(m.commands), max(14, h)-4
+	l := layoutMenu(m, files, budget, max(0, a.item), a.offset)
+	if !slices.Contains(l.rows, item) {
+		l = layoutMenu(m, files, budget, item, l.offset())
+	}
+	a.menuPosition = menuPosition{item, l.offset()}
 }
 
 type menuLayout struct {
 	rows        []int
 	first, last int // visible file range, excluding last
+}
+
+func (l menuLayout) offset() int {
+	// Window scrolls either the whole dropdown or just the files.
+	return max(l.rows[0], l.first)
 }
 
 // Pin commands only when the list can still show a useful slice of files.
@@ -142,7 +150,7 @@ func (a *app) menuBar(w int) {
 		return
 	}
 	_, h := a.screen.Size()
-	m := a.activeMenu()
+	m := *a.activeMenu()
 	files := a.menuSize() - len(m.commands)
 	a.item = min(a.item, len(m.commands)+files-1)
 	panel := a.menuPanel(m, a.menuPosition, files, start, w, h)
@@ -153,6 +161,8 @@ func (a *app) menuBar(w int) {
 			a.drawMenu(parent, false, compact)
 		} else {
 			panel.name = root.name + " → " + m.name
+			// Reserve both title margins and the two spaces inside the frame.
+			panel.place(start, w, max(panel.rect.Dx(), widthOf(panel.name)+6))
 			compact = true
 		}
 	}
@@ -171,10 +181,16 @@ func (a *app) menuPanel(m menu, pos menuPosition, files, start, w, h int) menuPa
 	for _, c := range m.commands {
 		width = max(width, 6+widthOf(a.label(c))+widthOf(a.menuShortcut(c)))
 	}
-	width = floatingWidth(w, width)
-	x := floatingX(w, width, start)
 	l := layoutMenu(m, files, h-4, pos.item, pos.offset)
-	return menuPanel{m, l, image.Rect(x, 1, x+width, len(l.rows)+3), pos.item, files}
+	p := menuPanel{menu: m, menuLayout: l, item: pos.item, files: files}
+	p.place(start, w, width)
+	return p
+}
+
+func (p *menuPanel) place(start, w, preferred int) {
+	width := floatingWidth(w, preferred)
+	x := floatingX(w, width, start)
+	p.rect = image.Rect(x, 1, x+width, len(p.rows)+3)
 }
 
 // Prefer the side with room at the heading. If neither fits there,
@@ -217,8 +233,7 @@ func (a *app) drawMenu(p menuPanel, live, compact bool) {
 	}
 	a.box(start, top, width, p.rect.Dy(), title, a.palette[menuText], raisedFrame)
 	if live {
-		a.mouse.listArea = p.rect
-		a.mouse.menuRows = p.rows
+		a.mouse.setMenuRows(p.rect, p.rows)
 		a.mouse.listWheel = func(key tcell.Key) { a.menuKey(tcell.NewEventKey(key, 0, 0)) }
 		if compact && a.menuParent != nil {
 			const back = "← Back"
@@ -270,7 +285,7 @@ func (a *app) menuRow(p menuPanel, y, item int, live bool) {
 	if active {
 		base, accent = a.palette[selection], a.palette[selectedMnemonic]
 	}
-	disabled := a.menuReason(p.menu, item) != ""
+	disabled := a.menuReason(&p.menu, item) != ""
 	if disabled {
 		base = a.palette[unavailable]
 		if active {
@@ -352,7 +367,7 @@ func (a *app) menuRow(p menuPanel, y, item int, live bool) {
 	a.actionControl(x, y, w, name, func() { a.selectMenuItem(item); a.activateMenuItem() }, nil)
 }
 
-func (a *app) menuReason(m menu, item int) string {
+func (a *app) menuReason(m *menu, item int) string {
 	commands := m.commands
 	if item < len(commands) {
 		if commands[item].child != nil {

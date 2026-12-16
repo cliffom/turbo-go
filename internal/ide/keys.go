@@ -25,10 +25,10 @@ func (a *app) closeMenus() {
 	a.menuOwner = inputOwner{}
 }
 
-func (a *app) activeMenu() menu {
-	m := menus[a.menu]
+func (a *app) activeMenu() *menu {
+	m := &menus[a.menu]
 	if a.menuParent != nil {
-		return *m.commands[a.menuParent.item].child
+		return m.commands[a.menuParent.item].child
 	}
 	return m
 }

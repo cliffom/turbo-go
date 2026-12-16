@@ -44,7 +44,7 @@ func (a *app) menuSize() int {
 	m := a.activeMenu()
 	n := len(m.commands)
 	if a.menuParent == nil {
-		n += a.windowCount(m)
+		n += a.windowCount(*m)
 	}
 	return n
 }

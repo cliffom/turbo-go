@@ -238,3 +238,130 @@ func TestSubmenuClipping(t *testing.T) {
 		t.Fatal("shadow received action")
 	}
 }
+
+func TestMenuHoverAfterResize(t *testing.T) {
+	isolateState(t)
+	for _, tc := range []struct{ route, label string }{
+		{"e", "Duplicate"},
+		{"eo", "Find Previous"},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			if tc.route == "eo" {
+				submenuFixture(t, "Edit")
+			}
+			a := setup(t, 80, 25)
+			press(a, tcell.KeyCtrlP, tc.route, tcell.KeyEnd)
+			a.draw()
+			a.screen.SetSize(40, 14)
+			x, y := modalPosition(t, a, tc.label)
+			rows := slices.Clone(a.mouse.menuRows)
+			press(a, tcell.KeyUp)
+			a.draw()
+			if !slices.Equal(rows, a.mouse.menuRows) {
+				t.Errorf("Up scrolled a visible row: %v → %v", rows, a.mouse.menuRows)
+			}
+			press(a, tcell.KeyEnd)
+			mouse(a, x, y, tcell.ButtonNone)
+			if _, after := modalPosition(t, a, tc.label); after != y || !slices.Equal(rows, a.mouse.menuRows) {
+				t.Error("hover moved the row", screenText(a))
+			}
+			click(a, x, y)
+			if tc.route == "e" {
+				if !strings.HasPrefix(a.current().Text(), "package main\npackage main\n") {
+					t.Fatal("expected Duplicate", a.current().Text())
+				}
+			} else if a.menuParent == nil || a.prompt != "" || a.status != "Use Find first" {
+				t.Fatal("expected disabled Find Previous", screenText(a))
+			}
+		})
+	}
+}
+
+func TestMenuQueuedClick(t *testing.T) {
+	isolateState(t)
+	for _, tc := range []struct{ change, route, label string }{
+		{"scroll", "e", "Complete"},
+		{"parent", "eo", "Go to Line"},
+		{"heading", "e", "Undo"},
+		{"child", "e", "Undo"},
+	} {
+		t.Run(tc.change, func(t *testing.T) {
+			if tc.change == "parent" || tc.change == "child" {
+				submenuFixture(t, "Edit")
+			}
+			a := setup(t, 40, 14)
+			press(a, tcell.KeyCtrlP, tc.route)
+			x, y := modalPosition(t, a, tc.label)
+			var change tcell.Event
+			switch tc.change {
+			case "scroll":
+				change = tcell.NewEventMouse(x, y, tcell.WheelUp, 0)
+			case "parent", "heading":
+				change = tcell.NewEventKey(tcell.KeyLeft, 0, 0)
+			case "child":
+				change = tcell.NewEventKey(tcell.KeyRune, 'o', 0)
+			}
+			// The entire click was queued against the previous painted row.
+			down := tcell.NewEventMouse(x, y, tcell.Button1, 0)
+			up := tcell.NewEventMouse(x, y, 0, 0)
+			a.inputEvent(change)
+			before := screenText(a)
+			a.inputEvent(down)
+			a.draw()
+			a.inputEvent(up)
+			if after := screenText(a); before != after || a.current().dirty() {
+				t.Fatal("queued click reached a different row", after)
+			}
+			click(a, x, y)
+			if a.menu >= 0 {
+				t.Fatal("fresh click lost", screenText(a))
+			}
+		})
+	}
+}
+
+func TestSubmenuCompactPath(t *testing.T) {
+	isolateState(t)
+	submenuFixture(t, "Edit")
+	rows := menus[1].commands
+	last := &rows[len(rows)-1]
+	*last = submenu("Selecti&on and Bookmarks", last.child.commands...)
+	a := setup(t, 40, 14)
+	press(a, tcell.KeyCtrlP, "eo")
+	for _, size := range [][2]int{{40, 14}, {40, 18}, {72, 18}} {
+		a.screen.SetSize(size[0], size[1])
+		s := screenText(a)
+		if !strings.Contains(s, "Edit → Selection and Bookmarks") || !strings.Contains(s, "← Back") {
+			t.Error(size, s)
+		}
+	}
+}
+
+func TestMenuQueuedWheel(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 40, 14)
+	press(a, tcell.KeyCtrlP, "e")
+	x, y := modalPosition(t, a, "Complete")
+	// Wheel ticks navigate the same dropdown even when its rows scroll.
+	for _, e := range []*tcell.EventMouse{
+		tcell.NewEventMouse(x, y, tcell.WheelUp, 0),
+		tcell.NewEventMouse(x, y, tcell.WheelUp, 0),
+	} {
+		a.inputEvent(e)
+		a.draw()
+	}
+	if a.item != a.menuSize()-2 {
+		t.Fatal("lost wheel tick", screenText(a))
+	}
+}
+
+func TestSubmenuHelpPress(t *testing.T) {
+	isolateState(t)
+	submenuFixture(t, "Edit")
+	a := setup(t, 40, 14)
+	press(a, tcell.KeyCtrlP, "eo?")
+	clickHint(t, a, "Esc Back")
+	if a.topic != nil || a.menuParent == nil {
+		t.Fatal("underlying menu interfered with help", screenText(a))
+	}
+}
