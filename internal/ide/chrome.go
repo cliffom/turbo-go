@@ -356,7 +356,9 @@ func (a *app) shortcutCatalog(w int, compact bool) []string {
 			if compact {
 				key := a.menuShortcut(c)
 				if key == "" {
-					key = c.menuKeys()
+					// A menu-only route must not regain a suppressed shortcut.
+					rows = append(rows, fmt.Sprintf("%-18s %s", a.label(c), c.menuKeys()))
+					continue
 				}
 				rows = append(rows, fmt.Sprintf("%-18s %s", a.label(c), key))
 				if seq := c.sequence(); seq != "" && seq != key {
@@ -370,7 +372,15 @@ func (a *app) shortcutCatalog(w int, compact bool) []string {
 				if i == 0 {
 					group = fmt.Sprintf("Alt+%c  %s", m.name[0], m.name)
 				}
-				rows = append(rows, fmt.Sprintf("%-16s %-20s %s", group, a.label(c), a.shortcutList(c, "  /  ")))
+				label := fmt.Sprintf("%-16s %s", group, a.label(c))
+				keys := a.shortcutList(c, "  /  ")
+				// Shrink the gap before moving the complete binding list below the label.
+				column := min(38, overlayWidth(w)-4-widthOf(keys))
+				if widthOf(label) >= column {
+					rows = append(rows, label)
+					label = ""
+				}
+				rows = append(rows, fmt.Sprintf("%-*s%s", column, label, keys))
 			}
 		}
 	}
