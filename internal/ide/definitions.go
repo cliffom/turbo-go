@@ -99,6 +99,17 @@ func pushVisit(history []visit, v visit) []visit {
 	return append(history, v)
 }
 
+// Local inspection must leave Esc pointing at the preview origin and keep
+// borrowed debugger documents out of Back and Forward.
+func (a *app) finishJump(origin visit) {
+	if !a.sourceReadOnly() && a.bookmark() != origin {
+		a.lang.recordJump(origin)
+	}
+	if a.job == nil {
+		a.status = ""
+	}
+}
+
 func (l *language) recordJump(origin visit) {
 	l.back = pushVisit(l.back, origin)
 	l.forward = nil

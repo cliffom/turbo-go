@@ -109,7 +109,7 @@ func (a *app) resolveSequence(s sequence) (command, string) {
 	}
 	c := commandByID(s.id)
 	switch {
-	case sourceNavigation(c.id):
+	case searchNavigation(c.id):
 		return c, a.disabled(c.id)
 	case c.id == "exit":
 		return c, ""

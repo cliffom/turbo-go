@@ -146,17 +146,22 @@ func TestGoToLineValidation(t *testing.T) {
 func TestGoToLineAvailability(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)
-	a.lang.preview = newDocument("preview.go", "")
+	d := a.current()
+	a.lang.preview = newDocument("preview.go", "first\nlast")
 	openLinePrompt(a)
-	if a.prompt != "" || a.lang.preview == nil {
-		t.Fatal("jump in preview")
+	if s := screenText(a); a.prompt != "goToLine" || !strings.Contains(s, "Valid range 1 to 2") {
+		t.Fatal(s)
 	}
-	a.lang.preview = nil
-	a.job = &job{}
+	press(a, "2", tcell.KeyEnter)
+	if a.lang.preview == nil || a.active().Row() != 1 || d.Row() != 0 {
+		t.Fatal("jump escaped preview")
+	}
+	press(a, tcell.KeyEsc)
+	simulatedJob(t, a)
 	openLinePrompt(a)
-	a.job = nil
-	if a.prompt != "" {
-		t.Fatal("jump during job")
+	press(a, "3", tcell.KeyEnter)
+	if a.prompt != "" || d.Row() != 2 || len(a.lang.back) != 0 {
+		t.Fatal("jump during job", screenText(a))
 	}
 }
 

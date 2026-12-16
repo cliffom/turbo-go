@@ -106,27 +106,35 @@ func (a *app) navigationSource() *document {
 	return a.active()
 }
 
-// A second stroke or navigation dialog belongs to the exact surface that
-// received it. A new stop can borrow the very same document.
+// A new stop can borrow the same document. Visiting the User Screen ends
+// a pending stroke but leaves a search valid at the same stop.
+type sourceOwner struct {
+	doc   *document
+	frame *debug.Stop
+	job   *job
+}
+
 type inputOwner struct {
-	doc             *document
-	frame           *debug.Stop
-	job             *job
+	sourceOwner
 	view, workspace string
 }
 
 func (a *app) inputOwner() inputOwner {
-	return inputOwner{a.navigationSource(), a.paused, a.job, a.view, a.workspacePath}
+	return inputOwner{sourceOwner{a.navigationSource(), a.paused, a.job}, a.view, a.workspacePath}
 }
 
 // Discard nested help and pressed buttons along with a stale dialog. Report
 // cancellation so an in-flight key cannot submit or edit the new source.
 func (a *app) validateInput() bool {
 	owner := a.inputOwner()
+	stopping := a.job != nil && a.job.stopping
+	if a.inspection != nil && (a.inspection.owner != owner.sourceOwner || stopping) {
+		a.inspection = nil
+	}
 	if a.prefix.owner != owner || a.lang.popup.visible() || a.menu >= 0 || a.prompt != "" || a.switching || a.draft != nil || a.acceptingInput() {
 		a.prefix = pendingPrefix{}
 	}
-	if a.navigationOwner.doc != nil && (a.navigationOwner != owner || a.job != nil && a.job.stopping) {
+	if a.navigationOwner.doc != nil && (a.navigationOwner != owner || stopping) {
 		a.mouse.cancelAction()
 		a.dialogState = dialogState{}
 		return false

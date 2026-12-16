@@ -26,7 +26,7 @@ func (a *app) beginReview() {
 	r := &replaceReview{view: a.view}
 	plans := make(map[*document]*replacement)
 	with := string(a.newText.input)
-	for d, hit := range a.candidates(a.searchOptions, true) {
+	for d, hit := range a.candidates(a.current(), a.searchOptions, true) {
 		if hit.Text == with {
 			continue
 		}

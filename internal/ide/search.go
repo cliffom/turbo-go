@@ -85,10 +85,9 @@ func lineMatches(m editor.Matcher, d *document, row int, backward bool) iter.Seq
 
 // Entire scope traverses opening order (reversed for backward search).
 // From cursor splits the current window around the other windows to wrap once.
-func (a *app) candidates(s search, includeCursor bool) iter.Seq2[*document, editor.Match] {
+func (a *app) candidates(d *document, s search, includeCursor bool) iter.Seq2[*document, editor.Match] {
 	return func(yield func(*document, editor.Match) bool) {
 		m := editor.Literal(s.query, s.fold, s.whole)
-		d := a.current()
 		at := editor.Position{Row: d.Row(), Col: d.Col()}
 		start := slices.Index(a.windows, d)
 		count, step := 1, 1
@@ -143,15 +142,44 @@ func (a *app) candidates(s search, includeCursor bool) iter.Seq2[*document, edit
 	}
 }
 
+// Query history and defaults are shared. Only a successful Find in this
+// preview, job or pause can supply its repeat command.
+type inspectionSearch struct {
+	owner  sourceOwner
+	search search
+}
+
+func (a *app) repeatSearch() search {
+	if !a.sourceReadOnly() {
+		return a.lastFind
+	}
+	if a.inspection != nil && a.inspection.owner == a.inputOwner().sourceOwner {
+		return a.inspection.search
+	}
+	return search{}
+}
+
 func (a *app) findText(s search, includeCursor bool) error {
-	if !s.valid(a.current()) {
+	source := a.navigationSource()
+	if source == nil || a.sourceReadOnly() && (s.all || s.selection != nil) {
+		return fmt.Errorf("search scope unavailable")
+	}
+	if !s.valid(source) {
 		return fmt.Errorf("selection changed • select text again")
 	}
-	for d, hit := range a.candidates(s, includeCursor) {
-		a.raise(d)
+	for d, hit := range a.candidates(source, s, includeCursor) {
+		if s.all {
+			a.raise(d)
+		}
 		d.ShowMatch(hit)
-		a.lastFind = s
-		a.status = ""
+		if a.sourceReadOnly() {
+			a.inspection = &inspectionSearch{a.inputOwner().sourceOwner, s}
+		} else {
+			a.lastFind = s
+		}
+		if a.job == nil {
+			a.status = ""
+		}
 		return nil
 	}
 	return fmt.Errorf("cannot find %q", s.query)
@@ -171,13 +199,12 @@ func (a *app) searchShortcut(key tcell.Key) bool {
 }
 
 func (a *app) submitSearch(all bool) {
+	if !a.validateInput() {
+		return
+	}
 	if len(a.input) == 0 {
 		a.focus = 0
 		a.problem = "Enter text to find"
-		return
-	}
-	if !a.searchOptions.valid(a.current()) {
-		a.problem = "Selection changed • select text again"
 		return
 	}
 	a.searchOptions.query = string(a.input)
@@ -191,12 +218,16 @@ func (a *app) submitSearch(all bool) {
 		a.view = ""
 		return
 	}
+	if !a.searchOptions.valid(a.current()) {
+		a.problem = "Selection changed • select text again"
+		return
+	}
 	if all || a.promptEach {
 		a.previewReplacements()
 		return
 	}
 	with := string(a.newText.input)
-	for d, hit := range a.candidates(a.searchOptions, true) {
+	for d, hit := range a.candidates(a.current(), a.searchOptions, true) {
 		if hit.Text == with {
 			continue
 		}

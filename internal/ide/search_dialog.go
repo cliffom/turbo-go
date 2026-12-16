@@ -11,6 +11,7 @@ import (
 type searchSession struct {
 	files                 *fileResults
 	lastFind              search
+	inspection            *inspectionSearch
 	defaults              search
 	queries, replacements []string
 }
@@ -91,7 +92,12 @@ func (a *app) searchForm() form {
 		}
 	}
 	f.buttons = append(f.buttons, a.cancelButton(), a.helpButton())
-	disabled := !a.current().Selected()
+	readOnly := a.sourceReadOnly()
+	if readOnly {
+		f.title += " • Read only"
+		f.notice = "Current file only"
+	}
+	disabled := readOnly || !a.current().Selected()
 	f.panels = []formPanel{
 		options,
 		{title: "Direction", choices: []formChoice{
@@ -101,7 +107,7 @@ func (a *app) searchForm() form {
 		{title: "Scope", choices: []formChoice{
 			panelChoice("&Current file", "&Current", !s.all && s.selection == nil, false, func() { s.all, s.selection = false, nil }),
 			panelChoice("&Selected text", "&Selected", s.selection != nil, disabled, a.selectScope),
-			panelChoice("&All open files", "&All open", s.all, false, func() { s.all, s.selection = true, nil }),
+			panelChoice("&All open files", "&All open", s.all, readOnly, func() { s.all, s.selection = true, nil }),
 		}},
 		{title: "Origin", choices: []formChoice{
 			panelChoice("&From cursor", "&From here", !s.entire, false, func() { s.entire = false }),

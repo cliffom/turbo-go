@@ -353,7 +353,11 @@ func TestFindNextAndMessages(t *testing.T) {
 	}
 	simulatedJob(t, a)
 	press(a, tcell.KeyCtrlL)
-	if d.Col() != 0 || a.view != "" || a.status != "Stop the current job first" {
+	if d.Col() != 0 || a.view != "" || a.status != "Use Find first" {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyCtrlF, "x", tcell.KeyEnter, tcell.KeyCtrlL)
+	if d.Col() != 2 || a.view != "" || a.prefix.repeat != single || a.job.stopping {
 		t.Fatal(screenText(a))
 	}
 }

@@ -1,12 +1,15 @@
 package ide
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/gdamore/tcell/v2"
 
 	"github.com/cliffom/turbo-go/internal/debug"
+	"github.com/cliffom/turbo-go/internal/editor"
+	"github.com/cliffom/turbo-go/internal/runner"
 )
 
 func TestMissingSourceCommands(t *testing.T) {
@@ -66,5 +69,235 @@ func TestNavigationDialogOwner(t *testing.T) {
 		if a.prompt != "" || other.Row() != 0 || other.dirty() || first.Row() != 0 {
 			t.Fatal("stale submission", screenText(a))
 		}
+		for _, change := range []string{"finish", "pause", "start", "stop", "preview"} {
+			if change == "preview" {
+				a.lang.preview = newDocument("library.go", "one\n2")
+			} else {
+				simulatedJob(t, a)
+			}
+			press(a, key, "2", tcell.KeyCtrlP, "?")
+			if a.prompt == "" || a.topic == nil {
+				t.Fatal(change, screenText(a))
+			}
+			switch change {
+			case "finish":
+				a.job.action = "build"
+				a.update(update{done: true})
+			case "pause":
+				a.update(update{Event: runner.Event{Paused: &debug.Stop{Path: other.path, Line: 1}}})
+			case "start":
+				a.update(update{Event: runner.Event{Started: true}})
+			case "stop":
+				press(a, tcell.KeyCtrlC)
+				if !a.job.stopping {
+					t.Fatal("Stop lost priority")
+				}
+			case "preview":
+				a.lang.preview = newDocument("library.go", "other\n2")
+				a.draw()
+			}
+			if a.prompt != "" || a.topic != nil || a.localNav || other.Row() != 0 || other.dirty() {
+				t.Fatal(change, screenText(a))
+			}
+			a.job, a.paused, a.source, a.view = nil, nil, nil, ""
+		}
+	}
+}
+
+func TestReadOnlyNavigation(t *testing.T) {
+	isolateState(t)
+	for _, mode := range []string{"preview", "build", "run", "borrowed", "temporary"} {
+		t.Run(mode, func(t *testing.T) {
+			a := setup(t, 80, 25)
+			launch := a.current()
+			launch.Insert(strings.Repeat("// draft\n", 50) + "// 東京 ")
+			launch.SelectFrom(editor.Position{Row: 50})
+			a.target.Dir = "selected"
+			launch.ToggleBreakpoint()
+			a.setBookmark(3)
+			a.draw()
+			origin := a.bookmark()
+			a.lang.back = []visit{origin}
+			a.lastFind = search{query: "draft", all: true}
+			d := newDocument("lib.go", "{\nα 東京 東京\n}\n東京\n(")
+			switch mode {
+			case "preview":
+				a.lang.preview = d
+			case "build", "run":
+				a.add(d)
+				d.Insert("// draft\n")
+				d.Move(0, 0)
+				simulatedJob(t, a).action = mode
+			case "borrowed", "temporary":
+				if mode == "borrowed" {
+					a.add(d)
+					a.raise(launch)
+				}
+				simulatedJob(t, a)
+				a.paused = &debug.Stop{Line: 1, Path: d.path}
+				a.source = d
+			}
+			d.ToggleBreakpoint()
+			before, version, dirty, undo := d.Text(), d.Version(), d.dirty(), d.CanUndo()
+			count, current := len(a.windows), a.current()
+			row := d.Len() - 4
+			if a.disabled("findNext") == "" {
+				t.Fatal("inherited editor search")
+			}
+			for _, id := range []string{"replace", "findFiles", "format", "save", "break", "duplicate", "indent", "deleteLine", "selectWordLeft", "selectAll", "cut", "paste", "undo"} {
+				if a.disabled(id) == "" {
+					t.Errorf("%s enabled", id)
+				}
+			}
+			press(a, tcell.KeyCtrlQ, tcell.KeyCtrlF)
+			if a.prompt != "find" {
+				t.Fatal(screenText(a))
+			}
+			chooseScope(a, "s")
+			chooseScope(a, "a")
+			if a.searchOptions.all || a.searchOptions.selection != nil {
+				t.Fatal("scope escaped")
+			}
+			press(a, "missing", tcell.KeyEnter)
+			if !strings.Contains(a.problem, "cannot find") || d.Row() != 0 || len(a.queries) != 0 {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyCtrlU)
+			a.inputEvent(tcell.NewEventPaste(true))
+			press(a, "東京")
+			a.inputEvent(tcell.NewEventPaste(false))
+			press(a, tcell.KeyEnter)
+			check := func(r, c int, repeat repetition) {
+				t.Helper()
+				if a.active() != d || d.Row() != r || d.Col() != c || d.Selected() || a.prefix.repeat != repeat || a.prompt != "" {
+					t.Fatalf("want %d,%d repeat %d, got %d,%d repeat %d\n%s", r, c, repeat, d.Row(), d.Col(), a.prefix.repeat, screenText(a))
+				}
+			}
+			check(row, 2, single)
+			press(a, tcell.KeyCtrlL)
+			check(row, 5, single)
+			press(a, tcell.KeyDown)
+			check(row+1, 1, single)
+			press(a, tcell.KeyCtrlQ, ".")
+			check(row+2, 0, matches)
+			press(a, tcell.KeyDown)
+			check(row, 2, matches)
+			press(a, tcell.KeyUp)
+			check(row+2, 0, matches)
+			press(a, tcell.KeyEsc, tcell.KeyCtrlQ, ",")
+			check(row, 5, matches)
+			press(a, tcell.KeyEsc, tcell.KeyCtrlP, "sp")
+			check(row, 2, single)
+			press(a, tcell.KeyCtrlP, "sn")
+			check(row, 5, single)
+			press(a, tcell.KeyCtrlQ, tcell.KeyCtrlL)
+			for _, bad := range []string{"0", "999", "invalid"} {
+				press(a, tcell.KeyCtrlU, bad, tcell.KeyEnter)
+				if a.prompt != "goToLine" || a.problem == "" || d.Row() != row || d.Col() != 5 {
+					t.Fatal(screenText(a))
+				}
+			}
+			press(a, tcell.KeyEsc, tcell.KeyCtrlP, "sl", strconv.Itoa(row), tcell.KeyEnter)
+			check(row-1, 0, single)
+			press(a, tcell.KeyCtrlRightSq)
+			check(row+1, 0, single)
+			press(a, tcell.KeyCtrlQ, "[", tcell.KeyCtrlQ, "]", tcell.KeyCtrlP, "sm")
+			check(row-1, 0, single)
+			press(a, tcell.KeyCtrlQ, "c", tcell.KeyCtrlRightSq)
+			check(row+3, 1, single)
+			if !strings.Contains(screenText(a), "No matching") {
+				t.Fatal(screenText(a))
+			}
+			checkSlot(t, a, 3, launch, 51)
+			if d.Text() != before || d.Version() != version || d.dirty() != dirty || d.CanUndo() != undo || !d.Marked(1) {
+				t.Fatal("navigation changed source")
+			}
+			if len(a.windows) != count || a.current() != current || a.target.Dir != "selected" || len(a.lang.back) != 1 || a.lang.back[0] != origin {
+				t.Fatal("navigation changed workspace or history")
+			}
+			if !a.lastFind.all || len(a.queries) != 1 || a.queries[0] != "東京" {
+				t.Fatal("lost editor scope or query history")
+			}
+			if a.paused != nil && (a.paused.Line != 1 || a.paused.Path != d.path || !strings.Contains(screenText(a), "▶●")) {
+				t.Fatal("execution moved", screenText(a))
+			}
+			if mode == "preview" {
+				press(a, tcell.KeyCtrlF, "i?o", tcell.KeyCtrlP, "??", tcell.KeyEsc, tcell.KeyEsc, tcell.KeyEsc)
+				if a.prompt != "find" || string(a.input) != "i?o" {
+					t.Fatal(screenText(a))
+				}
+				press(a, tcell.KeyEsc)
+				check(row+3, 1, single)
+				press(a, tcell.KeyEsc)
+				if a.bookmark() != origin || !launch.Marked(51) || !launch.dirty() {
+					t.Fatal("lost launch selection")
+				}
+				press(a, tcell.KeyCtrlL)
+				if launch.Row() != 0 || launch.Col() != 3 {
+					t.Fatal("lost editor repeat")
+				}
+			}
+		})
+	}
+}
+
+func TestReadOnlySearchLifetime(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("main.go", "α Α αβ\nΑ")
+	a.add(d)
+	a.lang.preview = newDocument("lib.go", d.Text())
+	press(a, tcell.KeyCtrlF, "α", tcell.KeyTab, "cw", tcell.KeyEnter, tcell.KeyCtrlQ, ",")
+	if a.active().Row() != 1 || a.prefix.repeat != matches {
+		t.Fatal(screenText(a))
+	}
+	a.lang.preview = newDocument("lib.go", d.Text())
+	press(a, tcell.KeyCtrlL)
+	if a.prefix.repeat != single || a.active().Row() != 0 || a.disabled("findNext") == "" {
+		t.Fatal("search followed replacement preview")
+	}
+	press(a, tcell.KeyEsc)
+	simulatedJob(t, a)
+	pause := func() {
+		a.update(update{Event: runner.Event{Paused: &debug.Stop{Path: d.path, Line: 1}}})
+		if a.source != d || a.disabled("findNext") == "" || a.prefix.repeat != single || a.prompt != "" {
+			t.Fatal("new pause inherited navigation", screenText(a))
+		}
+	}
+	pause()
+	press(a, tcell.KeyCtrlF, tcell.KeyUp, tcell.KeyEnter, tcell.KeyCtrlQ, ".")
+	if d.Col() != 2 || a.prefix.repeat != matches {
+		t.Fatal("lost query history or options", screenText(a))
+	}
+	press(a, tcell.KeyCtrlQ, "u")
+	a.draw()
+	press(a, tcell.KeyEsc, tcell.KeyCtrlL)
+	if d.Row() != 1 || a.prefix.repeat != single {
+		t.Fatal("User Screen changed search", screenText(a))
+	}
+	press(a, tcell.KeyCtrlQ, ",")
+	pause()
+	press(a, tcell.KeyCtrlJ)
+	a.inputEvent(tcell.NewEventPaste(true))
+	press(a, "2")
+	pause()
+	a.inputEvent(tcell.NewEventPaste(false))
+	if d.Row() != 0 || d.dirty() {
+		t.Fatal("paste leaked into new frame")
+	}
+	for _, action := range []any{"o", tcell.KeyCtrlR} {
+		press(a, tcell.KeyCtrlF, "α", tcell.KeyEnter, tcell.KeyCtrlQ, ".", action)
+		if a.paused != nil || a.inspection != nil || a.prefix.repeat != single || a.disabled("findNext") == "" {
+			t.Fatal("resume retained navigation")
+		}
+		pause()
+	}
+	press(a, tcell.KeyCtrlF, "α", tcell.KeyEnter, tcell.KeyCtrlQ, ".", tcell.KeyCtrlC)
+	if !a.job.stopping || a.prefix.repeat != single || a.inspection != nil {
+		t.Fatal("Stop left search active")
+	}
+	a.update(update{done: true})
+	if a.job != nil || a.disabled("findNext") == "" || d.Row() != 0 || d.Col() != 0 {
+		t.Fatal(screenText(a))
 	}
 }
