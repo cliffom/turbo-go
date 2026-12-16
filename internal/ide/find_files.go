@@ -209,7 +209,7 @@ func (a *app) resultsForm() form {
 			label += strings.Repeat(" ", max(1, width/2+1-widthOf(label)))
 			return label + matchExcerpt(hit.before, hit.match, hit.after, width-widthOf(label))
 		}}
-	open := formButton{"Open", 'o', func() {
+	open := formButton{markedLabel("&Open"), func() {
 		hit := &r.hits[r.index]
 		a.problem = ""
 		a.navigate(location{path: hit.path, line: hit.start.Row + 1, hit: hit})
@@ -218,7 +218,7 @@ func (a *app) resultsForm() form {
 		open.run = nil
 	}
 	f.list.open = open.run
-	f.buttons = []formButton{open, {"New search", 's', a.startFileSearch}, a.cancelButton()}
+	f.buttons = []formButton{open, {markedLabel("New &search"), a.startFileSearch}, a.cancelButton()}
 	f.extra = []hint{keyHint(tcell.KeyF11, "F11", "New search")}
 	f.shortcut = func(key tcell.Key) bool {
 		if key == tcell.KeyF11 {

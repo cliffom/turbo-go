@@ -111,7 +111,7 @@ func TestSearchAcrossWindows(t *testing.T) {
 		typeText(a, with)
 	}
 	replace(true, "café")
-	press(a, tcell.KeyCtrlA)
+	changeAllFromNewText(a)
 	if text := screenText(a); !strings.Contains(text, "3 replacements in 2 files") || !strings.Contains(text, "main.go *") {
 		t.Fatal(text)
 	}
@@ -120,7 +120,8 @@ func TestSearchAcrossWindows(t *testing.T) {
 		t.Fatal("cancel changed buffers")
 	}
 	replace(true, "café")
-	press(a, tcell.KeyCtrlA, tcell.KeyEnter, tcell.KeyCtrlZ)
+	changeAllFromNewText(a)
+	press(a, tcell.KeyEnter, tcell.KeyCtrlZ)
 	if two.dirty() || one.Text() != "café flags.Bool" {
 		t.Fatal(one.Text(), two.Text())
 	}
@@ -130,7 +131,7 @@ func TestSearchAcrossWindows(t *testing.T) {
 		t.Fatal(two.Text())
 	}
 	replace(false, "x")
-	press(a, tcell.KeyCtrlA)
+	changeAllFromNewText(a)
 	if two.Text() != "x " || a.prompt != "" {
 		t.Fatal(screenText(a))
 	}
@@ -311,7 +312,8 @@ func TestClippedReplacePreview(t *testing.T) {
 	press(a, tcell.KeyF30)
 	chooseScope(a, "a")
 	typeText(a, "foo")
-	press(a, tcell.KeyTab, tcell.KeyCtrlA)
+	press(a, tcell.KeyTab)
+	changeAllFromNewText(a)
 	if s := screenText(a); !strings.Contains(s, "#2 ") || !strings.Contains(s, "#3 ") {
 		t.Fatal(s)
 	}

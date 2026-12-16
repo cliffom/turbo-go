@@ -167,7 +167,7 @@ The active dialog has a double-line frame. **▶** marks keyboard focus. Opening
 | Direction | Select **F**orward or **B**ackward with the arrows or the underlined letter. |
 | Scope | Choose **C**urrent file, **S**elected text or **A**ll open files. Select text before opening the dialog to enable Selected text. |
 | Origin | **F**rom cursor includes the caret and wraps once. **E**ntire scope starts at the first eligible match going forward or the last going backward. |
-| Buttons | Outside text fields, **O** runs OK, **G** Change All, **N** Cancel and **H** Help. |
+| Buttons | Outside text fields, **O** runs OK, **L** Change All, **N** Cancel and **H** Help. |
 | Reset | Ctrl+R or F6 restores case-sensitive, forward search from the cursor in the current file, with whole words and prompting off. Both fields keep their text. |
 
 Panel letters work in the focused panel. F2, F3, F4 and F5 still toggle case, whole words, direction and prompting respectively. Case-insensitive search uses Unicode folding. Letters, decimal digits and underscores are word characters.
@@ -180,7 +180,7 @@ Fresh dialogs start in Current file with From cursor selected. Confirmed matchin
 
 ### Reviewing replacements
 
-Use **OK** to replace one match or **Change All** (**Ctrl+A** from New text) to replace across the scope. With All open files, Change All first lists the affected files and actual change counts. For a case-insensitive search, move through the files with ↑ and ↓ to see an example from each file. Replacing `demo` with `demo` can still change `DEMO`. **Delete** indicates removal. Quoted replacement text is literal, including `"(delete)"`. Long previews keep the changed part visible. Press **F1** to read the full values and the selected file’s path. Press **Enter** to apply or **Esc** to cancel. Undo once per changed file with **Ctrl+Z**.
+Use **OK** to replace one match. From **New text**, press **Tab** then **L** for Change A**l**l across the scope. With All open files, Change All first lists the affected files and actual change counts. For a case-insensitive search, move through the files with ↑ and ↓ to see an example from each file. Replacing `demo` with `demo` can still change `DEMO`. **Delete** indicates removal. Quoted replacement text is literal, including `"(delete)"`. Long previews keep the changed part visible. Press **F1** to read the full values and the selected file’s path. Press **Enter** to apply or **Esc** to cancel. Undo once per changed file with **Ctrl+Z**.
 
 OK and individual review use the chosen origin. Change All without prompting considers each line from the left in Forward mode and from the right in Backward mode. When matches overlap, the first one that would change the text wins.
 
@@ -192,7 +192,7 @@ The default button stops review. **R** replaces the displayed match, **S** skips
 
 Press **F11**, check the displayed root, type text and press **Enter**. **F2**, **F3**, **F6** and history work as in Find. The search covers the modules listed in the active `go.work` (including external members), a standalone module or a plain directory. An omitted module is searched independently. From an unnamed starter without a project, the search starts from the launch directory. Named open files in scope contribute their current text, including unsaved changes, instead of their disk contents.
 
-Use arrows, Home, End or Page Up/Down to select a result. Long scans show a file count. Rows show a relative path, line, rune column and an excerpt with the match in brackets. Press **F1** for the full search text and selected location. **Enter** checks that the line still matches and opens or reuses its window. **F11**, then **F5** returns to the last results. **F11** from the list starts a fresh search. **Esc** cancels a scan or leaves the list. This search is read-only and keeps your build target, Messages and Live Problems.
+Use arrows, Home, End or Page Up/Down to select a result. Long scans show a file count. Rows show a relative path, line, rune column and an excerpt with the match in brackets. Press **F1** for the full search text and selected location. **Enter** checks that the line still matches and opens or reuses its window. **F11**, then **F5** returns to the last results. In Find in Files, you can also press **Tab** out of the field and press **P** for **Previous results**. **F11** from the list starts a fresh search. **Esc** cancels a scan or leaves the list. This search is read-only and keeps your build target, Messages and Live Problems.
 
 Opening a result from disk rechecks the path for symlinks and enforces the same file size limit as the scan. The scan excludes hidden entries, symlinks, `vendor` and `node_modules`. It counts unreadable entries, binary or invalid UTF-8 files and files over 2 MiB as skipped. It reports truncation if it reaches more than 1,000 results, 10,000 files or 50,000 directory entries.
 

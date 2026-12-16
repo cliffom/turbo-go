@@ -47,7 +47,7 @@ func (a *app) bookmarkVerb() string {
 func (a *app) bookmarkForm() form {
 	verb := a.bookmarkVerb()
 	f := form{formState: &a.formState, width: 68, title: commandByID(a.bookmarkAction).label, notice: a.problem}
-	f.buttons = []formButton{{verb, 0, a.chooseBookmark}, a.cancelButton(), a.helpButton()}
+	f.buttons = []formButton{{accessLabel{label: verb}, a.chooseBookmark}, a.cancelButton(), a.helpButton()}
 	f.shortcut = func(key tcell.Key) bool {
 		if key == tcell.KeyCtrlC && a.discovery != nil {
 			a.execute("stop")
@@ -65,7 +65,7 @@ func (a *app) bookmarkForm() form {
 		}
 		return f
 	}
-	f.buttons[0] = formButton{"OK", 'o', a.chooseBookmark}
+	f.buttons[0] = formButton{markedLabel("&OK"), a.chooseBookmark}
 	f.list = &formList{index: &a.bookmarkDigit, count: 10, page: 10, row: a.bookmarkRow,
 		selectRow: func(i int) { a.focus, a.bookmarkDigit, a.problem = 0, i, "" },
 		navigate: func(key tcell.Key) bool {

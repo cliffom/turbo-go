@@ -55,7 +55,7 @@ func TestPreviewFileIdentity(t *testing.T) {
 	typeText(a, "needle")
 	press(a, tcell.KeyTab)
 	typeText(a, "needle")
-	press(a, tcell.KeyCtrlA)
+	changeAllFromNewText(a)
 	for i, side := range []string{"client", "server"} {
 		for _, w := range []int{40, 80, 132} {
 			a.screen.SetSize(w, 14)

@@ -27,9 +27,9 @@ func (a *app) cancelDialog() {
 	a.cancelBatch()
 }
 
-func (a *app) cancelButton() formButton { return formButton{"Cancel", 'n', a.cancelDialog} }
+func (a *app) cancelButton() formButton { return formButton{markedLabel("Ca&ncel"), a.cancelDialog} }
 func (a *app) helpButton() formButton {
-	return formButton{"Help", 'h', func() { a.key(tcell.NewEventKey(tcell.KeyF1, 0, 0)) }}
+	return formButton{markedLabel("&Help"), func() { a.key(tcell.NewEventKey(tcell.KeyF1, 0, 0)) }}
 }
 
 func (a *app) entryForm() form {
@@ -37,36 +37,36 @@ func (a *app) entryForm() form {
 	f := form{formState: &a.formState, title: spec.title}
 	base := ""
 	short := "Path"
-	label, verb, key := "File name", "Save", 's'
+	label, verb := "File name", "&Save"
 	d := a.dialogDocument()
 	switch a.prompt {
 	case "goToLine":
 		f.width = 44
 		short = "Line"
-		label, verb, key = "Line number", "OK", 'o'
+		label, verb = "Line number", "&OK"
 		if a.problem == "" {
 			f.notice = fmt.Sprintf("Valid range 1 to %d", d.Len())
 		}
 	case "new", "project":
 		label = "Directory"
 		if a.prompt == "new" {
-			verb, key = "Create", 'c'
+			verb = "&Create"
 			f.lines = []string{"Selects the new module for Build and Run."}
 		} else if a.pending != "" {
 			f.lines = []string{"Saving resumes " + commandByID(a.pending).label + "."}
 		}
 	case "openWorkspace":
-		label, verb, key = "Path", "Open", 'o'
+		label, verb = "Path", "&Open"
 		f.lines = []string{"Review unsaved edits before switching workspaces."}
 	default:
 		if a.prompt == "save" && a.parent != nil {
 			spec.hint = "Save to a new file before closing. Esc returns to review."
 		}
 		if a.prompt == "newFile" {
-			verb, key = "Create", 'c'
+			verb = "&Create"
 		}
 		if a.prompt == "copy" {
-			verb, key = "Copy", 'c'
+			verb = "&Copy"
 		}
 		if d.path != "" {
 			base = filepath.Dir(d.path)
@@ -90,7 +90,7 @@ func (a *app) entryForm() form {
 		f.lines = append(lines, "Base: "+shortName(base, width-6))
 	}
 	f.fields = []formField{{label: label, short: short, value: &a.textField}}
-	f.buttons = []formButton{{verb, key, func() { a.focus = 0; a.submit() }}, a.cancelButton(), a.helpButton()}
+	f.buttons = []formButton{{markedLabel(verb), func() { a.focus = 0; a.submit() }}, a.cancelButton(), a.helpButton()}
 	return f
 }
 
@@ -98,17 +98,17 @@ func (a *app) decisionForm() form {
 	spec := prompts[a.prompt]
 	f := form{formState: &a.formState, title: spec.title, lines: []string{spec.hint}}
 	name := a.reviewName(a.dialogDocument(), a.formInner(64)-16)
-	copyButton := formButton{"Save a Copy", 'c', func() {
+	copyButton := formButton{markedLabel("Save a &Copy"), func() {
 		parent := a.dialogState
 		a.dialogState = dialogState{prompt: "copy", parent: &parent}
 	}}
 	switch a.prompt {
 	case "discard":
 		f.title = "Unsaved • " + name
-		f.buttons = []formButton{{"Save", 's', func() { a.confirm('s') }}, {"Discard", 'd', func() { a.confirm('d') }}, a.cancelButton()}
+		f.buttons = []formButton{{markedLabel("&Save"), func() { a.confirm('s') }}, {markedLabel("&Discard"), func() { a.confirm('d') }}, a.cancelButton()}
 	case "reload":
 		f.title = "Reload • " + name
-		f.buttons = []formButton{a.cancelButton(), {"Reload", 'r', a.reload}, copyButton}
+		f.buttons = []formButton{a.cancelButton(), {markedLabel("&Reload"), a.reload}, copyButton}
 	case "endings":
 		f.lines = []string{name, spec.hint, "Save a Copy writes LF."}
 		save := func(e project.LineEnding) func() {
@@ -119,7 +119,7 @@ func (a *app) decisionForm() form {
 				}
 			}
 		}
-		f.buttons = []formButton{a.cancelButton(), {"LF", 'l', save(project.LF)}, {"Windows CRLF", 'w', save(project.CRLF)}, copyButton}
+		f.buttons = []formButton{a.cancelButton(), {markedLabel("&LF"), save(project.LF)}, {markedLabel("&Windows CRLF"), save(project.CRLF)}, copyButton}
 	}
 	if a.prompt == "discard" {
 		f.extra = buttonHints(f.buttons[:2])

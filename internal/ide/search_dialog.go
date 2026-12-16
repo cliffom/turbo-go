@@ -55,13 +55,17 @@ func (a *app) fileSearchForm() form {
 	}
 	f.fields = []formField{{label: "Text to find", short: "Find", value: &a.textField, history: &a.queries}}
 	f.panels = []formPanel{a.matchOptions()}
-	previous := formButton{"Previous results", 'v', a.previousResults}
+	previous := formButton{markedLabel("&Previous results"), a.previousResults}
 	if a.files == nil {
 		previous.run = nil
 	}
-	f.buttons = []formButton{{"Search", 's', a.submitFileSearch}, previous, a.cancelButton(), a.helpButton()}
+	f.buttons = []formButton{{markedLabel("&Search"), a.submitFileSearch}, previous, a.cancelButton(), a.helpButton()}
 	if previous.run != nil {
-		f.extra = append(f.extra, keyHint(tcell.KeyF5, "F5", previous.label))
+		if f.field() != nil {
+			f.extra = append(f.extra, keyHint(tcell.KeyF5, "F5", previous.label))
+		} else {
+			f.extra = buttonHints(f.buttons[1:2])
+		}
 	}
 	f.extra = append(f.extra, keyHint(tcell.KeyF6, "F6", "Reset"))
 	f.shortcut = func(key tcell.Key) bool {
@@ -82,8 +86,8 @@ func (a *app) fileSearchForm() form {
 func (a *app) matchOptions() formPanel {
 	s := &a.searchOptions
 	return formPanel{title: "Options", cursor: &a.optionCursor, choices: []formChoice{
-		{"Case sensitive", "Case", 'c', !s.fold, false, func() { s.fold = !s.fold }},
-		{"Whole words only", "Words", 'w', s.whole, false, func() { s.whole = !s.whole }},
+		panelChoice("&Case sensitive", "&Case", !s.fold, false, func() { s.fold = !s.fold }),
+		panelChoice("&Whole words only", "&Words", s.whole, false, func() { s.whole = !s.whole }),
 	}}
 }
 
@@ -92,28 +96,31 @@ func (a *app) searchForm() form {
 	f := form{formState: &a.formState, title: prompts[a.prompt].title, shortcut: a.searchShortcut}
 	f.fields = []formField{{label: "Text to find", short: "Find", value: &a.textField, history: &a.queries}}
 	options := a.matchOptions()
-	f.buttons = []formButton{{"OK", 'o', func() { a.submitSearch(false) }}}
+	f.buttons = []formButton{{markedLabel("&OK"), func() { a.submitSearch(false) }}}
 	if a.prompt == "replace" {
 		f.fields = append(f.fields, formField{label: "New text", short: "New", value: &a.newText, history: &a.replacements, formatHistory: replacementHistory})
-		options.choices = append(options.choices, formChoice{"Prompt on replace", "Prompt", 'p', a.promptEach, false, func() { a.promptEach = !a.promptEach }})
-		f.buttons = append(f.buttons, formButton{"Change All", 'g', func() { a.submitSearch(true) }})
+		options.choices = append(options.choices, panelChoice("&Prompt on replace", "&Prompt", a.promptEach, false, func() { a.promptEach = !a.promptEach }))
+		f.buttons = append(f.buttons, formButton{markedLabel("Change A&ll"), func() { a.submitSearch(true) }})
+		if f.field() == nil {
+			f.extra = buttonHints(f.buttons[1:])
+		}
 	}
 	f.buttons = append(f.buttons, a.cancelButton(), a.helpButton())
 	disabled := !a.current().Selected()
 	f.panels = []formPanel{
 		options,
 		{title: "Direction", choices: []formChoice{
-			{"Forward", "Forward", 'f', !s.backward, false, func() { s.backward = false }},
-			{"Backward", "Backward", 'b', s.backward, false, func() { s.backward = true }},
+			panelChoice("&Forward", "&Forward", !s.backward, false, func() { s.backward = false }),
+			panelChoice("&Backward", "&Backward", s.backward, false, func() { s.backward = true }),
 		}},
 		{title: "Scope", choices: []formChoice{
-			{"Current file", "Current", 'c', !s.all && s.selection == nil, false, func() { s.all, s.selection = false, nil }},
-			{"Selected text", "Selected", 's', s.selection != nil, disabled, a.selectScope},
-			{"All open files", "All open", 'a', s.all, false, func() { s.all, s.selection = true, nil }},
+			panelChoice("&Current file", "&Current", !s.all && s.selection == nil, false, func() { s.all, s.selection = false, nil }),
+			panelChoice("&Selected text", "&Selected", s.selection != nil, disabled, a.selectScope),
+			panelChoice("&All open files", "&All open", s.all, false, func() { s.all, s.selection = true, nil }),
 		}},
 		{title: "Origin", choices: []formChoice{
-			{"From cursor", "From here", 'f', !s.entire, false, func() { s.entire = false }},
-			{"Entire scope", "Entire", 'e', s.entire, false, func() { s.entire = true }},
+			panelChoice("&From cursor", "&From here", !s.entire, false, func() { s.entire = false }),
+			panelChoice("&Entire scope", "&Entire", s.entire, false, func() { s.entire = true }),
 		}},
 	}
 	return f

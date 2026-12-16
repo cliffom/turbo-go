@@ -159,12 +159,6 @@ func (a *app) findText(s search, includeCursor bool) error {
 
 func (a *app) searchShortcut(key tcell.Key) bool {
 	switch key {
-	case tcell.KeyCtrlA:
-		// Keep Ctrl+A harmless while entering a query with an empty replacement.
-		if a.prompt != "replace" || a.focus == 0 {
-			return false
-		}
-		a.submitSearch(true)
 	case tcell.KeyF5:
 		if a.prompt == "replace" {
 			a.promptEach = !a.promptEach
@@ -364,5 +358,5 @@ func (a *app) previewForm() form {
 			})
 			return fmt.Sprintf("%6d  %s", len(a.preview[i].matches), label)
 		}},
-		buttons: []formButton{{"Apply", 0, a.applyReplacements}, a.cancelButton(), a.helpButton()}}
+		buttons: []formButton{{accessLabel{label: "Apply"}, a.applyReplacements}, a.cancelButton(), a.helpButton()}}
 }
