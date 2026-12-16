@@ -17,8 +17,6 @@ type command struct {
 	mnemonic  rune
 	underline int
 	key       tcell.Key
-	mod       tcell.ModMask
-	alternate tcell.Key
 }
 
 type accessLabel struct {
@@ -36,10 +34,10 @@ func markedLabel(marked string) accessLabel {
 	return accessLabel{before + after, unicode.ToLower(rune(after[0])), len(before)}
 }
 
-func bind(id, marked string, key tcell.Key, mod tcell.ModMask, alternate tcell.Key) command {
+func bind(id, marked string, key tcell.Key) command {
 	m := markedLabel(marked)
 	return command{id: id, label: m.label, mnemonic: m.key,
-		underline: m.underline, key: key, mod: mod, alternate: alternate}
+		underline: m.underline, key: key}
 }
 
 type menu struct {
@@ -49,93 +47,99 @@ type menu struct {
 
 var menus = []menu{
 	{"File", []command{
-		bind("new", "&New Program", tcell.KeyCtrlN, 0, 0),
-		bind("newFile", "New &File", tcell.KeyF1, tcell.ModCtrl, 0),
-		bind("open", "&Open", tcell.KeyF3, 0, tcell.KeyCtrlO),
-		bind("quick", "&Quick Open", tcell.KeyCtrlT, 0, 0),
-		bind("recent", "Open &Recent", tcell.KeyCtrlE, 0, 0),
-		bind("reopen", "R&eopen Closed", tcell.KeyF12, tcell.ModShift, 0),
-		bind("save", "&Save", tcell.KeyF2, 0, tcell.KeyCtrlS),
-		bind("saveAs", "Save &As", tcell.KeyF2, tcell.ModCtrl, 0),
-		bind("copy", "Save a &Copy", tcell.KeyF5, tcell.ModShift, 0),
-		bind("saveAll", "Save A&ll", tcell.KeyF2, tcell.ModShift, 0),
-		bind("reload", "Reload from &Disk", tcell.KeyF4, tcell.ModCtrl, 0),
-		bind("openWorkspace", "Open &Workspace", tcell.KeyF3, tcell.ModCtrl, 0),
-		bind("closeWorkspace", "Close Works&pace", tcell.KeyF4, tcell.ModShift, 0),
-		bind("exit", "E&xit", tcell.KeyRune, tcell.ModAlt, 0),
+		bind("new", "&New Program", tcell.KeyCtrlN),
+		bind("newFile", "New &File", 0),
+		bind("open", "&Open", tcell.KeyCtrlO),
+		bind("quick", "&Quick Open", tcell.KeyCtrlT),
+		bind("recent", "Open &Recent", tcell.KeyCtrlE),
+		bind("reopen", "R&eopen Closed", 0),
+		bind("save", "&Save", tcell.KeyCtrlS),
+		bind("saveAs", "Save &As", 0),
+		bind("copy", "Save a &Copy", 0),
+		bind("saveAll", "Save A&ll", 0),
+		bind("reload", "Reload from &Disk", 0),
+		bind("openWorkspace", "Open &Workspace", 0),
+		bind("closeWorkspace", "Close Works&pace", 0),
+		bind("exit", "E&xit", 0),
 	}},
 	{"Edit", []command{
-		bind("undo", "&Undo", tcell.KeyCtrlZ, 0, 0),
-		bind("redo", "&Redo", tcell.KeyCtrlY, 0, 0),
-		bind("cut", "Cu&t", tcell.KeyCtrlX, 0, 0),
-		bind("clipCopy", "&Copy", tcell.KeyCtrlC, 0, 0),
-		bind("paste", "&Paste", tcell.KeyCtrlV, 0, 0),
-		bind("selectAll", "Select &All", tcell.KeyCtrlA, 0, 0),
-		bind("completion", "Co&mplete", tcell.KeyCtrlSpace, 0, 0),
-		bind("format", "&Format Go", tcell.KeyCtrlG, 0, 0),
-		bind("wordLeft", "Pre&vious Word", tcell.KeyLeft, tcell.ModCtrl|tcell.ModAlt, 0),
-		bind("wordRight", "Next &Word", tcell.KeyRight, tcell.ModCtrl|tcell.ModAlt, 0),
-		bind("selectWordLeft", "&Select Prev Word", tcell.KeyLeft, tcell.ModCtrl|tcell.ModAlt|tcell.ModShift, 0),
-		bind("selectWordRight", "Select Ne&xt Word", tcell.KeyRight, tcell.ModCtrl|tcell.ModAlt|tcell.ModShift, 0),
-		bind("deleteLeft", "Delete Word &Left", tcell.KeyF11, tcell.ModCtrl, 0),
-		bind("deleteRight", "Delete Word Ri&ght", tcell.KeyF12, tcell.ModCtrl, 0),
-		bind("deleteLine", "D&elete Line", tcell.KeyF10, tcell.ModCtrl, 0),
-		bind("duplicate", "&Duplicate", tcell.KeyF10, tcell.ModShift, 0),
-		bind("indent", "&Indent", tcell.KeyTab, 0, 0),
-		bind("unindent", "U&nindent", tcell.KeyBacktab, 0, 0),
+		bind("undo", "&Undo", tcell.KeyCtrlZ),
+		bind("redo", "&Redo", tcell.KeyCtrlY),
+		bind("cut", "Cu&t", tcell.KeyCtrlX),
+		bind("clipCopy", "&Copy", tcell.KeyCtrlC),
+		bind("paste", "&Paste", tcell.KeyCtrlV),
+		bind("selectAll", "Select &All", tcell.KeyCtrlA),
+		bind("completion", "Co&mplete", tcell.KeyCtrlSpace),
+		bind("format", "&Format Go", tcell.KeyCtrlG),
+		bind("wordLeft", "Pre&vious Word", 0),
+		bind("wordRight", "Next &Word", 0),
+		bind("selectWordLeft", "&Select Prev Word", 0),
+		bind("selectWordRight", "Select Ne&xt Word", 0),
+		bind("deleteLeft", "Delete Word &Left", 0),
+		bind("deleteRight", "Delete Word Ri&ght", 0),
+		bind("deleteLine", "D&elete Line", 0),
+		bind("duplicate", "&Duplicate", 0),
+		bind("indent", "&Indent", tcell.KeyTab),
+		bind("unindent", "U&nindent", tcell.KeyBacktab),
 	}},
 	{"Search", []command{
-		bind("find", "&Find", tcell.KeyCtrlF, 0, 0),
-		bind("findNext", "Find &Next", tcell.KeyF7, tcell.ModCtrl, tcell.KeyCtrlL),
-		bind("findPrevious", "Find &Previous", tcell.KeyF11, tcell.ModShift, 0),
-		bind("replace", "&Replace", tcell.KeyF6, tcell.ModCtrl, 0),
-		bind("findFiles", "Find &in Files", tcell.KeyF11, 0, 0),
-		bind("goToLine", "Go to &Line", tcell.KeyCtrlJ, 0, 0),
-		bind("matchBracket", "&Matching Bracket", tcell.KeyCtrlRightSq, 0, 0),
-		bind("definition", "Go to &Definition", tcell.KeyF12, 0, 0),
-		bind("back", "&Back", tcell.KeyLeft, tcell.ModAlt, 0),
-		bind("forward", "F&orward", tcell.KeyRight, tcell.ModAlt, 0),
-		bind("jumpBookmark", "&Jump to Bookmark", tcell.KeyCtrlD, 0, 0),
-		bind("setBookmark", "&Set Bookmark", tcell.KeyRune, 0, 0),
-		bind("clearBookmark", "&Clear Bookmark", tcell.KeyRune, 0, 0),
+		bind("find", "&Find", tcell.KeyCtrlF),
+		bind("findNext", "Find &Next", tcell.KeyCtrlL),
+		bind("findPrevious", "Find &Previous", 0),
+		bind("replace", "&Replace", 0),
+		bind("findFiles", "Find &in Files", 0),
+		bind("goToLine", "Go to &Line", tcell.KeyCtrlJ),
+		bind("matchBracket", "&Matching Bracket", tcell.KeyCtrlRightSq),
+		bind("definition", "Go to &Definition", 0),
+		bind("back", "&Back", 0),
+		bind("forward", "F&orward", 0),
+		bind("jumpBookmark", "&Jump to Bookmark", tcell.KeyCtrlD),
+		bind("setBookmark", "&Set Bookmark", tcell.KeyRune),
+		bind("clearBookmark", "&Clear Bookmark", tcell.KeyRune),
+		bind("lineStart", "Line Star&t", 0),
+		bind("lineEnd", "Line &End", 0),
+		bind("fileStart", "File St&art", 0),
+		bind("fileEnd", "End of Te&xt", 0),
+		bind("viewTop", "&Viewport Top", 0),
+		bind("viewBottom", "Lo&west Visible Line", 0),
 	}},
 	{"Run", []command{
-		bind("run", "&Run", tcell.KeyF9, tcell.ModCtrl, tcell.KeyCtrlR),
-		bind("stop", "&Stop", tcell.KeyCtrlC, 0, 0),
+		bind("run", "&Run", tcell.KeyCtrlR),
+		bind("stop", "&Stop", tcell.KeyCtrlC),
 	}},
 	{"Compile", []command{
-		bind("build", "&Build", tcell.KeyF9, 0, tcell.KeyCtrlB),
-		bind("target", "Select &Target", tcell.KeyF9, tcell.ModShift, 0),
-		bind("messages", "&Messages", 0, 0, 0),
-		bind("problems", "Live &Problems", 0, 0, 0),
-		bind("problemDetails", "Problem &Details", tcell.KeyCtrlU, 0, 0),
-		bind("prevError", "Pre&vious Error", tcell.KeyF7, tcell.ModAlt, 0),
-		bind("nextError", "&Next Error", tcell.KeyF8, tcell.ModAlt, 0),
+		bind("build", "&Build", tcell.KeyCtrlB),
+		bind("target", "Select &Target", 0),
+		bind("messages", "&Messages", 0),
+		bind("problems", "Live &Problems", 0),
+		bind("problemDetails", "Problem &Details", tcell.KeyCtrlU),
+		bind("prevError", "Pre&vious Error", 0),
+		bind("nextError", "&Next Error", 0),
 	}},
 	{"Debug", []command{
-		bind("break", "Toggle &Breakpoint", tcell.KeyF8, tcell.ModCtrl, 0),
-		bind("stepIn", "Step &Into", tcell.KeyF7, 0, 0),
-		bind("next", "Step &Over", tcell.KeyF8, 0, 0),
+		bind("break", "Toggle &Breakpoint", 0),
+		bind("stepIn", "Step &Into", tcell.KeyRune),
+		bind("next", "Step &Over", tcell.KeyRune),
 	}},
 	{"Options", []command{
-		bind("colors", "&Syntax Colors", tcell.KeyF4, 0, 0),
-		bind("numbers", "&Line Numbers", 0, 0, 0),
-		bind("restart", "Restart &gopls", tcell.KeyRune, tcell.ModAlt, 0),
+		bind("colors", "&Syntax Colors", 0),
+		bind("numbers", "&Line Numbers", 0),
+		bind("restart", "Restart &gopls", 0),
 	}},
 	{"Window", []command{
-		bind("nextWindow", "&Next Window", tcell.KeyF6, 0, 0),
-		bind("prevWindow", "&Previous Window", tcell.KeyF6, tcell.ModShift, 0),
-		bind("tile", "&Tile", tcell.KeyF7, tcell.ModShift, 0),
-		bind("cascade", "C&ascade", tcell.KeyF8, tcell.ModShift, 0),
-		bind("zoom", "&Maximize / Restore", tcell.KeyF5, 0, 0),
-		bind("adjust", "&Size / Move", tcell.KeyF5, tcell.ModCtrl, 0),
-		bind("close", "&Close Window", tcell.KeyF3, tcell.ModAlt, tcell.KeyCtrlW),
-		bind("closeAll", "Cl&ose All", tcell.KeyF3, tcell.ModShift, 0),
-		bind("screen", "&User Screen", tcell.KeyF5, tcell.ModAlt, 0),
+		bind("nextWindow", "&Next Window", 0),
+		bind("prevWindow", "&Previous Window", 0),
+		bind("tile", "&Tile", 0),
+		bind("cascade", "C&ascade", 0),
+		bind("zoom", "&Maximize / Restore", 0),
+		bind("adjust", "&Size / Move", 0),
+		bind("close", "&Close Window", tcell.KeyCtrlW),
+		bind("closeAll", "Cl&ose All", 0),
+		bind("screen", "&User Screen", 0),
 	}},
 	{"Help", []command{
-		bind("help", "Keyboard &Help", tcell.KeyF1, 0, 0),
-		bind("hover", "&Go Documentation", tcell.KeyF1, tcell.ModShift, 0),
+		bind("help", "Keyboard &Help", 0),
+		bind("hover", "&Go Documentation", 0),
 	}},
 }
 
@@ -147,41 +151,19 @@ func (c command) bookmarkChoice() bool {
 }
 
 func (c command) shortcut() string {
-	if c.id == "exit" || c.key == 0 {
+	if c.key == 0 {
 		return c.sequence()
 	}
 	if c.key == tcell.KeyBacktab {
 		return "Shift+Tab"
 	}
 	if c.bookmarkChoice() {
-		return commandByID("jumpBookmark").shortcut() + ", " + string(unicode.ToUpper(c.mnemonic))
+		return commandByID("jumpBookmark").shortcut() + ", " + strings.ToUpper(string(c.mnemonic))
 	}
 	if c.key == tcell.KeyRune {
-		return "Alt+" + string(unicode.ToUpper(c.mnemonic))
+		return strings.ToUpper(string(c.mnemonic))
 	}
-	// Use arrow glyphs so the full chord fits the compact Edit menu.
-	if c.mod&(tcell.ModCtrl|tcell.ModAlt) == tcell.ModCtrl|tcell.ModAlt {
-		prefix := "Ctrl+Opt+"
-		if c.mod&tcell.ModShift != 0 {
-			prefix += "Shift+"
-		}
-		switch c.key {
-		case tcell.KeyLeft:
-			return prefix + "←"
-		case tcell.KeyRight:
-			return prefix + "→"
-		}
-	}
-	prefix := ""
-	switch c.mod {
-	case tcell.ModShift:
-		prefix = "Shift+"
-	case tcell.ModCtrl:
-		prefix = "Ctrl+"
-	case tcell.ModAlt:
-		prefix = "Alt+"
-	}
-	return prefix + keyName(c.key)
+	return keyName(c.key)
 }
 
 // Menu paths follow the active catalog, including menu-only commands.
@@ -204,14 +186,10 @@ func (a *app) shortcutList(c command, separator string) string {
 		return c.menuKeys()
 	}
 	keys := []string{primary}
-	if c.id == "exit" {
-		keys = append(keys, "Alt+"+string(unicode.ToUpper(c.mnemonic)))
-	}
-	if c.alternate != 0 {
-		keys = append(keys, keyName(c.alternate))
-	}
-	if seq := c.sequence(); seq != "" && seq != keys[0] {
-		keys = append(keys, seq)
+	for _, s := range sequences {
+		if s.id == c.id && s.name() != primary {
+			keys = append(keys, s.name())
+		}
 	}
 	return strings.Join(keys, separator)
 }
@@ -236,17 +214,7 @@ func catalogEntry(id string) (menu, command) {
 
 func (a *app) shortcut(k *tcell.EventKey) string {
 	key, mod := k.Key(), k.Modifiers()
-	// Some terminals encode modified function keys as higher function numbers.
 	switch key {
-	case tcell.KeyLeft, tcell.KeyRight:
-		// Accept the original Ctrl arrows where the terminal forwards them.
-		if mod == tcell.ModCtrl || mod == tcell.ModCtrl|tcell.ModShift {
-			mod |= tcell.ModAlt
-		}
-		// Like plain arrows, shifted word shortcuts still move in read-only source.
-		if mod == tcell.ModCtrl|tcell.ModAlt|tcell.ModShift && a.sourceReadOnly() {
-			mod &^= tcell.ModShift
-		}
 	case tcell.KeyGS, tcell.KeyCtrlRightSq:
 		key, mod = tcell.KeyCtrlRightSq, mod&^tcell.ModCtrl
 	case tcell.KeyNUL:
@@ -262,12 +230,6 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 		if k.Rune() == ' ' && mod == tcell.ModCtrl {
 			key = tcell.KeyCtrlSpace
 		}
-	case tcell.KeyF13, tcell.KeyF14, tcell.KeyF15, tcell.KeyF16, tcell.KeyF17, tcell.KeyF18, tcell.KeyF19, tcell.KeyF20, tcell.KeyF21, tcell.KeyF22, tcell.KeyF23, tcell.KeyF24:
-		key, mod = key-12, tcell.ModShift
-	case tcell.KeyF25, tcell.KeyF26, tcell.KeyF27, tcell.KeyF28, tcell.KeyF29, tcell.KeyF30, tcell.KeyF31, tcell.KeyF32, tcell.KeyF33, tcell.KeyF34, tcell.KeyF35, tcell.KeyF36:
-		key, mod = key-24, tcell.ModCtrl
-	case tcell.KeyF51, tcell.KeyF53, tcell.KeyF55, tcell.KeyF56:
-		key, mod = key-48, tcell.ModAlt
 	}
 	if key <= tcell.KeyCtrlZ {
 		mod &^= tcell.ModCtrl
@@ -280,10 +242,13 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 			if c.bookmarkChoice() && a.prompt != "bookmarks" {
 				continue
 			}
-			if key == c.alternate && key != 0 && mod == 0 {
-				return c.id
+			if c.key == tcell.KeyRune && !c.bookmarkChoice() {
+				if a.paused == nil || !a.sourceFocused() || a.draft != nil || a.lang.popup.visible() {
+					continue
+				}
+				mod &^= tcell.ModShift
 			}
-			if key == c.key && mod == c.mod && (key != tcell.KeyRune || unicode.ToLower(k.Rune()) == c.mnemonic) {
+			if key == c.key && mod == 0 && (key != tcell.KeyRune || unicode.ToLower(k.Rune()) == c.mnemonic) {
 				if (c.id == "jumpBookmark" || c.id == "problemDetails") && a.acceptingInput() {
 					return "" // Ctrl+D and Ctrl+U belong to the program input draft.
 				}

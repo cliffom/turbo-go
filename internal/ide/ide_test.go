@@ -29,8 +29,13 @@ func setup(t testing.TB, w, h int) *app {
 	return a
 }
 
-func press(a *app, keys ...tcell.Key) {
-	for _, k := range keys {
+func press(a *app, keys ...any) {
+	for _, event := range keys {
+		if s, ok := event.(string); ok {
+			typeText(a, s)
+			continue
+		}
+		k := event.(tcell.Key)
 		a.key(tcell.NewEventKey(k, 0, 0))
 	}
 }
@@ -71,10 +76,10 @@ func TestKeyboard(t *testing.T) {
 	for _, size := range [][2]int{{80, 25}, {132, 43}} {
 		t.Run(fmt.Sprint(size), func(t *testing.T) {
 			a := setup(t, size[0], size[1])
-			if s := screenText(a); !strings.Contains(s, "package main") || !strings.Contains(s, "F10 Menu") {
+			if s := screenText(a); !strings.Contains(s, "package main") || !strings.Contains(s, "Ctrl+P Menu") {
 				t.Fatal(s)
 			}
-			press(a, tcell.KeyF10, tcell.KeyRight, tcell.KeyLeft, tcell.KeyEnter)
+			press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyLeft, tcell.KeyEnter)
 			if s := screenText(a); !strings.Contains(s, "New Program") {
 				t.Fatal(s)
 			}
@@ -86,17 +91,17 @@ func TestKeyboard(t *testing.T) {
 				t.Fatal(screenText(a))
 			}
 			typeText(a, "//世界")
-			press(a, tcell.KeyEnter, tcell.KeyCtrlZ, tcell.KeyCtrlY, tcell.KeyF2)
+			press(a, tcell.KeyEnter, tcell.KeyCtrlZ, tcell.KeyCtrlY, tcell.KeyCtrlS)
 			data, err := os.ReadFile(a.current().path)
 			if err != nil || !strings.HasPrefix(string(data), "//世界\npackage main") {
 				t.Fatal(err, string(data))
 			}
 			typeText(a, "z")
-			press(a, tcell.KeyF3, tcell.KeyEsc)
+			press(a, tcell.KeyCtrlO, tcell.KeyEsc)
 			if !a.current().dirty() || a.prompt != "" {
 				t.Fatal("lost edits or focus")
 			}
-			press(a, tcell.KeyCtrlZ, tcell.KeyF3)
+			press(a, tcell.KeyCtrlZ, tcell.KeyCtrlO)
 			typeText(a, dir)
 			press(a, tcell.KeyEnter)
 			if a.current().Row() != 1 || a.current().dirty() {
@@ -130,7 +135,7 @@ func TestBuildRunAndError(t *testing.T) {
 	a.current().Erase(false)
 	a.current().Erase(false)
 	a.current().Insert("start")
-	a.key(tcell.NewEventKey(tcell.KeyF9, 0, tcell.ModCtrl))
+	press(a, tcell.KeyCtrlR)
 	wait(t, a)
 	if s := screenText(a); !strings.Contains(s, "Hello, Turbo Go! 42") {
 		t.Fatal(s, a.items)
@@ -138,7 +143,7 @@ func TestBuildRunAndError(t *testing.T) {
 	press(a, tcell.KeyEsc)
 	a.current().Move(5, 11)
 	typeText(a, "x")
-	press(a, tcell.KeyF9)
+	press(a, tcell.KeyCtrlB)
 	wait(t, a)
 	if s := screenText(a); !strings.Contains(s, "undefined: xstart") {
 		t.Fatal(s)
@@ -152,7 +157,7 @@ func TestBuildRunAndError(t *testing.T) {
 	if a.view != "Messages" || a.output != "" {
 		t.Fatal("stale binary ran")
 	}
-	press(a, tcell.KeyEnter, tcell.KeyDelete, tcell.KeyF9)
+	press(a, tcell.KeyEnter, tcell.KeyDelete, tcell.KeyCtrlB)
 	wait(t, a)
 	if a.status != "Build successful" {
 		t.Fatal(a.status, a.items)
@@ -171,9 +176,9 @@ func TestEditorDelve(t *testing.T) {
 	for range 6 {
 		press(a, tcell.KeyDown)
 	}
-	a.key(tcell.NewEventKey(tcell.KeyF8, 0, tcell.ModCtrl))
+	press(a, tcell.KeyCtrlK, "t")
 	for attempt := 0; attempt < 2; attempt++ {
-		a.key(tcell.NewEventKey(tcell.KeyF9, 0, tcell.ModCtrl))
+		press(a, tcell.KeyCtrlR)
 		wait(t, a)
 		if s := screenText(a); !strings.Contains(s, "answer = 40") || !strings.Contains(s, "▶") || !strings.Contains(s, "Locals") {
 			t.Fatal(s, a.items)
@@ -190,7 +195,7 @@ func TestEditorDelve(t *testing.T) {
 			}
 			continue
 		}
-		press(a, tcell.KeyF8)
+		press(a, "o")
 		wait(t, a)
 		if s := screenText(a); !strings.Contains(s, "answer = 42") || a.current().Row() != 7 {
 			t.Fatal(s)

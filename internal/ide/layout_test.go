@@ -35,7 +35,7 @@ func TestTiledAndCascadedWindows(t *testing.T) {
 		for _, n := range []int{2, 3} {
 			t.Run(fmt.Sprintf("%dx%d/%d", size[0], size[1], n), func(t *testing.T) {
 				a := layoutApp(t, size[0], size[1], n)
-				a.key(tcell.NewEventKey(tcell.KeyRune, 'w', tcell.ModAlt))
+				press(a, tcell.KeyCtrlP, "w")
 				typeText(a, "t")
 				area := a.desktop()
 				rects := a.restored(area)
@@ -58,7 +58,7 @@ func TestTiledAndCascadedWindows(t *testing.T) {
 					t.Fatal("unused desktop space")
 				}
 				for range n {
-					press(a, tcell.KeyF6)
+					press(a, tcell.KeyCtrlQ, tcell.KeyDown)
 					text := screenText(a)
 					checkCursor(t, a, rects[a.current()])
 					for d, r := range rects {
@@ -68,18 +68,18 @@ func TestTiledAndCascadedWindows(t *testing.T) {
 						}
 					}
 				}
-				press(a, tcell.KeyF5)
+				press(a, tcell.KeyCtrlQ, "z")
 				if text := screenText(a); !a.maximized || strings.Count(text, "package main") != 1 {
 					t.Fatal(text)
 				}
-				press(a, tcell.KeyF5)
+				press(a, tcell.KeyCtrlQ, "z")
 				if a.maximized || !maps.Equal(rects, a.restored(area)) {
 					t.Fatal("zoom lost original layout")
 				}
-				press(a, tcell.KeyF20)
+				press(a, tcell.KeyCtrlP, "wa")
 				cascaded := a.restored(area)
 				for range n {
-					press(a, tcell.KeyF6)
+					press(a, tcell.KeyCtrlQ, tcell.KeyDown)
 					a.draw()
 					active := cascaded[a.current()]
 					checkCursor(t, a, active)
@@ -100,7 +100,7 @@ func TestTiledAndCascadedWindows(t *testing.T) {
 
 func TestTileRecoveryAndDebugPanel(t *testing.T) {
 	a := layoutApp(t, 80, 25, 3)
-	press(a, tcell.KeyF19)
+	press(a, tcell.KeyCtrlP, "wt")
 	before := screenText(a)
 	s := a.screen.(tcell.SimulationScreen)
 	s.SetSize(40, 14)
@@ -108,11 +108,11 @@ func TestTileRecoveryAndDebugPanel(t *testing.T) {
 		t.Fatal(text)
 	}
 	checkCursor(t, a, a.desktop())
-	press(a, tcell.KeyF6)
+	press(a, tcell.KeyCtrlQ, tcell.KeyDown)
 	if !strings.Contains(screenText(a), "file1.go") {
 		t.Fatal("fallback blocked cycling")
 	}
-	press(a, tcell.KeyF18)
+	press(a, tcell.KeyCtrlQ, tcell.KeyUp)
 	s.SetSize(80, 25)
 	if text := screenText(a); text != before {
 		t.Fatal("terminal recovery lost tiles", text)
@@ -131,11 +131,11 @@ func TestTileRecoveryAndDebugPanel(t *testing.T) {
 func TestWindowAdjustment(t *testing.T) {
 	a := layoutApp(t, 80, 25, 2)
 	d := a.current()
-	press(a, tcell.KeyF20)
+	press(a, tcell.KeyCtrlP, "wa")
 	area := a.desktop()
 	before := screenText(a)
 	orig := a.restored(area)[d]
-	press(a, tcell.KeyF29, tcell.KeyLeft, tcell.KeyUp, tcell.KeyTab, tcell.KeyLeft, tcell.KeyF6)
+	press(a, tcell.KeyCtrlP, "ws", tcell.KeyLeft, tcell.KeyUp, tcell.KeyTab, tcell.KeyLeft, tcell.KeyCtrlQ, tcell.KeyDown)
 	typeText(a, "x")
 	if a.current() != d || d.dirty() || a.editable() || !strings.Contains(screenText(a), "Esc Cancel") {
 		t.Fatal(screenText(a))
@@ -144,7 +144,7 @@ func TestWindowAdjustment(t *testing.T) {
 	if text := screenText(a); text != before {
 		t.Fatal("cancel changed geometry", text)
 	}
-	a.key(tcell.NewEventKey(tcell.KeyRune, 'w', tcell.ModAlt))
+	press(a, tcell.KeyCtrlP, "w")
 	typeText(a, "s")
 	press(a, tcell.KeyLeft, tcell.KeyUp)
 	a.key(tcell.NewEventKey(tcell.KeyLeft, 0, tcell.ModShift))
@@ -154,7 +154,7 @@ func TestWindowAdjustment(t *testing.T) {
 	if got := a.restored(area)[d]; got != want || !a.editable() {
 		t.Fatal(got, want, screenText(a))
 	}
-	press(a, tcell.KeyF5, tcell.KeyF5)
+	press(a, tcell.KeyCtrlQ, "z", tcell.KeyCtrlQ, "z")
 	s := a.screen.(tcell.SimulationScreen)
 	s.SetSize(40, 14)
 	a.draw()
@@ -163,7 +163,7 @@ func TestWindowAdjustment(t *testing.T) {
 	if got := a.restored(area)[d]; got != want {
 		t.Fatal(got, want)
 	}
-	press(a, tcell.KeyF29)
+	press(a, tcell.KeyCtrlP, "ws")
 	for range 100 {
 		press(a, tcell.KeyLeft, tcell.KeyUp)
 	}
@@ -175,7 +175,7 @@ func TestWindowAdjustment(t *testing.T) {
 	if got := a.restored(area)[d]; got != image.Rect(0, 1, minWidth, 1+minHeight) {
 		t.Fatal(got)
 	}
-	if text := screenText(a); !strings.Contains(text, "File  Edit") || !strings.Contains(text, "F10 Menu") {
+	if text := screenText(a); !strings.Contains(text, "File  Edit") || !strings.Contains(text, "Ctrl+P Menu") {
 		t.Fatal(text)
 	}
 	checkCursor(t, a, a.restored(area)[d])
@@ -187,9 +187,9 @@ func TestWindowAdjustment(t *testing.T) {
 
 func TestShrinkDuringAdjustment(t *testing.T) {
 	a := layoutApp(t, 80, 25, 3)
-	press(a, tcell.KeyF19, tcell.KeyF5)
+	press(a, tcell.KeyCtrlP, "wt", tcell.KeyCtrlQ, "z")
 	before := screenText(a)
-	press(a, tcell.KeyF29, tcell.KeyLeft)
+	press(a, tcell.KeyCtrlP, "ws", tcell.KeyLeft)
 	pending := a.draft.rect
 	s := a.screen.(tcell.SimulationScreen)
 	s.SetSize(40, 14)

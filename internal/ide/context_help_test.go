@@ -14,7 +14,7 @@ func TestContextHelpEndsWithPicker(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)
 	a.dialogState = dialogState{prompt: "target", picker: &picker{}}
-	press(a, tcell.KeyF1, tcell.KeyF1)
+	press(a, tcell.KeyCtrlP, "??")
 	a.applyListing(listing{err: errors.New("discovery failed")})
 	if s := screenText(a); a.topic != nil || !strings.Contains(s, "discovery failed") {
 		t.Fatal(s)
@@ -36,12 +36,12 @@ func TestContextHelp(t *testing.T) {
 		d.top = 49
 		a.key(tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModShift))
 		before := a.bookmark()
-		press(a, tcell.KeyF26)
+		press(a, tcell.KeyCtrlP, "fa")
 		typeText(a, "partial")
 		press(a, tcell.KeyLeft)
 		dialog := screenText(a)
-		press(a, tcell.KeyF1)
-		if s := screenText(a); !strings.Contains(s, "Help • Save As") || !strings.Contains(s, "Ctrl+F2") {
+		press(a, tcell.KeyCtrlP, "?")
+		if s := screenText(a); !strings.Contains(s, "Help • Save As") || !strings.Contains(s, "Ctrl+P, F, A") {
 			t.Fatal(s)
 		}
 		a.inputEvent(tcell.NewEventPaste(true))
@@ -51,8 +51,8 @@ func TestContextHelp(t *testing.T) {
 		if dialog != screenText(a) {
 			t.Fatal("Back did not restore the draft", screenText(a))
 		}
-		press(a, tcell.KeyF1)
-		clickHint(t, a, "F1 Shortcuts")
+		press(a, tcell.KeyCtrlP, "?")
+		clickHint(t, a, "? Shortcuts")
 		if !strings.Contains(screenText(a), "Ctrl+P") {
 			t.Fatal(screenText(a))
 		}
@@ -62,7 +62,7 @@ func TestContextHelp(t *testing.T) {
 			t.Fatal(screenText(a))
 		}
 		press(a, tcell.KeyEsc, tcell.KeyCtrlW)
-		clickHint(t, a, "F1 Help")
+		clickHint(t, a, "Ctrl+P, ? Help")
 		typeText(a, "d")
 		press(a, tcell.KeyTab)
 		if a.prompt != "discard" || !strings.Contains(screenText(a), "Earlier saves stand") {
@@ -72,7 +72,7 @@ func TestContextHelp(t *testing.T) {
 		if a.batch != nil || a.bookmark() != before || !d.dirty() {
 			t.Fatal("lost review state")
 		}
-		press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyEnter, tcell.KeyDown, tcell.KeyF1)
+		press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyEnter, tcell.KeyDown, "?")
 		click(a, 12, 2)
 		if !strings.Contains(screenText(a), "Nothing to redo") || a.item != 1 || a.menu != 1 {
 			t.Fatal(screenText(a))
@@ -95,11 +95,11 @@ func TestContextStop(t *testing.T) {
 	j := simulatedJob(t, a)
 	a.paused = &debug.Stop{Line: 1}
 	a.source = a.current()
-	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyEnter, tcell.KeyF1)
+	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyEnter, "?")
 	if !strings.Contains(screenText(a), "Stop the current job first") {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyF1)
+	press(a, tcell.KeyCtrlP, "?")
 	clickHint(t, a, "Ctrl+C Stop")
 	if a.topic != nil || a.menu >= 0 || !j.stopping || a.paused != nil {
 		t.Fatal(screenText(a))

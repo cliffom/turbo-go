@@ -1,6 +1,7 @@
 package ide
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,8 +16,8 @@ func TestProtectedSave(t *testing.T) {
 		{"mixed", "package main\r\nfunc main(){}\n", "mixed"},
 		{"external", "package main\nfunc main(){}\n", "changed on disk"},
 	} {
-		for _, key := range []tcell.Key{tcell.KeyF2, tcell.KeyF14, tcell.KeyF9, tcell.KeyCtrlR} {
-			t.Run(tc.name+"/"+keyName(key), func(t *testing.T) {
+		for _, key := range []any{tcell.KeyCtrlS, "fl", tcell.KeyCtrlB, tcell.KeyCtrlR} {
+			t.Run(tc.name+"/"+fmt.Sprint(key), func(t *testing.T) {
 				isolateState(t)
 				root := t.TempDir()
 				writeFixture(t, root, "go.mod", "module example.org/demo\ngo 1.22\n")
@@ -37,7 +38,11 @@ func TestProtectedSave(t *testing.T) {
 					disk = strings.ReplaceAll(disk, "\n", "\r\n")
 					writeFixture(t, root, "main.go", disk)
 				}
-				press(a, key)
+				if path, ok := any(key).(string); ok {
+					press(a, tcell.KeyCtrlP, path)
+				} else {
+					press(a, key)
+				}
 				wait(t, a)
 				checkFile(t, path, disk)
 				screen := screenText(a)
@@ -45,10 +50,10 @@ func TestProtectedSave(t *testing.T) {
 					a.job != nil || a.output != "" || a.current() != d || !d.dirty() || d.Text() != draft || !d.CanUndo() {
 					t.Fatal(screen, a.items)
 				}
-				if tc.name == "mixed" && key == tcell.KeyF2 {
+				if tc.name == "mixed" && key == tcell.KeyCtrlS {
 					typeText(a, "c")
 				} else {
-					press(a, tcell.KeyF17)
+					press(a, tcell.KeyCtrlP, "fc")
 				}
 				typeText(a, "rescue.txt")
 				press(a, tcell.KeyEnter)
@@ -71,13 +76,13 @@ func TestChooseLineEndings(t *testing.T) {
 			a := setup(t, 80, 25)
 			d := openPath(t, a, path)
 			d.Insert("界")
-			press(a, tcell.KeyF2)
+			press(a, tcell.KeyCtrlS)
 			if !strings.Contains(screenText(a), "Mixed line endings") {
 				t.Fatal(screenText(a))
 			}
 			// Menu shortcuts must never confirm a whole-file conversion.
 			for _, key := range "wlc" {
-				a.key(tcell.NewEventKey(tcell.KeyRune, key, tcell.ModAlt))
+				press(a, tcell.KeyCtrlP, string(key))
 				checkFile(t, path, mixed)
 				if a.prompt != "endings" {
 					t.Fatal("menu shortcut chose a format or copy")
@@ -94,12 +99,12 @@ func TestChooseLineEndings(t *testing.T) {
 			if !d.dirty() || a.prompt != "" {
 				t.Fatal("cancel lost edits")
 			}
-			press(a, tcell.KeyF2)
+			press(a, tcell.KeyCtrlS)
 			typeText(a, tc.key)
 			for i := range 2 {
 				if i == 1 {
 					d.Insert("é")
-					press(a, tcell.KeyF2)
+					press(a, tcell.KeyCtrlS)
 				}
 				checkFile(t, path, strings.ReplaceAll(d.Text(), "\n", tc.ending))
 				if d.dirty() || a.prompt != "" {
@@ -121,13 +126,13 @@ func TestMixedRevisionConflict(t *testing.T) {
 	d.Insert("draft ")
 	last := openPath(t, a, writeFixture(t, root, "c.txt", "last"))
 	last.Insert("pending ")
-	press(a, tcell.KeyF14)
+	press(a, tcell.KeyCtrlP, "fl")
 	checkFile(t, first.path, first.Text())
 	checkFile(t, last.path, "last")
 	if first.dirty() || a.current() != d || !last.dirty() || !d.dirty() || a.batch != nil {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyEsc, tcell.KeyF2)
+	press(a, tcell.KeyEsc, tcell.KeyCtrlS)
 	// Same normalized text and numbers of each ending, different positions.
 	const external = "a\nb\r\nc"
 	writeFixture(t, root, "b.txt", external)
@@ -136,12 +141,12 @@ func TestMixedRevisionConflict(t *testing.T) {
 	if !d.dirty() || !strings.Contains(screenText(a), "changed on disk") {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyF28)
+	press(a, tcell.KeyCtrlP, "fd")
 	typeText(a, "r")
 	if d.dirty() || d.Text() != "a\nb\nc" {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyCtrlZ, tcell.KeyF2)
+	press(a, tcell.KeyCtrlZ, tcell.KeyCtrlS)
 	typeText(a, "w")
 	checkFile(t, path, "draft a\r\nb\r\nc")
 }

@@ -49,7 +49,7 @@ func TestInterruptedPaste(t *testing.T) {
 					t.Error("Left moved before the queued edits")
 				}
 			case "window":
-				press(a, tcell.KeyF6)
+				press(a, tcell.KeyCtrlQ, tcell.KeyDown)
 				if a.current() != other || other.dirty() {
 					t.Fatal(screenText(a))
 				}
@@ -101,7 +101,7 @@ func TestQueuedPasteEdits(t *testing.T) {
 				t.Fatal("edited before resolving Paste")
 			}
 			if tc.name == "interrupted" {
-				press(a, tcell.KeyF10)
+				press(a, tcell.KeyCtrlP)
 				clipboardReply(t, reply)
 				press(a, tcell.KeyEsc)
 			} else {

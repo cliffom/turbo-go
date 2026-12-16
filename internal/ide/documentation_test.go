@@ -18,7 +18,7 @@ func checkDocumentationLinks(t *testing.T, a *app) {
 	const unfinished = "package main\nimport \"log\"\nfunc main(){ log.Fatal("
 	d.ReplaceText(unfinished)
 	d.Move(2, len(d.Line(2)))
-	press(a, tcell.KeyF13)
+	press(a, tcell.KeyCtrlQ, "h")
 	waitLanguageQuery(t, a)
 	if s := screenText(a); !strings.Contains(s, "func log.Fatal") || !strings.Contains(s, "See also") {
 		t.Fatal(s)
@@ -45,9 +45,9 @@ func checkDocumentationLinks(t *testing.T, a *app) {
 			if !strings.Contains(list, "›Fatal ") {
 				t.Fatal(list)
 			}
-			press(a, tcell.KeyF1)
+			press(a, tcell.KeyCtrlP, "?")
 		} else {
-			press(a, tcell.KeyF13)
+			press(a, tcell.KeyCtrlQ, "h")
 			waitLanguageQuery(t, a)
 		}
 		if s := screenText(a); !strings.Contains(s, "See also") || !strings.Contains(s, "Fatal is equivalent to Print") || !strings.Contains(s, "os.Exit(1).") || strings.Contains(s, "file:") || strings.Contains(s, "[Print]") {
@@ -89,7 +89,7 @@ func TestDocumentationLinkArrows(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)
 	a.lang.inbox = make(chan lsp.State, 1)
-	press(a, tcell.KeyF13)
+	press(a, tcell.KeyCtrlQ, "h")
 	const doc = "func Read()\nSee [First] and [Last].\n[First]: file:///lib/go.go#1,6\n[Last]: file:///lib/go.go#9,6"
 	a.languageEvent(lsp.Event{ID: a.lang.query.ID, Documentation: doc})
 	original := screenText(a)
@@ -126,7 +126,7 @@ func TestDocumentationLinkViewport(t *testing.T) {
 	press(a, tcell.KeyCtrlSpace)
 	item := lsp.Suggestion{Label: "Read", Documentation: strings.Repeat("Text\n", 16) + "[A] [B] [C] [D] [E] [F] [G] [H] [I] [J]"}
 	a.languageEvent(lsp.Event{ID: a.lang.query.ID, Suggestions: []lsp.Suggestion{item}})
-	press(a, tcell.KeyF1)
+	press(a, tcell.KeyCtrlP, "?")
 	a.draw()
 	press(a, tcell.KeyDown)
 	p := &a.lang.popup
@@ -169,7 +169,7 @@ func TestDocumentationHistory(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)
 	a.lang.inbox = make(chan lsp.State, 1)
-	press(a, tcell.KeyF13)
+	press(a, tcell.KeyCtrlQ, "h")
 	doc := "func Read[T any](v []T)\n" + strings.Repeat("Wide 🙂 text\n", 18) + "See [First] and [Last].\n\n[Last]: file:///lib/go.go#9,6\n[First]: file:///lib/go.go#1,6"
 	a.languageEvent(lsp.Event{ID: a.lang.query.ID, Documentation: doc})
 	for _, size := range [][2]int{{80, 25}, {40, 14}, {132, 43}} {
@@ -264,7 +264,7 @@ func main(){
 					break
 				}
 			}
-			press(a, tcell.KeyF1, tcell.KeyTab)
+			press(a, tcell.KeyCtrlP, "?", tcell.KeyTab)
 			if s := screenText(a); !strings.Contains(s, "›"+tt.link) {
 				t.Fatal(s)
 			}
@@ -324,7 +324,7 @@ func Fetch() Target { return 0 }
 			if !strings.Contains(screenText(a), "›Fetch ") {
 				t.Fatal(screenText(a))
 			}
-			press(a, tcell.KeyF1, tcell.KeyTab, tcell.KeyEnter)
+			press(a, tcell.KeyCtrlP, "?", tcell.KeyTab, tcell.KeyEnter)
 			waitLanguageQuery(t, a)
 			if !strings.Contains(a.lang.popup.doc, "Target is the linked result") {
 				t.Fatal(screenText(a))
@@ -362,7 +362,7 @@ func TestCancelCompletionDocumentation(t *testing.T) {
 			a.lang.inbox = make(chan lsp.State, 1)
 			press(a, tcell.KeyCtrlSpace)
 			a.languageEvent(lsp.Event{ID: a.lang.query.ID, Suggestions: []lsp.Suggestion{tt.item}})
-			press(a, tcell.KeyF1, tcell.KeyTab)
+			press(a, tcell.KeyCtrlP, "?", tcell.KeyTab)
 			page := screenText(a)
 			press(a, tcell.KeyEnter)
 			q := a.lang.query

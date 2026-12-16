@@ -60,26 +60,11 @@ func (a *app) fileSearchForm() form {
 		previous.run = nil
 	}
 	f.buttons = []formButton{{markedLabel("&Search"), a.submitFileSearch}, previous, a.cancelButton(), a.helpButton()}
-	if previous.run != nil {
-		if f.field() != nil {
-			f.extra = append(f.extra, keyHint(tcell.KeyF5, "F5", previous.label))
-		} else {
-			f.extra = buttonHints(f.buttons[1:2])
-		}
+	if previous.run != nil && f.field() == nil {
+		f.extra = buttonHints(f.buttons[1:2])
 	}
-	f.extra = append(f.extra, keyHint(tcell.KeyF6, "F6", "Reset"))
-	f.shortcut = func(key tcell.Key) bool {
-		switch key {
-		case tcell.KeyF5:
-			if previous.run != nil {
-				previous.run()
-			}
-			return true
-		case tcell.KeyF2, tcell.KeyF3, tcell.KeyF6, tcell.KeyCtrlR:
-			return a.searchShortcut(key)
-		}
-		return false
-	}
+	f.extra = append(f.extra, keyHint(tcell.KeyCtrlR, "Ctrl+R", "Reset"))
+	f.shortcut = a.searchShortcut
 	return f
 }
 

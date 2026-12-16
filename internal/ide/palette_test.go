@@ -41,10 +41,10 @@ func TestPaletteChangePreservesLayout(t *testing.T) {
 	a.current().Move(6, 0)
 	a.current().ToggleBreakpoint()
 	check(1, 8, breakpoint)
-	press(a, tcell.KeyF10)
+	press(a, tcell.KeyCtrlP)
 	check(1, 0, selection)
 	check(0, 1, inactiveFrame)
-	press(a, tcell.KeyEsc, tcell.KeyF3)
+	press(a, tcell.KeyEsc, tcell.KeyCtrlO)
 	check(16, 6, inputText)
 	press(a, tcell.KeyEsc)
 	a.messages("main.go:1:1: first\nmain.go:3:2: second")
@@ -72,7 +72,7 @@ func TestLimitedColorCues(t *testing.T) {
 	if !strings.Contains(text, "●      answer") || !strings.Contains(text, "▶       fmt") {
 		t.Fatal(text)
 	}
-	press(a, tcell.KeyF10, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlP, tcell.KeyEnter)
 	text = screenText(a)
 	cells, w, _ := a.screen.(tcell.SimulationScreen).GetContents()
 	_, _, attrs := cells[2].Style.Decompose()

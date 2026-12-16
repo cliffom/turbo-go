@@ -323,7 +323,7 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 		}
 	}
 	if status == "" && a.target.Dir == "" && a.targetHint != "" {
-		status = commandByID("target").shortcut() + " Select Target"
+		status = commandByID("target").menuKeys() + " Select Target"
 	}
 	if status == "" && b.path == "" {
 		status = starterHint(w - len(loc) - 9)

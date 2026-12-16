@@ -20,7 +20,7 @@ func click(a *app, x, y int) {
 
 func TestMouseOverlap(t *testing.T) {
 	a := layoutApp(t, 80, 25, 2)
-	press(a, tcell.KeyF20)
+	press(a, tcell.KeyCtrlP, "wa")
 	back, front := a.windows[0], a.windows[1]
 	click(a, 54, 0)
 	if !strings.Contains(screenText(a), "Next Window") {
@@ -98,28 +98,28 @@ func TestMouseMenusAndHints(t *testing.T) {
 	if a.highlight || a.menu >= 0 || a.view != "" || a.current().Col() != 0 {
 		t.Fatal("repeated command")
 	}
-	for _, x := range []int{0, 8, 9} {
+	for _, x := range []int{0, 12} {
 		click(a, x, 24)
 		if !a.editable() {
 			t.Fatal(screenText(a))
 		}
 	}
-	for _, x := range []int{1, 7} {
+	for _, x := range []int{1, 11} {
 		click(a, x, 24)
-		if a.view != "Help" {
+		if a.menu != 0 {
 			t.Fatal(screenText(a))
 		}
-		click(a, 1, 24)
+		press(a, tcell.KeyEsc)
 		if !a.editable() {
 			t.Fatal(screenText(a))
 		}
 	}
 	s := a.screen.(tcell.SimulationScreen)
 	s.SetSize(40, 14)
-	if strings.Contains(screenText(a), "F3 Open") {
+	if strings.Contains(screenText(a), "Ctrl+O Open") {
 		t.Fatal(screenText(a))
 	}
-	click(a, 32, 13)
+	click(a, 39, 13)
 	if a.prompt != "" || a.exiting {
 		t.Fatal("invisible hint fired")
 	}
@@ -153,7 +153,7 @@ func TestMouseWindowList(t *testing.T) {
 	if a.current() != a.windows[1] || a.menu >= 0 {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyF6)
+	press(a, tcell.KeyCtrlQ, tcell.KeyDown)
 	if a.current() != a.windows[2] {
 		t.Fatal("opening order changed")
 	}
@@ -270,7 +270,7 @@ func TestMouseDragCancellation(t *testing.T) {
 	}
 	mouse(a, 12, 1, tcell.Button1)
 	mouse(a, 120, 60, 0)
-	press(a, tcell.KeyF5, tcell.KeyF5)
+	press(a, tcell.KeyCtrlQ, "z", tcell.KeyCtrlQ, "z")
 	if a.restored(a.desktop())[d] != image.Rect(48, 17, 80, 24) {
 		t.Fatal(screenText(a))
 	}
@@ -278,7 +278,7 @@ func TestMouseDragCancellation(t *testing.T) {
 
 func TestMouseModalOwnership(t *testing.T) {
 	a := layoutApp(t, 80, 25, 2)
-	press(a, tcell.KeyF20)
+	press(a, tcell.KeyCtrlP, "wa")
 	d := a.current()
 	d.Insert(strings.Repeat("row\n", 50))
 	d.Move(0, 0)
@@ -324,7 +324,7 @@ func TestMouseFallback(t *testing.T) {
 		if !a.editable() {
 			t.Fatal(screenText(a))
 		}
-		press(a, tcell.KeyF10, tcell.KeyEnter, tcell.KeyEnter)
+		press(a, tcell.KeyCtrlP, tcell.KeyEnter, tcell.KeyEnter)
 		if a.prompt != "new" {
 			t.Fatal(screenText(a))
 		}
@@ -336,10 +336,10 @@ func TestMouseRestore(t *testing.T) {
 	root := commandsFixture(t)
 	path := writeFixture(t, root, "shared/long.go", "package shared\n"+strings.Repeat("// text\n", 90))
 	a := launch(t, root, false, 80, 25)
-	press(a, tcell.KeyF21, tcell.KeyEnd, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlP, "ct", tcell.KeyEnd, tcell.KeyEnter)
 	waitPicker(t, a)
 	d := openPath(t, a, path)
-	press(a, tcell.KeyF19)
+	press(a, tcell.KeyCtrlP, "wt")
 	mouse(a, 79, 23, tcell.Button1)
 	mouse(a, 74, 17, 0)
 	mouse(a, 50, 1, tcell.Button1)
@@ -371,7 +371,7 @@ func TestMouseInterruptedMotion(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 	click(a, 2, 24)
-	if a.view != "Help" {
+	if a.menu != 0 {
 		t.Fatal(screenText(a))
 	}
 }
@@ -397,7 +397,7 @@ func TestMouseFocusAfterShrink(t *testing.T) {
 	d := a.windows[0]
 	d.Insert(strings.Repeat(strings.Repeat("z", 90)+"\n", 60))
 	d.Move(45, 80)
-	press(a, tcell.KeyF19)
+	press(a, tcell.KeyCtrlP, "wt")
 	a.screen.(tcell.SimulationScreen).SetSize(80, 25)
 	click(a, 8, 3)
 	a.draw()

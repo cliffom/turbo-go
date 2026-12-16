@@ -30,7 +30,7 @@ func TestBookmarkDialog(t *testing.T) {
 		a.execute("tile")
 		caller.Move(80, 90)
 		caller.SelectFrom(editor.Position{Row: 80, Col: 87})
-		press(a, tcell.KeyF32, tcell.KeyCtrlD)
+		press(a, tcell.KeyCtrlK, "t", tcell.KeyCtrlD)
 		typeText(a, "S0")
 		checkSlot(t, a, 0, caller, 81)
 		a.draw()
@@ -131,7 +131,7 @@ func TestBookmarkRoutes(t *testing.T) {
 		clickHint(t, a, "S Set")
 		press(a, tcell.KeyDown, tcell.KeyDown, tcell.KeyEnter)
 		checkSlot(t, a, 2, a.current(), 1)
-		a.key(tcell.NewEventKey(tcell.KeyRune, 'w', tcell.ModAlt))
+		press(a, tcell.KeyCtrlP, "w")
 		typeText(a, "1")
 		if a.current() != a.windows[0] {
 			t.Fatal(screenText(a))
@@ -270,12 +270,12 @@ func TestJoinedBookmarksInTiles(t *testing.T) {
 	if d.Col() != 0 {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyF32)
+	press(a, tcell.KeyCtrlK, "t")
 	press(a, tcell.KeyCtrlD)
 	typeText(a, "c9")
 	press(a, tcell.KeyEnter)
 	checkSlot(t, a, 9, nil, 0)
-	press(a, tcell.KeyF6, tcell.KeyCtrlD)
+	press(a, tcell.KeyCtrlQ, tcell.KeyDown, tcell.KeyCtrlD)
 	typeText(a, "0")
 	if a.current() != d || d.Row() != 0 || a.prompt != "" {
 		t.Fatal(screenText(a))
@@ -293,7 +293,7 @@ func TestJoinedBookmarksInTiles(t *testing.T) {
 func TestBookmarkHelpFits(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 40, 14)
-	press(a, tcell.KeyF1)
+	press(a, tcell.KeyCtrlP, "hh")
 	for _, size := range [][2]int{{40, 14}, {80, 25}, {132, 43}} {
 		w, h := size[0], size[1]
 		a.screen.SetSize(w, h)

@@ -34,7 +34,7 @@ func TestEditingClipboard(t *testing.T) {
 	if d.Text() != "abc" || !strings.Contains(a.status, "internal") {
 		t.Fatal(d.Text(), a.status)
 	}
-	press(a, tcell.KeyCtrlZ, tcell.KeyF6, tcell.KeyCtrlA, tcell.KeyCtrlV, tcell.KeyCtrlV)
+	press(a, tcell.KeyCtrlZ, tcell.KeyCtrlQ, tcell.KeyDown, tcell.KeyCtrlA, tcell.KeyCtrlV, tcell.KeyCtrlV)
 	if d.dirty() || other.Text() != "東京東京" {
 		t.Fatal(d.Text(), other.Text())
 	}
@@ -60,7 +60,7 @@ func TestEditingClipboard(t *testing.T) {
 	}
 	press(a, tcell.KeyCtrlV)
 	late := a.clip.reading
-	press(a, tcell.KeyF6)
+	press(a, tcell.KeyCtrlQ, tcell.KeyDown)
 	<-late
 	if a.clip.reading != nil || d.dirty() {
 		t.Fatal("paste followed focus")
@@ -92,14 +92,14 @@ func TestSearchAcrossWindows(t *testing.T) {
 	if a.current() != two || two.Col() != 0 {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyF31)
+	press(a, tcell.KeyCtrlL)
 	if two.Col() != 3 {
 		t.Fatal(two.Col())
 	}
 	one.Insert("東京 ")
 	replace := func(all bool, with string) {
 		t.Helper()
-		press(a, tcell.KeyF30)
+		press(a, tcell.KeyCtrlQ, "a")
 		if !strings.Contains(screenText(a), "Current file") {
 			t.Fatal(screenText(a))
 		}
@@ -309,7 +309,7 @@ func TestClippedReplacePreview(t *testing.T) {
 	for _, dir := range []string{"one", "two"} {
 		a.add(newDocument(dir+"/"+strings.Repeat("long/", 14)+"main.go", "foo"))
 	}
-	press(a, tcell.KeyF30)
+	press(a, tcell.KeyCtrlQ, "a")
 	chooseScope(a, "a")
 	typeText(a, "foo")
 	press(a, tcell.KeyTab)

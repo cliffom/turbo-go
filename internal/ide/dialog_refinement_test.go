@@ -55,7 +55,7 @@ func TestReplacementHistoryIntent(t *testing.T) {
 	a := setup(t, 40, 14)
 	a.replacements = []string{"", "(empty)", "Delete", `"quoted"`}
 	labels := []string{"Delete", `"(empty)"`, `"Delete"`, `"\"quoted\""`}
-	press(a, tcell.KeyF30, tcell.KeyTab)
+	press(a, tcell.KeyCtrlQ, "a", tcell.KeyTab)
 	for i, value := range a.replacements {
 		press(a, tcell.KeyDown)
 		for range i {
@@ -98,7 +98,7 @@ func TestCancelDuringRootLookup(t *testing.T) {
 	a := setup(t, 80, 25)
 	a.workspacePath = t.TempDir()
 	writeFixture(t, a.workspacePath, "go.mod", "module test.local/demo\ngo 1.22\n")
-	press(a, tcell.KeyF11)
+	press(a, tcell.KeyCtrlQ, "i")
 	x, y := modalPosition(t, a, "[ Cancel ]")
 	mouse(a, x+3, y, tcell.Button1)
 	waitFileSearch(t, a)
@@ -131,11 +131,11 @@ func TestHelpOwnsFocus(t *testing.T) {
 	for _, focus := range []int{0, 1, 2} {
 		a.focus = focus
 		before := screenText(a)
-		press(a, tcell.KeyF1)
+		press(a, tcell.KeyCtrlP, "?")
 		if s := screenText(a); strings.Count(s, "▶") != 1 || strings.Count(s, "«") != 1 || !strings.Contains(s, "▶« Back »") {
 			t.Errorf("parent still active at focus %d", focus)
 		}
-		press(a, tcell.KeyEsc)
+		press(a, tcell.KeyEsc, tcell.KeyEsc)
 		if screenText(a) != before {
 			t.Fatal("parent state changed")
 		}
@@ -174,7 +174,7 @@ func TestOpenFileInfo(t *testing.T) {
 	writeFixture(t, root, "b東京.go", "second")
 	a := setup(t, 80, 25)
 	t.Chdir(root)
-	press(a, tcell.KeyF3)
+	press(a, tcell.KeyCtrlO)
 	waitPicker(t, a)
 	if !strings.Contains(screenText(a), "Open: "+shortName(filepath.Join(a.picker.root, "a.go"), 64)) {
 		t.Error("missing selected path")

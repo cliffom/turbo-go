@@ -70,7 +70,7 @@ func TestSelectTarget(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 	shared.Insert("// draft\n")
-	press(a, tcell.KeyF9)
+	press(a, tcell.KeyCtrlB)
 	wait(t, a)
 	for _, size := range [][2]int{{80, 25}, {132, 43}, {40, 14}, {80, 25}} {
 		a.screen.(tcell.SimulationScreen).SetSize(size[0], size[1])
@@ -93,14 +93,14 @@ func TestSelectTarget(t *testing.T) {
 	press(a, tcell.KeyEsc)
 	one := openPath(t, a, filepath.Join(root, "cmd/one/app.go"))
 	one.Insert("// draft\n")
-	press(a, tcell.KeyF6, tcell.KeyF9)
+	press(a, tcell.KeyCtrlQ, tcell.KeyDown, tcell.KeyCtrlB)
 	wait(t, a)
 	if !one.dirty() || a.current() != shared || a.status != "Build successful" || !strings.Contains(screenText(a), "│./cmd/two") {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyF1, tcell.KeyPgDn)
+	press(a, tcell.KeyCtrlP, "hh", tcell.KeyPgDn)
 	before := screenText(a)
-	press(a, tcell.KeyF21)
+	press(a, tcell.KeyCtrlP, "ct")
 	waitPicker(t, a)
 	if a.picker.index != 1 || !strings.Contains(screenText(a), "✓") {
 		t.Fatal(screenText(a))
@@ -110,7 +110,7 @@ func TestSelectTarget(t *testing.T) {
 		t.Fatal("lost Help or target on cancel", screenText(a))
 	}
 	press(a, tcell.KeyEsc)
-	a.key(tcell.NewEventKey(tcell.KeyRune, 'c', tcell.ModAlt))
+	press(a, tcell.KeyCtrlP, "c")
 	typeText(a, "t")
 	// Queue input before discovery returns. Start at the checked command.
 	press(a, tcell.KeyUp, tcell.KeyEnter)
@@ -123,7 +123,7 @@ func TestSelectTarget(t *testing.T) {
 	if a.output != "one 42\n" || one.dirty() {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyEsc, tcell.KeyF6, tcell.KeyCtrlW)
+	press(a, tcell.KeyEsc, tcell.KeyCtrlQ, tcell.KeyDown, tcell.KeyCtrlW)
 	if a.target.Label() != "./cmd/one" || a.current() != shared {
 		t.Fatal(screenText(a))
 	}
@@ -175,13 +175,13 @@ func TestWorkspaceTarget(t *testing.T) {
 	if a.current() != dep || a.view != "" {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyCtrlZ, tcell.KeyF9)
+	press(a, tcell.KeyCtrlZ, tcell.KeyCtrlB)
 	wait(t, a)
 	if a.status != "Build successful" {
 		t.Fatal(screenText(a))
 	}
 	dep.Insert("// dirty")
-	press(a, tcell.KeyF6)
+	press(a, tcell.KeyCtrlQ, tcell.KeyDown)
 	writeFixture(t, root, "lib/lib.go", "package lib\nconst N = 9\n")
 	press(a, tcell.KeyCtrlR)
 	wait(t, a)
@@ -197,21 +197,21 @@ func TestTargetDebug(t *testing.T) {
 	root := commandsFixture(t)
 	a := setup(t, 80, 25)
 	shared := openPath(t, a, filepath.Join(root, "shared/value.go"))
-	a.key(tcell.NewEventKey(tcell.KeyF9, 0, tcell.ModShift))
+	press(a, tcell.KeyCtrlP, "ct")
 	waitPicker(t, a)
 	press(a, tcell.KeyEnd, tcell.KeyEnter)
 	shared.Move(3, 0)
-	press(a, tcell.KeyF32, tcell.KeyF33)
+	press(a, tcell.KeyCtrlK, "t", tcell.KeyCtrlR)
 	wait(t, a)
 	if a.paused == nil || a.paused.Path != shared.path || !strings.Contains(screenText(a), "n = 40") {
 		t.Fatal(screenText(a), a.items)
 	}
-	press(a, tcell.KeyF8)
+	press(a, "o")
 	wait(t, a)
 	if !strings.Contains(screenText(a), "n = 42") {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyF33)
+	press(a, tcell.KeyCtrlR)
 	wait(t, a)
 	if !strings.Contains(a.output, "two 42") || a.current() != shared {
 		t.Fatal(screenText(a))
@@ -226,7 +226,7 @@ func TestCancelTargetWork(t *testing.T) {
 	}
 	openPath(t, a, file)
 	old := a.discovery
-	press(a, tcell.KeyF21)
+	press(a, tcell.KeyCtrlP, "ct")
 	if a.discovery != nil || a.results == nil {
 		t.Fatal("selector did not supersede startup discovery")
 	}
@@ -254,14 +254,14 @@ func TestTargetChangeKeepsDiagnosticBase(t *testing.T) {
 	writeFixture(t, root, "second/main.go", "package main\nfunc main(){}\n")
 	a := setup(t, 80, 25)
 	d := openPath(t, a, first)
-	press(a, tcell.KeyF21, tcell.KeyHome, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlP, "ct", tcell.KeyHome, tcell.KeyEnter)
 	waitPicker(t, a)
-	press(a, tcell.KeyF9)
+	press(a, tcell.KeyCtrlB)
 	wait(t, a)
 	if a.view != "Messages" || !strings.Contains(screenText(a), "undefined: unknown") {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyF21, tcell.KeyEnd, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlP, "ct", tcell.KeyEnd, tcell.KeyEnter)
 	waitPicker(t, a)
 	press(a, tcell.KeyEnter)
 	if a.current() != d || d.Row() != 1 || a.target.Label() != "./second" {
@@ -302,7 +302,7 @@ func TestDirectoryDiscoverySkipsNestedEntryModule(t *testing.T) {
 	if a.target.Label() != "./cmd/b" || filepath.Base(filepath.Dir(d.path)) != "a" {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyF21, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlP, "ct", tcell.KeyEnter)
 	waitPicker(t, a)
 	press(a, tcell.KeyCtrlR)
 	wait(t, a)
@@ -324,7 +324,7 @@ func TestDiscoverUnsavedMain(t *testing.T) {
 		}
 		press(a, tcell.KeyEnd, tcell.KeyBackspace2)
 		if explicit {
-			press(a, tcell.KeyF21, tcell.KeyEnter)
+			press(a, tcell.KeyCtrlP, "ct", tcell.KeyEnter)
 			waitPicker(t, a)
 			if a.target.Dir == "" || !d.dirty() {
 				t.Fatal(screenText(a))
@@ -349,8 +349,10 @@ func TestTargetQueuedBoundaries(t *testing.T) {
 		{[]tcell.Key{tcell.KeyEnd, tcell.KeyPgDn, tcell.KeyUp}, "./cmd/one"},
 		{[]tcell.Key{tcell.KeyHome, tcell.KeyPgUp, tcell.KeyDown}, "./cmd/two"},
 	} {
-		press(a, tcell.KeyF21)
-		press(a, tc.keys...)
+		press(a, tcell.KeyCtrlP, "ct")
+		for _, k := range tc.keys {
+			press(a, k)
+		}
 		press(a, tcell.KeyEnter)
 		waitPicker(t, a)
 		if a.target.Label() != tc.want {
@@ -369,15 +371,15 @@ func TestCancelImplicitSelectorRestoresView(t *testing.T) {
 		a.status = "Program finished"
 		switch view {
 		case "Help":
-			press(a, tcell.KeyF1, tcell.KeyPgDn)
+			press(a, tcell.KeyCtrlP, "hh", tcell.KeyPgDn)
 		case "Messages":
 			a.messages("first\nsecond")
 			press(a, tcell.KeyDown)
 		case "User Screen":
-			press(a, tcell.KeyF53, tcell.KeyUp)
+			press(a, tcell.KeyCtrlQ, "u", tcell.KeyUp)
 		}
 		before := screenText(a)
-		for _, key := range []tcell.Key{tcell.KeyF9, tcell.KeyCtrlR} {
+		for _, key := range []tcell.Key{tcell.KeyCtrlB, tcell.KeyCtrlR} {
 			press(a, key)
 			wait(t, a)
 			if a.prompt != "target" {
@@ -425,7 +427,7 @@ func TestBuildThroughCaseAlias(t *testing.T) {
 	press(a, tcell.KeyEsc)
 	lib.Insert("// draft")
 	writeFixture(t, root, "shared/lib.go", "package shared\nconst N=9\n")
-	press(a, tcell.KeyF6, tcell.KeyCtrlR)
+	press(a, tcell.KeyCtrlQ, tcell.KeyDown, tcell.KeyCtrlR)
 	wait(t, a)
 	if a.output != "" || a.current() != lib || !lib.dirty() || !strings.Contains(screenText(a), "changed on disk") {
 		t.Fatal(screenText(a))

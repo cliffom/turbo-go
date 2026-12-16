@@ -66,7 +66,7 @@ func TestKeyboardOnlyPendingPaste(t *testing.T) {
 	if d.Text() != "pastex"+base {
 		t.Fatal(d.Text())
 	}
-	press(a, tcell.KeyF10, tcell.KeyEnter, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlP, tcell.KeyEnter, tcell.KeyEnter)
 	if a.prompt != "new" {
 		t.Fatal(screenText(a))
 	}
@@ -110,7 +110,7 @@ func TestInputOwnership(t *testing.T) {
 		exercise func(*testing.T, *app)
 	}{
 		{"editor", false, func(t *testing.T, a *app) {
-			requireHint(t, a, "F1 Help")
+			requireHint(t, a, "Ctrl+P, ? Help")
 			if a.disabled("clipCopy") == "" || a.disabled("stop") == "" {
 				t.Fatal("unexpected Copy or Stop")
 			}
@@ -123,7 +123,7 @@ func TestInputOwnership(t *testing.T) {
 		{"selection", false, func(t *testing.T, a *app) {
 			d := a.current()
 			d.SelectFrom(editor.Position{})
-			requireHint(t, a, "F10 Menu")
+			requireHint(t, a, "Ctrl+P Menu")
 			press(a, tcell.KeyCtrlC)
 			if a.clip.text != "pac" || a.clip.writing == nil || a.clip.pending || !d.Selected() {
 				t.Fatal("expected one Copy without clearing selection")
@@ -135,7 +135,7 @@ func TestInputOwnership(t *testing.T) {
 			a.discovery = ch
 			calls := 0
 			a.cancelDiscovery = func() { calls++ }
-			requireHint(t, a, "F9 Build")
+			requireHint(t, a, "Ctrl+B Build")
 			if !strings.Contains(screenText(a), "Ctrl+C Stop") || !strings.Contains(a.disabled("clipCopy"), "discovery") {
 				t.Fatal(screenText(a))
 			}
@@ -150,7 +150,7 @@ func TestInputOwnership(t *testing.T) {
 			}
 		}},
 		{"menu", true, func(t *testing.T, a *app) {
-			a.key(tcell.NewEventKey(tcell.KeyRune, 'd', tcell.ModAlt))
+			press(a, tcell.KeyCtrlP, "d")
 			press(a, tcell.KeyDown)
 			requireHint(t, a, "Pause at a breakpoint")
 			press(a, tcell.KeyEnter)
@@ -161,7 +161,7 @@ func TestInputOwnership(t *testing.T) {
 			clickHint(t, a, "Esc Back")
 		}},
 		{"file dialog", true, func(t *testing.T, a *app) {
-			press(a, tcell.KeyF26)
+			press(a, tcell.KeyCtrlP, "fa")
 			requireHint(t, a, "Enter Save")
 			a.inputEvent(tcell.NewEventPaste(true))
 			typeText(a, "x")
@@ -190,8 +190,8 @@ func TestInputOwnership(t *testing.T) {
 			press(a, tcell.KeyCtrlSpace)
 			a.languageEvent(lsp.Event{ID: a.lang.query.ID, Suggestions: []lsp.Suggestion{{Label: "One"}, {Label: "Two", Documentation: "Second item"}}})
 			press(a, tcell.KeyDown)
-			requireHint(t, a, "F1 Help")
-			press(a, tcell.KeyF1, tcell.KeyF1)
+			requireHint(t, a, "Ctrl+P, ? Help")
+			press(a, tcell.KeyCtrlP, "?", tcell.KeyCtrlP, "?")
 			if a.view != "" || !strings.Contains(screenText(a), "Second item") {
 				t.Fatal(screenText(a))
 			}
@@ -202,7 +202,7 @@ func TestInputOwnership(t *testing.T) {
 			clickHint(t, a, "Esc Cancel")
 		}},
 		{"documentation", true, func(t *testing.T, a *app) {
-			press(a, tcell.KeyF13)
+			press(a, tcell.KeyCtrlQ, "h")
 			a.languageEvent(lsp.Event{ID: a.lang.query.ID, Documentation: "func Read()\nSee [First].\n[First]: file:///lib/go.go#1,6"})
 			press(a, tcell.KeyTab)
 			clickHint(t, a, "Enter Follow")
@@ -226,7 +226,7 @@ func TestInputOwnership(t *testing.T) {
 			a.lang.preview = preview
 			requireHint(t, a, "Esc Back")
 			typeText(a, "x")
-			press(a, tcell.KeyF2)
+			press(a, tcell.KeyCtrlS)
 			if preview.dirty() || a.status != a.disabled("save") || a.status == "" {
 				t.Fatal("preview accepted an edit or save")
 			}
@@ -270,8 +270,8 @@ func TestInputOwnership(t *testing.T) {
 			j := simulatedJob(t, a)
 			a.update(update{Event: runner.Event{Paused: &debug.Stop{Path: a.current().path, Line: 1}}})
 			frame := a.bookmark()
-			press(a, tcell.KeyF10, tcell.KeyEsc)
-			requireHint(t, a, "F8 Step Over")
+			press(a, tcell.KeyCtrlP, tcell.KeyEsc)
+			requireHint(t, a, "O Step Over")
 			typeText(a, "x")
 			if a.paused == nil || a.bookmark() != frame || len(j.commands) != 0 || a.disabled("build") == "" || a.editable() {
 				t.Fatal("menu Escape or typing resumed the debugger")
@@ -284,7 +284,7 @@ func TestInputOwnership(t *testing.T) {
 			press(a, tcell.KeyCtrlC)
 			requireHint(t, a, "Stopping...")
 			a.update(update{Event: runner.Event{Started: true, Paused: &debug.Stop{Path: "stale.go", Line: 1}}})
-			press(a, tcell.KeyF7, tcell.KeyF8)
+			press(a, "i", "o")
 			if a.view != "" || a.navigation != nil || a.paused != nil || len(j.commands) != 0 || a.disabled("stop") == "" {
 				t.Fatal("late stop event regained control")
 			}
@@ -296,7 +296,7 @@ func TestInputOwnership(t *testing.T) {
 		{"workspace switch", true, func(t *testing.T, a *app) {
 			ctx, cancel := context.WithCancel(t.Context())
 			a.switching, a.cancelStartup = true, cancel
-			press(a, tcell.KeyF4, tcell.KeyF10)
+			press(a, tcell.KeyCtrlP, "os", tcell.KeyCtrlP)
 			clickHint(t, a, "Esc Cancel workspace change")
 			if ctx.Err() == nil || !a.switchCanceled {
 				t.Fatal("switch was not canceled")
@@ -341,12 +341,20 @@ func invokeCommand(t *testing.T, a *app, id, route string) {
 	c := commandByID(id)
 	switch route {
 	case "shortcut":
-		a.key(tcell.NewEventKey(c.key, c.mnemonic, c.mod))
+		if id == "nextWindow" {
+			press(a, tcell.KeyCtrlQ, tcell.KeyDown)
+			return
+		}
+		if id == "help" {
+			press(a, tcell.KeyCtrlP, "hh")
+			return
+		}
+		a.key(tcell.NewEventKey(c.key, c.mnemonic, 0))
 	case "menu":
 		for _, m := range menus {
 			for _, item := range m.commands {
 				if item.id == id {
-					a.key(tcell.NewEventKey(tcell.KeyRune, m.mnemonic(), tcell.ModAlt))
+					press(a, tcell.KeyCtrlP, string(m.mnemonic()))
 					typeText(a, string(c.mnemonic))
 					return
 				}
@@ -356,7 +364,8 @@ func invokeCommand(t *testing.T, a *app, id, route string) {
 	case "footer":
 		label := a.label(c)
 		if id == "help" {
-			label = commandHint(id).label
+			clickHint(t, a, "Ctrl+P, ? Help")
+			return
 		}
 		clickHint(t, a, c.shortcut()+" "+label)
 	}
@@ -384,12 +393,12 @@ func checkCommandRoute(t *testing.T, a *app, id, route string) {
 	switch id {
 	case "help":
 		invokeCommand(t, a, id, route)
-		if a.view != "Help" || a.menu >= 0 {
+		if (route == "footer" && a.topic == nil) || (route != "footer" && a.view != "Help") || a.menu >= 0 {
 			t.Fatal(screenText(a))
 		}
 		press(a, tcell.KeyEsc)
 	case "stepIn", "next":
-		if route != "footer" {
+		if route == "menu" {
 			invokeCommand(t, a, id, route)
 			if a.job != nil || a.status == "" || a.status != a.disabled(id) {
 				t.Fatal(screenText(a))
@@ -397,7 +406,7 @@ func checkCommandRoute(t *testing.T, a *app, id, route string) {
 			if a.menu >= 0 {
 				press(a, tcell.KeyEsc)
 			}
-		} else if strings.Contains(footerText(a), commandByID(id).shortcut()+" ") {
+		} else if strings.Contains(footerText(a), commandByID(id).shortcut()+" Step") {
 			t.Fatal("idle footer advertises stepping")
 		}
 		j := simulatedJob(t, a)
@@ -431,7 +440,7 @@ func checkCommandRoute(t *testing.T, a *app, id, route string) {
 		target := project.NewProgramTarget(writeFixture(t, t.TempDir(), "main.go", d.Text()))
 		a.setTarget(target)
 		a.lang.inbox = make(chan lsp.State, 1)
-		press(a, tcell.KeyF12)
+		press(a, tcell.KeyCtrlQ, "g")
 		request := a.lang.query.ID
 		if request == 0 {
 			t.Fatal("missing definition request")
@@ -441,7 +450,7 @@ func checkCommandRoute(t *testing.T, a *app, id, route string) {
 		if a.current() != other || a.target != target || a.navigation != nil || other.dirty() || other.Col() != 0 {
 			t.Fatal("late definition or repeated switch changed focus", screenText(a))
 		}
-		press(a, tcell.KeyF6)
+		press(a, tcell.KeyCtrlQ, tcell.KeyDown)
 		if a.target != target {
 			t.Fatal("focus changed selected command")
 		}
@@ -456,7 +465,7 @@ func TestCompactOwnership(t *testing.T) {
 	a := setup(t, 80, 25)
 	press(a, tcell.KeyCtrlA)
 	before := a.bookmark()
-	beforeOpen, _, found := strings.Cut(footerText(a), "F3 Open")
+	beforeOpen, _, found := strings.Cut(footerText(a), "Ctrl+S Save")
 	if !found {
 		t.Fatal("missing Open before resize")
 	}
@@ -467,22 +476,22 @@ func TestCompactOwnership(t *testing.T) {
 		t.Fatal("resize did not start")
 	}
 	s := a.screen.(tcell.SimulationScreen)
-	// Leave room for the F3 key but not the full hint.
+	// Leave room for the Ctrl+S key but not the full hint.
 	s.SetSize(openX+2, 14)
 	mouse(a, 1, 13, tcell.Button1)
 	mouse(a, 1, 13, tcell.ButtonNone)
 	if !a.maximized || a.draft != nil || a.view != "" || a.mouse.drag != nil {
 		t.Fatal("gesture transferred to compact footer")
 	}
-	if strings.Contains(footerText(a), "F3") {
-		t.Fatal("expected clipped Open")
+	if strings.Contains(footerText(a), "Ctrl+S") {
+		t.Fatal("expected clipped Save")
 	}
 	click(a, openX, 13)
 	if !a.editable() || a.exiting {
 		t.Fatal("clipped hint ran")
 	}
 	s.SetSize(132, 43)
-	clickHint(t, a, "F1 Help")
+	clickHint(t, a, "Ctrl+P, ? Help")
 	clickHint(t, a, "Esc Back")
 	if !a.editable() || a.bookmark() != before {
 		t.Fatal(screenText(a))
@@ -493,20 +502,23 @@ func TestWordFocus(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)
 	d := a.current()
-	right := tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModCtrl|tcell.ModAlt|tcell.ModShift)
-	press(a, tcell.KeyF3)
+	right := tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModShift)
+	press(a, tcell.KeyCtrlO)
+	press(a, tcell.KeyCtrlQ)
 	a.key(right)
 	if d.Col() != 0 || a.prompt == "" {
 		t.Fatal("open dialog lost focus")
 	}
 	press(a, tcell.KeyEsc)
 	a.lang.popup.items = []lsp.Suggestion{{Label: "example"}}
+	press(a, tcell.KeyCtrlQ)
 	a.key(right)
 	if a.lang.popup.visible() || d.Selection() != "package" {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyHome)
 	a.lang.preview = newDocument("preview.go", "preview text")
+	press(a, tcell.KeyCtrlQ)
 	a.key(right)
 	if a.lang.preview == nil || a.active().Col() != 7 || a.active().Selected() || d.Col() != 0 {
 		t.Fatal("preview lost focus")
@@ -515,17 +527,19 @@ func TestWordFocus(t *testing.T) {
 	j := simulatedJob(t, a)
 	a.view = "User Screen"
 	typeText(a, "abc")
-	a.key(tcell.NewEventKey(tcell.KeyLeft, 0, tcell.ModCtrl|tcell.ModAlt))
+	a.key(tcell.NewEventKey(tcell.KeyLeft, 0, 0))
 	if j.line.caret != 2 || d.Col() != 0 {
 		t.Fatal("program input lost focus")
 	}
 	a.view = ""
 	a.paused = &debug.Stop{Line: 1}
+	press(a, tcell.KeyCtrlQ)
 	a.key(right)
 	if d.Col() != 0 {
 		t.Fatal("moved behind unavailable frame")
 	}
 	a.source = newDocument("frame.go", "frame text")
+	press(a, tcell.KeyCtrlQ)
 	a.key(right)
 	if a.source.Col() != 5 || a.source.Selected() || d.Col() != 0 {
 		t.Fatal("paused source lost focus")
@@ -540,13 +554,13 @@ func TestWordMotionStatus(t *testing.T) {
 	d.problems = []lsp.Diagnostic{{Message: "unknown two", Range: lsp.Range{Start: lsp.Position{Line: 1}}}}
 	d.Move(0, 3)
 	a.execute("break")
-	a.key(tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModCtrl))
+	press(a, tcell.KeyCtrlQ, tcell.KeyRight)
 	if s := screenText(a); d.Row() != 1 || !strings.Contains(s, "unknown two") {
 		t.Fatal(s)
 	}
 	simulatedJob(t, a)
 	a.status = "Running"
-	a.key(tcell.NewEventKey(tcell.KeyLeft, 0, tcell.ModCtrl))
+	press(a, tcell.KeyCtrlQ, tcell.KeyLeft)
 	if a.status != "Running" || d.Col() != 0 {
 		t.Fatal("word motion lost job status")
 	}
@@ -581,7 +595,8 @@ func TestReadOnlyWordMenu(t *testing.T) {
 			if d.Col() != 7 || d.Selected() || a.menu >= 0 {
 				t.Fatal("Next Word unavailable")
 			}
-			a.key(tcell.NewEventKey(tcell.KeyLeft, 0, tcell.ModCtrl|tcell.ModShift))
+			press(a, tcell.KeyCtrlQ)
+			a.key(tcell.NewEventKey(tcell.KeyLeft, 0, tcell.ModShift))
 			if d.Col() != 4 || d.Selected() {
 				t.Fatal("shifted shortcut should still move without selecting")
 			}
@@ -594,7 +609,7 @@ func TestDisabledRunPressDuringBuild(t *testing.T) {
 	a := setup(t, 80, 25)
 	j := simulatedJob(t, a)
 	j.action, j.running = "build", false
-	press(a, tcell.KeyF10, tcell.KeyRight, tcell.KeyRight, tcell.KeyRight, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyRight, tcell.KeyRight, tcell.KeyEnter)
 	a.draw()
 	x := a.mouse.listArea.Min.X + 3
 	mouse(a, x, 2, tcell.Button1)

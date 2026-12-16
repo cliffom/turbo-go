@@ -11,7 +11,7 @@ import (
 )
 
 func TestMenuBarLevels(t *testing.T) {
-	for _, entry := range []tcell.Key{tcell.KeyCtrlP, tcell.KeyF10} {
+	for _, entry := range []tcell.Key{tcell.KeyCtrlP} {
 		a := setup(t, 40, 14)
 		a.lang.popup.items = []lsp.Suggestion{{Label: "late"}}
 		a.lang.query = lsp.Request{ID: 42}
@@ -19,17 +19,17 @@ func TestMenuBarLevels(t *testing.T) {
 		for i, m := range menus {
 			press(a, entry)
 			a.languageEvent(lsp.Event{ID: 42, Documentation: "late"})
-			if a.menu != 0 || a.item != -1 || a.lang.popup.visible() || a.lang.query.ID != 0 {
+			if a.menu != 0 || a.item != -1 || a.lang.popup.visible() != (i == 0) || a.lang.query.ID != 0 {
 				t.Fatal(screenText(a))
 			}
 			requireHint(t, a, "File")
 			typeText(a, string(m.mnemonic()))
-			if a.menu != i || a.item != 0 {
+			if a.lang.popup.visible() || a.menu != i || a.item != 0 {
 				t.Fatal(m.name, screenText(a))
 			}
 			press(a, tcell.KeyEsc)
 			requireHint(t, a, m.name)
-			press(a, tcell.KeyF1)
+			press(a, "?")
 			if !strings.Contains(screenText(a), "Menu bar") {
 				t.Fatal(screenText(a))
 			}
@@ -105,7 +105,7 @@ func TestMenuUnderlines(t *testing.T) {
 				}
 			}
 		}
-		press(a, tcell.KeyF10)
+		press(a, tcell.KeyCtrlP)
 		if c.id == "break" {
 			a.current().ToggleBreakpoint()
 		}
@@ -113,7 +113,7 @@ func TestMenuUnderlines(t *testing.T) {
 }
 
 func TestMenuBarRoutes(t *testing.T) {
-	for _, entry := range []tcell.Key{tcell.KeyCtrlP, tcell.KeyF10} {
+	for _, entry := range []tcell.Key{tcell.KeyCtrlP} {
 		a := setup(t, 80, 25)
 		d := newDocument("", "\tone two")
 		a.add(d)
@@ -157,7 +157,7 @@ func TestMenuBarRoutes(t *testing.T) {
 		typeText(a, "draft")
 		press(a, entry)
 		typeText(a, "f")
-		press(a, tcell.KeyEnd, tcell.KeyF1)
+		press(a, tcell.KeyEnd, "?")
 		if _, body := a.helpTopic(); !strings.Contains(body, "Ctrl+P, F, X") || strings.Contains(body, "Alt+X") {
 			t.Fatal(body)
 		}
@@ -186,7 +186,7 @@ func TestStarterMenuHint(t *testing.T) {
 
 func TestCompactKeyboardHelp(t *testing.T) {
 	a := setup(t, 40, 14)
-	press(a, tcell.KeyF1)
+	press(a, tcell.KeyCtrlP, "hh")
 	screen := screenText(a)
 	page := strings.Join(strings.Fields(screen), " ")
 	for _, want := range []string{
@@ -196,7 +196,7 @@ func TestCompactKeyboardHelp(t *testing.T) {
 		"F1 explains an item or dialog.",
 		"F1 again lists shortcuts.",
 		"In dialogs, [■] works like Esc.",
-		"Run Ctrl+F9",
+		"Run Ctrl+R",
 		"Stop Ctrl+C",
 	} {
 		if !strings.Contains(page, want) {
@@ -213,7 +213,7 @@ func TestCompactShortcutHelpDuringInput(t *testing.T) {
 	typeText(a, "draft")
 	press(a, tcell.KeyCtrlP)
 	typeText(a, "f")
-	press(a, tcell.KeyEnd, tcell.KeyF1, tcell.KeyF1)
+	press(a, tcell.KeyEnd, "?", "?")
 	if a.topic == nil || !a.topic.shortcuts {
 		t.Fatal(screenText(a))
 	}
@@ -239,14 +239,14 @@ func TestCompactShortcutHelpDuringInput(t *testing.T) {
 func TestKeyboardHelpShortcutWidths(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 60, 14)
-	press(a, tcell.KeyF1)
+	press(a, tcell.KeyCtrlP, "hh")
 	for w := 40; w <= 80; w++ {
 		a.screen.SetSize(w, 14)
 		rows := a.helpRows(w)
 		for _, tc := range []struct{ label, primary, alternative string }{
 			{"Complete", "Ctrl+Space", "Ctrl+K, M"},
-			{"Toggle Breakpoint", "Ctrl+F8", "Ctrl+K, T"},
-			{"Find Next", "Ctrl+F7", "Ctrl+L"},
+			{"Toggle Breakpoint", "Ctrl+K, T", "Ctrl+K, T"},
+			{"Find Next", "Ctrl+L", "Ctrl+Q, ."},
 		} {
 			a.scroll = slices.IndexFunc(rows, func(row string) bool { return strings.Contains(row, tc.label) })
 			if a.scroll < 0 {

@@ -3,6 +3,8 @@ package ide
 import (
 	"unicode"
 
+	"github.com/cliffom/turbo-go/internal/lsp"
+
 	"github.com/gdamore/tcell/v2"
 )
 
@@ -10,6 +12,7 @@ import (
 const headingOnly = -1
 
 func (a *app) focusMenu(index, item int) {
+	a.menuOrigin = false
 	a.menu, a.item = index, item
 	a.mouse.menuOffset = 0
 }
@@ -156,6 +159,19 @@ func (a *app) key(k *tcell.EventKey) {
 	if a.hiddenModal() && key != tcell.KeyCtrlC && key != tcell.KeyEsc {
 		return
 	}
+	if k.Modifiers()&(tcell.ModAlt|tcell.ModMeta) != 0 || key >= tcell.KeyF1 && key <= tcell.KeyF64 {
+		if a.prefix.first != 0 {
+			a.showPrefixNotice("Unknown command")
+		}
+		a.localNav = false
+		return
+	}
+	if key == tcell.KeyCtrlC && (a.job != nil || a.discovery != nil) {
+		a.topic = nil
+		a.localNav = false
+		a.execute("stop")
+		return
+	}
 	if a.contextKey(k) {
 		return
 	}
@@ -174,40 +190,32 @@ func (a *app) key(k *tcell.EventKey) {
 	if a.menu < 0 && a.prefixKey(k) {
 		return
 	}
-	if key == tcell.KeyF10 && k.Modifiers() == 0 || key == tcell.KeyCtrlP {
-		a.dismissLanguage()
+	if key == tcell.KeyCtrlP {
 		if a.menu >= 0 {
 			a.menu = -1
 		} else {
 			a.focusMenu(0, headingOnly)
+			a.menuOrigin = true
+			a.lang.query = lsp.Request{}
 		}
 		return
-	}
-	if a.languageKey(k) {
-		return
-	}
-	if key == tcell.KeyRune && k.Modifiers()&tcell.ModAlt != 0 {
-		// Consume Alt+X without inserting x. File > Exit still works.
-		if a.acceptingInput() && a.shortcut(k) == "exit" {
-			return
-		}
-		if a.openHeading(unicode.ToLower(k.Rune())) {
-			return
-		}
 	}
 	if a.menu >= 0 {
+		a.menuOrigin = false
+		a.dismissLanguage()
 		a.menuKey(k)
+		return
+	}
+	popup := a.lang.popup.visible()
+	if a.languageKey(k) || popup && a.paused != nil && key == tcell.KeyRune {
 		return
 	}
 	if id := a.shortcut(k); id != "" {
 		if (id == "indent" || id == "unindent") && !a.editable() {
 			return
 		}
-		// Modified arrows still belong to the focused view or program input.
-		if dir, _ := wordMotion(id); dir == 0 || a.view == "" {
-			a.execute(id)
-			return
-		}
+		a.execute(id)
+		return
 	}
 	if a.acceptingInput() && a.programKey(k) {
 		return

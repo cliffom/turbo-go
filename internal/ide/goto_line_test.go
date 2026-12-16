@@ -33,7 +33,7 @@ func TestGoToLine(t *testing.T) {
 			t.Fatal(s)
 		}
 		press(a, tcell.KeyEsc)
-		a.key(tcell.NewEventKey(tcell.KeyRune, 's', tcell.ModAlt))
+		press(a, tcell.KeyCtrlP, "s")
 		if s := screenText(a); !strings.Contains(s, "Go to Line") || !strings.Contains(s, "Ctrl+J") {
 			t.Fatal(s)
 		}
@@ -53,15 +53,15 @@ func TestGoToLine(t *testing.T) {
 		if d.Text() != src || !d.Marked(25) || a.target != target || !d.CanUndo() {
 			t.Fatal("jump changed editor state")
 		}
-		a.key(tcell.NewEventKey(tcell.KeyLeft, 0, tcell.ModAlt))
+		press(a, tcell.KeyCtrlQ, "p")
 		if a.bookmark() != origin {
 			t.Fatal("Back lost selection or scroll position")
 		}
-		a.key(tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModAlt))
+		press(a, tcell.KeyCtrlQ, "o")
 		if d.Row() != 119 {
 			t.Fatal("Forward lost destination")
 		}
-		press(a, tcell.KeyF31)
+		press(a, tcell.KeyCtrlL)
 		if d.Row() != 0 || d.Col() != 0 {
 			t.Fatal("Find Next lost query")
 		}

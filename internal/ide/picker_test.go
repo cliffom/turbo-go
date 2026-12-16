@@ -36,7 +36,7 @@ func TestBrowseAndDirectPath(t *testing.T) {
 	file := fixture(t, sub, "a name.go")
 	first := openPath(t, a, fixture(t, dir, "entry.go"))
 	typeText(a, "// dirty")
-	press(a, tcell.KeyF3)
+	press(a, tcell.KeyCtrlO)
 	waitPicker(t, a)
 	root := a.picker.root
 	if text := screenText(a); !strings.Contains(text, "demo 你好/") || !strings.Contains(text, "Bksp Parent") {
@@ -58,14 +58,14 @@ func TestBrowseAndDirectPath(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyBacktab)
-	press(a, tcell.KeyF4)
+	press(a, tcell.KeyCtrlB)
 	waitPicker(t, a)
 	if !strings.Contains(screenText(a), "Cannot read") || string(a.input) != "missing folder" || a.picker.root != root {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyCtrlU)
 	typeText(a, "demo 你好")
-	press(a, tcell.KeyF4)
+	press(a, tcell.KeyCtrlB)
 	waitPicker(t, a)
 	if len(a.input) > 0 || !strings.Contains(screenText(a), "a name.go") {
 		t.Fatal(screenText(a))
@@ -131,7 +131,7 @@ func TestQuickOpenFromSubpackage(t *testing.T) {
 func TestCancelPickerAndIgnoreStaleScan(t *testing.T) {
 	a := setup(t, 40, 14)
 	first := openPath(t, a, fixture(t, t.TempDir(), "demo.go"))
-	press(a, tcell.KeyF1, tcell.KeyCtrlT)
+	press(a, tcell.KeyCtrlP, "hh", tcell.KeyCtrlT)
 	done := make(chan struct{})
 	a.scan(func(ctx context.Context) listing {
 		<-ctx.Done()
@@ -147,7 +147,7 @@ func TestCancelPickerAndIgnoreStaleScan(t *testing.T) {
 	if a.results != nil || a.view != "Help" || a.current() != first {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyF3)
+	press(a, tcell.KeyCtrlO)
 	waitPicker(t, a)
 	if text := screenText(a); a.problem != "" || !strings.Contains(text, "demo.go") || !strings.Contains(text, "Esc Cancel") {
 		t.Fatal(text)
@@ -187,7 +187,7 @@ func TestQueuedPickerSelection(t *testing.T) {
 	dir := t.TempDir()
 	first := openPath(t, a, fixture(t, dir, "alfa.go"))
 	fixture(t, dir, "beta.go")
-	for _, key := range []tcell.Key{tcell.KeyCtrlT, tcell.KeyF3} {
+	for _, key := range []tcell.Key{tcell.KeyCtrlT, tcell.KeyCtrlO} {
 		a.raise(first)
 		press(a, key)
 		if key == tcell.KeyCtrlT {

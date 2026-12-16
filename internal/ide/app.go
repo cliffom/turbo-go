@@ -16,6 +16,7 @@ import (
 // The event loop is the sole owner of app and the tcell screen.
 type app struct {
 	prefix     pendingPrefix
+	menuOrigin bool
 	lang       language
 	clip       clipboard
 	pasteOwner pasteDestination

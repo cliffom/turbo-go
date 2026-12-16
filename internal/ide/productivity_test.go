@@ -28,26 +28,26 @@ func TestLineCommandRoutes(t *testing.T) {
 	a.clip.reading = make(chan clipResult)
 	a.clip.dest = a.destination()
 	typeText(a, "a")
-	press(a, tcell.KeyF36)
+	press(a, tcell.KeyCtrlK, tcell.KeyRight)
 	if a.clip.reading != nil || d.Text() != "a β\nlast" {
 		t.Fatal(d.Text())
 	}
-	press(a, tcell.KeyF35, tcell.KeyCtrlZ, tcell.KeyCtrlZ, tcell.KeyCtrlZ)
+	press(a, tcell.KeyCtrlK, tcell.KeyLeft, tcell.KeyCtrlZ, tcell.KeyCtrlZ, tcell.KeyCtrlZ)
 	if d.dirty() {
 		t.Fatal(d.Text())
 	}
 	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyEnter)
 	typeText(a, "d")
-	press(a, tcell.KeyF2)
+	press(a, tcell.KeyCtrlS)
 	if data, err := os.ReadFile(path); err != nil || string(data) != "α β\r\nα β\r\nlast" {
 		t.Fatal(string(data), err)
 	}
-	press(a, tcell.KeyF34)
+	press(a, tcell.KeyCtrlK, "l")
 	if d.Text() != "α β\nlast" {
 		t.Fatal(d.Text())
 	}
 	a.lang.preview = newDocument("preview.go", "\tread only")
-	press(a, tcell.KeyF34, tcell.KeyF22, tcell.KeyF35, tcell.KeyF36, tcell.KeyTab, tcell.KeyBacktab)
+	press(a, tcell.KeyCtrlK, "l", tcell.KeyCtrlK, "d", tcell.KeyCtrlK, tcell.KeyLeft, tcell.KeyCtrlK, tcell.KeyRight, tcell.KeyTab, tcell.KeyBacktab)
 	if a.lang.preview.dirty() || d.Text() != "α β\nlast" || a.clip.text != "keep" || a.target.Dir != "selected" {
 		t.Fatal(d.Text())
 	}
@@ -81,7 +81,7 @@ func TestTabWithoutSelection(t *testing.T) {
 	if d.Line(1) != "    next" {
 		t.Fatal("no-op recorded an edit")
 	}
-	press(a, tcell.KeyCtrlF, tcell.KeyBacktab, tcell.KeyEsc, tcell.KeyF1, tcell.KeyBacktab, tcell.KeyEsc)
+	press(a, tcell.KeyCtrlF, tcell.KeyBacktab, tcell.KeyEsc, tcell.KeyCtrlP, "hh", tcell.KeyBacktab, tcell.KeyEsc)
 	if d.Line(1) != "    next" {
 		t.Fatal("Shift+Tab escaped modal input")
 	}
@@ -128,7 +128,7 @@ func TestIndentRouting(t *testing.T) {
 	if d.dirty() || a.lang.popup.visible() || d.Col() != 0 {
 		t.Fatal("Shift+Tab with completion", d.Text())
 	}
-	press(a, tcell.KeyCtrlA, tcell.KeyCtrlF, tcell.KeyTab, tcell.KeyEsc, tcell.KeyF1, tcell.KeyTab, tcell.KeyEsc)
+	press(a, tcell.KeyCtrlA, tcell.KeyCtrlF, tcell.KeyTab, tcell.KeyEsc, tcell.KeyCtrlP, "hh", tcell.KeyTab, tcell.KeyEsc)
 	if d.dirty() || d.Selection() != "a\nb" {
 		t.Fatal(d.Text())
 	}
@@ -139,7 +139,7 @@ func TestBracketRoutes(t *testing.T) {
 	a := setup(t, 80, 25)
 	d := newDocument("main.go", "{\n"+strings.Repeat("// }\n", 5000)+"}")
 	a.add(d)
-	press(a, tcell.KeyF19, tcell.KeyEnd, tcell.KeyGS)
+	press(a, tcell.KeyCtrlP, "wt", tcell.KeyEnd, tcell.KeyGS)
 	a.draw()
 	if d.Row() != 5001 || d.top == 0 || d.dirty() {
 		t.Fatal(screenText(a))

@@ -94,7 +94,7 @@ func TestLiteralProjectDirectory(t *testing.T) {
 	t.Run("open, recent and switch", func(t *testing.T) {
 		isolateState(t)
 		a := launch(t, commandsFixture(t), false, 80, 25)
-		press(a, tcell.KeyF21, tcell.KeyEnd, tcell.KeyEnter)
+		press(a, tcell.KeyCtrlP, "ct", tcell.KeyEnd, tcell.KeyEnter)
 		waitPicker(t, a)
 		target := a.target
 		if target.Label() != "./cmd/two" {
@@ -109,7 +109,7 @@ func TestLiteralProjectDirectory(t *testing.T) {
 		if a.current().path != path || a.current().Text() != src || a.target != target {
 			t.Fatal("Open Recent", screenText(a))
 		}
-		submitName(a, tcell.KeyF27, dir)
+		submitName(a, "fw", dir)
 		finishSwitch(t, a)
 		checkProject(t, a)
 	})
@@ -130,7 +130,7 @@ func TestSessionRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := launch(t, root, false, 132, 43)
-	press(a, tcell.KeyF21, tcell.KeyEnd, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlP, "ct", tcell.KeyEnd, tcell.KeyEnter)
 	waitPicker(t, a)
 	if a.target.Label() != "./cmd/two" {
 		t.Fatal(screenText(a))
@@ -139,14 +139,14 @@ func TestSessionRoundTrip(t *testing.T) {
 	first.Move(0, 3)
 	d := openPath(t, a, shared)
 	openPath(t, a, filepath.Join(root, "cmd/one/app.go"))
-	press(a, tcell.KeyF18, tcell.KeyF19, tcell.KeyF29, tcell.KeyLeft, tcell.KeyTab, tcell.KeyLeft, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlQ, tcell.KeyUp, tcell.KeyCtrlP, "wt", tcell.KeyCtrlP, "ws", tcell.KeyLeft, tcell.KeyTab, tcell.KeyLeft, tcell.KeyEnter)
 	d.Move(70, 110)
 	a.draw()
 	rect := a.custom[d]
 	if rect.Empty() || d.top == 0 || d.left == 0 {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyF5)
+	press(a, tcell.KeyCtrlQ, "z")
 	before := screenText(a)
 	exitSession(t, a)
 	files, err := filepath.Glob(filepath.Join(state, "*.json"))
@@ -159,7 +159,7 @@ func TestSessionRoundTrip(t *testing.T) {
 	if !b.maximized || !b.tiled || b.custom[doc] != rect || b.windows[1] != doc || doc.path != d.path || doc.Row() != 70 || doc.Col() != 110 || doc.top != d.top || doc.left != d.left || b.windows[0].Col() != 3 || screenText(b) != before {
 		t.Fatalf("before\n%s\nafter\n%s", before, screenText(b))
 	}
-	press(b, tcell.KeyF5, tcell.KeyF6, tcell.KeyF18, tcell.KeyF9)
+	press(b, tcell.KeyCtrlQ, "z", tcell.KeyCtrlQ, tcell.KeyDown, tcell.KeyCtrlQ, tcell.KeyUp, tcell.KeyCtrlB)
 	wait(t, b)
 	if b.status != "Build successful" || b.current() != doc {
 		t.Fatal(screenText(b))
@@ -170,7 +170,7 @@ func TestSessionRoundTrip(t *testing.T) {
 		t.Fatal(screenText(b), b.items)
 	}
 	c := launch(t, root, false, 80, 25)
-	press(c, tcell.KeyF5)
+	press(c, tcell.KeyCtrlQ, "z")
 	for _, size := range [][2]int{{80, 25}, {40, 14}, {132, 43}} {
 		s := c.screen.(tcell.SimulationScreen)
 		s.SetSize(size[0], size[1])
@@ -201,9 +201,9 @@ func TestSessionIdentity(t *testing.T) {
 	a := launch(t, ".", false, 80, 25)
 	one := openPath(t, a, "one/main.go")
 	two := openPath(t, a, "../two/main.go")
-	press(a, tcell.KeyF21, tcell.KeyEnd, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlP, "ct", tcell.KeyEnd, tcell.KeyEnter)
 	waitPicker(t, a)
-	press(a, tcell.KeyF20, tcell.KeyF18)
+	press(a, tcell.KeyCtrlP, "wa", tcell.KeyCtrlQ, tcell.KeyUp)
 	one.Move(1, 5)
 	exitSession(t, a)
 	other := commandsFixture(t)
@@ -255,7 +255,7 @@ func TestStaleSessionTarget(t *testing.T) {
 			isolateState(t)
 			root := commandsFixture(t)
 			a := launch(t, root, false, 80, 25)
-			press(a, tcell.KeyF21, tcell.KeyEnd, tcell.KeyEnter)
+			press(a, tcell.KeyCtrlP, "ct", tcell.KeyEnd, tcell.KeyEnter)
 			waitPicker(t, a)
 			exitSession(t, a)
 			if change == "removed" {
@@ -280,7 +280,7 @@ func TestStaleSessionTarget(t *testing.T) {
 			}
 			c := launch(t, root, false, 80, 25)
 			old := c.discovery
-			press(c, tcell.KeyF21, tcell.KeyHome, tcell.KeyEnter)
+			press(c, tcell.KeyCtrlP, "ct", tcell.KeyHome, tcell.KeyEnter)
 			waitPicker(t, c)
 			<-old
 			if c.target.Label() != "./cmd/one" || c.discovery != nil || c.savedTarget.Dir != "" {
@@ -447,7 +447,7 @@ func TestRestoreNewProgramTarget(t *testing.T) {
 	if want.Dir == "" {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyF6)
+	press(a, tcell.KeyCtrlQ, tcell.KeyDown)
 	exitSession(t, a)
 	b := launch(t, root, false, 80, 25)
 	waitDiscovery(t, b)
@@ -489,7 +489,7 @@ func TestCancelRescanKeepsMissingTarget(t *testing.T) {
 	isolateState(t)
 	root := commandsFixture(t)
 	a := launch(t, root, false, 80, 25)
-	press(a, tcell.KeyF21, tcell.KeyEnd, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlP, "ct", tcell.KeyEnd, tcell.KeyEnter)
 	waitPicker(t, a)
 	saved := a.target
 	exitSession(t, a)
@@ -500,7 +500,7 @@ func TestCancelRescanKeepsMissingTarget(t *testing.T) {
 	waitDiscovery(t, b)
 	requireHint(t, b, "│Missing")
 	for _, complete := range []bool{true, false} {
-		press(b, tcell.KeyF21)
+		press(b, tcell.KeyCtrlP, "ct")
 		if complete {
 			waitPicker(t, b)
 			if b.picker == nil || len(b.picker.targets) != 1 {

@@ -132,12 +132,6 @@ func (a *app) languageKey(k *tcell.EventKey) bool {
 		a.docBack()
 		return true
 	}
-	if len(p.items) > 0 && a.shortcut(k) == "help" {
-		if p.doc == "" {
-			p.docPage = newDocPage(completionHelp(p.items[p.index]), true)
-		}
-		return true
-	}
 	if p.doc != "" && (k.Key() == tcell.KeyTab || k.Key() == tcell.KeyBacktab) {
 		l.query = lsp.Request{}
 		p.selectLink(k.Key() == tcell.KeyBacktab || k.Modifiers()&tcell.ModShift != 0)

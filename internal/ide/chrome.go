@@ -52,6 +52,7 @@ func commandHint(id string) hint {
 	c := commandByID(id)
 	if id == "help" {
 		c.label = "Help"
+		return hint{"Ctrl+P, ?", c.label, c}
 	}
 	return hint{c.shortcut(), c.label, c}
 }
@@ -82,7 +83,7 @@ func starterHint(available int) string {
 
 func (a *app) hints(available int) []hint {
 	back := keyHint(tcell.KeyEsc, "Esc", "Back")
-	menuKey := keyHint(tcell.KeyF10, "F10", "Menu")
+	menuKey := keyHint(tcell.KeyCtrlP, "Ctrl+P", "Menu")
 	if a.topic != nil {
 		h := []hint{back}
 		if a.disabled("stop") == "" {
@@ -90,6 +91,7 @@ func (a *app) hints(available int) []hint {
 		}
 		if !a.topic.shortcuts {
 			all := commandHint("help")
+			all.key = "?"
 			all.label = "Shortcuts"
 			h = append(h, all)
 		}
@@ -101,7 +103,7 @@ func (a *app) hints(available int) []hint {
 	switch {
 	case a.switching:
 		return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel workspace change")}
-	case a.lang.popup.doc != "":
+	case a.menu < 0 && a.lang.popup.doc != "":
 		p := a.lang.popup
 		if a.lang.query.Target.Label != "" {
 			return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel"), {label: "Loading documentation…"}}
@@ -122,9 +124,9 @@ func (a *app) hints(available int) []hint {
 			arrows = "Select"
 		}
 		return append(h, hint{key: "↑↓", label: arrows}, hint{key: "PgUp/Dn", label: "Page"})
-	case len(a.lang.popup.items) > 0:
+	case a.menu < 0 && len(a.lang.popup.items) > 0:
 		return []hint{commandHint("help"), keyHint(tcell.KeyEnter, "Enter", "Accept"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "↑↓", label: "Select"}}
-	case a.lang.popup.message != "":
+	case a.menu < 0 && a.lang.popup.message != "":
 		return []hint{keyHint(tcell.KeyEsc, "Esc", "Cancel")}
 	case a.draft != nil:
 		if a.tiled && !canTile(a.desktop(), len(a.windows)) {
@@ -164,7 +166,7 @@ func (a *app) hints(available int) []hint {
 		editor := keyHint(tcell.KeyEsc, "Esc", "Editor")
 		status := hint{label: a.status}
 		if a.status != "" && a.status != "Running" {
-			if available < hintWidth(hintGap, send, eof, stop, status) {
+			if available < hintWidth(1, send, eof, stop, status) {
 				return []hint{stop, status, send, eof, editor}
 			}
 			return []hint{send, eof, stop, status, editor}
@@ -201,15 +203,18 @@ func (a *app) hints(available int) []hint {
 		}
 		return []hint{back, keyHint(tcell.KeyEnter, "Enter", "Go to error"), {key: "↑↓", label: "Select"}, {key: "←→", label: "Scroll text"}}
 	case a.view == "Help":
-		return []hint{back, {key: "↑↓", label: "Scroll"}, menuKey, keyHint(tcell.KeyCtrlP, "Ctrl+P", "Menu")}
+		return []hint{back, {key: "↑↓", label: "Scroll"}, menuKey}
 	case a.lang.preview != nil:
 		return []hint{back, commandHint("definition"), commandHint("hover"), menuKey}
 	case a.paused != nil:
 		run := commandHint("run")
 		run.label = "Continue"
 		step, next, stop := commandHint("stepIn"), commandHint("next"), commandHint("stop")
-		if available < hintWidth(hintGap, step, next, run, stop, menuKey) {
-			return []hint{stop, next, menuKey, run, step}
+		if available < hintWidth(1, step, next, run, stop, menuKey) {
+			step.label = "In"
+			next.label = "Over"
+			run.label = "Cont"
+			return []hint{step, next, run, stop, menuKey}
 		}
 		return []hint{step, next, run, stop, menuKey}
 	case a.job != nil:
@@ -219,7 +224,7 @@ func (a *app) hints(available int) []hint {
 		}
 		return []hint{stop, menuKey, commandHint("screen"), {key: "", label: "Source read only"}}
 	default:
-		h := []hint{commandHint("help"), menuKey}
+		h := []hint{menuKey}
 		if a.current().currentProblem() >= 0 {
 			details := commandHint("problemDetails")
 			details.label = "Details" // Keep Build visible at 80 columns.
@@ -228,25 +233,31 @@ func (a *app) hints(available int) []hint {
 		if a.discovery != nil {
 			h = append(h, commandHint("stop"))
 		}
-		h = append(h, commandHint("run"), commandHint("save"))
-		extra := len(h) > 4 || len(a.windows) > 1
-		if extra {
-			h = append(h, commandHint("build"))
-		} else {
-			h = append(h, commandHint("open"), commandHint("build"))
-		}
+		h = append(h, commandHint("run"), commandHint("build"))
 		if len(a.windows) > 1 {
 			h = append(h, commandHint("nextWindow"))
 		}
-		if extra {
-			h = append(h, commandHint("open"))
-		}
+		h = append(h, commandHint("help"), commandHint("save"), commandHint("open"))
 		return append(h, commandHint("exit"), commandHint("target"), commandHint("find"), commandHint("break"))
 	}
 }
 
 func (a *app) footer(w, y int) {
 	a.fill(0, y, w, a.palette[menuText])
+	if a.localNav && a.topic == nil {
+		x := 0
+		for _, d := range a.destinations() {
+			label := d.label
+			if w < 60 {
+				label = label[:min(4, len(label))]
+			}
+			a.mnemonicAt(x, y, label, d.underline, a.palette[menuText], a.palette[mnemonicText])
+			a.control(x, y, len(label), func() { a.key(tcell.NewEventKey(tcell.KeyRune, d.key, 0)) })
+			x += len(label) + 1
+		}
+		a.put(x, y, w-x, "? Help Esc", a.palette[menuText])
+		return
+	}
 	if a.prefixFooter(w, y) {
 		return
 	}
@@ -261,7 +272,7 @@ func (a *app) footer(w, y int) {
 	// Modal forms own their entire footer. Reserve the target before registering
 	// any desktop controls, so hidden hints cannot receive pointer events.
 	if w >= 65 && a.prompt == "" && a.topic == nil && !a.lang.popup.visible() {
-		space := max(12, w-61)
+		space := max(12, min(30, w-61))
 		if a.paused != nil && a.menu < 0 {
 			space = max(12, w-68)
 		}
@@ -270,36 +281,20 @@ func (a *app) footer(w, y int) {
 		a.put(limit, y, w-limit, "│"+label, a.palette[menuText])
 	}
 	items := a.hints(limit - x)
-	// Fit the source commands through Build before adding optional hints.
-	// The target can leave just enough room if we drop the leading space.
-	build := slices.IndexFunc(items, func(h hint) bool { return h.binding.id == "build" })
-	if w >= 65 && build >= 0 {
-		primary := items[:build+1]
-		if x+hintWidth(gap, primary...) > limit || w < 90 && len(a.windows) > 1 {
-			gap = 1
-		}
-		if x+hintWidth(gap, primary...) > limit {
-			x = 0
-		}
-		// Details and Stop can both be present during discovery. Give
-		// Build priority over Save if the two no longer fit together.
-		if hintWidth(gap, primary...) > limit && build > 0 && items[build-1].binding.id == "save" {
-			items[build-1], items[build] = items[build], items[build-1]
+	if a.menu >= 0 {
+		for i := range items {
+			if items[i].binding.id == "help" {
+				items[i].key = "?"
+			}
 		}
 	}
 	if a.topic == nil && (a.prompt != "" || a.draft != nil) {
-		items = append(items, commandHint("help"))
+		items = slices.Insert(items, min(4, len(items)), commandHint("help"))
 	}
-	// Tighten the last gaps first to fit Exit without moving the leading
-	// controls when switching between compact and standard layouts.
-	tighten := 0
-	if build >= 0 && build+1 < len(items) && items[build+1].binding.id == "exit" && gap > 1 {
-		need := x + hintWidth(gap, items[:build+2]...) - limit
-		if need > 0 && need <= build+1 {
-			tighten = need
-		}
+	if w <= 90 && (a.paused == nil || w < 80) {
+		gap = 1
 	}
-	for i, item := range items {
+	for _, item := range items {
 		size := item.width()
 		if x+size > limit {
 			continue
@@ -311,9 +306,7 @@ func (a *app) footer(w, y int) {
 		}
 		a.put(x, y, limit-x, item.label, a.palette[menuText])
 		x += uniseg.StringWidth(item.label) + gap
-		if i <= build && i > build-tighten {
-			x--
-		}
+
 	}
 }
 
@@ -365,7 +358,7 @@ func (a *app) shortcutCatalog(w int, compact bool) []string {
 					rows = append(rows, "    "+seq)
 				}
 				if c.id == "findNext" {
-					rows = append(rows, "    "+keyName(c.alternate))
+					rows = append(rows, "    "+c.sequence())
 				}
 			} else {
 				group := ""

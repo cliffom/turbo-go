@@ -1,6 +1,7 @@
 package ide
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,8 +13,12 @@ import (
 	"github.com/gdamore/tcell/v2"
 )
 
-func submitName(a *app, key tcell.Key, name string) {
-	press(a, key)
+func submitName(a *app, key any, name string) {
+	if path, ok := any(key).(string); ok {
+		press(a, tcell.KeyCtrlP, path)
+	} else {
+		press(a, key)
+	}
 	typeText(a, name)
 	press(a, tcell.KeyEnter)
 }
@@ -34,11 +39,11 @@ func TestNewFileAndSaveAs(t *testing.T) {
 	a := launch(t, root, false, 80, 25)
 	waitDiscovery(t, a)
 	main, target := a.current(), a.target
-	press(a, tcell.KeyF25, tcell.KeyEsc)
+	press(a, tcell.KeyCtrlP, "ff", tcell.KeyEsc)
 	if a.current() != main || len(a.windows) != 1 || target.Dir == "" {
 		t.Fatal(screenText(a))
 	}
-	submitName(a, tcell.KeyF25, "helper.go")
+	submitName(a, "ff", "helper.go")
 	d := a.current()
 	if d == main || d.Text() != "" || d.dirty() || len(a.windows) != 2 || d.path != filepath.Join(filepath.Dir(main.path), "helper.go") {
 		t.Fatal(screenText(a))
@@ -53,11 +58,11 @@ func TestNewFileAndSaveAs(t *testing.T) {
 		t.Fatal(screenText(a), a.items)
 	}
 	original := d.path
-	press(a, tcell.KeyEsc, tcell.KeyF32)
+	press(a, tcell.KeyEsc, tcell.KeyCtrlK, "t")
 	typeText(a, "0")
 	col := d.Col()
 	for _, name := range []string{"go.mod", "main.go", "missing/name.go"} {
-		submitName(a, tcell.KeyF26, name)
+		submitName(a, "fa", name)
 		if a.prompt != "save" || a.problem == "" || !d.dirty() || d.path != original {
 			t.Fatal(screenText(a))
 		}
@@ -67,7 +72,7 @@ func TestNewFileAndSaveAs(t *testing.T) {
 	if err := os.Remove(main.path); err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []tcell.Key{tcell.KeyF25, tcell.KeyF26, tcell.KeyF17} {
+	for _, key := range []string{"ff", "fa", "fc"} {
 		submitName(a, key, "main.go")
 		if !strings.Contains(a.problem, "already open") {
 			t.Fatal(screenText(a))
@@ -75,13 +80,13 @@ func TestNewFileAndSaveAs(t *testing.T) {
 		press(a, tcell.KeyEsc)
 	}
 	if caseErr == nil {
-		submitName(a, tcell.KeyF26, "MAIN.GO")
+		submitName(a, "fa", "MAIN.GO")
 		if _, err := os.Stat(main.path); !os.IsNotExist(err) || !strings.Contains(a.problem, "already open") || d.path != original {
 			t.Fatal(screenText(a), err)
 		}
 		press(a, tcell.KeyEsc)
 	}
-	submitName(a, tcell.KeyF26, "backup.txt")
+	submitName(a, "fa", "backup.txt")
 	if d != a.current() || d.name() != "backup.txt" || d.dirty() || !d.Marked(2) || d.Col() != col || a.target != target || a.windows[0] != main {
 		t.Fatal(screenText(a))
 	}
@@ -94,8 +99,8 @@ func TestNewFileAndSaveAs(t *testing.T) {
 }
 
 func TestRecoverConflict(t *testing.T) {
-	for _, key := range []tcell.Key{tcell.KeyF2, tcell.KeyF14, tcell.KeyF9, tcell.KeyCtrlR} {
-		t.Run(keyName(key), func(t *testing.T) {
+	for _, key := range []any{tcell.KeyCtrlS, "fl", tcell.KeyCtrlB, tcell.KeyCtrlR} {
+		t.Run(fmt.Sprint(key), func(t *testing.T) {
 			isolateState(t)
 			root := t.TempDir()
 			writeFixture(t, root, "go.mod", "module example.org/conflict\n")
@@ -105,28 +110,32 @@ func TestRecoverConflict(t *testing.T) {
 			d, target := a.current(), a.target
 			other := openPath(t, a, fixture(t, root, "other.go"))
 			a.setBookmark(2)
-			press(a, tcell.KeyF6, tcell.KeyDown, tcell.KeyF32, tcell.KeyEnd)
+			press(a, tcell.KeyCtrlQ, tcell.KeyDown, tcell.KeyDown, tcell.KeyCtrlK, "t", tcell.KeyEnd)
 			a.setBookmark(7)
-			press(a, tcell.KeyF28)
+			press(a, tcell.KeyCtrlP, "fd")
 			checkSlot(t, a, 7, d, 2)
 			typeText(a, " // draft")
 			draft := d.Text()
 			const external = "package main"
 			writeFixture(t, root, "main.go", external)
-			if key != tcell.KeyF2 {
-				press(a, tcell.KeyF6)
+			if key != tcell.KeyCtrlS {
+				press(a, tcell.KeyCtrlQ, tcell.KeyDown)
 			}
-			press(a, key)
+			if path, ok := any(key).(string); ok {
+				press(a, tcell.KeyCtrlP, path)
+			} else {
+				press(a, key)
+			}
 			wait(t, a)
 			if a.current() != d || a.failedPath != d.path || !strings.Contains(screenText(a), "Save a Copy") || !strings.Contains(screenText(a), "changed on disk") {
 				t.Fatal(screenText(a), a.items)
 			}
-			press(a, tcell.KeyF28, tcell.KeyEsc)
+			press(a, tcell.KeyCtrlP, "fd", tcell.KeyEsc)
 			checkSlot(t, a, 7, d, 2)
 			if a.view != "Messages" || d.Text() != draft || !d.dirty() {
 				t.Fatal(screenText(a))
 			}
-			press(a, tcell.KeyF28)
+			press(a, tcell.KeyCtrlP, "fd")
 			typeText(a, "cother.go")
 			press(a, tcell.KeyEnter)
 			if a.prompt != "copy" || a.problem == "" {
@@ -140,7 +149,7 @@ func TestRecoverConflict(t *testing.T) {
 			if err := os.Remove(path); err != nil {
 				t.Fatal(err)
 			}
-			press(a, tcell.KeyF28)
+			press(a, tcell.KeyCtrlP, "fd")
 			typeText(a, "r")
 			if !strings.Contains(screenText(a), "Cannot reload") || d.Text() != draft || !d.dirty() || !d.Marked(2) {
 				t.Fatal(screenText(a))
@@ -149,7 +158,7 @@ func TestRecoverConflict(t *testing.T) {
 			if err := os.Symlink(other.path, path); err != nil {
 				t.Fatal(err)
 			}
-			press(a, tcell.KeyF28)
+			press(a, tcell.KeyCtrlP, "fd")
 			typeText(a, "r")
 			if !strings.Contains(screenText(a), "regular file") || d.Text() != draft || !d.dirty() {
 				t.Fatal(screenText(a))
@@ -158,7 +167,7 @@ func TestRecoverConflict(t *testing.T) {
 				t.Fatal(err)
 			}
 			writeFixture(t, root, "main.go", external)
-			press(a, tcell.KeyF28)
+			press(a, tcell.KeyCtrlP, "fd")
 			typeText(a, "r")
 			checkSlot(t, a, 7, nil, 0)
 			checkSlot(t, a, 2, other, 1)
@@ -177,7 +186,7 @@ func TestRecoverConflict(t *testing.T) {
 			checkSlot(t, a, 7, nil, 0)
 			checkSlot(t, a, 2, other, 1)
 			writeFixture(t, root, "main.go", draft)
-			press(a, tcell.KeyF28)
+			press(a, tcell.KeyCtrlP, "fd")
 			if d.Text() != draft || d.dirty() || a.prompt != "" {
 				t.Fatal(screenText(a))
 			}
@@ -206,13 +215,13 @@ func TestSwitchWorkspaces(t *testing.T) {
 	writeFixture(t, other, "go.mod", "module example.org/other\n")
 	writeFixture(t, other, "main.go", "package main\nfunc main(){ println(123) }\n")
 	a := launch(t, root, false, 80, 25)
-	press(a, tcell.KeyF21, tcell.KeyEnd, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlP, "ct", tcell.KeyEnd, tcell.KeyEnter)
 	waitPicker(t, a)
 	d := openPath(t, a, filepath.Join(root, "shared/value.go"))
-	press(a, tcell.KeyF19, tcell.KeyDown)
+	press(a, tcell.KeyCtrlP, "wt", tcell.KeyDown)
 	a.output = "previous"
 	a.messages("old error")
-	submitName(a, tcell.KeyF27, other)
+	submitName(a, "fw", other)
 	a.inputEvent(tcell.NewEventPaste(true))
 	finishSwitch(t, a)
 	a.inputEvent(tcell.NewEventKey(tcell.KeyCtrlQ, 0, 0))
@@ -222,14 +231,14 @@ func TestSwitchWorkspaces(t *testing.T) {
 	if a.exiting || a.current().dirty() || len(a.windows) != 1 || a.current().name() != "main.go" || a.tiled || len(a.items) != 0 || a.output != "" {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyCtrlR, tcell.KeyF27, tcell.KeyF16)
+	press(a, tcell.KeyCtrlR, tcell.KeyCtrlP, "fw", tcell.KeyCtrlP, "fp")
 	wait(t, a)
 	if a.output != "123\n" || a.switching || a.prompt != "" {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyEsc, tcell.KeyEnd)
 	col := a.current().Col()
-	submitName(a, tcell.KeyF27, root)
+	submitName(a, "fw", root)
 	finishSwitch(t, a)
 	waitDiscovery(t, a)
 	if len(a.windows) != 2 || a.current().path != d.path || a.current().Row() != 1 || !a.tiled || a.target.Label() != "./cmd/two" {
@@ -240,7 +249,7 @@ func TestSwitchWorkspaces(t *testing.T) {
 	if a.output != "two 42\n" {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyF16)
+	press(a, tcell.KeyCtrlP, "fp")
 	finishSwitch(t, a)
 	if a.current().path != "" || a.target.Dir != "" || a.discovery != nil || a.output != "" || a.view != "" || len(a.windows) != 1 {
 		t.Fatal(screenText(a))
@@ -250,7 +259,7 @@ func TestSwitchWorkspaces(t *testing.T) {
 	if b.current().Col() != col || b.tiled || len(b.windows) != 1 {
 		t.Fatal(screenText(b))
 	}
-	press(b, tcell.KeyF10, tcell.KeyEnter, tcell.KeyEnd)
+	press(b, tcell.KeyCtrlP, tcell.KeyEnter, tcell.KeyEnd)
 	click(b, 5, 9)
 	if b.prompt != "openWorkspace" {
 		t.Fatal(screenText(b))
@@ -278,12 +287,12 @@ func TestSwitchKeepsDraftsOnFailure(t *testing.T) {
 			t.Fatal(screenText(a))
 		}
 	}
-	press(a, tcell.KeyF16)
+	press(a, tcell.KeyCtrlP, "fp")
 	typeText(a, "d")
 	press(a, tcell.KeyEsc)
 	checkDrafts()
 	for _, path := range []string{filepath.Join(root, "missing"), root} {
-		submitName(a, tcell.KeyF27, path)
+		submitName(a, "fw", path)
 		typeText(a, "dd")
 		finishSwitch(t, a)
 		checkDrafts()
@@ -293,14 +302,14 @@ func TestSwitchKeepsDraftsOnFailure(t *testing.T) {
 		press(a, tcell.KeyEsc)
 	}
 	writeFixture(t, root, "shared/value.go", "external")
-	submitName(a, tcell.KeyF27, other)
+	submitName(a, "fw", other)
 	typeText(a, "ds")
 	checkDrafts()
 	if a.failedPath != last.path {
 		t.Fatal(screenText(a))
 	}
 	exitSession(t, launch(t, root, false, 80, 25))
-	submitName(a, tcell.KeyF27, other)
+	submitName(a, "fw", other)
 	typeText(a, "dd")
 	finishSwitch(t, a)
 	checkDrafts()
@@ -315,7 +324,7 @@ func TestSwitchCancelAfterSave(t *testing.T) {
 	a := launch(t, root, false, 80, 25)
 	d := a.current()
 	typeText(a, "draft")
-	submitName(a, tcell.KeyF27, other)
+	submitName(a, "fw", other)
 	typeText(a, "d")
 	select {
 	case r := <-a.startup:
@@ -334,7 +343,7 @@ func TestSwitchCancelAfterSave(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyCtrlZ, tcell.KeyEnd)
-	submitName(a, tcell.KeyF27, other)
+	submitName(a, "fw", other)
 	typeText(a, "d")
 	finishSwitch(t, a)
 	if a.view != "" || a.current() == d {
@@ -348,7 +357,7 @@ func TestSwitchDuringScratchStartup(t *testing.T) {
 	a := setup(t, 80, 25)
 	a.beginStartup(t.Context(), "", false)
 	d := openPath(t, a, fixture(t, t.TempDir(), "early.go"))
-	submitName(a, tcell.KeyF27, root)
+	submitName(a, "fw", root)
 	finishSwitch(t, a)
 	if a.view != "" {
 		t.Fatal(screenText(a))
@@ -369,7 +378,7 @@ func TestContendedBuildSave(t *testing.T) {
 		name           string
 		key, interrupt tcell.Key
 	}{
-		{"build conflict", tcell.KeyF9, 0},
+		{"build conflict", tcell.KeyCtrlB, 0},
 		{"run conflict", tcell.KeyCtrlR, 0},
 		{"permissions", tcell.KeyCtrlR, 0},
 		{"stop", tcell.KeyCtrlR, tcell.KeyCtrlC},
@@ -467,7 +476,7 @@ func TestContendedBuildSave(t *testing.T) {
 			if err := lock.Close(); err != nil {
 				t.Fatal(err)
 			}
-			press(a, tcell.KeyF2)
+			press(a, tcell.KeyCtrlS)
 			checkFile(t, path, draft)
 			if lib.dirty() {
 				t.Fatal(screenText(a))

@@ -9,8 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gdamore/tcell/v2"
-
 	"github.com/cliffom/turbo-go/internal/editor"
 	"github.com/cliffom/turbo-go/internal/project"
 	"github.com/cliffom/turbo-go/internal/runner"
@@ -166,7 +164,7 @@ func (a *app) fileListing(result listing) {
 func (a *app) revealFileHit(n navigation, d *document, existing bool) {
 	hit := n.hit
 	if hit.start.Row >= d.Len() || sha256.Sum256([]byte(d.Line(hit.start.Row))) != hit.digest {
-		a.problem = "Match changed • F11 to search again"
+		a.problem = "Match changed • S to search again"
 		a.status = ""
 		return
 	}
@@ -179,7 +177,7 @@ func (a *app) revealFileHit(n navigation, d *document, existing bool) {
 	}
 	d.ShowMatch(editor.Match{Start: hit.start, End: hit.end})
 	a.dialogState = dialogState{}
-	a.status = "F11 then F5 returns to results"
+	a.status = "Ctrl+Q, I then Tab, P returns to results"
 	a.view = ""
 }
 
@@ -219,13 +217,6 @@ func (a *app) resultsForm() form {
 	}
 	f.list.open = open.run
 	f.buttons = []formButton{open, {markedLabel("New &search"), a.startFileSearch}, a.cancelButton()}
-	f.extra = []hint{keyHint(tcell.KeyF11, "F11", "New search")}
-	f.shortcut = func(key tcell.Key) bool {
-		if key == tcell.KeyF11 {
-			a.startFileSearch()
-			return true
-		}
-		return false
-	}
+	f.extra = buttonHints(f.buttons[1:2])
 	return f
 }

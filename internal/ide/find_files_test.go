@@ -65,7 +65,7 @@ func TestFindFiles(t *testing.T) {
 		if !strings.Contains(screenText(a), "Root:") {
 			t.Fatal(screenText(a))
 		}
-		press(a, tcell.KeyF2, tcell.KeyF3)
+		press(a, tcell.KeyCtrlP, "oc", tcell.KeyCtrlP, "t", tcell.KeyCtrlP, "ow", tcell.KeyCtrlP, "t")
 		typeText(a, "k")
 		press(a, tcell.KeyEnter)
 		late := a.results
@@ -73,7 +73,7 @@ func TestFindFiles(t *testing.T) {
 		if late == nil || a.results != nil || a.files != nil {
 			t.Fatal("scan not cancelled")
 		}
-		press(a, tcell.KeyF11, tcell.KeyF2, tcell.KeyF3)
+		press(a, tcell.KeyCtrlQ, "i", tcell.KeyCtrlP, "oc", tcell.KeyCtrlP, "t", tcell.KeyCtrlP, "ow", tcell.KeyCtrlP, "t")
 		typeText(a, "k")
 		press(a, tcell.KeyEnter)
 		waitFileSearch(t, a)
@@ -81,12 +81,12 @@ func TestFindFiles(t *testing.T) {
 		if s := screenText(a); !strings.Contains(s, "2 matches in 2 files • 1 skipped") || !strings.Contains(s, "a/main.go:1:1") || !strings.Contains(s, "b/main.go:1:5") {
 			t.Fatal(s)
 		}
-		press(a, tcell.KeyF1, tcell.KeyEsc, tcell.KeyEnter)
+		press(a, tcell.KeyCtrlP, "?", tcell.KeyEsc, tcell.KeyEnter)
 		if a.current() != d || d.Col() != 0 || !d.dirty() {
 			t.Fatal(screenText(a))
 		}
 		d.Insert("new")
-		press(a, tcell.KeyF11, tcell.KeyF5, tcell.KeyEnter)
+		press(a, tcell.KeyCtrlQ, "i", tcell.KeyTab, "p", tcell.KeyEnter)
 		if !strings.Contains(a.problem, "changed") || a.current() != d {
 			t.Fatal(screenText(a))
 		}
@@ -100,7 +100,7 @@ func TestFindFiles(t *testing.T) {
 		if a.current().path != two || a.current().Col() != 4 || a.target != target || !a.useProblems || a.items[0] != "build" || a.current().saved.Endings != project.CRLF {
 			t.Fatal(screenText(a))
 		}
-		press(a, tcell.KeyF11, tcell.KeyF5)
+		press(a, tcell.KeyCtrlQ, "i", tcell.KeyTab, "p")
 		if a.files.index != 1 {
 			t.Fatal("lost result selection")
 		}
@@ -160,7 +160,7 @@ func TestFindFilesChangedPath(t *testing.T) {
 			a.workspacePath = root
 			d := newDocument("other", "draft")
 			a.add(d)
-			press(a, tcell.KeyF11)
+			press(a, tcell.KeyCtrlQ, "i")
 			typeText(a, "match")
 			press(a, tcell.KeyEnter)
 			waitFileSearch(t, a)
@@ -205,7 +205,7 @@ func TestFindFilesRemovedLaunchFile(t *testing.T) {
 	if err := os.Rename(path, path+".old"); err != nil {
 		t.Fatal(err)
 	}
-	press(a, tcell.KeyF11)
+	press(a, tcell.KeyCtrlQ, "i")
 	typeText(a, "unsaved")
 	press(a, tcell.KeyEnter)
 	waitFileSearch(t, a)
@@ -223,10 +223,10 @@ func TestFindFilesHelpDuringScan(t *testing.T) {
 	a := setup(t, 80, 25)
 	a.workspacePath = t.TempDir()
 	writeFixture(t, a.workspacePath, "file", "needle")
-	press(a, tcell.KeyF11)
+	press(a, tcell.KeyCtrlQ, "i")
 	waitFileSearch(t, a)
 	typeText(a, "needle")
-	press(a, tcell.KeyEnter, tcell.KeyF1)
+	press(a, tcell.KeyEnter, tcell.KeyCtrlP, "?")
 	waitFileSearch(t, a)
 	if a.topic == nil {
 		t.Fatal("scan closed help")
@@ -235,7 +235,7 @@ func TestFindFilesHelpDuringScan(t *testing.T) {
 	if a.navigation == nil {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyF1)
+	press(a, tcell.KeyCtrlP, "?")
 	if a.topic == nil || a.navigation != nil || a.problem != "" {
 		t.Fatal("opening a result can interrupt help")
 	}
@@ -253,7 +253,7 @@ func TestNewSearchSupersedesOpeningMatch(t *testing.T) {
 	for _, mouseFirst := range []bool{true, false} {
 		a := setup(t, 80, 25)
 		a.workspacePath = root
-		press(a, tcell.KeyF11)
+		press(a, tcell.KeyCtrlQ, "i")
 		typeText(a, "demo")
 		press(a, tcell.KeyEnter)
 		waitFileSearch(t, a)

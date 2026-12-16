@@ -25,11 +25,11 @@ func TestWorkspaceScreen(t *testing.T) {
 			main := writeFixture(t, root, "cmd/tgo/main.go", "package main\n\tclean := false\n\tprintln(clean)\n//"+strings.Repeat("x", 160))
 			caller := openPath(t, a, main)
 			a.setTarget(project.Target{Root: root, Dir: root + "/cmd/tgo"})
-			press(a, tcell.KeyDown, tcell.KeyF32)
+			press(a, tcell.KeyDown, tcell.KeyCtrlK, "t")
 			helper := openPath(t, a, writeFixture(t, root, "app.go", "package ide\n// draft"))
 			press(a, tcell.KeyDown, tcell.KeyEnd)
 			typeText(a, "!")
-			press(a, tcell.KeyF19)
+			press(a, tcell.KeyCtrlP, "wt")
 
 			// Check text on its own row so a covered label elsewhere cannot pass.
 			row := func(y int, parts ...string) {
@@ -55,16 +55,16 @@ func TestWorkspaceScreen(t *testing.T) {
 			row(5, strings.Repeat("x", w/2-8)+"│║")
 			row(h-2, "┘╚", "2:10")
 			row(h-1, "│./cmd/tgo")
-			row(h-1, "F10 Menu", "F9 Build", "F6 Next Window")
+			row(h-1, "Ctrl+P Menu", "Ctrl+B Build", "Ctrl+Q, ↓ Next Window")
 			cursor(w/2+14, 3)
 			before := screenText(a)
 
-			press(a, tcell.KeyF10, tcell.KeyEnter)
+			press(a, tcell.KeyCtrlP, tcell.KeyEnter)
 			row(2, "› New Program", "Ctrl+N")
 			row(h-1, "Enter Choose", "Esc Cancel")
 			cursor(-1, -1)
 			press(a, tcell.KeyLeft, tcell.KeyLeft, tcell.KeyEnd, tcell.KeyUp)
-			row(2, "Next Window", "F6")
+			row(2, "Next Window", "Ctrl+Q, ↓")
 			divider := 13
 			if h > 25 {
 				divider++
@@ -77,7 +77,7 @@ func TestWorkspaceScreen(t *testing.T) {
 			press(a, tcell.KeyEnter)
 			row(1, "╗┌")
 			cursor(5, 3)
-			press(a, tcell.KeyF6, tcell.KeyCtrlF)
+			press(a, tcell.KeyCtrlQ, tcell.KeyDown, tcell.KeyCtrlF)
 			typeText(a, "draft")
 			row(h/2-8, " Find ")
 			row(h/2-6, "▶ Text to find", "draft", "▼")
@@ -116,11 +116,11 @@ func TestWorkspaceScreen(t *testing.T) {
 			row(h-7, " Locals ")
 			row(h-6, "args = []")
 			row(h-5, "║ "+strings.Repeat("L", w-4)+" ║")
-			row(h-1, "F7 Step Into", "F8 Step Over", "Ctrl+F9 Continue", "Ctrl+C Stop")
+			row(h-1, "I Step Into", "O Step Over", "Ctrl+R Continue", "Ctrl+C Stop")
 			cursor(5, 3)
-			press(a, tcell.KeyF8)
+			press(a, "o")
 			if len(commands) != 1 || <-commands != debug.StepOver {
-				t.Fatal("F8 did not step over")
+				t.Fatal("O did not step over")
 			}
 			pause(3, "clean = false")
 			row(3, "●  ", "clean := false")
@@ -131,7 +131,7 @@ func TestWorkspaceScreen(t *testing.T) {
 			a.update(update{done: true, err: context.Canceled})
 			row(1, "┐╔", "app.go *", " 2/2")
 			row(h-2, "Stopped")
-			row(h-1, "F9 Build", "F6 Next Window")
+			row(h-1, "Ctrl+B Build", "Ctrl+Q, ↓ Next Window")
 			cursor(w/2+14, 3)
 			if !a.editable() || a.current() != helper || !caller.Marked(2) || strings.Contains(screenText(a), " Locals ") {
 				t.Fatal(screenText(a))

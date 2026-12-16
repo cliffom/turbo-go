@@ -43,7 +43,7 @@ func TestModalButtonRelease(t *testing.T) {
 			t.Fatal("release outside discarded the edit")
 		}
 		mouse(a, x, y, tcell.Button1)
-		press(a, tcell.KeyF1)
+		press(a, tcell.KeyCtrlP, "?")
 		mouse(a, x, y, tcell.ButtonNone)
 		press(a, tcell.KeyEsc)
 		if screenText(a) != before {
@@ -82,12 +82,13 @@ func TestDialogCloseBox(t *testing.T) {
 		if screenText(a) != before {
 			t.Fatal("history close lost field")
 		}
-		press(a, tcell.KeyF1, tcell.KeyF1)
+		press(a, tcell.KeyCtrlP, "??")
 		clickModalText(t, a, "[■]")
 		if a.topic == nil || a.topic.shortcuts {
 			t.Fatal("lost help")
 		}
 		clickModalText(t, a, "[■]")
+		press(a, tcell.KeyEsc)
 		if screenText(a) != before {
 			t.Fatal("help close lost draft")
 		}
@@ -111,7 +112,7 @@ func TestPickerDoubleClick(t *testing.T) {
 		t.Fatal(err)
 	}
 	file := fixture(t, folder, "nested.go")
-	press(a, tcell.KeyF3)
+	press(a, tcell.KeyCtrlO)
 	waitPicker(t, a)
 	clickModalText(t, a, "folder/")
 	a.mouse.lastWhen = a.mouse.lastWhen.Add(-time.Second)
@@ -168,7 +169,7 @@ func TestResultTabCancelsNotice(t *testing.T) {
 	writeFixture(t, root, "go.mod", "module example.org/demo\ngo 1.22\n")
 	writeFixture(t, root, "a.txt", "needle")
 	a.workspacePath = root
-	press(a, tcell.KeyF11)
+	press(a, tcell.KeyCtrlQ, "i")
 	typeText(a, "needle")
 	press(a, tcell.KeyEnter)
 	waitFileSearch(t, a)
@@ -219,7 +220,7 @@ func TestDistinguishLongRows(t *testing.T) {
 			if !strings.Contains(s, "one") || !strings.Contains(s, "two") {
 				t.Error("same clipped rows", s)
 			}
-			press(a, tcell.KeyDown, tcell.KeyF1)
+			press(a, tcell.KeyDown, tcell.KeyCtrlP, "?")
 			_, body := a.helpTopic()
 			if !strings.Contains(body, "two/"+tail) {
 				t.Error("missing selected path", body)

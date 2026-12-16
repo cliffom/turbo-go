@@ -27,7 +27,7 @@ func TestReopenClosed(t *testing.T) {
 	a.target.Dir = root
 	other := open(two)
 	other.Insert("discard")
-	press(a, tcell.KeyF15, tcell.KeyEsc)
+	press(a, tcell.KeyCtrlP, "wo", tcell.KeyEsc)
 	if len(a.closed) != 0 || a.current() != other || !other.dirty() {
 		t.Fatal("cancelled close")
 	}
@@ -39,23 +39,23 @@ func TestReopenClosed(t *testing.T) {
 	if a.current().Text() != "original" || a.current().CanUndo() || a.target.Dir != root {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyF15)
+	press(a, tcell.KeyCtrlP, "wo")
 	if len(a.closed) != 2 {
 		t.Fatal(a.closed)
 	}
-	press(a, tcell.KeyF24, tcell.KeyEsc)
+	press(a, tcell.KeyCtrlP, "fe", tcell.KeyEsc)
 	if a.navigation != nil || len(a.closed) != 2 {
 		t.Fatal("cancelled reopen")
 	}
 	if err := os.Remove(two); err != nil {
 		t.Fatal(err)
 	}
-	press(a, tcell.KeyF24)
+	press(a, tcell.KeyCtrlP, "fe")
 	waitSource(t, a)
 	if !strings.Contains(a.status, "Cannot open") || len(a.closed) != 1 {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyF24)
+	press(a, tcell.KeyCtrlP, "fe")
 	waitSource(t, a)
 	a.draw()
 	d = a.current()
@@ -64,7 +64,7 @@ func TestReopenClosed(t *testing.T) {
 	}
 	press(a, tcell.KeyCtrlW)
 	writeFixture(t, root, "a/main.go", "a")
-	press(a, tcell.KeyF24)
+	press(a, tcell.KeyCtrlP, "fe")
 	waitSource(t, a)
 	a.draw()
 	if a.current().Row() != 0 || a.current().Col() != 1 || a.current().top != 0 {
@@ -73,13 +73,13 @@ func TestReopenClosed(t *testing.T) {
 	press(a, tcell.KeyCtrlW)
 	d = open(one)
 	d.Insert("dirty")
-	press(a, tcell.KeyF24)
+	press(a, tcell.KeyCtrlP, "fe")
 	if d != a.current() || !d.dirty() || d.Col() != 1 || d.Text() != "dirtya" {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyCtrlW)
 	typeText(a, "d")
-	press(a, tcell.KeyF16)
+	press(a, tcell.KeyCtrlP, "fp")
 	finishSwitch(t, a)
 	if len(a.closed) != 0 || a.disabled("reopen") == "" {
 		t.Fatal(a.closed)
