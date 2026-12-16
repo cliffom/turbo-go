@@ -21,14 +21,25 @@ type command struct {
 	alternate tcell.Key
 }
 
+type accessLabel struct {
+	label     string
+	key       rune
+	underline int
+}
+
 // The ampersand marks the exact ASCII letter used by drawing and dispatch.
-func bind(id, marked string, key tcell.Key, mod tcell.ModMask, alternate tcell.Key) command {
+func markedLabel(marked string) accessLabel {
 	before, after, ok := strings.Cut(marked, "&")
 	if !ok || after == "" {
-		panic("missing mnemonic for " + id)
+		panic("missing mnemonic for " + marked)
 	}
-	return command{id: id, label: before + after, mnemonic: unicode.ToLower(rune(after[0])),
-		underline: len(before), key: key, mod: mod, alternate: alternate}
+	return accessLabel{before + after, unicode.ToLower(rune(after[0])), len(before)}
+}
+
+func bind(id, marked string, key tcell.Key, mod tcell.ModMask, alternate tcell.Key) command {
+	m := markedLabel(marked)
+	return command{id: id, label: m.label, mnemonic: m.key,
+		underline: m.underline, key: key, mod: mod, alternate: alternate}
 }
 
 type menu struct {

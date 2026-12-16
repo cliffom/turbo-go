@@ -58,16 +58,22 @@ type formPanel struct {
 }
 
 type formChoice struct {
-	label, short      string
-	key               rune
+	full, short       accessLabel
 	checked, disabled bool
 	choose            func()
 }
 
+func panelChoice(full, short string, checked, disabled bool, choose func()) formChoice {
+	c := formChoice{markedLabel(full), markedLabel(short), checked, disabled, choose}
+	if c.full.key != c.short.key {
+		panic("inconsistent dialog mnemonic for " + full)
+	}
+	return c
+}
+
 type formButton struct {
-	label string
-	key   rune
-	run   func()
+	accessLabel
+	run func()
 }
 
 func (p formPanel) current() int {
@@ -264,7 +270,7 @@ func (f form) key(k *tcell.EventKey) {
 			return
 		}
 		for j, c := range p.choices {
-			if c.key == letter {
+			if c.full.key == letter {
 				p.selectChoice(j, true)
 				return
 			}
@@ -535,10 +541,11 @@ func (a *app) drawFormPanel(f form, p formPanel, stop, px, row int, narrow bool)
 	a.put(px+2, row, widthOf(p.title), p.title, a.palette[dialogText].Underline(true))
 	for j, c := range p.choices {
 		yy := row + 1 + j
-		label := c.label
+		m := c.full
 		if narrow {
-			label = c.short
+			m = c.short
 		}
+		label := m.label
 		if p.cursor != nil {
 			label = checkOption(label, c.checked)
 		} else if c.checked {
@@ -557,7 +564,7 @@ func (a *app) drawFormPanel(f form, p formPanel, stop, px, row int, narrow bool)
 			continue
 		}
 		if !f.inactive && f.focus == stop {
-			a.mnemonic(px+2, yy, label, c.key, base, accent)
+			a.mnemonicAt(px+2, yy, label, len(label)-len(m.label)+m.underline, base, accent)
 		} else {
 			a.put(px+2, yy, widthOf(label), label, base)
 		}
@@ -630,8 +637,9 @@ func (a *app) drawFormButtons(f form, x, y, width int, labels []string, offset i
 			}
 			accent := a.palette[selectedMnemonic]
 			_, bg, _ := base.Decompose()
-			if !f.inactive && f.field() == nil && !f.typingInList() {
-				a.mnemonic(at, y, label, b.key, base, accent.Background(bg))
+			if b.key != 0 && !f.inactive && f.field() == nil && !f.typingInList() {
+				prefix := strings.Index(label, b.label)
+				a.mnemonicAt(at, y, label, prefix+b.underline, base, accent.Background(bg))
 			} else {
 				a.put(at, y, size-1, label, base)
 			}

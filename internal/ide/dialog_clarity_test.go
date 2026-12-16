@@ -21,7 +21,7 @@ func TestFoldedReplacementExample(t *testing.T) {
 	typeText(a, "demo")
 	press(a, tcell.KeyTab)
 	typeText(a, "demo")
-	press(a, tcell.KeyCtrlA)
+	changeAllFromNewText(a)
 	for _, old := range []string{"DEMO", "Demo"} {
 		change := fmt.Sprintf("%q → %q", old, "demo")
 		before := screenText(a)

@@ -37,7 +37,7 @@ func TestSearchChangeCounts(t *testing.T) {
 		typeText(a, "count")
 		press(a, tcell.KeyTab)
 		typeText(a, "count")
-		press(a, tcell.KeyCtrlA)
+		changeAllFromNewText(a)
 	}
 	replace()
 	if !strings.Contains(screenText(a), "2 replacements in 2 files") {
@@ -82,7 +82,7 @@ func TestSearchSelection(t *testing.T) {
 	typeText(a, "x")
 	press(a, tcell.KeyTab)
 	typeText(a, "xx")
-	press(a, tcell.KeyCtrlA)
+	changeAllFromNewText(a)
 	if d.Text() != "x xx\nxx x" || a.lastFind.selection.end.Col != 2 {
 		t.Fatal(d.Text())
 	}
@@ -365,17 +365,22 @@ func TestReviewPlacement(t *testing.T) {
 	}
 }
 
+func changeAllFromNewText(a *app) {
+	press(a, tcell.KeyTab)
+	typeText(a, "l")
+}
+
 func TestReplacementOverlap(t *testing.T) {
 	for _, tc := range []struct {
 		name, source, with, want string
 		col                      int
 		options                  []tcell.Key
-		action                   tcell.Key
+		review                   bool
 	}{
-		{"cursor", "aaa", "x", "ax", 1, []tcell.Key{tcell.KeyF5}, tcell.KeyEnter},
-		{"wrap", "aaaaa", "x", "axx", 1, []tcell.Key{tcell.KeyF5}, tcell.KeyEnter},
-		{"backward", "aaaaa", "x", "axx", 5, []tcell.Key{tcell.KeyF4}, tcell.KeyCtrlA},
-		{"unchanged", "aaA", "aa", "aaa", 0, []tcell.Key{tcell.KeyF2}, tcell.KeyCtrlA},
+		{"cursor", "aaa", "x", "ax", 1, []tcell.Key{tcell.KeyF5}, true},
+		{"wrap", "aaaaa", "x", "axx", 1, []tcell.Key{tcell.KeyF5}, true},
+		{"backward", "aaaaa", "x", "axx", 5, []tcell.Key{tcell.KeyF4}, false},
+		{"unchanged", "aaA", "aa", "aaa", 0, []tcell.Key{tcell.KeyF2}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			isolateState(t)
@@ -388,12 +393,14 @@ func TestReplacementOverlap(t *testing.T) {
 			typeText(a, "aa")
 			press(a, tcell.KeyTab)
 			typeText(a, tc.with)
-			press(a, tc.action)
-			if tc.action == tcell.KeyEnter {
+			if tc.review {
+				press(a, tcell.KeyEnter)
 				if a.review == nil || d.Col() != tc.col {
 					t.Fatal(screenText(a))
 				}
 				typeText(a, "a")
+			} else {
+				changeAllFromNewText(a)
 			}
 			if d.Text() != tc.want || a.prompt != "" {
 				t.Fatal(d.Text(), screenText(a))
@@ -421,10 +428,13 @@ func TestCancelSearchResize(t *testing.T) {
 	press(a, tcell.KeyF30)
 	chooseScope(a, "a")
 	typeText(a, "zzzz")
-	press(a, tcell.KeyTab, tcell.KeyCtrlA)
-	if a.prompt != "confirmReplace" {
+	press(a, tcell.KeyTab)
+	changeAllFromNewText(a)
+	typeText(a, "al")
+	if a.prompt != "confirmReplace" || d.dirty() {
 		t.Fatal(screenText(a))
 	}
+	checkDialogUnderline(t, a, "Apply", -1)
 	screen := a.screen.(tcell.SimulationScreen)
 	screen.SetSize(40, 14)
 	a.draw()
@@ -521,27 +531,28 @@ func TestSearchFormDraft(t *testing.T) {
 	a := setup(t, 80, 25)
 	press(a, tcell.KeyF30)
 	for range 2 {
-		typeText(a, "cwpfbsaeognh")
+		typeText(a, "cwpfbsaeoglnh")
 		a.inputEvent(tcell.NewEventPaste(true))
-		typeText(a, "東京 pgh")
+		typeText(a, "東京 lpgh")
 		a.inputEvent(tcell.NewEventPaste(false))
 		press(a, tcell.KeyLeft, tcell.KeyTab)
 	}
 	typeText(a, "p")
 	a.inputEvent(tcell.NewEventPaste(true))
-	typeText(a, "noc")
+	typeText(a, "lnoc")
 	a.inputEvent(tcell.NewEventPaste(false))
 	typeText(a, "h")
 	if a.topic == nil || !strings.Contains(screenText(a), "Shift+Tab") {
 		t.Fatal(screenText(a))
 	}
+	typeText(a, "l")
 	press(a, tcell.KeyEsc)
 	screen := a.screen.(tcell.SimulationScreen)
 	for _, size := range [][2]int{{40, 14}, {30, 10}, {132, 43}, {80, 25}} {
 		screen.SetSize(size[0], size[1])
 		a.draw()
 	}
-	const value = "cwpfbsaeognh東京 pgh"
+	const value = "cwpfbsaeoglnh東京 lpgh"
 	if string(a.input) != value || string(a.newText.input) != value || a.caret != len([]rune(value))-1 || a.newText.caret != a.caret || !strings.Contains(screenText(a), "▶ [x] Prompt on replace") {
 		t.Fatal(screenText(a))
 	}
@@ -597,7 +608,7 @@ func TestSearchFormKeyboard(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyTab)
-	typeText(a, "g")
+	typeText(a, "l")
 	if d.Text() != "total total counter" {
 		t.Fatal(screenText(a))
 	}
@@ -713,7 +724,7 @@ func TestReplaceModifiedMnemonics(t *testing.T) {
 	typeText(a, "x")
 	press(a, tcell.KeyTab, tcell.KeyTab)
 	for _, key := range []*tcell.EventKey{
-		tcell.NewEventKey(tcell.KeyRune, 'g', tcell.ModAlt),
+		tcell.NewEventKey(tcell.KeyRune, 'l', tcell.ModAlt),
 		tcell.NewEventKey(tcell.KeyRune, 'C', tcell.ModAlt|tcell.ModShift),
 		tcell.NewEventKey(tcell.KeyRune, ' ', tcell.ModCtrl),
 	} {
@@ -722,7 +733,7 @@ func TestReplaceModifiedMnemonics(t *testing.T) {
 			t.Fatalf("%s activated a control\n%s", key.Name(), screenText(a))
 		}
 	}
-	a.key(tcell.NewEventKey(tcell.KeyRune, 'G', tcell.ModShift))
+	a.key(tcell.NewEventKey(tcell.KeyRune, 'L', tcell.ModShift))
 	if d.Text() != " " || a.prompt != "" {
 		t.Fatal(screenText(a))
 	}
@@ -749,5 +760,137 @@ func TestCompactReplaceButtonGap(t *testing.T) {
 	click(a, x, y) // Opening bracket.
 	if d.Text() != "y y" || a.prompt != "" {
 		t.Fatal(screenText(a))
+	}
+}
+
+func TestReplaceIgnoresCtrlA(t *testing.T) {
+	isolateState(t)
+	for _, with := range []string{"", "y"} {
+		for _, mode := range []string{"current", "review", "preview"} {
+			a := setup(t, 80, 25)
+			d := newDocument("sample", "x x")
+			a.add(d)
+			press(a, tcell.KeyF30)
+			switch mode {
+			case "review":
+				press(a, tcell.KeyF5)
+			case "preview":
+				chooseScope(a, "a")
+			}
+			typeText(a, "x")
+			press(a, tcell.KeyTab)
+			typeText(a, with)
+			press(a, tcell.KeyBacktab)
+			for stop := range 10 {
+				press(a, tcell.KeyCtrlA)
+				if a.prompt != "replace" || a.focus != stop || a.review != nil || d.Text() != "x x" ||
+					string(a.input) != "x" || string(a.newText.input) != with || a.promptEach != (mode == "review") || a.searchOptions.all != (mode == "preview") {
+					t.Fatalf("%s replacement %q, stop %d: Ctrl+A left prompt %q, source %q", mode, with, stop, a.prompt, d.Text())
+				}
+				press(a, tcell.KeyTab)
+			}
+			press(a, tcell.KeyEsc, tcell.KeyCtrlA)
+			if !d.Selected() {
+				t.Fatal("editor Ctrl+A lost Select All")
+			}
+		}
+	}
+}
+
+// Check every cell so the second L in All cannot silently take the underline.
+func checkDialogUnderline(t *testing.T, a *app, label string, want int) {
+	t.Helper()
+	x, y := modalPosition(t, a, label)
+	for i := range label {
+		_, st, _ := a.screen.Get(x+i, y)
+		_, _, attrs := st.Decompose()
+		if (attrs&tcell.AttrUnderline != 0) != (i == want) {
+			t.Fatalf("focus %d: %q underline at offset %d, wanted %d\n%s", a.focus, label, i, want, screenText(a))
+		}
+	}
+}
+
+func TestReplaceMnemonicScope(t *testing.T) {
+	isolateState(t)
+	for _, size := range [][2]int{{80, 25}, {40, 14}} {
+		a := setup(t, size[0], size[1])
+		d := newDocument("sample", "x x")
+		a.add(d)
+		press(a, tcell.KeyF30)
+		typeText(a, "x")
+		press(a, tcell.KeyTab)
+		typeText(a, "l")
+		checkDialogUnderline(t, a, "Change All", -1)
+		press(a, tcell.KeyTab)
+		checkDialogUnderline(t, a, "Change All", 8)
+		checkDialogUnderline(t, a, "Cancel", 2)
+		checkDialogUnderline(t, a, "Case", 0)
+		checkDialogUnderline(t, a, "Current", -1)
+		typeText(a, "gcr")
+		if !a.searchOptions.fold || a.prompt != "replace" || d.Text() != "x x" {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyTab)
+		checkDialogUnderline(t, a, "Forward", 0)
+		checkDialogUnderline(t, a, "From ", -1)
+		typeText(a, "be")
+		if !a.searchOptions.backward || a.searchOptions.entire {
+			t.Fatal(screenText(a))
+		}
+		typeText(a, "f")
+		press(a, tcell.KeyTab)
+		checkDialogUnderline(t, a, "Current", 0)
+		checkDialogUnderline(t, a, "Case", -1)
+		checkDialogUnderline(t, a, "Selected", -1)
+		typeText(a, "a")
+		if !a.searchOptions.all {
+			t.Fatal(screenText(a))
+		}
+		typeText(a, "c")
+		press(a, tcell.KeyTab)
+		checkDialogUnderline(t, a, "Forward", -1)
+		checkDialogUnderline(t, a, "From ", 0)
+		typeText(a, "ef")
+		if a.searchOptions.backward || a.searchOptions.entire || !a.searchOptions.fold || a.searchOptions.all {
+			t.Fatal(screenText(a))
+		}
+		typeText(a, "l")
+		if d.Text() != "l l" || a.prompt != "" {
+			t.Fatal(screenText(a))
+		}
+	}
+}
+
+func TestPreviousResultsMnemonic(t *testing.T) {
+	isolateState(t)
+	for _, size := range [][2]int{{80, 25}, {40, 14}} {
+		a := setup(t, size[0], size[1])
+		a.dialogState = dialogState{prompt: "findFiles"}
+		press(a, tcell.KeyTab, tcell.KeyF5)
+		typeText(a, "p")
+		checkDialogUnderline(t, a, "Previous results", -1)
+		a.files = &fileResults{query: "old"}
+		press(a, tcell.KeyBacktab)
+		typeText(a, "p")
+		checkDialogUnderline(t, a, "Previous results", -1)
+		press(a, tcell.KeyTab)
+		checkDialogUnderline(t, a, "Previous results", 0)
+		typeText(a, "v")
+		a.key(tcell.NewEventKey(tcell.KeyRune, 'p', tcell.ModAlt))
+		a.inputEvent(tcell.NewEventPaste(true))
+		typeText(a, "p")
+		a.inputEvent(tcell.NewEventPaste(false))
+		if a.prompt != "findFiles" || string(a.input) != "p" {
+			t.Fatal(screenText(a))
+		}
+		typeText(a, "p")
+		if a.prompt != "fileResults" {
+			t.Fatal("P did not restore results")
+		}
+		a.dialogState = dialogState{prompt: "findFiles"}
+		press(a, tcell.KeyF5)
+		if a.prompt != "fileResults" {
+			t.Fatal("F5 did not restore results from the field")
+		}
 	}
 }

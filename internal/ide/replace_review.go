@@ -234,11 +234,11 @@ func (a *app) proposalForm() form {
 		counts = fmt.Sprintf("%d done  %d skipped  %d left", r.accepted, r.skipped, len(r.pending))
 	}
 	f.lines = []string{a.reviewName(d, width-len(loc)) + loc, context, "", replacementSummary(m.Text, string(a.newText.input), width), counts}
-	all := "All Remaining"
+	all := "&All Remaining"
 	if width < 52 {
-		all = "All"
+		all = "&All"
 	}
-	f.buttons = append(f.buttons, formButton{"Replace", 'r', func() { a.reviewChoice('r') }}, formButton{"Skip", 's', func() { a.reviewChoice('s') }}, formButton{all, 'a', func() { a.reviewChoice('a') }})
+	f.buttons = append(f.buttons, formButton{markedLabel("&Replace"), func() { a.reviewChoice('r') }}, formButton{markedLabel("&Skip"), func() { a.reviewChoice('s') }}, formButton{markedLabel(all), func() { a.reviewChoice('a') }})
 	f.extra = buttonHints(f.buttons[1:])
 	return f
 }

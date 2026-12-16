@@ -48,9 +48,9 @@ var effects = map[string]string{
 	"unindent":        "Remove one leading tab or up to four spaces from each selected line. With no selection, remove a tab just before the cursor or unindent the current line.",
 	"find":            "Find literal text. Ctrl+F7 repeats forward and Shift+F11 backward in the last valid scope.",
 	"findPrevious":    "Repeat backward in the last scope, wrapping once.",
-	"findFiles":       "Search UTF-8 text in go.work members, the module or folder. Unsaved text wins. F2 toggles case, F3 whole words, F6 resets, Up recalls text, Down opens history. F5 returns to results after a completed search. Esc cancels. Hidden entries, symlinks, vendor and node_modules are excluded. Limits: 2 MiB per file, 10,000 files, 50,000 entries and 1,000 results.",
+	"findFiles":       "Search UTF-8 text in go.work members, the module or folder. Unsaved text wins. F2 toggles case, F3 whole words, F6 resets, Up recalls text, Down opens history. After a search, press F5 or Tab out of the field and press P for Previous results. Esc cancels. Hidden entries, symlinks, vendor and node_modules are excluded. Limits: 2 MiB per file, 10,000 files, 50,000 entries and 1,000 results.",
 	"findNext":        "Repeat forward in the last scope, wrapping once.",
-	"replace":         "Tab to New text. OK replaces one match. Change All replaces across the chosen scope.",
+	"replace":         "Tab to New text. OK replaces one match. From New text, press Tab then L for Change All.",
 	"goToLine":        "Enter a line number to jump to its first column, including unsaved lines.",
 	"definition":      "Open the definition or preview library code. Esc cancels a pending lookup.",
 	"back":            "Return to the previous source position and selection.",
@@ -154,7 +154,7 @@ func (a *app) helpContent() (string, string) {
 		case "find", "replace":
 			text := "Tab and Shift+Tab move between fields, panels and buttons. In a field, Up recalls text, Down opens history and Esc restores the draft. Only the active panel shows its letter shortcuts. Use those letters or the arrows. Space toggles a checkbox. Enter runs the focused button or OK. Esc cancels. Ctrl+R or F6 resets options.\n\nSelect text before opening to limit the scope. From cursor wraps once. Entire scope starts at the first match forward or last backward. Ctrl+F7 repeats forward and Shift+F11 backward."
 			if id == "replace" {
-				text += "\n\nTab to New text. Empty deletes. In history, Delete clears the field and quoted entries insert literal text. OK replaces one. Change All (Ctrl+A) covers the scope with confirmation across files. Prompt on replace reviews each match."
+				text += "\n\nTab to New text. Empty deletes. In history, Delete clears the field and quoted entries insert literal text. OK replaces one. From New text, press Tab then L for Change All. Across files you confirm before applying. Prompt on replace reviews each match."
 			}
 			return prompts[id].title, text
 		case "scanning":
@@ -316,7 +316,7 @@ func (a *app) contextForm() form {
 		}
 		rows = append(rows, wrapText(line, overlayWidth(w)-4, sep)...)
 	}
-	f := form{formState: &h.formState, width: overlayWidth(w), buttons: []formButton{{"Back", 'b', a.backFromHelp}}}
+	f := form{formState: &h.formState, width: overlayWidth(w), buttons: []formButton{{markedLabel("&Back"), a.backFromHelp}}}
 	if h.shortcuts {
 		title = "Shortcuts"
 		rows = nil
@@ -324,7 +324,7 @@ func (a *app) contextForm() form {
 			rows = append(rows, wrapDoc(line, overlayWidth(w)-4)...)
 		}
 	} else {
-		f.buttons = append(f.buttons, formButton{"Shortcuts", 's', h.openShortcuts})
+		f.buttons = append(f.buttons, formButton{markedLabel("&Shortcuts"), h.openShortcuts})
 	}
 	f.title = "Help • " + title
 	h.scroll = max(0, min(h.scroll, len(rows)-page))

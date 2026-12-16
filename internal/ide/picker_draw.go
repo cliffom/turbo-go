@@ -38,7 +38,7 @@ func (a *app) pickerForm() form {
 		a.problem = ""
 	}
 	l.status = fmt.Sprintf("%d / %d", min(p.index+1, len(p.rows)), p.total)
-	f.buttons = []formButton{{"Open", 'o', a.pick}}
+	f.buttons = []formButton{{markedLabel("&Open"), a.pick}}
 	switch a.prompt {
 	case "target":
 		l.title, l.empty = "Go commands", "No commands"
@@ -46,7 +46,7 @@ func (a *app) pickerForm() form {
 		if a.pending != "" {
 			f.notice = "Selecting a target starts " + commandByID(a.pending).label
 		}
-		f.buttons = []formButton{{"Select", 's', func() {
+		f.buttons = []formButton{{markedLabel("&Select"), func() {
 			if a.results != nil {
 				p.accept = true
 				return
@@ -93,7 +93,7 @@ func (a *app) pickerForm() form {
 			l.index = &none
 			l.status = fmt.Sprintf("%d items", len(p.rows))
 		}
-		browse := formButton{"Browse", 'b', a.browsePath}
+		browse := formButton{markedLabel("&Browse"), a.browsePath}
 		if len(a.input) == 0 {
 			browse.run = nil
 		}
