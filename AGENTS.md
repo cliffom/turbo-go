@@ -12,6 +12,7 @@ These instructions apply throughout the repository. Start with the
 | [Project kickoff](docs/KICKOFF.md) | Check the design goals and first five minutes. The initial setup steps are historical. |
 | [Debugger shortcuts](docs/DEBUGGER_KEYS.md) | Check the approved mappings, help and input tests before changing debugger commands. |
 | [Pull request template](docs/pull_request_template.md) | Use when preparing a PR, including when supplying the body from the command line. |
+| [v0.8.0 release notes](docs/releases/v0.8.0.md) | Use for the Run, Build As and diagnostics walkthrough. |
 | [v0.6.0 release notes](docs/releases/v0.6.0.md) | Use for the search and replacement release and keyboard walkthrough. |
 | [v0.5.0 release notes](docs/releases/v0.5.0.md) | Use for the editor productivity release and keyboard walkthrough. |
 | [v0.4.0 release notes](docs/releases/v0.4.0.md) | Use for the GitHub release description and the unsaved starter walkthrough. |

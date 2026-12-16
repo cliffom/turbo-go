@@ -452,7 +452,7 @@ class Terminal:
         capture("preview-132", self.expect("Preview • helper.go", "println(xanswer, answer)", "5:11  Read only"))
         check(helper.read_text() == fixed, "Preview saved the buffer")
         run(*self.tmux, "resize-window", "-x", "40", "-y", "14")
-        capture("preview-40", self.expect("5:11  Read only", "▶ Live Problems", "println(xanswer, answer)"))
+        capture("preview-40", self.expect("F  E  S  R  C", "5:11  Read only", "▶ Live Problems", "println(xanswer, answer)"))
         self.keys("Escape", "Enter")
         self.expect("Ctrl+P Menu", "Too small to tile")
         self.resize(80, 25)
