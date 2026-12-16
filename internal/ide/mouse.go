@@ -25,7 +25,7 @@ type pointer struct {
 	thumbOffset           int // one-based grab position, zero when released
 	pressed, lastClick    actionTarget
 	inside                bool
-	lastWhen              time.Time
+	pressedAt, lastWhen   time.Time
 	menuChanged, scrolled time.Time
 }
 
@@ -171,9 +171,12 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 		a.interruptPaste()
 	}
 	// Wheel ticks navigate the dropdown. Clicks and hover target its rows.
-	stale := e.When().Before(a.inputInvalidated) || !e.When().After(m.menuChanged)
+	stale := !e.When().After(a.inputInvalidated) || !e.When().After(m.menuChanged)
 	if buttons != tcell.WheelUp && buttons != tcell.WheelDown {
 		stale = stale || !e.When().After(m.scrolled)
+	}
+	if p.Y == m.size.Y-1 && !e.When().After(a.discoveryEnded) {
+		stale = true // Stop disappeared and the other hints shifted.
 	}
 	if m.size != image.Pt(a.screen.Size()) || a.loading || a.pasting || stale {
 		m.cancelAction()
@@ -213,7 +216,7 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 			}
 			return
 		}
-		m.held = true
+		m.held, m.pressedAt = true, e.When()
 		a.mousePress(p)
 		if m.pressed.name == "" {
 			m.cancelAction()

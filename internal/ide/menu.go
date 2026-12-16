@@ -364,7 +364,7 @@ func (a *app) menuRow(p menuPanel, y, item int, live bool) {
 	if !live {
 		return
 	}
-	a.actionControl(x, y, w, name, func() { a.selectMenuItem(item); a.activateMenuItem() }, nil)
+	a.actionControl(x, y, w, name, func() { a.selectMenuItem(item); a.activateMenuItem(a.mouse.pressedAt) }, nil)
 }
 
 func (a *app) menuReason(m *menu, item int) string {

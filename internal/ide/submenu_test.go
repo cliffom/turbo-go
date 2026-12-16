@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"github.com/gdamore/tcell/v2"
 
@@ -343,5 +344,109 @@ func TestHiddenSubmenuKeys(t *testing.T) {
 	press(a, tcell.KeyCtrlP)
 	if a.menu >= 0 {
 		t.Fatal("Ctrl+P failed to dismiss menus")
+	}
+}
+
+func TestMenuDiscoveryInput(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.discovery = make(chan discovery)
+	press(a, tcell.KeyCtrlP, "e")
+	dismiss := tcell.NewEventKey(tcell.KeyCtrlP, 0, 0)
+	a.draw()
+	a.discovered(discovery{})
+	a.draw()
+	a.inputEvent(dismiss)
+	press(a, "d")
+	if !strings.HasPrefix(a.current().Text(), "dpackage main") {
+		t.Fatal("discovery swallowed Ctrl+P", a.current().Text())
+	}
+}
+
+func TestMenuDiscoveryPress(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.discovery = make(chan discovery)
+	press(a, tcell.KeyCtrlP, "s")
+	x, y := modalPosition(t, a, "Find…")
+	mouse(a, x, y, tcell.Button1)
+	a.discovered(discovery{})
+	mouse(a, x, y, 0)
+	if a.prompt != "find" {
+		t.Fatal("discovery cancelled a stable press")
+	}
+}
+
+func TestMenuStopBoundary(t *testing.T) {
+	isolateState(t)
+	for _, owner := range []string{"discovery", "build"} {
+		t.Run(owner, func(t *testing.T) {
+			a := setup(t, 80, 25)
+			a.clip.access = func(context.Context, *string) (string, error) { return "", nil }
+			press(a, tcell.KeyCtrlA)
+			if owner == "build" {
+				j := simulatedJob(t, a)
+				j.action, j.running = "build", false
+			} else {
+				a.discovery = make(chan discovery)
+			}
+			press(a, tcell.KeyCtrlP, "e")
+			var stop *tcell.EventKey
+			// Freeze the clock so Stop and completion share a timestamp.
+			synctest.Test(t, func(t *testing.T) {
+				stop = tcell.NewEventKey(tcell.KeyCtrlC, 0, 0)
+				if owner == "build" {
+					a.update(update{done: true})
+				} else {
+					a.discovered(discovery{})
+				}
+			})
+			a.draw()
+			a.inputEvent(stop)
+			if a.clip.text != "" || a.menu < 0 {
+				t.Fatal("Stop at the ownership boundary became Copy")
+			}
+			press(a, tcell.KeyCtrlC)
+			if a.clip.text != a.current().Text() || a.menu >= 0 {
+				t.Fatal("fresh Copy lost")
+			}
+		})
+	}
+}
+
+func TestMenuDiscoveryActions(t *testing.T) {
+	isolateState(t)
+	for _, route := range []string{"Enter", "mnemonic", "row", "footer"} {
+		t.Run(route, func(t *testing.T) {
+			a := setup(t, 80, 25)
+			a.clip.access = func(context.Context, *string) (string, error) { return "", nil }
+			a.discovery = make(chan discovery)
+			press(a, tcell.KeyCtrlA, tcell.KeyCtrlP, "e", tcell.KeyDown, tcell.KeyDown, tcell.KeyDown)
+			x, y := modalPosition(t, a, "Copy")
+			var queued []tcell.Event
+			switch route {
+			case "Enter":
+				queued = append(queued, tcell.NewEventKey(tcell.KeyEnter, 0, 0))
+			case "mnemonic":
+				queued = append(queued, tcell.NewEventKey(tcell.KeyRune, 'c', 0))
+			default:
+				if route == "footer" {
+					x, y = modalPosition(t, a, "Ctrl+C Stop")
+				}
+				queued = append(queued, tcell.NewEventMouse(x, y, tcell.Button1, 0), tcell.NewEventMouse(x, y, 0, 0))
+			}
+			a.discovered(discovery{})
+			for _, e := range queued {
+				a.draw()
+				a.inputEvent(e)
+			}
+			if a.clip.text != "" || a.menu < 0 || a.topic != nil {
+				t.Fatal("stale discovery action", screenText(a))
+			}
+			press(a, tcell.KeyEnter)
+			if a.clip.text != a.current().Text() {
+				t.Fatal("fresh Copy lost")
+			}
+		})
 	}
 }

@@ -46,6 +46,7 @@ type app struct {
 	targetOrigin         string
 	discovery            <-chan discovery
 	cancelDiscovery      context.CancelFunc
+	discoveryEnded       time.Time
 	batch                *batch
 	source               *document
 	navigation           <-chan navigation

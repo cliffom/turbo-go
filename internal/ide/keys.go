@@ -1,6 +1,7 @@
 package ide
 
 import (
+	"time"
 	"unicode"
 
 	"github.com/gdamore/tcell/v2"
@@ -47,10 +48,12 @@ func (a *app) openChild() bool {
 	return true
 }
 
-func (a *app) activateMenuItem() {
+func (a *app) activateMenuItem(when time.Time) {
 	rows := a.activeMenu().commands
 	if a.item >= len(rows) {
 		a.chooseWindow(a.item - len(rows))
+	} else if rows[a.item].id == "clipCopy" && !when.After(a.discoveryEnded) {
+		return // Copy was unavailable when the gesture began.
 	} else if !a.openChild() {
 		a.execute(rows[a.item].id)
 	}
@@ -119,7 +122,7 @@ func (a *app) menuKey(k *tcell.EventKey) {
 		if bar {
 			a.selectMenuItem(0)
 		} else {
-			a.activateMenuItem()
+			a.activateMenuItem(k.When())
 		}
 	case tcell.KeyRune:
 		r := unicode.ToLower(k.Rune())
@@ -135,7 +138,7 @@ func (a *app) menuKey(k *tcell.EventKey) {
 		for i, c := range m.commands {
 			if c.mnemonic == r {
 				a.selectMenuItem(i)
-				a.activateMenuItem()
+				a.activateMenuItem(k.When())
 				return
 			}
 		}
@@ -156,7 +159,8 @@ func (a *app) key(k *tcell.EventKey) {
 	a.validateInput()
 	key := k.Key()
 	stop := key == tcell.KeyCtrlC && (a.job != nil || a.discovery != nil)
-	if !stop && k.When().Before(a.inputInvalidated) {
+	// A queued Stop must never become Copy, even on the same clock tick.
+	if !stop && (!k.When().After(a.inputInvalidated) || key == tcell.KeyCtrlC && !k.When().After(a.discoveryEnded)) {
 		return
 	}
 	a.lang.restarted = false
