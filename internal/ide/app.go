@@ -97,6 +97,43 @@ func (a *app) active() *document {
 	return a.current()
 }
 
+// A missing frame has no navigation target. active still supplies a workspace
+// document for callers such as language synchronization behind the pause.
+func (a *app) navigationSource() *document {
+	if a.paused != nil {
+		return a.source
+	}
+	return a.active()
+}
+
+// A second stroke or navigation dialog belongs to the exact surface that
+// received it. A new stop can borrow the very same document.
+type inputOwner struct {
+	doc             *document
+	frame           *debug.Stop
+	job             *job
+	view, workspace string
+}
+
+func (a *app) inputOwner() inputOwner {
+	return inputOwner{a.navigationSource(), a.paused, a.job, a.view, a.workspacePath}
+}
+
+// Discard nested help and pressed buttons along with a stale dialog. Report
+// cancellation so an in-flight key cannot submit or edit the new source.
+func (a *app) validateInput() bool {
+	owner := a.inputOwner()
+	if a.prefix.owner != owner || a.lang.popup.visible() || a.menu >= 0 || a.prompt != "" || a.switching || a.draft != nil || a.acceptingInput() {
+		a.prefix = pendingPrefix{}
+	}
+	if a.navigationOwner.doc != nil && (a.navigationOwner != owner || a.job != nil && a.job.stopping) {
+		a.mouse.cancelAction()
+		a.dialogState = dialogState{}
+		return false
+	}
+	return true
+}
+
 // Run initializes the terminal, processes events and restores the screen on exit.
 func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, server string) error {
 	a := create(s)

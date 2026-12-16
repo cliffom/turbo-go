@@ -15,6 +15,7 @@ import (
 )
 
 type dialogState struct {
+	navigationOwner inputOwner
 	parent          *dialogState
 	progress        <-chan int
 	scanned         int

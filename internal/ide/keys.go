@@ -114,7 +114,9 @@ func (a *app) key(k *tcell.EventKey) {
 	if a.prefix.notice != "" {
 		a.prefix = pendingPrefix{}
 	}
-	a.validatePrefix()
+	if !a.validateInput() && k.Key() != tcell.KeyCtrlC && !a.pasting {
+		return
+	}
 	a.mouse.cancelAction()
 	a.mouse.thumbOffset = 0
 	key := k.Key()

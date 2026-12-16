@@ -328,12 +328,27 @@ func (a *app) moveBoundary(id string) {
 	}
 }
 
+func sourceNavigation(id string) bool {
+	switch id {
+	case "find", "findNext", "findPrevious", "goToLine", "matchBracket":
+		return true
+	}
+	return false
+}
+
 // disabled returns the same explanation for menu and shortcut invocation.
 func (a *app) disabled(id string) string {
-	if dir, extend := wordMotion(id); dir != 0 || boundary(id) {
-		if a.view != "" || (a.paused != nil && a.source == nil) {
-			return "Focus a source window first"
+	dir, extend := wordMotion(id)
+	movement := dir != 0 || boundary(id)
+	if sourceNavigation(id) || movement {
+		if a.view != "" {
+			return "Return to source first"
 		}
+		if a.navigationSource() == nil {
+			return "No source for this frame"
+		}
+	}
+	if movement {
 		if extend && a.sourceReadOnly() {
 			return "Read only • cannot select text"
 		}
@@ -371,7 +386,7 @@ func (a *app) disabled(id string) string {
 		if a.view != "" || !a.current().Selected() {
 			return "Select source text first"
 		}
-	case "indent", "unindent", "deleteLeft", "deleteRight", "deleteLine", "duplicate", "prevError", "nextError", "matchBracket":
+	case "indent", "unindent", "deleteLeft", "deleteRight", "deleteLine", "duplicate", "prevError", "nextError":
 		if a.view != "" {
 			return "Focus a source window first"
 		}
@@ -392,10 +407,6 @@ func (a *app) disabled(id string) string {
 		}
 		if a.active().currentProblem() < 0 {
 			return "No problems on this line"
-		}
-	case "goToLine":
-		if a.view != "" {
-			return "Return to the editor to go to a line"
 		}
 	case "findNext", "findPrevious":
 		if a.lastFind.query == "" {
@@ -574,10 +585,13 @@ func (a *app) execute(id string) {
 	case "findFiles":
 		a.startFileSearch()
 		return
-	case "find", "replace":
+	case "find", "goToLine":
+		a.dialogState = dialogState{prompt: id, navigationOwner: a.inputOwner(), searchOptions: a.defaults}
+		return
+	case "replace":
 		a.dialogState = dialogState{prompt: id, searchOptions: a.defaults}
 		return
-	case "new", "goToLine", "newFile", "copy", "openWorkspace":
+	case "new", "newFile", "copy", "openWorkspace":
 		a.prompt = id
 		return
 	case "exit", "saveAll", "closeAll", "close", "closeWorkspace":
@@ -619,6 +633,7 @@ func (a *app) execute(id string) {
 		a.stopNavigation()
 		a.source, a.paused = nil, nil
 		a.job.stopping = true
+		a.validateInput()
 		a.job.cancel()
 		a.status = "Stopping..."
 		return
