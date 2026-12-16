@@ -69,17 +69,13 @@ class Terminal:
         self.tmp = tmp
         self.repo = tmp / "repo"
         self.tmux = ["tmux", "-f", "/dev/null", "-S", str(tmp / "socket")]
-        self.command = "exec " + shlex.join(
-            [
-                "/usr/bin/env",
-                "-i",
-                *(f"{k}={v}" for k, v in env.items()),
-                str(tmp / "turbo-go/tgo"),
-                ".",
-            ]
-        )
+        self.env = env
 
-    def start(self, target=TARGET):
+    def launch(self, *args, **overrides):
+        env = dict(self.env, **overrides)
+        command = "exec " + shlex.join([
+            "/usr/bin/env", "-i", *(f"{k}={v}" for k, v in env.items()), *map(str, args)
+        ])
         run(
             *self.tmux,
             "new-session",
@@ -90,12 +86,15 @@ class Terminal:
             "25",
             "-c",
             self.repo,
-            self.command,
+            command,
             ";",
             "set",
             "remain-on-exit",
             "on",
         )
+
+    def start(self, target=TARGET):
+        self.launch(self.tmp / "turbo-go/tgo", ".")
         return self.expect(target, "main.go")
 
     def keys(self, *args):
@@ -907,6 +906,57 @@ func main() {
         self.exit()
         print("PASS Unicode selection, replacement review, Run, Delve input, Stop and EOF")
 
+    def submenus(self):
+        # Build before self-hosting edits the archive. Only the test binary
+        # substitutes the menu catalog. Keep it outside the packaged app.
+        fixture = self.tmp / "submenu.test"
+        app = self.tmp / "turbo-go"
+        run(app / "go/bin/go", "test", "-c", "-tags", "menufixture", "-o", fixture,
+            "./internal/ide", cwd=self.repo, env=self.env)
+        (self.tmp / "gopls").symlink_to(app / "gopls")
+        self.launch(fixture, "-test.run=^TestSubmenuTerminal$", PATH=f"{app}/go/bin:/usr/bin:/bin")
+        self.expect("NONAME.GO", "Ctrl+P Menu")
+
+        def click(label):
+            for y, row in enumerate(self.expect(label).splitlines(), 1):
+                if label in row:
+                    x = row.index(label) + 1
+                    self.keys("-l", f"\033[<0;{x};{y}M\033[<0;{x};{y}m")
+                    return
+
+        self.keys("C-p", "e", "End")
+        click("►")
+        self.keys("Down")
+        capture("submenu-80", self.expect("› Tools", "› Find Next", "Use Find first"))
+        self.keys("?")
+        self.expect("Edit → Tools → Find Next", "Ctrl+P, E, O, N", "Unavailable")
+        self.keys("?")
+        self.expect("Help • Shortcuts")
+        self.keys("Escape", "Escape", "u")
+        self.expect("› Find Next", "› Tools")
+        self.keys("End")
+        self.expect("› Syntax Colors")
+        for w, h in [(132, 43), (72, 18), (39, 13), (40, 14)]:
+            run(*self.tmux, "resize-window", "-x", str(w), "-y", str(h))
+            if w < 40:
+                self.expect("Resize to 40")
+                continue
+            label = "› Tools" if w == 132 else "← Back"
+            if w == 132:
+                self.expect(label, row=24)
+            screen = self.expect(label, "› Syntax Colors")
+            if w != 132:
+                check("Edit → Tools" in screen and "►" not in screen, screen)
+            capture(f"submenu-{w}", screen)
+        click("← Back")
+        self.expect("› Tools", "10–19 / 19")
+        self.keys("Right", "Home", "f")
+        self.expect("▶ Find", "«OK»", "Current")
+        self.keys("Escape", "C-p", "e", "o", "Left", "Escape", "Escape")
+        self.expect("Ctrl+P Menu")
+        self.exit()
+        print("PASS test-only submenu PTY, mouse, nested help, resize and Back", flush=True)
+
     def word_navigation(self):
         # Start on "// Command tgo ...". Exercise the terminal decoder and
         # the menu fallback independently, restoring the source after each edit.
@@ -1049,6 +1099,7 @@ if __name__ == "__main__":
         root = Path(folder)
         terminal = Terminal(root, prepare(root))
         try:
+            terminal.submenus()
             terminal.workflow()
             terminal.desktop()
             terminal.literal_directory()

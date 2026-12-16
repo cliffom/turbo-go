@@ -12,6 +12,16 @@ import (
 )
 
 func TestCommandCatalog(t *testing.T) {
+	checkCommandCatalog(t)
+	t.Run("submenu", func(t *testing.T) {
+		isolateState(t)
+		submenuFixture(t, "Edit")
+		checkCommandCatalog(t)
+	})
+}
+
+func checkCommandCatalog(t *testing.T) {
+	t.Helper()
 	a := setup(t, 80, 25)
 	keys, ids, access := map[string]bool{}, map[string]bool{}, map[rune]bool{}
 	help := strings.Join(a.helpRows(80), "\n")
@@ -20,8 +30,19 @@ func TestCommandCatalog(t *testing.T) {
 			t.Fatalf("duplicate menu letter %c", m.mnemonic())
 		}
 		access[m.mnemonic()] = true
-		letters := map[rune]bool{}
-		for _, c := range m.commands {
+		letters := map[[2]rune]bool{}
+		for opener, c := range m.entries {
+			local := [2]rune{opener.mnemonic, c.mnemonic}
+			if letters[local] || !strings.ContainsRune(strings.ToLower(c.label), c.mnemonic) || unicode.ToLower(rune(c.label[c.underline])) != c.mnemonic {
+				t.Fatalf("conflicting or missing mnemonic: %+v", c)
+			}
+			letters[local] = true
+			if c.child != nil {
+				if opener.child != nil || len(c.child.commands) == 0 || c.id != "" || c.shortcut() != "" || !strings.Contains(help, c.menuKeys()) {
+					t.Fatalf("invalid submenu: %+v", c)
+				}
+				continue
+			}
 			if effects[c.id] == "" {
 				t.Errorf("no help for %s", c.id)
 			}
@@ -39,11 +60,10 @@ func TestCommandCatalog(t *testing.T) {
 				binding += " (active)"
 				a.job = &job{}
 			}
-			if ids[c.id] || keys[binding] || letters[c.mnemonic] || !strings.ContainsRune(strings.ToLower(c.label), c.mnemonic) {
+			if ids[c.id] || keys[binding] {
 				t.Fatalf("conflicting or missing binding: %+v", c)
 			}
 			ids[c.id] = true
-			letters[c.mnemonic] = true
 			keys[binding] = true
 			if c.key == 0 {
 				if !strings.Contains(help, binding) {

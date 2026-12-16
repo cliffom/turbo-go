@@ -29,7 +29,9 @@ In dialogs, **▶** marks focus and **« »** marks the action Enter will run. T
 
 ### Keyboard reference
 
-Press **Ctrl+P** for the menu bar. Type a heading letter and then an underlined command letter. For example, **Ctrl+P, F, N** opens New Program. Left and Right wrap. Home and End choose File and Help. Enter or Down opens at the first row, Up at the last. In a dropdown, letters choose only local actions. Scroll with arrows or the wheel. Esc backs up one level and Ctrl+P closes menus.
+Press **Ctrl+P** for the menu bar. Type a heading letter and then an underlined command letter. For example, **Ctrl+P, F, N** opens New Program. Left and Right wrap. Home and End choose File and Help. Enter or Down opens at the first row, Up at the last. In a dropdown, letters choose only local actions. Up and Down wrap. Home and End select the first and last rows. Esc backs up one level and Ctrl+P closes all menus.
+
+A **►** marks a submenu. Open it with Enter, Right, its underlined letter or a click. On other rows of the first dropdown, Right opens the next heading. Left opens the previous heading. In a submenu, **Left** or **Esc** restores the parent row and scroll position. If there is room for only one panel, look for the path at the top and **← Back** at the bottom.
 
 **Ctrl+P, ?** explains the current view, dialog, selection or highlighted completion. After navigating a menu, press **?** for the highlighted action, its full path or target, and any reason it is unavailable. **?** after Ctrl+K or Ctrl+Q shows that family. In contextual help **?** opens Keyboard Help. **Ctrl+P, H, H** opens it directly. Scroll with arrows or Page Up/Down. Tab opens the section index, arrows choose a section, Enter jumps and Esc returns. In text, **?** types normally.
 
@@ -219,7 +221,7 @@ After a crash, Turbo Go retries after 1, 2 and 4 seconds and sends the latest op
 
 ## Using a mouse
 
-In terminals that report mouse events, click a menu heading and then a command or a file in **Window**. Click outside to dismiss the menu. You can also click a shortcut or its label along the bottom, including the current dialog’s actions. Click a field to focus it or a dialog row to select it. In long lists, use the wheel, click the scrollbar arrows or track, or drag the thumb. Use Enter or the action button to accept the selection. Double-click a file or folder in Open, Quick Open or Open Recent, or a match in Find in Files, to open it directly.
+In terminals that report mouse events, click a menu heading and then a command or a file in **Window**. Hover to inspect a row. The wheel moves through the active dropdown. Press and release on the same row to choose it, or drag off to cancel. Click another heading to switch menus or outside to dismiss. You can also click a shortcut or its label along the bottom, including the current dialog’s actions. Click a field to focus it or a dialog row to select it. In long lists, use the wheel, click the scrollbar arrows or track, or drag the thumb. Use Enter or the action button to accept the selection. Double-click a file or folder in Open, Quick Open or Open Recent, or a match in Find in Files, to open it directly.
 
 Pressing a dialog button hides its shadow. Release on the same button to activate it. Drag off and release to cancel the click, including on Discard and Reload. Dialog shortcuts in the footer also wait for release.
 

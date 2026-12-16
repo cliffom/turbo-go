@@ -231,8 +231,7 @@ func TestTargetFooterStates(t *testing.T) {
 			t.Fatal(s)
 		}
 	}
-	a.menu = 4
-	a.item = 1
+	a.focusMenu(4, 1)
 	press(a, "?")
 	_, body := a.helpTopic()
 	if !strings.Contains(body, "Unavailable") || !strings.Contains(body, a.target.Dir) || !strings.Contains(body, "Module root\n/p") {

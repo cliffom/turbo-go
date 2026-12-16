@@ -143,7 +143,7 @@ func (a *app) hints(available int) []hint {
 		}
 		return []hint{{key: "↔↕", label: action}, keyHint(tcell.KeyTab, "Tab", other), keyHint(tcell.KeyEnter, "Enter", "OK"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "Shift+arrows", label: "Resize"}}
 	case a.menu >= 0 && a.item == headingOnly:
-		h := []hint{{label: menus[a.menu].name}}
+		h := []hint{{label: a.activeMenu().name}}
 		if a.disabled("stop") == "" {
 			h = append(h, commandHint("stop"))
 		}
@@ -156,20 +156,28 @@ func (a *app) hints(available int) []hint {
 			h = append(h, commandHint("stop"))
 		}
 		h = append(h, commandHint("help"))
-		if a.menuReason(a.item) == "" {
-			if cmds := menus[a.menu].commands; a.item < len(cmds) {
-				c := cmds[a.item]
+		m := a.activeMenu()
+		if a.menuParent != nil {
+			h = append(h, back)
+		}
+		if a.menuReason(m, a.item) == "" {
+			verb := "Switch"
+			if a.item < len(m.commands) {
+				c := m.commands[a.item]
+				verb = "Choose"
+				if c.child != nil {
+					verb = "Open"
+				}
 				if seq := c.sequence(); seq != "" && seq != c.shortcut() && (c.id != "exit" || !a.acceptingInput()) {
 					h = append(h, hint{key: seq, binding: c})
 				}
 			}
-			verb := "Choose"
-			if a.item >= len(menus[a.menu].commands) {
-				verb = "Switch"
-			}
 			h = append(h, keyHint(tcell.KeyEnter, "Enter", verb))
 		}
-		return append(h, keyHint(tcell.KeyEsc, "Esc", "Cancel"), hint{key: "↑↓", label: "Select"})
+		if a.menuParent == nil {
+			h = append(h, keyHint(tcell.KeyEsc, "Esc", "Cancel"))
+		}
+		return append(h, hint{key: "↑↓", label: "Select"})
 	case a.acceptingInput():
 		send := keyHint(tcell.KeyEnter, "Enter", "Send")
 		eof := keyHint(tcell.KeyCtrlD, "Ctrl+D", "EOF")

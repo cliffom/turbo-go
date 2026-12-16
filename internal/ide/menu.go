@@ -3,6 +3,7 @@ package ide
 import (
 	"fmt"
 	"image"
+	"slices"
 	"strings"
 
 	"github.com/gdamore/tcell/v2"
@@ -22,9 +23,31 @@ const (
 	fileRule = -2
 )
 
+type menuPosition struct {
+	item, offset int
+}
+
+// Resizing only clamps the displayed viewport. When navigation resumes,
+// start from that viewport so hovering a visible row cannot move it.
+func (a *app) selectMenuItem(item int) {
+	m := *a.activeMenu()
+	_, h := a.screen.Size()
+	files, budget := a.menuSize()-len(m.commands), max(14, h)-4
+	l := layoutMenu(m, files, budget, max(0, a.item), a.offset)
+	if !slices.Contains(l.rows, item) {
+		l = layoutMenu(m, files, budget, item, l.offset())
+	}
+	a.menuPosition = menuPosition{item, l.offset()}
+}
+
 type menuLayout struct {
 	rows        []int
 	first, last int // visible file range, excluding last
+}
+
+func (l menuLayout) offset() int {
+	// Window scrolls either the whole dropdown or just the files.
+	return max(l.rows[0], l.first)
 }
 
 // Pin commands only when the list can still show a useful slice of files.
@@ -120,63 +143,126 @@ func (a *app) menuBar(w int) {
 		x += cells
 	}
 	if a.menu < 0 {
-		a.mouse.menuOffset = 0
 		return
 	}
 	a.screen.HideCursor()
 	if a.item == headingOnly {
 		return
 	}
-	m := menus[a.menu]
 	_, h := a.screen.Size()
-	n := len(m.commands)
-	files := a.menuSize() - n
-	a.item = min(a.item, n+files-1)
+	m := *a.activeMenu()
+	files := a.menuSize() - len(m.commands)
+	a.item = min(a.item, len(m.commands)+files-1)
+	panel := a.menuPanel(m, a.menuPosition, files, start, w, h)
+	if a.menuParent != nil {
+		root := menus[a.menu]
+		parent := a.menuPanel(root, *a.menuParent, a.windowCount(root), start, w, h)
+		if cascadeMenus(&parent, &panel, w, h) {
+			a.drawMenu(parent, false, compact)
+		} else {
+			panel.name = root.name + " → " + m.name
+			// Reserve both title margins and the two spaces inside the frame.
+			panel.place(start, w, max(panel.rect.Dx(), widthOf(panel.name)+6))
+			compact = true
+		}
+	}
+	a.drawMenu(panel, true, compact)
+}
+
+type menuPanel struct {
+	menu
+	menuLayout
+	rect        image.Rectangle
+	item, files int
+}
+
+func (a *app) menuPanel(m menu, pos menuPosition, files, start, w, h int) menuPanel {
 	width := 34
 	for _, c := range m.commands {
 		width = max(width, 6+widthOf(a.label(c))+widthOf(a.menuShortcut(c)))
 	}
-	width = floatingWidth(w, width)
-	start = floatingX(w, width, start)
-	l := layoutMenu(m, files, h-4, a.item, a.mouse.menuOffset)
-	a.mouse.menuOffset = l.rows[0]
-	if l.rows[0] == 0 {
-		a.mouse.menuOffset = l.first
+	l := layoutMenu(m, files, h-4, pos.item, pos.offset)
+	p := menuPanel{menu: m, menuLayout: l, item: pos.item, files: files}
+	p.place(start, w, width)
+	return p
+}
+
+func (p *menuPanel) place(start, w, preferred int) {
+	width := floatingWidth(w, preferred)
+	x := floatingX(w, width, start)
+	p.rect = image.Rect(x, 1, x+width, len(p.rows)+3)
+}
+
+// Prefer the side with room at the heading. If neither fits there,
+// slide the pair just far enough to clear the frame and both shadows.
+func cascadeMenus(parent, child *menuPanel, w, h int) bool {
+	gap := shadowWidth(w)
+	pw, cw := parent.rect.Dx(), child.rect.Dx()
+	total := pw + gap + cw
+	if total > floatingWidth(w, total) {
+		return false
 	}
+	px := parent.rect.Min.X
+	left := px - gap - cw
+	right := floatingX(w, total, px)
+	cx := right + pw + gap
+	if px-right > max(0, 1-left) {
+		cx = max(1, left)
+		right = cx + cw + gap
+	}
+	parent.rect = parent.rect.Add(image.Pt(right-px, 0))
+	y := min(1+slices.Index(parent.rows, parent.item), h-1-child.rect.Dy())
+	child.rect = child.rect.Add(image.Pt(cx, y).Sub(child.rect.Min))
+	return true
+}
+
+func (a *app) drawMenu(p menuPanel, live, compact bool) {
+	start, top, width := p.rect.Min.X, p.rect.Min.Y, p.rect.Dx()
 	title := ""
 	if compact {
-		title = " " + m.name + " "
+		title = " " + p.name + " "
 	}
-	last := l.rows[len(l.rows)-1]
-	scrolling := l.rows[0] > 0 || last < n+files-1 || l.first > 0
-	if scrolling && (l.rows[0] > 0 || files == 0 || l.last == 0) {
-		title = fmt.Sprintf(" %s %d–%d / %d ", m.name, l.rows[0]+1, last+1, n+files)
-	}
-	a.box(start, 1, width, len(l.rows)+2, title, a.palette[menuText], raisedFrame)
-	a.mouse.listArea = image.Rect(start, 1, start+width, len(l.rows)+3)
-	a.mouse.menuRows = l.rows
-	a.mouse.listWheel = func(key tcell.Key) { a.menuKey(tcell.NewEventKey(key, 0, 0)) }
-	if scrolling {
-		for i, key := range []tcell.Key{tcell.KeyUp, tcell.KeyDown} {
-			y := 1 + i*(len(l.rows)+1)
-			a.put(start+width-3, y, 1, []string{"↑", "↓"}[i], a.palette[menuText])
-			a.control(start+width-3, y, 1, func() { a.mouse.listWheel(key) })
+	last := p.rows[len(p.rows)-1]
+	total := len(p.commands) + p.files
+	scrolling := p.rows[0] > 0 || last < total-1 || p.first > 0
+	if scrolling && (p.rows[0] > 0 || p.files == 0 || p.last == 0) {
+		rangeTitle := fmt.Sprintf(" %s %d–%d / %d ", p.name, p.rows[0]+1, last+1, total)
+		if widthOf(rangeTitle) <= width-6 {
+			title = rangeTitle
 		}
 	}
-	for i, item := range l.rows {
-		y := 2 + i
+	a.box(start, top, width, p.rect.Dy(), title, a.palette[menuText], raisedFrame)
+	if live {
+		a.mouse.setMenuRows(p.rect, p.rows)
+		a.mouse.listWheel = func(key tcell.Key) { a.menuKey(tcell.NewEventKey(key, 0, 0)) }
+		if compact && a.menuParent != nil {
+			const back = "← Back"
+			y := p.rect.Max.Y - 1
+			a.put(start+2, y, width-4, " "+back+" ", a.palette[menuText])
+			a.actionControl(start+3, y, widthOf(back), "back/"+p.name, func() { a.menuKey(tcell.NewEventKey(tcell.KeyLeft, 0, 0)) }, nil)
+		}
+		if scrolling {
+			for i, key := range []tcell.Key{tcell.KeyUp, tcell.KeyDown} {
+				y := top + i*(len(p.rows)+1)
+				a.put(start+width-3, y, 1, []string{"↑", "↓"}[i], a.palette[menuText])
+				a.control(start+width-3, y, 1, func() { a.mouse.listWheel(key) })
+			}
+		}
+	}
+	for i, item := range p.rows {
+		y := top + 1 + i
 		if item < 0 {
 			a.put(start, y, width, "├"+strings.Repeat("─", width-2)+"┤", a.palette[menuText])
 			if item == fileRule {
-				count := fmt.Sprintf(" %d open ", files)
-				if l.last-l.first < files {
-					count = fmt.Sprintf(" %d–%d / %d ", l.first+1, l.last, files)
+				count := fmt.Sprintf(" %d open ", p.files)
+				if p.last-p.first < p.files {
+					count = fmt.Sprintf(" %d–%d / %d ", p.first+1, p.last, p.files)
 				}
 				a.put(start+2, y, width-4, count, a.palette[menuText])
 			}
 			continue
 		}
-		a.menuRow(start+1, y, width-2, item)
+		a.menuRow(p, y, item, live)
 	}
 }
 
@@ -185,20 +271,21 @@ func (a *app) hoverMenu(p image.Point) {
 		return
 	}
 	m := &a.mouse
-	i := p.Y - 2
+	i := p.Y - m.listArea.Min.Y - 1
 	if p.In(m.listArea.Inset(1)) && i >= 0 && i < len(m.menuRows) && m.menuRows[i] >= 0 {
-		a.item = m.menuRows[i]
+		a.selectMenuItem(m.menuRows[i])
 	}
 }
 
-func (a *app) menuRow(x, y, w, item int) {
-	commands := menus[a.menu].commands
+func (a *app) menuRow(p menuPanel, y, item int, live bool) {
+	x, w := p.rect.Min.X+1, p.rect.Dx()-2
+	commands := p.commands
 	base, accent := a.palette[menuText], a.palette[mnemonicText]
-	active := item == a.item
+	active := item == p.item
 	if active {
 		base, accent = a.palette[selection], a.palette[selectedMnemonic]
 	}
-	disabled := a.menuReason(item) != ""
+	disabled := a.menuReason(&p.menu, item) != ""
 	if disabled {
 		base = a.palette[unavailable]
 		if active {
@@ -210,7 +297,11 @@ func (a *app) menuRow(x, y, w, item int) {
 	if active {
 		a.put(x, y, 1, "›", base)
 	}
-	name := fmt.Sprintf("menu/%d/%d", a.menu, item)
+	parent := headingOnly
+	if a.menuParent != nil {
+		parent = a.menuParent.item
+	}
+	name := fmt.Sprintf("menu/%d/%d/%d", a.menu, parent, item)
 	// A disabled row can be inspected, but a job finishing during a
 	// press must not turn that press into a command on release.
 	if disabled {
@@ -235,6 +326,9 @@ func (a *app) menuRow(x, y, w, item int) {
 			base = base.Bold(true)
 		}
 		label, key := a.label(c), a.menuShortcut(c)
+		if c.child != nil {
+			key = "►"
+		}
 		underline := c.underline
 		if c.id == "break" {
 			// Toggle and Clear share the same marked suffix.
@@ -244,17 +338,41 @@ func (a *app) menuRow(x, y, w, item int) {
 		if widthOf(label)+widthOf(key)+4 > w {
 			pad = 0
 		}
+		// Drop the shortcut first. Keep the marked letter inside the
+		// frame even if the label itself needs shortening.
+		limit := w - 1
+		if c.child != nil {
+			limit -= 2
+		}
+		if widthOf(label) > limit {
+			if widthOf(label[:underline]) >= limit-1 {
+				prefix := shortName(label[:underline], limit/2)
+				label, underline = prefix+label[underline:], len(prefix)
+			}
+			if widthOf(label) > limit {
+				label = wrapText(label, limit-1, "")[0] + "…"
+			}
+		}
+		if !live {
+			underline = -1
+		}
 		a.mnemonicAt(x+1+pad, y, label, underline, base, accent)
 		if widthOf(label)+widthOf(key)+2+2*pad <= w {
 			a.put(x+w-pad-widthOf(key), y, widthOf(key), key, base)
 		}
 	}
-	a.actionControl(x, y, w, name, func() { a.item = item; a.menuKey(tcell.NewEventKey(tcell.KeyEnter, 0, 0)) }, nil)
+	if !live {
+		return
+	}
+	a.actionControl(x, y, w, name, func() { a.selectMenuItem(item); a.activateMenuItem(a.mouse.pressedAt) }, nil)
 }
 
-func (a *app) menuReason(item int) string {
-	commands := menus[a.menu].commands
+func (a *app) menuReason(m *menu, item int) string {
+	commands := m.commands
 	if item < len(commands) {
+		if commands[item].child != nil {
+			return ""
+		}
 		return a.disabled(commands[item].id)
 	}
 	if a.job != nil {

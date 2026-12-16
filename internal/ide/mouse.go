@@ -12,21 +12,21 @@ import (
 // Keep only the last frame's painted cells. Windows are in paint order,
 // including the effective viewport of unfocused documents.
 type pointer struct {
-	disabled, held     bool
-	trackingMenu       bool
-	size               image.Point
-	controls           []control
-	windows            []viewport
-	drag               *drag
-	listArea           image.Rectangle
-	menuRows           []int
-	menuOffset         int
-	listWheel          func(tcell.Key)
-	listSlide          func(int)
-	thumbOffset        int // one-based grab position, zero when released
-	pressed, lastClick actionTarget
-	inside             bool
-	lastWhen           time.Time
+	disabled, held        bool
+	trackingMenu          *menu
+	size                  image.Point
+	controls              []control
+	windows               []viewport
+	drag                  *drag
+	listArea              image.Rectangle
+	menuRows              []int
+	listWheel             func(tcell.Key)
+	listSlide             func(int)
+	thumbOffset           int // one-based grab position, zero when released
+	pressed, lastClick    actionTarget
+	inside                bool
+	pressedAt, lastWhen   time.Time
+	menuChanged, scrolled time.Time
 }
 
 // Identify an action across redraws without retaining its callback. Only a
@@ -91,18 +91,24 @@ func (a *app) enableMouse(disabled bool) {
 
 func (a *app) beginFrame(w, h int) {
 	m := &a.mouse
-	// Request motion only for menu inspection, avoiding editor redraws on hover.
-	if inspect := a.menu >= 0 && a.item != headingOnly && a.topic == nil && a.prompt == ""; !m.disabled && inspect != m.trackingMenu {
-		m.trackingMenu = inspect
-		if inspect {
-			a.screen.EnableMouse(tcell.MouseMotionEvents)
-		} else {
-			a.screen.EnableMouse(tcell.MouseDragEvents)
-		}
+	var active *menu
+	if !m.disabled && w >= 40 && h >= 14 && a.menu >= 0 && a.item != headingOnly && a.topic == nil && a.prompt == "" {
+		active = a.activeMenu()
+	}
+	// Request motion only for menu inspection.
+	if active != nil && m.trackingMenu == nil {
+		a.screen.EnableMouse(tcell.MouseMotionEvents)
+	} else if active == nil && m.trackingMenu != nil {
+		a.screen.EnableMouse(tcell.MouseDragEvents)
 	}
 	size := image.Pt(w, h)
 	m.listWheel, m.listSlide = nil, nil
-	if m.size != size {
+	if m.size != size || active != m.trackingMenu {
+		// Both halves of a click may already be queued for the old dropdown.
+		if a.menu >= 0 || m.trackingMenu != nil {
+			m.menuChanged = time.Now()
+		}
+		m.trackingMenu = active
 		m.cancelAction()
 		m.thumbOffset = 0
 	}
@@ -114,6 +120,14 @@ func (a *app) beginFrame(w, h int) {
 	clear(m.windows)
 	m.controls = m.controls[:0]
 	m.windows = m.windows[:0]
+}
+
+func (m *pointer) setMenuRows(area image.Rectangle, rows []int) {
+	if m.trackingMenu != nil && (area != m.listArea || !slices.Equal(rows, m.menuRows)) {
+		m.scrolled = time.Now()
+		m.cancelAction()
+	}
+	m.listArea, m.menuRows = area, rows
 }
 
 func (a *app) control(x, y, width int, invoke func()) {
@@ -156,7 +170,15 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 		}
 		a.interruptPaste()
 	}
-	if m.size != image.Pt(a.screen.Size()) || a.loading || a.pasting || e.When().Before(a.dialogInvalidated) {
+	// Wheel ticks navigate the dropdown. Clicks and hover target its rows.
+	stale := !e.When().After(a.inputInvalidated) || !e.When().After(m.menuChanged)
+	if buttons != tcell.WheelUp && buttons != tcell.WheelDown {
+		stale = stale || !e.When().After(m.scrolled)
+	}
+	if p.Y == m.size.Y-1 && !e.When().After(a.discoveryEnded) {
+		stale = true // Stop disappeared and the other hints shifted.
+	}
+	if m.size != image.Pt(a.screen.Size()) || a.loading || a.pasting || stale {
 		m.cancelAction()
 		a.cancelDrag()
 		m.thumbOffset = 0
@@ -167,7 +189,7 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 	}
 	switch buttons {
 	case tcell.ButtonNone:
-		if !m.held && m.trackingMenu {
+		if !m.held && m.trackingMenu != nil {
 			a.hoverMenu(p)
 		}
 		m.held = false
@@ -194,7 +216,7 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 			}
 			return
 		}
-		m.held = true
+		m.held, m.pressedAt = true, e.When()
 		a.mousePress(p)
 		if m.pressed.name == "" {
 			m.cancelAction()
@@ -260,7 +282,7 @@ func (a *app) mousePress(p image.Point) {
 		}
 	}
 	if a.menu >= 0 {
-		a.menu = -1
+		a.closeMenus()
 		return
 	}
 	if !a.editable() {

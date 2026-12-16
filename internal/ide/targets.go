@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/rivo/uniseg"
 
@@ -40,6 +41,11 @@ func (a *app) autoTarget(path string) {
 }
 
 func (a *app) stopDiscovery() {
+	if a.discovery != nil {
+		// Only Copy and the footer change ownership. Keep navigation and
+		// presses on unchanged commands alive across the background scan.
+		a.discoveryEnded = time.Now()
+	}
 	if a.cancelDiscovery != nil {
 		a.cancelDiscovery()
 	}

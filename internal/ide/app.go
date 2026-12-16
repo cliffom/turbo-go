@@ -16,13 +16,13 @@ import (
 
 // The event loop is the sole owner of app and the tcell screen.
 type app struct {
-	prefix            pendingPrefix
-	menuOrigin        bool
-	index             helpIndex
-	lang              language
-	clip              clipboard
-	pasteOwner        pasteDestination
-	dialogInvalidated time.Time
+	prefix           pendingPrefix
+	menuOrigin       bool
+	index            helpIndex
+	lang             language
+	clip             clipboard
+	pasteOwner       pasteDestination
+	inputInvalidated time.Time
 	searchSession
 	workspacePath string
 	priorView     string
@@ -46,13 +46,17 @@ type app struct {
 	targetOrigin         string
 	discovery            <-chan discovery
 	cancelDiscovery      context.CancelFunc
+	discoveryEnded       time.Time
 	batch                *batch
 	source               *document
 	navigation           <-chan navigation
 	cancelNavigation     context.CancelFunc
 	status, view         string
 	markerNotice         markerNotice
-	menu, item           int
+	menu                 int
+	menuPosition
+	menuParent *menuPosition
+	menuOwner  inputOwner
 	dialogState
 	closed                          []closedLocation
 	recent                          project.History
@@ -131,16 +135,26 @@ func (a *app) inputOwner() inputOwner {
 
 // The terminal and job channels can both be ready. Remember the boundary
 // even after redraw so queued input cannot reach the next surface.
+func (a *app) invalidateInput() {
+	a.inputInvalidated = time.Now()
+	a.mouse.cancelAction()
+}
+
 func (a *app) invalidateNavigationDialog() {
 	if a.navigationOwner.doc != nil {
-		a.dialogInvalidated = time.Now()
-		a.mouse.cancelAction()
+		a.invalidateInput()
 		a.dialogState = dialogState{}
 	}
 }
 
 func (a *app) validateInput() {
 	owner := a.inputOwner()
+	if a.menu >= 0 && a.menuOwner != owner {
+		// Re-evaluate availability in place, but discard pending gestures
+		// and input queued for the previous document, job or stop.
+		a.menuOwner = owner
+		a.invalidateInput()
+	}
 	stopping := a.job != nil && a.job.stopping
 	if a.inspection != nil && (a.inspection.owner != owner.sourceOwner || stopping) {
 		a.inspection.owner.doc.ClearMatch()

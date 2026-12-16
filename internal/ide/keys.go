@@ -1,6 +1,7 @@
 package ide
 
 import (
+	"time"
 	"unicode"
 
 	"github.com/gdamore/tcell/v2"
@@ -13,8 +14,49 @@ const headingOnly = -1
 
 func (a *app) focusMenu(index, item int) {
 	a.menuOrigin = false
-	a.menu, a.item = index, item
-	a.mouse.menuOffset = 0
+	a.menu, a.menuOwner = index, a.inputOwner()
+	a.menuParent = nil
+	a.menuPosition = menuPosition{item: item}
+	a.mouse.cancelAction()
+}
+
+func (a *app) closeMenus() {
+	a.menu = -1
+	a.menuParent = nil
+	a.menuOwner = inputOwner{}
+}
+
+func (a *app) activeMenu() *menu {
+	m := &menus[a.menu]
+	if a.menuParent != nil {
+		return m.commands[a.menuParent.item].child
+	}
+	return m
+}
+
+func (a *app) openChild() bool {
+	if a.item == headingOnly || a.menuParent != nil {
+		return false
+	}
+	rows := menus[a.menu].commands
+	if a.item >= len(rows) || rows[a.item].child == nil {
+		return false
+	}
+	parent := a.menuPosition
+	a.menuParent = &parent
+	a.menuPosition = menuPosition{}
+	return true
+}
+
+func (a *app) activateMenuItem(when time.Time) {
+	rows := a.activeMenu().commands
+	if a.item >= len(rows) {
+		a.chooseWindow(a.item - len(rows))
+	} else if rows[a.item].id == "clipCopy" && !when.After(a.discoveryEnded) {
+		return // Copy was unavailable when the gesture began.
+	} else if !a.openChild() {
+		a.execute(rows[a.item].id)
+	}
 }
 
 func (a *app) openHeading(letter rune) bool {
@@ -35,15 +77,22 @@ func (a *app) menuKey(k *tcell.EventKey) {
 	if k.Modifiers()&^tcell.ModShift != 0 {
 		return
 	}
+	if a.menuParent != nil && (k.Key() == tcell.KeyEsc || k.Key() == tcell.KeyLeft) {
+		a.menuPosition, a.menuParent = *a.menuParent, nil
+		return
+	}
 	bar := a.item == headingOnly
 	switch k.Key() {
 	case tcell.KeyEsc:
 		if bar {
-			a.menu = -1
+			a.closeMenus()
 		} else {
 			a.focusMenu(a.menu, headingOnly)
 		}
 	case tcell.KeyRight, tcell.KeyLeft:
+		if a.menuParent != nil || k.Key() == tcell.KeyRight && a.openChild() {
+			return
+		}
 		dir := 1
 		if k.Key() == tcell.KeyLeft {
 			dir = -1
@@ -57,26 +106,23 @@ func (a *app) menuKey(k *tcell.EventKey) {
 		if bar {
 			a.focusMenu(0, headingOnly)
 		} else {
-			a.item = 0
+			a.selectMenuItem(0)
 		}
 	case tcell.KeyEnd:
 		if bar {
 			a.focusMenu(len(menus)-1, headingOnly)
 		} else {
-			a.item = a.menuSize() - 1
+			a.selectMenuItem(a.menuSize() - 1)
 		}
 	case tcell.KeyDown:
-		a.item = (a.item + 1) % a.menuSize()
+		a.selectMenuItem((a.item + 1) % a.menuSize())
 	case tcell.KeyUp:
-		a.item = (max(0, a.item) + a.menuSize() - 1) % a.menuSize()
+		a.selectMenuItem((max(0, a.item) + a.menuSize() - 1) % a.menuSize())
 	case tcell.KeyEnter:
-		commands := menus[a.menu].commands
 		if bar {
-			a.item = 0
-		} else if a.item < len(commands) {
-			a.execute(commands[a.item].id)
+			a.selectMenuItem(0)
 		} else {
-			a.chooseWindow(a.item - len(commands))
+			a.activateMenuItem(k.When())
 		}
 	case tcell.KeyRune:
 		r := unicode.ToLower(k.Rune())
@@ -84,15 +130,15 @@ func (a *app) menuKey(k *tcell.EventKey) {
 			a.openHeading(r)
 			return
 		}
-		m := menus[a.menu]
-		if m.name == "Window" && r >= '1' && r <= '9' {
+		m := a.activeMenu()
+		if a.menuParent == nil && m.name == "Window" && r >= '1' && r <= '9' {
 			a.chooseWindow(int(r - '1'))
 			return
 		}
 		for i, c := range m.commands {
 			if c.mnemonic == r {
-				a.item = i
-				a.execute(c.id)
+				a.selectMenuItem(i)
+				a.activateMenuItem(k.When())
 				return
 			}
 		}
@@ -100,7 +146,7 @@ func (a *app) menuKey(k *tcell.EventKey) {
 }
 
 func (a *app) hiddenModal() bool {
-	if a.prompt == "" && a.topic == nil {
+	if a.prompt == "" && a.topic == nil && a.menu < 0 {
 		return false
 	}
 	w, h := a.screen.Size()
@@ -113,7 +159,8 @@ func (a *app) key(k *tcell.EventKey) {
 	a.validateInput()
 	key := k.Key()
 	stop := key == tcell.KeyCtrlC && (a.job != nil || a.discovery != nil)
-	if !stop && k.When().Before(a.dialogInvalidated) {
+	// A queued Stop must never become Copy, even on the same clock tick.
+	if !stop && (!k.When().After(a.inputInvalidated) || key == tcell.KeyCtrlC && !k.When().After(a.discoveryEnded)) {
 		return
 	}
 	a.lang.restarted = false
@@ -160,7 +207,10 @@ func (a *app) key(k *tcell.EventKey) {
 		return
 	}
 	// Never activate a hidden control while the resize warning owns the screen.
-	if a.hiddenModal() && key != tcell.KeyCtrlC && key != tcell.KeyEsc {
+	if a.hiddenModal() && !stop && key != tcell.KeyEsc {
+		if key == tcell.KeyCtrlP && a.menu >= 0 && a.prompt == "" && a.topic == nil {
+			a.closeMenus()
+		}
 		return
 	}
 	if a.repeatKey(k) {
@@ -202,7 +252,7 @@ func (a *app) key(k *tcell.EventKey) {
 	}
 	if key == tcell.KeyCtrlP {
 		if a.menu >= 0 {
-			a.menu = -1
+			a.closeMenus()
 		} else {
 			a.focusMenu(0, headingOnly)
 			a.menuOrigin = true

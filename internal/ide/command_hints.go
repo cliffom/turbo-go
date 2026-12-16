@@ -87,7 +87,7 @@ type toolHint struct{ invocation, scope string }
 var toolHints = map[string]toolHint{}
 
 func (a *app) menuEffect(compact bool) string {
-	if reason := a.menuReason(a.item); reason != "" {
+	if reason := a.menuReason(a.activeMenu(), a.item); reason != "" {
 		if compact {
 			switch reason {
 			case "Stop the current job first":
@@ -121,9 +121,12 @@ func (a *app) menuEffect(compact bool) string {
 		}
 		return reason
 	}
-	cmds := menus[a.menu].commands
+	cmds := a.activeMenu().commands
 	if a.item >= len(cmds) {
 		return "Focus this window"
+	}
+	if cmds[a.item].child != nil {
+		return "Open submenu"
 	}
 	id := cmds[a.item].id
 	if tool, ok := toolHints[id]; ok {
