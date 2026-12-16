@@ -36,8 +36,8 @@ func TestLineCommandRoutes(t *testing.T) {
 	if d.dirty() {
 		t.Fatal(d.Text())
 	}
-	press(a, tcell.KeyCtrlP, tcell.KeyRight)
-	typeText(a, "o")
+	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyEnter)
+	typeText(a, "d")
 	press(a, tcell.KeyF2)
 	if data, err := os.ReadFile(path); err != nil || string(data) != "α β\r\nα β\r\nlast" {
 		t.Fatal(string(data), err)
@@ -72,8 +72,8 @@ func TestTabWithoutSelection(t *testing.T) {
 	if d.dirty() || d.Col() != 3 {
 		t.Fatal("undo", d.Text())
 	}
-	press(a, tcell.KeyCtrlY, tcell.KeyDown, tcell.KeyHome, tcell.KeyCtrlP, tcell.KeyRight)
-	typeText(a, "d")
+	press(a, tcell.KeyCtrlY, tcell.KeyDown, tcell.KeyHome, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyEnter)
+	typeText(a, "n")
 	if a.menu >= 0 || d.Text() != "πx\nnext" || d.Col() != 0 {
 		t.Fatal(screenText(a))
 	}
@@ -112,7 +112,7 @@ func TestIndentRouting(t *testing.T) {
 	if d.dirty() {
 		t.Fatal(d.Text())
 	}
-	press(a, tcell.KeyCtrlP, tcell.KeyRight)
+	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyEnter)
 	typeText(a, "i")
 	if d.Selection() != "\ta\n\tb" {
 		t.Fatal(d.Selection())
@@ -144,7 +144,7 @@ func TestBracketRoutes(t *testing.T) {
 	if d.Row() != 5001 || d.top == 0 || d.dirty() {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyRight)
+	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyRight, tcell.KeyEnter)
 	typeText(a, "m")
 	a.draw()
 	if d.Row() != 0 || d.top != 0 || d.CanUndo() {

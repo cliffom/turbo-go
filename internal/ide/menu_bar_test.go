@@ -1,0 +1,174 @@
+package ide
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/cliffom/turbo-go/internal/lsp"
+)
+
+func TestMenuBarLevels(t *testing.T) {
+	for _, entry := range []tcell.Key{tcell.KeyCtrlP, tcell.KeyF10} {
+		a := setup(t, 40, 14)
+		a.lang.popup.items = []lsp.Suggestion{{Label: "late"}}
+		a.lang.query = lsp.Request{ID: 42}
+		before := a.bookmark()
+		for i, m := range menus {
+			press(a, entry)
+			a.languageEvent(lsp.Event{ID: 42, Documentation: "late"})
+			if a.menu != 0 || a.item != -1 || a.lang.popup.visible() || a.lang.query.ID != 0 {
+				t.Fatal(screenText(a))
+			}
+			requireHint(t, a, "File")
+			typeText(a, string(m.mnemonic()))
+			if a.menu != i || a.item != 0 {
+				t.Fatal(m.name, screenText(a))
+			}
+			press(a, tcell.KeyEsc)
+			requireHint(t, a, m.name)
+			press(a, tcell.KeyF1)
+			if !strings.Contains(screenText(a), "Menu bar") {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyEsc)
+			if a.menu != i || a.item != -1 {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyEsc)
+			if !a.editable() || a.bookmark() != before {
+				t.Fatal("menu changed source focus")
+			}
+		}
+		press(a, entry, tcell.KeyLeft)
+		requireHint(t, a, "Help")
+		press(a, tcell.KeyRight, tcell.KeyEnd, tcell.KeyUp)
+		if a.menu != len(menus)-1 || a.item != a.menuSize()-1 {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyEsc, tcell.KeyHome, tcell.KeyDown)
+		typeText(a, "h")
+		if a.menu != 0 || a.item != 0 {
+			t.Fatal("File H escaped to Help")
+		}
+		press(a, entry)
+		if !a.editable() {
+			t.Fatal("toggle did not dismiss dropdown")
+		}
+	}
+}
+
+func TestMenuUnderlines(t *testing.T) {
+	a := setup(t, 80, 25)
+	for _, tc := range []struct {
+		id, route, marked string
+	}{
+		{"saveAs", "F, A", "Save &As"},
+		{"saveAll", "F, L", "Save A&ll"},
+		{"copy", "F, C", "Save a &Copy"},
+		{"reload", "F, D", "Reload from &Disk"},
+		{"duplicate", "E, D", "&Duplicate"},
+		{"unindent", "E, N", "U&nindent"},
+		{"wordRight", "E, W", "Next &Word"},
+		{"findNext", "S, N", "Find &Next"},
+		{"target", "C, T", "Select &Target"},
+		{"closeAll", "W, O", "Cl&ose All"},
+		{"break", "D, B", "Toggle &Breakpoint"},
+		{"break", "D, B", "Clear &Breakpoint"},
+	} {
+		c := commandByID(tc.id)
+		if c.menuKeys() != "Ctrl+P, "+tc.route {
+			t.Fatal(tc.id, c.menuKeys())
+		}
+		press(a, tcell.KeyCtrlP)
+		typeText(a, tc.route[:1])
+		label := strings.ReplaceAll(tc.marked, "&", "")
+		index := slices.IndexFunc(menus[a.menu].commands, func(entry command) bool { return entry.id == c.id })
+		if index < 0 {
+			t.Fatal(tc.id)
+		}
+		for _, active := range []int{(index + 1) % a.menuSize(), index} {
+			a.item = active
+			rows := strings.Split(screenText(a), "\n")
+			y := 2 + slices.Index(a.mouse.menuRows, index)
+			before, _, ok := strings.Cut(rows[y], label)
+			if !ok {
+				t.Fatal(tc.marked, rows[y])
+			}
+			for offset := range label {
+				_, style, _ := a.screen.Get(widthOf(before)+offset, y)
+				_, _, attrs := style.Decompose()
+				if (attrs&tcell.AttrUnderline != 0) != (offset == strings.IndexByte(tc.marked, '&')) {
+					t.Fatal(tc.marked, active, rows[y])
+				}
+			}
+		}
+		press(a, tcell.KeyF10)
+		if c.id == "break" {
+			a.current().ToggleBreakpoint()
+		}
+	}
+}
+
+func TestMenuBarRoutes(t *testing.T) {
+	for _, entry := range []tcell.Key{tcell.KeyCtrlP, tcell.KeyF10} {
+		a := setup(t, 80, 25)
+		d := newDocument("", "\tone two")
+		a.add(d)
+		press(a, entry)
+		typeText(a, "eob")
+		if a.menu != 1 || d.dirty() {
+			t.Fatal("Edit accepted an unassigned letter")
+		}
+		typeText(a, "d")
+		if d.Text() != "\tone two\n\tone two" {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyCtrlZ, entry)
+		typeText(a, "en")
+		if d.Text() != "one two" {
+			t.Fatal(screenText(a))
+		}
+		press(a, entry)
+		typeText(a, "ew")
+		if d.Col() != 3 {
+			t.Fatal(screenText(a))
+		}
+		press(a, entry)
+		typeText(a, "db")
+		if !d.Marked(1) {
+			t.Fatal("missing breakpoint")
+		}
+		press(a, entry)
+		typeText(a, "sl")
+		if a.prompt != "goToLine" {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyEsc, entry)
+		typeText(a, "hh")
+		if a.view != "Help" {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyEsc)
+		j := simulatedJob(t, a)
+		a.view = "User Screen"
+		typeText(a, "draft")
+		press(a, entry)
+		typeText(a, "f")
+		press(a, tcell.KeyEnd, tcell.KeyF1)
+		if _, body := a.helpTopic(); !strings.Contains(body, "Ctrl+P, F, X") || strings.Contains(body, "Alt+X") {
+			t.Fatal(body)
+		}
+		press(a, tcell.KeyEsc, tcell.KeyEsc, tcell.KeyEsc)
+		if !a.acceptingInput() || string(j.line.input) != "draft" || a.menu >= 0 {
+			t.Fatal(screenText(a))
+		}
+		press(a, entry)
+		typeText(a, "fx")
+		if a.prompt != "discard" || a.exiting {
+			t.Fatal(screenText(a))
+		}
+	}
+}

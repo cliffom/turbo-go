@@ -132,14 +132,14 @@ Use disposable projects with isolated `HOME` and `XDG_CONFIG_HOME` for restorati
 Choose a primary shortcut that works without changing macOS or terminal settings.
 Option plus a letter can type a character. Keep Alt menu mnemonics as an extra
 route and verify access through Ctrl+P and the menu keys. For example, Go to
-Line uses Ctrl+J and also works with Ctrl+P, Right, Right, L.
+Line uses Ctrl+J and also works with Ctrl+P, S, L.
 
 `TestCommandCatalog` checks that new Alt+letter bindings have a direct
 alternative. Restart gopls is the existing exception. Test the shortcut in a
 real terminal as well. Sending an Alt sequence through tmux bypasses the
 terminal’s handling of the physical Option key. Record any unverified paths.
 
-1. Register each action in `internal/ide/commands.go`. Choose a unique key and a distinct mnemonic within the menu. Check both the keyboard path and the menu path. Help and footer hints should use the same binding. Explain unavailable actions in context.
+1. Register each action in `internal/ide/commands.go`. Choose a unique key and a distinct mnemonic within the menu. In `bind`, put `&` before the exact letter to underline. Check both the keyboard path and the menu path. Help and footer hints should use the same binding. Explain unavailable actions in context.
 2. Preserve focus. Escape unwinds one layer. Keep invalid input editable. Intercept paste before shortcuts. Never use color as the only signal for focus, a breakpoint or the current line.
 3. Keep document columns in runes, Go diagnostic locations in one-based bytes and terminal coordinates in cells. Test tabs, wide glyphs, scrolling and resize. Keep the source usable at 80×25 and verify a larger terminal and the compact layout.
 4. Test interactions with a tcell simulation screen. Assert visible text, state and cursor placement. Test process behavior separately with temporary modules. For debugger changes, verify real locals, stepping, stop and a second run.

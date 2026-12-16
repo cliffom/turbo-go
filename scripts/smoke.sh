@@ -121,7 +121,13 @@ for encoding in legacy extended; do
   keys Escape
   expect 'F9 Build'
   keys -l "$p"
-  expect 'New Program'
+  expect 'Enter Open' 50 24
+  keys f
+  expect '› New Program'
+  keys h
+  expect '› New Program'
+  keys Escape
+  expect 'Enter Open' 50 24
   keys Escape
   expect 'F9 Build'
   keys -l 'ß©'
@@ -143,7 +149,7 @@ keys C-j
 expect 'Go to Line'
 keys 8 Enter
 expect '8:1' 50 23
-keys C-p Right Right l
+keys C-p s l
 expect 'Go to Line'
 keys 1 Enter
 expect '1:1' 50 23
@@ -154,12 +160,14 @@ if terminal has-session 2>/dev/null; then echo 'Scratch exit failed'; exit 1; fi
 start_ide
 expect 'NONAME.GO'
 keys F1
-expect 'Ctrl+P opens the menus'
+expect 'Ctrl+P focuses the menu bar'
 expect 'Ctrl+F9  /  Ctrl+R'
 keys Escape
 sleep 0.15
 keys C-p
-expect 'New Program'
+expect 'Enter Open' 50 24
+keys Enter
+expect '› New Program'
 keys Right
 expect 'Nothing to undo'
 keys Left Enter
@@ -257,7 +265,7 @@ expect 'hello/main.go'
 expect ' 1/2 '
 keys Home / / y Enter
 expect 'hello/main.go *'
-keys M-w l
+keys M-w o
 expect 'Unsaved'
 keys d
 expect 'Unsaved • world/main.go'
@@ -265,7 +273,7 @@ keys Escape
 sleep 0.15
 expect 'hello/main.go *'
 expect ' 1/2 '
-keys M-f a
+keys M-f l
 expect 'All changes saved'
 grep -qx '//x' "$tmp/world/main.go"
 grep -qx '//y' "$tmp/hello/main.go"
@@ -290,7 +298,7 @@ expect 'hello/main.go' 50 1
 expect ' 1/3 ' 50 1
 terminal resize-window -x 80 -y 25
 expect 'F10 Menu' 50 24
-keys M-w l
+keys M-w o
 expect 'NONAME.GO'
 mkdir "$tmp/third/alpha 你好" "$tmp/third/beta"
 cp "$tmp/third/main.go" "$tmp/third/alpha 你好/main.go"
@@ -349,7 +357,7 @@ expect '●'
 keys M-w
 expect '✓'
 expect '›'
-keys Escape
+keys C-p
 sleep 0.15
 keys M-x
 sleep 0.3

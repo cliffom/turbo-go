@@ -114,6 +114,9 @@ func (a *app) menuBar(w int) {
 		cells := widthOf(label) + 2
 		a.control(x, 0, cells, func() { a.key(tcell.NewEventKey(tcell.KeyRune, m.mnemonic(), tcell.ModAlt)) })
 		a.mnemonic(x, 0, " "+label+" ", m.mnemonic(), base, accent)
+		if i == a.menu && a.item == headingOnly {
+			a.put(x, 0, 1, "›", base)
+		}
 		x += cells
 	}
 	if a.menu < 0 {
@@ -121,6 +124,9 @@ func (a *app) menuBar(w int) {
 		return
 	}
 	a.screen.HideCursor()
+	if a.item == headingOnly {
+		return
+	}
 	m := menus[a.menu]
 	_, h := a.screen.Size()
 	n := len(m.commands)
@@ -128,7 +134,7 @@ func (a *app) menuBar(w int) {
 	a.item = min(a.item, n+files-1)
 	width := 34
 	for _, c := range m.commands {
-		width = max(width, 6+widthOf(a.label(c))+widthOf(c.shortcut()))
+		width = max(width, 6+widthOf(a.label(c))+widthOf(a.menuShortcut(c)))
 	}
 	width = floatingWidth(w, width)
 	start = floatingX(w, width, start)
@@ -175,6 +181,9 @@ func (a *app) menuBar(w int) {
 }
 
 func (a *app) hoverMenu(p image.Point) {
+	if a.item == headingOnly {
+		return
+	}
 	m := &a.mouse
 	i := p.Y - 2
 	if p.In(m.listArea.Inset(1)) && i >= 0 && i < len(m.menuRows) && m.menuRows[i] >= 0 {
@@ -225,15 +234,17 @@ func (a *app) menuRow(x, y, w, item int) {
 		if groupStart[c.id] {
 			base = base.Bold(true)
 		}
-		label, key := a.label(c), c.shortcut()
-		if c.id == "exit" && a.acceptingInput() {
-			key = ""
+		label, key := a.label(c), a.menuShortcut(c)
+		underline := c.underline
+		if c.id == "break" {
+			// Toggle and Clear share the same marked suffix.
+			underline += len(label) - len(c.label)
 		}
 		pad := 1
 		if widthOf(label)+widthOf(key)+4 > w {
 			pad = 0
 		}
-		a.mnemonic(x+1+pad, y, label, c.mnemonic, base, accent)
+		a.mnemonicAt(x+1+pad, y, label, underline, base, accent)
 		if widthOf(label)+widthOf(key)+2+2*pad <= w {
 			a.put(x+w-pad-widthOf(key), y, widthOf(key), key, base)
 		}

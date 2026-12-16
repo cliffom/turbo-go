@@ -59,7 +59,7 @@ func TestWorkspaceScreen(t *testing.T) {
 			cursor(w/2+14, 3)
 			before := screenText(a)
 
-			press(a, tcell.KeyF10)
+			press(a, tcell.KeyF10, tcell.KeyEnter)
 			row(2, "› New Program", "Ctrl+N")
 			row(h-1, "Enter Choose", "Esc Cancel")
 			cursor(-1, -1)

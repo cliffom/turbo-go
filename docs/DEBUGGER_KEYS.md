@@ -22,8 +22,8 @@ also uses Ctrl+F7 for Add Watch and suggests the word at the cursor.
 | --- | --- | --- | --- | --- |
 | Add Watch | Ctrl+F7 | Ctrl+F5 | Search → Find Next (Alt+S, N) on Ctrl+F7 | Share Ctrl+F7 only in paused source, where Find Next is already unavailable. Keep Ctrl+F5 for Size / Move. |
 | Call Stack | Ctrl+F3 | — | File → Open Workspace (Alt+F, W) | Keep workspace switching predictable. Use Debug → Call Stack to inspect frames without replacing the workspace. |
-| Evaluate/Modify | Ctrl+F4 | — | File → Reload from Disk (Alt+F, L) | Preserve file recovery. Offer read-only Evaluate through Debug so inspection cannot change program state. |
-| Program Reset | Ctrl+F2 | Ctrl+F2 | File → Save As (Alt+F, V) | Keep Save As available to rescue edits under a fresh name. Ctrl+C already stops the job. Restart explicitly with Run. |
+| Evaluate/Modify | Ctrl+F4 | — | File → Reload from Disk (Alt+F, D) | Preserve file recovery. Offer read-only Evaluate through Debug so inspection cannot change program state. |
+| Program Reset | Ctrl+F2 | Ctrl+F2 | File → Save As (Alt+F, A) | Keep Save As available to rescue edits under a fresh name. Ctrl+C already stops the job. Restart explicitly with Run. |
 | Go to Cursor | F4 | — | Options → Syntax Colors (Alt+O, S) | Keep F4 safe in every source view. Defer Run to Cursor until temporary breakpoints can coexist with user breakpoints. |
 | Trace Into / Step Over | F7 / F8 | F7 / F8 | Debug → Step Into / Step Over (Alt+D, I / O) | Keep paused steps only. Starting from idle could save files, build and execute code before reaching a useful Go frame. Require an explicit Run. |
 
@@ -47,7 +47,7 @@ after the [active input layer](https://github.com/cliffom/turbo-go/blob/main/int
 or a job it means Stop, even with a selection. Keep Run → Stop (Alt+R, S)
 available until stopping begins. Then disable Stop and ignore repeated
 requests. When saving a named file fails, keep Reload from Disk,
-Save a Copy (Shift+F5, Alt+F, Y) and Save As visible in Messages.
+Save a Copy (Shift+F5, Alt+F, C) and Save As visible in Messages.
 Esc preserves edits.
 
 ## Menus and context help for #13
@@ -55,11 +55,11 @@ Esc preserves edits.
 Keep Debug's existing B (Toggle Breakpoint), I (Step Into) and O (Step Over).
 Add each command to the [catalog](https://github.com/cliffom/turbo-go/blob/main/internal/ide/commands.go) only when
 it works. If Alt or function keys are intercepted, press Ctrl+P or F10,
-use the arrows to reach the menu, then use its mnemonic or select a row
-and press Enter.
+type the heading letter and then the command letter, or use arrows and
+Enter to open a menu and choose an item.
 
 Keep Ctrl+B or Compile → Build for F9, Alt+D, B for Ctrl+F8 and
-Ctrl+R or Alt+R, R for Ctrl+F9. Use Help → Help for the shortcut list.
+Ctrl+R or Alt+R, R for Ctrl+F9. Use Help → Keyboard Help for the shortcut list.
 
 | Debug command | Menu keys | Interaction while paused |
 | --- | --- | --- |
@@ -99,7 +99,7 @@ The [first five minutes](KICKOFF.md#the-first-five-minutes) passed on
 the packaged [baseline](https://github.com/cliffom/turbo-go/commit/c5b5550249b3806026638c9c79fa3bd41889bca1)
 in 80×25 and 132×43 tmux terminals with real Delve. Repeat at both sizes.
 
-1. Create a program with F10, Enter and a new directory. Ctrl+F9 prints
+1. Create a program with F10, F, N and a new directory. Ctrl+F9 prints
    `Hello, Turbo Go! 42`. Esc returns to source.
 2. Change `fmt` to `fmtt` on line 8. F9 opens Messages. Enter jumps to
    8:5. Undo with Ctrl+Z and rebuild with F9.

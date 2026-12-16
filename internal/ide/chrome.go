@@ -11,8 +11,11 @@ import (
 
 // mnemonic draws both a color and an underline, including on the selected row.
 func (a *app) mnemonic(x, y int, label string, letter rune, base, accent tcell.Style) {
+	a.mnemonicAt(x, y, label, strings.IndexRune(strings.ToLower(label), letter), base, accent)
+}
+
+func (a *app) mnemonicAt(x, y int, label string, i int, base, accent tcell.Style) {
 	a.put(x, y, widthOf(label), label, base)
-	i := strings.IndexRune(strings.ToLower(label), letter)
 	if i >= 0 {
 		a.put(x+widthOf(label[:i]), y, 1, label[i:i+1], accent.Underline(true).Bold(true))
 	}
@@ -108,6 +111,13 @@ func (a *app) hints(available int) []hint {
 			action, other = other, action
 		}
 		return []hint{{key: "↔↕", label: action}, keyHint(tcell.KeyTab, "Tab", other), keyHint(tcell.KeyEnter, "Enter", "OK"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "Shift+arrows", label: "Resize"}}
+	case a.menu >= 0 && a.item == headingOnly:
+		h := []hint{{label: menus[a.menu].name}}
+		if a.disabled("stop") == "" {
+			h = append(h, commandHint("stop"))
+		}
+		return append(h, keyHint(tcell.KeyEnter, "Enter", "Open"), commandHint("help"),
+			keyHint(tcell.KeyEsc, "Esc", "Back"), hint{key: "←→", label: "Select"})
 	case a.menu >= 0:
 		w, _ := a.screen.Size()
 		h := []hint{{label: a.menuEffect(w < 65)}}
@@ -284,8 +294,8 @@ func (a *app) footer(w, y int) {
 }
 
 var helpIntro = []string{
-	"F10 or Ctrl+P opens the menus. Alt + letter opens one directly.",
-	"Use the underlined letter to choose an action.",
+	"F10 or Ctrl+P focuses the menu bar.",
+	"Use a heading letter, then choose an action.",
 	"F1 explains a menu item or dialog. F1 again lists shortcuts.",
 	"In dialogs, [■] works like Esc. Release outside a button to cancel the click.",
 }
@@ -307,20 +317,24 @@ func (a *app) shortcutCatalog(w int, compact bool) []string {
 	for _, m := range groups {
 		for i, c := range m.commands {
 			if compact {
-				rows = append(rows, fmt.Sprintf("%-18s %s", a.label(c), c.shortcut()))
+				key := a.menuShortcut(c)
+				if key == "" {
+					key = c.menuKeys()
+				}
+				rows = append(rows, fmt.Sprintf("%-18s %s", a.label(c), key))
 			} else {
 				group := ""
 				if i == 0 {
 					group = fmt.Sprintf("Alt+%c  %s", m.name[0], m.name)
 				}
-				rows = append(rows, fmt.Sprintf("%-16s %-20s %s", group, a.label(c), c.shortcutList("  /  ")))
+				rows = append(rows, fmt.Sprintf("%-16s %-20s %s", group, a.label(c), a.shortcutList(c, "  /  ")))
 			}
 		}
 	}
 	rows = append(rows, "", "Ctrl+Q and Ctrl+K wait for a second key. F1 lists commands.",
 		"Release Ctrl for Q to exit. Repeat the prefix or use Esc to cancel.",
 		"Ctrl+K, I or Ctrl+K, Tab indents once.",
-		"During program input use File > Exit.", "Edit (Ctrl+P, Right): Ctrl+Option+Left/Right move by word.",
+		"During program input use File > Exit.", "Edit (Ctrl+P, E): Ctrl+Option+Left/Right move by word.",
 		"Add Shift to select. Words contain letters, digits and _.",
 		"Tab inserts a tab or indents a selection.",
 		"Shift+Tab removes a preceding tab or unindents lines.",

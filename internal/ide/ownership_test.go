@@ -66,7 +66,7 @@ func TestKeyboardOnlyPendingPaste(t *testing.T) {
 	if d.Text() != "pastex"+base {
 		t.Fatal(d.Text())
 	}
-	press(a, tcell.KeyF10, tcell.KeyEnter)
+	press(a, tcell.KeyF10, tcell.KeyEnter, tcell.KeyEnter)
 	if a.prompt != "new" {
 		t.Fatal(screenText(a))
 	}
@@ -158,6 +158,7 @@ func TestInputOwnership(t *testing.T) {
 				t.Fatal("disabled step escaped menu")
 			}
 			clickHint(t, a, "Esc Cancel")
+			clickHint(t, a, "Esc Back")
 		}},
 		{"file dialog", true, func(t *testing.T, a *app) {
 			press(a, tcell.KeyF26)
@@ -593,7 +594,7 @@ func TestDisabledRunPressDuringBuild(t *testing.T) {
 	a := setup(t, 80, 25)
 	j := simulatedJob(t, a)
 	j.action, j.running = "build", false
-	press(a, tcell.KeyF10, tcell.KeyRight, tcell.KeyRight, tcell.KeyRight)
+	press(a, tcell.KeyF10, tcell.KeyRight, tcell.KeyRight, tcell.KeyRight, tcell.KeyEnter)
 	a.draw()
 	x := a.mouse.listArea.Min.X + 3
 	mouse(a, x, 2, tcell.Button1)
