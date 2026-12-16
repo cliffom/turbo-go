@@ -88,6 +88,7 @@ var effects = map[string]string{
 
 // Keep the underlying input owner intact, even across a second F1.
 type contextHelp struct {
+	family tcell.Key
 	formState
 	priorFocus    int
 	shortcuts     bool
@@ -108,6 +109,9 @@ func (a *app) helpTopic() (string, string) {
 }
 
 func (a *app) helpContent() (string, string) {
+	if a.topic != nil && a.topic.family != 0 {
+		return keyName(a.topic.family), a.prefixHelp(a.topic.family)
+	}
 	if l := a.history; l != nil {
 		return "History", "Selected: " + l.row(*l.index, math.MaxInt) + "\n\nUse arrows or PgUp/PgDn to select an entry. Enter or a double-click copies it to the field for editing. Esc returns to your draft."
 	}
@@ -178,9 +182,9 @@ func (a *app) helpContent() (string, string) {
 		}
 	}
 	c := commandByID(id)
-	keys := c.shortcut()
-	if c.alternate != 0 {
-		keys += " or " + keyName(c.alternate)
+	keys := c.shortcutList(" or ")
+	if id == "exit" && a.acceptingInput() {
+		keys = "Use File > Exit during program input."
 	}
 	text := keys + "\n\n" + effects[id]
 	if tool, ok := toolHints[id]; ok {

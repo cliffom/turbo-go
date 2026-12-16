@@ -39,7 +39,7 @@ func probes() []probe {
 		}
 	}
 	for i, letter := range "PBRSQKL" {
-		action := []string{"Menu bar", "Build", "Run / Continue", "Save", "Exit", "Live Problems", "Messages"}[i]
+		action := []string{"Menu bar", "Build", "Run / Continue", "Save", "Quick prefix", "Editing prefix", "Messages"}[i]
 		list = append(list, probe{"Ctrl+" + string(letter), action, tcell.KeyCtrlA + tcell.Key(letter-'A'), 0, tcell.ModCtrl})
 	}
 	functions := []probe{

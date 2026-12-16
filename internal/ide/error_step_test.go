@@ -38,7 +38,7 @@ func TestStepRefreshedProblems(t *testing.T) {
 				a.languageEvent(e)
 			}
 			publish("ABC")
-			press(a, tcell.KeyCtrlK, tcell.KeyDown, tcell.KeyEnter)
+			press(a, tcell.KeyCtrlK, tcell.KeyCtrlP, tcell.KeyDown, tcell.KeyEnter)
 			press(a, tcell.KeyHome)
 			typeText(a, " ")
 			publish(tc.remaining)
@@ -61,7 +61,7 @@ func TestStepAfterRemovingRepeatedProblem(t *testing.T) {
 	last := lsp.Diagnostic{Message: "undefined: z"}
 	last.Range.Start.Character = 2
 	d.problems = []lsp.Diagnostic{first, second, last}
-	press(a, tcell.KeyCtrlK, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlK, tcell.KeyCtrlP, tcell.KeyEnter)
 	d.problems = []lsp.Diagnostic{second, last}
 	press(a, tcell.KeyF56)
 	if d.Col() != 1 {
@@ -107,7 +107,7 @@ func TestStepErrors(t *testing.T) {
 	}
 	a.lang.snapshotFile(d)
 	d.problems = []lsp.Diagnostic{{Message: "first"}, {Message: "second"}}
-	press(a, tcell.KeyCtrlK, tcell.KeyEsc, tcell.KeyF56)
+	press(a, tcell.KeyCtrlK, tcell.KeyCtrlP, tcell.KeyEsc, tcell.KeyF56)
 	if a.lang.problem != 1 || a.selected != 0 || !strings.Contains(a.status, "Problems 2/2") {
 		t.Fatal(a.status)
 	}

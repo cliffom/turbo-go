@@ -213,6 +213,9 @@ func (a *app) hints(available int) []hint {
 
 func (a *app) footer(w, y int) {
 	a.fill(0, y, w, a.palette[menuText])
+	if a.prefixFooter(w, y) {
+		return
+	}
 	x, gap := 1, hintGap
 	if a.menu >= 0 || a.paused != nil {
 		x = 0
@@ -253,7 +256,16 @@ func (a *app) footer(w, y int) {
 	if a.topic == nil && (a.prompt != "" || a.draft != nil) {
 		items = append(items, commandHint("help"))
 	}
-	for _, item := range items {
+	// Tighten the last gaps first to fit Exit without moving the leading
+	// controls when switching between compact and standard layouts.
+	tighten := 0
+	if build >= 0 && build+1 < len(items) && items[build+1].binding.id == "exit" && gap > 1 {
+		need := x + hintWidth(gap, items[:build+2]...) - limit
+		if need > 0 && need <= build+1 {
+			tighten = need
+		}
+	}
+	for i, item := range items {
 		size := item.width()
 		if x+size > limit {
 			continue
@@ -265,6 +277,9 @@ func (a *app) footer(w, y int) {
 		}
 		a.put(x, y, limit-x, item.label, a.palette[menuText])
 		x += uniseg.StringWidth(item.label) + gap
+		if i <= build && i > build-tighten {
+			x--
+		}
 	}
 }
 
@@ -291,10 +306,6 @@ func (a *app) shortcutCatalog(w int, compact bool) []string {
 	}
 	for _, m := range groups {
 		for i, c := range m.commands {
-			key := c.shortcut()
-			if c.alternate != 0 {
-				key += "  /  " + keyName(c.alternate)
-			}
 			if compact {
 				rows = append(rows, fmt.Sprintf("%-18s %s", a.label(c), c.shortcut()))
 			} else {
@@ -302,11 +313,14 @@ func (a *app) shortcutCatalog(w int, compact bool) []string {
 				if i == 0 {
 					group = fmt.Sprintf("Alt+%c  %s", m.name[0], m.name)
 				}
-				rows = append(rows, fmt.Sprintf("%-16s %-20s %s", group, a.label(c), key))
+				rows = append(rows, fmt.Sprintf("%-16s %-20s %s", group, a.label(c), c.shortcutList("  /  ")))
 			}
 		}
 	}
-	rows = append(rows, "", "Edit (Ctrl+P, Right): Ctrl+Option+Left/Right move by word.",
+	rows = append(rows, "", "Ctrl+Q and Ctrl+K wait for a second key. F1 lists commands.",
+		"Release Ctrl for Q to exit. Repeat the prefix or use Esc to cancel.",
+		"Ctrl+K, I or Ctrl+K, Tab indents once.",
+		"During program input use File > Exit.", "Edit (Ctrl+P, Right): Ctrl+Option+Left/Right move by word.",
 		"Add Shift to select. Words contain letters, digits and _.",
 		"Tab inserts a tab or indents a selection.",
 		"Shift+Tab removes a preceding tab or unindents lines.",

@@ -174,6 +174,7 @@ func TestInputOwnership(t *testing.T) {
 		{"confirmation", true, func(t *testing.T, a *app) {
 			a.current().saved.Text = "prior"
 			press(a, tcell.KeyCtrlQ)
+			typeText(a, "q")
 			requireHint(t, a, "D Discard")
 			a.inputEvent(tcell.NewEventPaste(true))
 			typeText(a, "ds")

@@ -415,6 +415,9 @@ func TestContendedBuildSave(t *testing.T) {
 			want, reason := base, "changed on disk"
 			if tc.interrupt != 0 {
 				press(a, tc.interrupt)
+				if tc.interrupt == tcell.KeyCtrlQ {
+					typeText(a, "q")
+				}
 			} else {
 				if tc.name == "permissions" {
 					reason = "read-only"

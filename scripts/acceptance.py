@@ -403,13 +403,13 @@ class Terminal:
         (pid,) = [int(pid) for pid, cmd in servers if cmd == server]
         os.kill(pid, signal.SIGKILL)
         self.expect("gopls restarting", "main.go *")
-        self.keys("t", "C-k")
+        self.keys("t", "C-k", "p")
         self.expect(" Live Problems ", "undefined: fmttt", timeout=45)
         check(main.read_text() == src, "Restart saved the buffer")
         self.keys("Escape")
         self.expect("F9 Build")
         self.resize(132, 43)
-        self.keys("C-k")
+        self.keys("C-k", "p")
         capture("problems", self.expect(" Live Problems ", "undefined: fmttt"))
         self.keys("Escape")
         self.expect("F9 Build")
@@ -605,7 +605,7 @@ class Terminal:
         self.resize(80, 25)
         self.keys("Home", "M-F7")
         self.expect("Messages ", "wrapped", "4:21")
-        self.keys("C-k")
+        self.keys("C-k", "p")
         self.expect(" Live Problems ", "undefined: missing", timeout=45)
         self.keys("Escape")
         self.expect("F9 Build")
@@ -824,7 +824,9 @@ func main() {
         for stop in (True, False):
             self.keys("C-F9")
             self.expect("Enter Send", "Ctrl+D EOF", timeout=120)
-            self.keys("東京", "Enter")
+            self.keys("C-q", "q", "C-k", "s", "M-x")
+            self.expect("qs", "Enter Send")
+            self.keys("C-u", "東京", "Enter")
             self.expect("▶●  ", " Locals ", 'name = "東京"', timeout=30)
             if stop:
                 # Check Edit > Copy while Stop owns Ctrl+C, then click Step Over.
@@ -910,7 +912,17 @@ func main() {
             and "tcell.NewScreen()" in "\n".join(lines[line + 1 :]),
             "Review pre-terminal breakpoint",
         )
-        self.start()
+        # The repository also builds cmd/keydiag. Start at the workspace
+        # root so subsequent launches still exercise full session restore.
+        self.start("│Choose…")
+        self.keys("S-F9")
+        self.expect("Select Target", "./cmd/keydiag", "./cmd/tgo")
+        self.keys("Down", "Enter")
+        self.expect(TARGET, "// Command keydiag")
+        self.keys("F3", str(main), "Enter")
+        self.expect("// Command tgo", " 2/2 ", TARGET)
+        self.keys("F6", "C-w")
+        self.expect("// Command tgo", TARGET)
         self.keys("M-o", "l")
         self.expect("║      1 ")
         self.word_navigation()

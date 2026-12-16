@@ -139,6 +139,7 @@ func (a *app) start(action string) {
 }
 
 func (a *app) update(u update) {
+	defer a.validatePrefix()
 	if a.job.stopping {
 		u.err = context.Canceled
 	}

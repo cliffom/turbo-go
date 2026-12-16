@@ -1,0 +1,237 @@
+package ide
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/cliffom/turbo-go/internal/debug"
+	"github.com/cliffom/turbo-go/internal/lsp"
+	"github.com/cliffom/turbo-go/internal/runner"
+)
+
+func TestPrefixCancellation(t *testing.T) {
+	a := setup(t, 40, 14)
+	d := a.current()
+	d.ToggleBreakpoint()
+	a.key(tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModShift))
+	before, selected := d.Text(), d.Selection()
+	if selected == "" {
+		t.Fatal("missing selection")
+	}
+	for _, first := range []tcell.Key{tcell.KeyCtrlQ, tcell.KeyCtrlK} {
+		for _, second := range []tcell.Key{first, tcell.KeyEsc, tcell.KeyEnter, tcell.KeyBackspace, tcell.KeyBackspace2, tcell.KeyCtrlS, tcell.KeyF10} {
+			press(a, first, second)
+			if a.prefix.first != 0 || a.exiting || a.menu >= 0 || a.prompt != "" || d.Text() != before || d.Selection() != selected || !d.Marked(1) {
+				t.Fatal(first, second, screenText(a))
+			}
+		}
+		press(a, first, first, first)
+		if a.prefix.first != first {
+			t.Fatal("third stroke should start another pair")
+		}
+		typeText(a, "z")
+		if !strings.Contains(footerText(a), "Unknown") || d.Selection() != selected {
+			t.Fatal(screenText(a))
+		}
+	}
+	press(a, tcell.KeyCtrlQ, tcell.KeyCtrlP, tcell.KeyCtrlK, tcell.KeyCtrlQ)
+	if a.menu >= 0 || a.prefix.first != 0 || a.exiting {
+		t.Fatal("cross-family key escaped")
+	}
+}
+
+func TestPrefixHelpAndCommands(t *testing.T) {
+	a := setup(t, 40, 14)
+	d := a.current()
+	before := d.Text()
+	press(a, tcell.KeyCtrlK)
+	for _, w := range []int{40, 80} {
+		a.screen.(tcell.SimulationScreen).SetSize(w, 14)
+		row := footerText(a)
+		for _, want := range []string{"Ctrl+K", "P Live Problems", "I Indent", "F1", "Esc"} {
+			if !strings.Contains(row, want) {
+				t.Fatal(row)
+			}
+		}
+	}
+	a.languageEvent(lsp.Event{Ready: true})
+	press(a, tcell.KeyF1)
+	if !strings.Contains(screenText(a), "Ctrl+K, P") {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyF1, tcell.KeyEsc)
+	if a.topic == nil || a.topic.shortcuts {
+		t.Fatal("lost family help")
+	}
+	press(a, tcell.KeyEsc, tcell.KeyTab)
+	if d.Text() != "\t"+before || a.topic != nil || a.prefix.first != 0 {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyCtrlZ, tcell.KeyCtrlK)
+	typeText(a, "I")
+	if d.Text() != "\t"+before {
+		t.Fatal("uppercase indent")
+	}
+	press(a, tcell.KeyCtrlQ)
+	typeText(a, "Q")
+	if a.prompt != "discard" {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc)
+	if d.Text() != "\t"+before || a.exiting {
+		t.Fatal("dirty exit cancellation")
+	}
+}
+
+func TestPrefixViews(t *testing.T) {
+	a := setup(t, 80, 25)
+	for _, view := range []string{"Messages", "User Screen", "Live Problems"} {
+		a.view = view
+		a.lang.offset = 2
+		press(a, tcell.KeyCtrlK)
+		if strings.Contains(footerText(a), "Indent") {
+			t.Fatal("editing a hidden document")
+		}
+		a.lang.offset = 2
+		typeText(a, "p")
+		if a.view != "Live Problems" || a.lang.offset != 2 {
+			t.Fatal(view, screenText(a))
+		}
+		press(a, tcell.KeyCtrlQ, tcell.KeyEsc)
+		if a.view != "Live Problems" {
+			t.Fatal("Esc closed underlying view")
+		}
+	}
+	a.view = "Help"
+	press(a, tcell.KeyCtrlK)
+	if a.prefix.first != 0 {
+		t.Fatal("empty family in Help")
+	}
+	press(a, tcell.KeyCtrlQ)
+	if a.prefix.first == 0 {
+		t.Fatal("Exit missing in Help")
+	}
+	press(a, tcell.KeyEsc, tcell.KeyEsc)
+	a.lang.preview = newDocument("read.go", "read only")
+	press(a, tcell.KeyCtrlK, tcell.KeyTab)
+	if a.active().Text() != "read only" || !strings.Contains(footerText(a), "Read only") {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestPrefixOwnerChanges(t *testing.T) {
+	a := setup(t, 80, 25)
+	a.lang.query = lsp.Request{ID: 42}
+	a.lang.popup.message = "pending"
+	press(a, tcell.KeyCtrlK)
+	a.languageEvent(lsp.Event{ID: 42, Documentation: "late"})
+	if a.lang.query.ID != 0 || a.lang.popup.visible() || a.prefix.first == 0 {
+		t.Fatal("popup retained input")
+	}
+	press(a, tcell.KeyF1)
+	a.inputEvent(tcell.NewEventFocus(false))
+	press(a, tcell.KeyEsc)
+	if a.prefix.first != 0 {
+		t.Fatal("focus loss revived prefix")
+	}
+	press(a, tcell.KeyCtrlQ)
+	a.inputEvent(tcell.NewEventPaste(true))
+	typeText(a, "q")
+	a.inputEvent(tcell.NewEventPaste(false))
+	if a.prefix.first != 0 || !strings.HasPrefix(a.current().Text(), "q") {
+		t.Fatal("paste misrouted")
+	}
+	press(a, tcell.KeyCtrlQ)
+	a.add(newDocument("other.go", ""))
+	typeText(a, "q")
+	if a.current().Text() != "q" || a.prompt != "" {
+		t.Fatal("prefix followed document")
+	}
+	press(a, tcell.KeyCtrlK)
+	a.workspacePath = "new"
+	typeText(a, "p")
+	if a.view != "" || a.prefix.first != 0 {
+		t.Fatal("prefix followed workspace")
+	}
+	press(a, tcell.KeyCtrlQ)
+	screenText(a)
+	click(a, 4, 3)
+	if a.prefix.first != 0 {
+		t.Fatal("click retained prefix")
+	}
+	press(a, tcell.KeyCtrlP, tcell.KeyCtrlK, tcell.KeyCtrlQ)
+	if a.menu != 0 || a.prefix.first != 0 {
+		t.Fatal("prefix in menu")
+	}
+	press(a, tcell.KeyEsc, tcell.KeyCtrlF, tcell.KeyCtrlQ, tcell.KeyCtrlK)
+	if a.prompt != "find" || a.prefix.first != 0 {
+		t.Fatal("prefix in dialog")
+	}
+}
+
+func TestPrefixJob(t *testing.T) {
+	a := setup(t, 80, 25)
+	j := simulatedJob(t, a)
+	press(a, tcell.KeyCtrlQ)
+	a.update(update{Event: runner.Event{Started: true}})
+	if a.prefix.first != 0 {
+		t.Fatal("pending Exit reached User Screen")
+	}
+	a.view = ""
+	a.paused = &debug.Stop{}
+	press(a, tcell.KeyCtrlK)
+	if a.prefix.first != 0 {
+		t.Fatal("no source")
+	}
+	press(a, tcell.KeyCtrlQ, tcell.KeyF1, tcell.KeyCtrlC)
+	if a.topic != nil || a.prefix.first != 0 || !j.stopping {
+		t.Fatal("Stop lost to Help")
+	}
+}
+
+func TestPrefixMouseAndDiscovery(t *testing.T) {
+	a := setup(t, 40, 14)
+	press(a, tcell.KeyCtrlK)
+	clickHint(t, a, "P Live Problems")
+	if a.view != "Live Problems" || a.prefix.first != 0 {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc, tcell.KeyCtrlQ)
+	clickHint(t, a, "F1")
+	if a.topic == nil {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc)
+	clickHint(t, a, "Esc")
+	if a.prefix.first != 0 || a.exiting {
+		t.Fatal(screenText(a))
+	}
+	a.discovery = make(chan discovery)
+	press(a, tcell.KeyCtrlK, tcell.KeyCtrlC)
+	if a.discovery != nil || a.prefix.first != 0 {
+		t.Fatal("discovery did not stop")
+	}
+}
+
+func TestPrefixFrameChanges(t *testing.T) {
+	a := setup(t, 80, 25)
+	j := simulatedJob(t, a)
+	press(a, tcell.KeyCtrlQ, tcell.KeyF1)
+	a.paused = &debug.Stop{}
+	a.source = newDocument("debug.go", "package main")
+	press(a, tcell.KeyEsc)
+	if a.prefix.first != 0 {
+		t.Fatal("restored a stale prefix on pause")
+	}
+	press(a, tcell.KeyCtrlQ)
+	a.execute("next")
+	if a.prefix.first != 0 || len(j.commands) != 1 {
+		t.Fatal("pending prefix survived stepping")
+	}
+	press(a, tcell.KeyCtrlQ, tcell.KeyCtrlC)
+	if !j.stopping || a.prefix.first != 0 {
+		t.Fatal("pending prefix intercepted stop")
+	}
+}

@@ -146,6 +146,10 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 	p := image.Pt(e.Position())
 	buttons := e.Buttons()
 	if buttons != tcell.ButtonNone && !m.held {
+		if a.topic == nil && (buttons != tcell.Button1 || p.Y != m.size.Y-1) {
+			a.prefix = pendingPrefix{}
+			a.prefixNotice = ""
+		}
 		a.interruptPaste()
 	}
 	if m.size != image.Pt(a.screen.Size()) || a.loading || a.pasting {

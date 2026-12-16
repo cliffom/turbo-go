@@ -295,6 +295,7 @@ func TestMouseModalOwnership(t *testing.T) {
 		press(a, tcell.KeyEsc)
 	}
 	press(a, tcell.KeyCtrlQ)
+	typeText(a, "q")
 	click(a, 21, 24)
 	if !a.editable() || !d.dirty() || a.exiting {
 		t.Fatal(screenText(a))

@@ -1,0 +1,191 @@
+package ide
+
+import (
+	"strings"
+	"unicode"
+
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/cliffom/turbo-go/internal/debug"
+)
+
+// Second strokes refer to the same commands as menu selections.
+type sequence struct {
+	first  tcell.Key
+	second rune
+	id     string
+}
+
+var sequences = []sequence{
+	{tcell.KeyCtrlQ, 'Q', "exit"},
+	{tcell.KeyCtrlK, 'P', "problems"},
+	{tcell.KeyCtrlK, 'I', "indent"},
+}
+
+func (s sequence) name() string { return keyName(s.first) + ", " + string(s.second) }
+
+func (c command) sequence() string {
+	for _, s := range sequences {
+		if s.id == c.id {
+			return s.name()
+		}
+	}
+	return ""
+}
+
+// A pending stroke belongs to the exact surface on which it was started.
+// Diagnostic refreshes, resizing and nested help do not change that surface.
+type prefixOwner struct {
+	doc             *document
+	frame           *debug.Stop
+	job             *job
+	view, workspace string
+}
+
+type pendingPrefix struct {
+	first tcell.Key
+	owner prefixOwner
+}
+
+func (a *app) prefixOwner() prefixOwner {
+	return prefixOwner{a.active(), a.paused, a.job, a.view, a.workspacePath}
+}
+
+func (a *app) validatePrefix() {
+	if a.prefix.first != 0 && (a.prefix.owner != a.prefixOwner() || a.menu >= 0 || a.prompt != "" || a.switching || a.draft != nil || a.acceptingInput()) {
+		a.prefix = pendingPrefix{}
+	}
+}
+
+func (a *app) sequenceReason(s sequence) string {
+	if s.id != "exit" && (a.view == "Help" || a.paused != nil && a.source == nil) {
+		return "Only Exit is available here"
+	}
+	return a.disabled(s.id)
+}
+
+func (a *app) prefixKey(k *tcell.EventKey) bool {
+	first := a.prefix.first
+	key := k.Key()
+	if first == 0 {
+		if key != tcell.KeyCtrlQ && key != tcell.KeyCtrlK {
+			return false
+		}
+		if a.acceptingInput() {
+			return true
+		}
+		a.dismissLanguage()
+		for _, s := range sequences {
+			if s.first == key && a.sequenceReason(s) == "" {
+				a.prefix = pendingPrefix{key, a.prefixOwner()}
+				return true
+			}
+		}
+		a.prefixNotice = keyName(key) + " unavailable here"
+		return true
+	}
+	if key == tcell.KeyF1 && k.Modifiers() == 0 {
+		a.topic = &contextHelp{family: first}
+		return true
+	}
+	a.prefix = pendingPrefix{}
+	switch key {
+	case first, tcell.KeyEsc, tcell.KeyEnter, tcell.KeyBackspace, tcell.KeyBackspace2:
+		return true
+	case tcell.KeyCtrlC:
+		if a.job != nil || a.discovery != nil {
+			a.execute("stop")
+			return true
+		}
+	}
+	var letter rune
+	if k.Modifiers()&^(tcell.ModCtrl|tcell.ModShift) == 0 {
+		switch {
+		case key == tcell.KeyTab && first == tcell.KeyCtrlK:
+			letter = 'I'
+		case key >= tcell.KeyCtrlA && key <= tcell.KeyCtrlZ:
+			letter = 'A' + rune(key-tcell.KeyCtrlA)
+		case key == tcell.KeyRune && k.Rune() <= unicode.MaxASCII && k.Modifiers()&tcell.ModCtrl == 0:
+			letter = unicode.ToUpper(k.Rune())
+		}
+	}
+	for _, s := range sequences {
+		if s.first == first && s.second == letter {
+			if reason := a.sequenceReason(s); reason != "" {
+				a.prefixNotice = reason
+			} else {
+				a.execute(s.id)
+			}
+			return true
+		}
+	}
+	a.prefixNotice = "Unknown " + keyName(first) + " command"
+	return true
+}
+
+func (a *app) prefixHelp(first tcell.Key) string {
+	var lines []string
+	for _, s := range sequences {
+		if s.first != first {
+			continue
+		}
+		line := s.name() + "  " + commandByID(s.id).label
+		if reason := a.sequenceReason(s); reason != "" {
+			line += " — " + reason
+		}
+		lines = append(lines, line)
+	}
+	lines = append(lines, "", "Use either case. Ctrl may stay down for a different letter. Release Ctrl before repeating Q or K as a letter.",
+		"Repeat the prefix, or press Esc, Enter or Backspace to cancel. Ctrl+C stops an active job.")
+	if first == tcell.KeyCtrlK {
+		lines = append(lines, "Tab also indents once.")
+	}
+	return strings.Join(lines, "\n")
+}
+
+func (a *app) prefixFooter(w, y int) bool {
+	if a.topic != nil || a.prompt != "" || a.menu >= 0 {
+		return false
+	}
+	if a.prefixNotice != "" {
+		a.put(0, y, w, a.prefixNotice, a.palette[menuText])
+		return true
+	}
+	first := a.prefix.first
+	if first == 0 {
+		return false
+	}
+	x := 0
+	put := func(label string, key tcell.Key, letter rune, style tcell.Style) {
+		size := widthOf(label)
+		if x+size > w {
+			return
+		}
+		a.put(x, y, size, label, style)
+		if key != 0 {
+			owner := a.prefix
+			a.control(x, y, size, func() {
+				if a.prefix == owner {
+					a.key(tcell.NewEventKey(key, letter, 0))
+				}
+			})
+		}
+		x += size + 1
+	}
+	put(keyName(first), 0, 0, a.palette[mnemonicText].Bold(true))
+	for _, s := range sequences {
+		if s.first == first && a.sequenceReason(s) == "" {
+			put(string(s.second)+" "+commandByID(s.id).label, tcell.KeyRune, s.second, a.palette[menuText])
+		}
+	}
+	help, cancel := "F1", "Esc"
+	if w >= 65 {
+		help, cancel = "F1 Help", "Esc Cancel"
+	}
+	put(help, tcell.KeyF1, 0, a.palette[menuText])
+	put(cancel, tcell.KeyEsc, 0, a.palette[menuText])
+	if a.disabled("stop") == "" {
+		put("Ctrl+C Stop", tcell.KeyCtrlC, 0, a.palette[menuText])
+	}
+	return true
+}

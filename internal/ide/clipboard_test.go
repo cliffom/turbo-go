@@ -221,6 +221,7 @@ func TestExitPendingPaste(t *testing.T) {
 	press(a, tcell.KeyCtrlV)
 	late := a.clip.reading
 	press(a, tcell.KeyCtrlQ)
+	typeText(a, "q")
 	if !a.exiting {
 		t.Error("pending paste prevented exit")
 	}

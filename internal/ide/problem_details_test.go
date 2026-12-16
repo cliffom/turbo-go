@@ -66,7 +66,7 @@ func TestProblemDetailsJump(t *testing.T) {
 	d := a.current()
 	a.lang.snapshotFile(d)
 	d.problems = []lsp.Diagnostic{{Message: "first message"}, {Message: "second message\nnext line"}}
-	press(a, tcell.KeyCtrlK, tcell.KeyDown, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlK, tcell.KeyCtrlP, tcell.KeyDown, tcell.KeyEnter)
 	if screen := screenText(a); !strings.Contains(screen, "second message…") {
 		t.Fatal(screen)
 	}

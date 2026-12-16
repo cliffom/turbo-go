@@ -435,7 +435,7 @@ func TestWrappedLiveProblemAfterResize(t *testing.T) {
 	a.add(d)
 	d.problems = []lsp.Diagnostic{{Range: lsp.Range{Start: lsp.Position{Line: 9, Character: 9}}, Message: "check"}}
 	a.execute("tile")
-	press(a, tcell.KeyCtrlK, tcell.KeyEsc, tcell.KeyF56)
+	press(a, tcell.KeyCtrlK, tcell.KeyCtrlP, tcell.KeyEsc, tcell.KeyF56)
 	for _, w := range []int{80, 64, 132} {
 		a.screen.SetSize(w, 25)
 		row := strings.Split(screenText(a), "\n")[23]
@@ -481,7 +481,7 @@ func TestLiveProblemCountInNarrowTile(t *testing.T) {
 		d.problems = append(d.problems, lsp.Diagnostic{Range: lsp.Range{Start: lsp.Position{Line: 9, Character: col}}, Message: "check"})
 	}
 	a.execute("tile")
-	press(a, tcell.KeyCtrlK, tcell.KeyEsc, tcell.KeyF56)
+	press(a, tcell.KeyCtrlK, tcell.KeyCtrlP, tcell.KeyEsc, tcell.KeyF56)
 	for _, w := range []int{64, 80} {
 		a.screen.SetSize(w, 25)
 		row := strings.Split(screenText(a), "\n")[23]

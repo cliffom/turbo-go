@@ -57,6 +57,7 @@ func launch(t *testing.T, path string, clean bool, w, h int) *app {
 func exitSession(t *testing.T, a *app) {
 	t.Helper()
 	press(a, tcell.KeyCtrlQ)
+	typeText(a, "q")
 	if !a.exiting {
 		t.Fatal(screenText(a))
 	}
@@ -308,7 +309,9 @@ func TestSessionExclusionsAndRecovery(t *testing.T) {
 	a.output = "private-output"
 	a.items = []string{"private-message"}
 	a.source = newDocument(filepath.Join(root, "debug-only.go"), "private-frame")
-	press(a, tcell.KeyCtrlQ, tcell.KeyEsc)
+	press(a, tcell.KeyCtrlQ)
+	typeText(a, "q")
+	press(a, tcell.KeyEsc)
 	if err := a.persist(t.Context()); err != nil || a.exiting || !d.dirty() {
 		t.Fatal(err)
 	}
@@ -316,6 +319,7 @@ func TestSessionExclusionsAndRecovery(t *testing.T) {
 		t.Fatal("saved on cancel", err)
 	}
 	press(a, tcell.KeyCtrlQ)
+	typeText(a, "q")
 	typeText(a, "d")
 	if err := a.persist(t.Context()); err != nil || !a.exiting {
 		t.Fatal(err)
@@ -425,6 +429,7 @@ func TestSessionSaveConflict(t *testing.T) {
 	d.Insert("// unsaved draft\n")
 	writeFixture(t, root, "go.mod", "module example.org/change\n")
 	press(a, tcell.KeyCtrlQ)
+	typeText(a, "q")
 	typeText(a, "s")
 	if a.exiting || !d.dirty() || a.current() != d || a.view != "Messages" || !strings.Contains(d.Text(), "unsaved draft") {
 		t.Fatal(screenText(a))

@@ -22,7 +22,7 @@ func TestCommandCatalog(t *testing.T) {
 		for _, c := range m.commands {
 			// macOS terminals can turn Option+letter into text. Restart gopls
 			// predates the requirement for a direct shortcut without Alt.
-			if c.key == tcell.KeyRune && c.mod&tcell.ModAlt != 0 && c.alternate == 0 && c.id != "restart" {
+			if c.key == tcell.KeyRune && c.mod&tcell.ModAlt != 0 && c.alternate == 0 && c.sequence() == "" && c.id != "restart" {
 				t.Errorf("%s needs a direct shortcut without Alt", c.label)
 			}
 			if effects[c.id] == "" {
@@ -42,6 +42,12 @@ func TestCommandCatalog(t *testing.T) {
 			ids[c.id] = true
 			letters[c.mnemonic] = true
 			keys[binding] = true
+			if c.key == 0 {
+				if c.sequence() == "" || !strings.Contains(help, binding) {
+					t.Errorf("missing two-stroke binding: %v", c)
+				}
+				continue
+			}
 			if c.id == "numbers" {
 				if a.shortcut(tcell.NewEventKey(c.key, c.mnemonic, c.mod)) != "" || !strings.Contains(help, binding) {
 					t.Fatal("menu-only option intercepted typing or missing help")
@@ -127,11 +133,14 @@ func TestPromptRecovery(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 	typeText(a, "// edited")
-	press(a, tcell.KeyCtrlQ, tcell.KeyEsc)
+	press(a, tcell.KeyCtrlQ)
+	typeText(a, "q")
+	press(a, tcell.KeyEsc)
 	if a.exiting || !a.current().dirty() {
 		t.Fatal("cancel lost edits")
 	}
 	press(a, tcell.KeyCtrlQ)
+	typeText(a, "q")
 	typeText(a, "s")
 	if !a.exiting || a.current().dirty() {
 		t.Fatal("save before exit failed")

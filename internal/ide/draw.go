@@ -490,6 +490,7 @@ func (a *app) drawRows(w, h int, title string, rows []string, list bool, selecte
 }
 
 func (a *app) draw() {
+	a.validatePrefix()
 	s := a.screen
 	w, h := s.Size()
 	a.beginFrame(w, h)

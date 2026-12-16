@@ -51,7 +51,7 @@ func TestLanguageSnapshots(t *testing.T) {
 	if screen := screenText(a); !strings.Contains(screen, "●!") || !strings.Contains(screen, "a live error") {
 		t.Fatal(screen)
 	}
-	press(a, tcell.KeyCtrlK)
+	press(a, tcell.KeyCtrlK, tcell.KeyCtrlP)
 	if screen := screenText(a); !strings.Contains(screen, " Problems ") || !strings.Contains(screen, ":8:5  a live error") {
 		t.Fatal(screen)
 	}

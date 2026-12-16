@@ -18,7 +18,7 @@ func TestProblemsLayout(t *testing.T) {
 		{Severity: 2, Message: "rand.Seed is deprecated\nUse a local random generator."},
 		{Severity: 1, Message: "undefined: missing"},
 	}
-	press(a, tcell.KeyCtrlK)
+	press(a, tcell.KeyCtrlK, tcell.KeyCtrlP)
 	for _, palette := range []palette{classicPalette(), limitedPalette()} {
 		a.palette = palette
 		screen := screenText(a)
@@ -43,7 +43,7 @@ func TestProblemsScrollAndResize(t *testing.T) {
 	a := setup(t, 40, 14)
 	d := a.current()
 	d.problems = []lsp.Diagnostic{{Severity: 3, Message: strings.Repeat("wide 日本語\n", 24) + "last word"}, {Severity: 4, Message: "another"}}
-	press(a, tcell.KeyCtrlK)
+	press(a, tcell.KeyCtrlK, tcell.KeyCtrlP)
 	if screen := screenText(a); !strings.Contains(screen, "Scroll") || strings.Contains(screen, "last word") {
 		t.Fatal(screen)
 	}
@@ -73,7 +73,7 @@ func TestProblemsDistinguishLongLocations(t *testing.T) {
 		d.problems = []lsp.Diagnostic{{Severity: 1, Message: "undefined: shared"}}
 		a.add(d)
 	}
-	press(a, tcell.KeyCtrlK)
+	press(a, tcell.KeyCtrlK, tcell.KeyCtrlP)
 	screen := screenText(a)
 	for _, want := range []string{"client/internal/", "handlers/main.go:1:1", "#3 …", "#4 …"} {
 		if !strings.Contains(screen, want) {
@@ -100,7 +100,7 @@ func TestProblemsScrollLongLocation(t *testing.T) {
 	d := a.current()
 	d.path = filepath.Join(t.TempDir(), strings.Repeat("a", 77)+"last.go")
 	d.problems = []lsp.Diagnostic{{Message: "bad name"}}
-	press(a, tcell.KeyCtrlK)
+	press(a, tcell.KeyCtrlK, tcell.KeyCtrlP)
 	if screen := screenText(a); !strings.Contains(screen, "Scroll") || strings.Contains(screen, "last.go:1:1") {
 		t.Fatal(screen)
 	}

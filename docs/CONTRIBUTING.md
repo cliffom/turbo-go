@@ -280,7 +280,7 @@ Keep the file at the temporary `$XDG_CONFIG_HOME/dlv` in the test setup.
 It prevents Delve 1.27.2 from migrating the real account's `~/.dlv` into
 temporary storage even when HOME points elsewhere.
 
-The script sends keys and SGR mouse reports through a PTY. It stops the
+The script selects `./cmd/tgo` in the two-command workspace, then sends keys and SGR mouse reports through a PTY. It stops the
 inner command during flag setup, steps once and stops debugging before
 terminal initialization. It then edits two packages, builds from `app.go`,
 follows a failed Run to `main.go`, undoes the typo and repeats the debugger
