@@ -56,6 +56,19 @@ func commandHint(id string) hint {
 	return hint{c.shortcut(), c.label, c}
 }
 
+// Shorten the action before dropping a binding in narrow or tiled windows.
+func starterHint(available int) string {
+	newProgram := commandByID("new")
+	key := newProgram.shortcut()
+	menu := keyName(tcell.KeyCtrlP) + " Menu"
+	for _, text := range []string{key + " " + newProgram.label + "   " + menu, key + " New   " + menu, menu} {
+		if widthOf(text) <= available {
+			return text
+		}
+	}
+	return ""
+}
+
 func (a *app) hints(available int) []hint {
 	back := keyHint(tcell.KeyEsc, "Esc", "Back")
 	menuKey := keyHint(tcell.KeyF10, "F10", "Menu")

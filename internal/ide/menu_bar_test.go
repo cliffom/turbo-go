@@ -172,3 +172,14 @@ func TestMenuBarRoutes(t *testing.T) {
 		}
 	}
 }
+
+func TestStarterMenuHint(t *testing.T) {
+	for _, size := range [][2]int{{40, 14}, {80, 25}, {132, 43}} {
+		a := setup(t, size[0], size[1])
+		press(a, tcell.KeyCtrlP)
+		row := strings.Split(screenText(a), "\n")[size[1]-2]
+		if !strings.Contains(row, "Ctrl+N New") || !strings.Contains(row, "Ctrl+P Menu") {
+			t.Fatal(row)
+		}
+	}
+}
