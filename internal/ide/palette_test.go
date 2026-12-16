@@ -40,7 +40,7 @@ func TestPaletteChangePreservesLayout(t *testing.T) {
 	check(0, 1, activeFrame)
 	a.current().Move(6, 0)
 	a.current().ToggleBreakpoint()
-	check(1, 8, breakpoint)
+	check(2, 8, breakpoint)
 	check(defaultSourceX+4, 8, sourceText)
 	press(a, tcell.KeyCtrlP)
 	check(1, 0, selection)

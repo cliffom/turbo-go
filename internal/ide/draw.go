@@ -263,12 +263,13 @@ func (a *app) editor(b *document, rect image.Rectangle, status string, above []i
 			bar = a.palette[execution]
 			a.fill(x+1, y, w-2, bar)
 			a.put(x+1, y, 1, "▶", bar)
-		} else if point {
-			bar = a.palette[breakpoint]
-			a.fill(x+1, y, gutter.divider-x-1, bar)
 		}
 		if point {
-			a.put(x+2, y, 1, "●", bar)
+			dot := a.palette[breakpoint]
+			if stopped {
+				dot = bar
+			}
+			a.put(x+2, y, 1, "●", dot)
 		}
 		gutter.draw(a, i, y, bar, active && i == b.Row(), stopped)
 		overflow := a.sourceLine(b, i, line, start, y, cols, left, offset, spans, bar, stopped, issues[i], above)

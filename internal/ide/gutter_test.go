@@ -51,6 +51,43 @@ func TestCoveredDiagnostic(t *testing.T) {
 	}
 }
 
+func TestBreakpointOnlyChangesDot(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := a.current()
+	d.Move(6, 0)
+	for _, p := range []palette{classicPalette(), limitedPalette()} {
+		a.palette = p
+		_, bg, _ := p[sourceText].Decompose()
+		if p[breakpoint].Background(bg) != p[breakpoint] {
+			t.Fatal("breakpoint must use the source background")
+		}
+		for _, numbers := range []bool{true, false} {
+			a.lineNumbers = numbers
+			a.draw()
+			row := func() []tcell.SimCell {
+				cells, w, _ := a.screen.(tcell.SimulationScreen).GetContents()
+				return cells[8*w+1 : 8*w+defaultSourceX+1]
+			}
+			before := append([]tcell.SimCell(nil), row()...)
+			d.ToggleBreakpoint()
+			a.draw()
+			for i, cell := range row() {
+				if i == 1 {
+					if string(cell.Bytes) != "●" || cell.Style != p[breakpoint] {
+						t.Fatalf("missing breakpoint dot: %v", cell)
+					}
+					continue
+				}
+				if cell.Style != before[i].Style || string(cell.Bytes) != string(before[i].Bytes) {
+					t.Fatalf("breakpoint changed cell %d with numbers=%t", i+1, numbers)
+				}
+			}
+			d.ToggleBreakpoint()
+		}
+	}
+}
+
 func TestGutterAndInlineStyles(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)
@@ -76,7 +113,7 @@ func TestGutterAndInlineStyles(t *testing.T) {
 	d.ToggleBreakpoint()
 	a.draw()
 	check(2, 2, "●", a.palette[breakpoint])
-	check(3, 2, " ", a.palette[breakpoint])
+	check(6, 2, "1", a.palette[currentLine])
 	check(defaultSourceX+4, 2, "r", a.palette[keyword])
 	check(bad-1, 2, " ", a.palette[sourceText])
 	check(bad, 2, "b", underlined(sourceText))

@@ -90,7 +90,7 @@ func TestDesktopMarkers(t *testing.T) {
 			}
 			x, _, _ := a.screen.(tcell.SimulationScreen).GetCursor()
 			divider, rule, _ := a.screen.Get(start-2, 2)
-			if !numbers && bits&3 == 0 && rule != a.palette[currentLine] {
+			if !numbers && bits&1 == 0 && rule != a.palette[currentLine] {
 				t.Fatal("missing current line cue", screenText(a))
 			}
 			gap, st, _ := a.screen.Get(start-1, 2)

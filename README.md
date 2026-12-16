@@ -102,7 +102,7 @@ The lower left of each window shows the line and display column. **‹** and **�
 
 Line numbers start on in every window and preview. The highlighted number marks the cursor line. **Options → Line Numbers** (**Ctrl+P, O, L**) hides the numbers for this session and highlights the divider at the cursor line instead. Toggle again to restore the numbers. The field reserves at least three digits and grows with the file until the window closes.
 
-The gutter keeps the execution arrow **▶**, breakpoint **●** and problem flag **!** in separate columns. A breakpoint highlights just the gutter, keeping the source colors visible. The paused execution line stays highlighted across the window, even when you move the cursor elsewhere.
+The gutter keeps the execution arrow **▶**, breakpoint **●** and problem flag **!** in separate columns. A single dot marks a breakpoint, leaving the line number and source colors unchanged. The paused execution line stays highlighted across the window, even when you move the cursor elsewhere.
 
 **Options → Tab Width** (**Ctrl+P, O, T**) changes how source tabs appear in all windows, previews and paused code for this session. Tabs advance to the next multiple of 4 columns by default. Use the arrows or **2**, **4** or **8** to preview a different spacing. Press **Enter** on the choice or **A** to apply. **R** resets the preview to 4. **Esc** cancels. The setting leaves source bytes, selections, undo history and indentation commands unchanged. Live Problems shows display columns. Compiler messages keep the original byte columns.
 
