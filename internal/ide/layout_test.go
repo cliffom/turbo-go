@@ -215,12 +215,12 @@ func TestWindowClipping(t *testing.T) {
 	front.Move(0, 0)
 	a.layout = layout{custom: map[*document]image.Rectangle{
 		back:  image.Rect(0, 1, 80, 24),
-		front: image.Rect(17, 2, 61, 13),
+		front: image.Rect(16, 2, 60, 13),
 	}}
 	a.draw()
-	// The background tab and spaces end at x=16, so 界 would straddle the top-left corner.
+	// The background tab and spaces end at x=15, so 界 would straddle the top-left corner.
 	for point, want := range map[image.Point]string{
-		{16, 2}: " ", {17, 2}: "╔", {18, 3}: " ", {29, 3}: " ", {33, 3}: "界", {60, 3}: "█", {60, 12}: "╝",
+		{15, 2}: " ", {16, 2}: "╔", {17, 3}: " ", {27, 3}: " ", {31, 3}: "界", {59, 3}: "█", {59, 12}: "╝",
 	} {
 		if got, _, _ := a.screen.Get(point.X, point.Y); got != want {
 			t.Fatalf("%v got %q want %q\n%s", point, got, want, screenText(a))

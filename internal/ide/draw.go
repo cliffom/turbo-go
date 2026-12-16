@@ -340,26 +340,24 @@ func (a *app) editor(b *document, rect image.Rectangle, status string, above []i
 
 // A gutter shares its geometry with the viewport, including mouse hit testing.
 type sourceGutter struct {
-	from, digits int
+	from, divider int
 }
 
 func (a *app) sourceGutter(d *document, from int) sourceGutter {
 	d.digits = max(3, d.digits, len(strconv.Itoa(d.Len())))
-	g := sourceGutter{from: from}
+	g := sourceGutter{from: from, divider: from}
 	if a.lineNumbers {
-		g.digits = d.digits
+		g.divider += d.digits
 	}
 	return g
 }
 
-// Reserve one blank cell on either side of the rule, even with numbers hidden.
-func (g sourceGutter) divider() int { return g.from + g.digits + 1 }
-func (g sourceGutter) start() int   { return g.divider() + 2 }
+func (g sourceGutter) start() int { return g.divider + 2 }
 
 // Continue the divider through the unused rows below the file.
 func (g sourceGutter) extend(a *app, top, rows, used int) {
 	for i := used; i < rows; i++ {
-		a.put(g.divider(), top+i, 1, "│", a.palette[lineNumber])
+		a.put(g.divider, top+i, 1, "│", a.palette[lineNumber])
 	}
 }
 
@@ -378,12 +376,12 @@ func (g sourceGutter) draw(a *app, row, y int, style tcell.Style, current, fullR
 			style = style.Bold(true)
 		}
 	}
-	if g.digits > 0 {
-		a.put(g.from, y, g.digits, fmt.Sprintf("%*d", g.digits, row+1), style)
+	if digits := g.divider - g.from; digits > 0 {
+		a.put(g.from, y, digits, fmt.Sprintf("%*d", digits, row+1), style)
 	} else if current {
 		rule = style
 	}
-	a.put(g.divider(), y, 1, "│", rule)
+	a.put(g.divider, y, 1, "│", rule)
 }
 
 // sourceLine reports right overflow and records which diagnostics are visible.

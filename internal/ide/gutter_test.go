@@ -108,7 +108,7 @@ func TestGutterAndInlineStyles(t *testing.T) {
 	check(6, 2, "1", a.palette[currentLine])
 	check(6, 3, "2", a.palette[lineNumber])
 	for y := 2; y < 23; y++ {
-		check(defaultSourceX-2, y, "│", a.palette[lineNumber])
+		check(7, y, "│", a.palette[lineNumber])
 	}
 	d.ToggleBreakpoint()
 	a.draw()
@@ -138,7 +138,7 @@ func TestGutterAndInlineStyles(t *testing.T) {
 func TestGutterClippedDiagnostics(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 40, 14)
-	d := newDocument("main.go", "\t界e\u0301"+strings.Repeat("x", 21)+"界")
+	d := newDocument("main.go", "\t界e\u0301"+strings.Repeat("x", 22)+"界")
 	a.add(d)
 	d.problems = []lsp.Diagnostic{underlineProblem(2, 0, 0, 0, 4)}
 	a.draw()
@@ -156,9 +156,9 @@ func TestGutterClippedDiagnostics(t *testing.T) {
 	}
 	check(" ")
 	// Only half of the final wide glyph fits. Its underline cannot be drawn.
-	d.problems = append(d.problems, underlineProblem(1, 0, 25, 0, 26))
+	d.problems = append(d.problems, underlineProblem(1, 0, 26, 0, 27))
 	check("!")
-	d.Move(0, 26)
+	d.Move(0, 27)
 	check(" ")
 	a.underlineStyle = tcell.UnderlineStyleNone
 	check("!")
@@ -177,18 +177,18 @@ func TestLivePreviewUnderline(t *testing.T) {
 	}
 	publish()
 	press(a, tcell.KeyCtrlK, "pp")
-	if !strings.Contains(screenText(a), "›   1 │ package main") {
+	if !strings.Contains(screenText(a), "›   1│ package main") {
 		t.Fatal(screenText(a))
 	}
-	if _, st, _ := a.screen.Get(17, 2); st.GetUnderlineStyle() != tcell.UnderlineStyleCurly {
+	if _, st, _ := a.screen.Get(16, 2); st.GetUnderlineStyle() != tcell.UnderlineStyleCurly {
 		t.Fatal("missing preview underline")
 	}
 	p.Range.End = p.Range.Start
 	publish()
-	if !strings.Contains(screenText(a), "›!  1 │ package main") {
+	if !strings.Contains(screenText(a), "›!  1│ package main") {
 		t.Fatal(screenText(a))
 	}
-	if _, st, _ := a.screen.Get(17, 2); st.GetUnderlineStyle() != tcell.UnderlineStyleNone {
+	if _, st, _ := a.screen.Get(16, 2); st.GetUnderlineStyle() != tcell.UnderlineStyleNone {
 		t.Fatal("stale preview underline")
 	}
 }
