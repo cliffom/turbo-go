@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"context"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -19,6 +20,24 @@ func TestLiveScratch(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", home)
 	t.Setenv("GOPROXY", "off")
 	t.Setenv("TMPDIR", home)
+	// Both tools can spawn detached telemetry helpers that outlive cleanup.
+	// gopls reads its default mode even when Go uses TEST_TELEMETRY_DIR.
+	config, err := os.UserConfigDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rel, err := filepath.Rel(home, config); err != nil || !filepath.IsLocal(rel) {
+		t.Fatal("configuration directory outside scratch home")
+	}
+	telemetry := filepath.Join(config, "go", "telemetry")
+	if err := os.MkdirAll(telemetry, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(telemetry, "mode"), []byte("off\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TEST_TELEMETRY_DIR", telemetry)
+
 	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
 	events := make(chan Event)
 	inbox := make(chan State, 1)
@@ -102,6 +121,11 @@ func TestLiveScratch(t *testing.T) {
 	}
 	if e := query(6, "hover", 14); e.Documentation != "" {
 		t.Fatalf("unexpected documentation at end of line: %+v", e)
+	}
+	if _, err := os.Stat(filepath.Join(telemetry, "local")); err == nil {
+		t.Fatal("scratch analysis created local telemetry")
+	} else if !os.IsNotExist(err) {
+		t.Fatal(err)
 	}
 	matches, _ := filepath.Glob(filepath.Join(home, "tgo-scratch-*", "main.go"))
 	if len(matches) > 0 {
