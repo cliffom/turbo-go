@@ -16,6 +16,14 @@ func underlineProblem(severity, row, col, endRow, endCol int) lsp.Diagnostic {
 	}}
 }
 
+func needsMarker(line diagnosticLine, lo, hi int) bool {
+	visible := slices.Clone(line)
+	if lo < hi {
+		visible.reveal(lo, hi)
+	}
+	return visible.fallback()
+}
+
 func TestDiagnosticUnderlineGraphemes(t *testing.T) {
 	isolateState(t)
 	a := &app{palette: classicPalette(), underlineStyle: tcell.UnderlineStyleCurly}
@@ -48,7 +56,7 @@ func TestDiagnosticUnderlineGraphemes(t *testing.T) {
 				t.Fatalf("runes %d–%d: got %v, want %v", tc.lo, tc.hi, got, want)
 			}
 		}
-		if line.fallback(1, 5) || !line.fallback(2, 8) {
+		if needsMarker(line, 1, 5) || !needsMarker(line, 2, 8) {
 			t.Fatal("expected a flag only when a whole diagnostic is hidden")
 		}
 		slices.Reverse(d.problems)
@@ -66,11 +74,11 @@ func TestDiagnosticUnderlineMultiline(t *testing.T) {
 	d := newDocument("", "abc\nxy\nz\nlast")
 	d.problems = []lsp.Diagnostic{underlineProblem(4, 0, 1, 2, 1)}
 	line := a.diagnosticLines(d, 0, 1)[0]
-	if !line.fallback(0, 1) || line.fallback(2, 3) || !line.fallback(0, 0) {
+	if !needsMarker(line, 0, 1) || needsMarker(line, 2, 3) || !line.fallback() {
 		t.Fatal("unexpected fallback for clipped first row")
 	}
 	lines := a.diagnosticLines(d, 1, 3)
-	if len(lines) != 2 || lines[1].fallback(0, 0) {
+	if len(lines) != 2 || lines[1].fallback() {
 		t.Fatal("viewport should contain only the two continuation rows", lines)
 	}
 	for _, row := range []int{1, 2} {
@@ -85,7 +93,7 @@ func TestDiagnosticUnderlineMultiline(t *testing.T) {
 	}
 	a.underlineStyle = tcell.UnderlineStyleNone
 	lines = a.diagnosticLines(d, 0, 3)
-	if _, ok := lines[0].style(tcell.StyleDefault, 1, 2); ok || !lines[0].fallback(0, 3) || len(lines) != 1 {
+	if _, ok := lines[0].style(tcell.StyleDefault, 1, 2); ok || !needsMarker(lines[0], 0, 3) || len(lines) != 1 {
 		t.Fatal("expected a single start marker without underline support", lines)
 	}
 }
@@ -103,7 +111,7 @@ func TestDiagnosticUnderlineInvalidRanges(t *testing.T) {
 	} {
 		d.problems = []lsp.Diagnostic{p}
 		line := a.diagnosticLines(d, 0, 1)[0]
-		if _, ok := line.style(tcell.StyleDefault, 0, 4); ok || !line.fallback(0, 4) {
+		if _, ok := line.style(tcell.StyleDefault, 0, 4); ok || !needsMarker(line, 0, 4) {
 			t.Fatal("expected only a fallback marker", p)
 		}
 	}

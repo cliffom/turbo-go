@@ -156,8 +156,8 @@ func (a *app) drawPreview() {
 				a.put(1, y, 1, "›", style)
 			}
 			gutter.draw(a, i, y, style, false, target)
-			_, fallback := a.sourceLine(d, i, line, start, y, cols, left, offset, spans, style, target, issues[i])
-			if fallback {
+			a.sourceLine(d, i, line, start, y, cols, left, offset, spans, style, target, issues[i], nil)
+			if issues[i].fallback() {
 				a.put(2, y, 1, "!", a.palette[diagnosticText])
 			}
 		}

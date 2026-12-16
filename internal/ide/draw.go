@@ -143,7 +143,7 @@ func (a *app) editors() {
 		return
 	}
 	if a.fullDesktopEditor() {
-		a.editor(a.active(), area, a.status)
+		a.editor(a.active(), area, a.status, nil)
 		return
 	}
 	rects := a.restored(area)
@@ -152,7 +152,7 @@ func (a *app) editors() {
 		if status == "" {
 			status = "Too small to tile"
 		}
-		a.editor(a.current(), area, status)
+		a.editor(a.current(), area, status, nil)
 		return
 	}
 	status := a.status
@@ -164,11 +164,13 @@ func (a *app) editors() {
 	// Cascade offsets repeat on crowded desktops. Skip fully covered
 	// documents so scrolling never highlights a stack of hidden files.
 	front := make(map[image.Rectangle]*document)
-	for _, d := range a.stack {
-		front[rects[d]] = d
+	layers := make([]image.Rectangle, len(a.stack))
+	for i, d := range a.stack {
+		layers[i] = rects[d]
+		front[layers[i]] = d
 	}
 	for i, d := range a.stack {
-		r := rects[d]
+		r := layers[i]
 		if front[r] != d {
 			continue
 		}
@@ -178,7 +180,7 @@ func (a *app) editors() {
 				a.fill(r.Min.X+1, y, r.Dx()-2, a.palette[sourceText])
 			}
 		}
-		a.editor(d, r, status)
+		a.editor(d, r, status, layers[i+1:])
 	}
 }
 
@@ -202,7 +204,7 @@ func (a *app) cursorWidth(line string, col int) int {
 	return x
 }
 
-func (a *app) editor(b *document, rect image.Rectangle, status string) {
+func (a *app) editor(b *document, rect image.Rectangle, status string, above []image.Rectangle) {
 	x, top := rect.Min.X, rect.Min.Y
 	w, bottom := rect.Dx(), rect.Max.Y
 	active := b == a.active()
@@ -269,8 +271,8 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 			a.put(x+2, y, 1, "●", bar)
 		}
 		gutter.draw(a, i, y, bar, active && i == b.Row(), stopped)
-		overflow, fallback := a.sourceLine(b, i, line, start, y, cols, left, offset, spans, bar, stopped, issues[i])
-		if fallback {
+		overflow := a.sourceLine(b, i, line, start, y, cols, left, offset, spans, bar, stopped, issues[i], above)
+		if issues[i].fallback() {
 			a.put(x+3, y, 1, "!", a.palette[diagnosticText])
 		}
 		if i == b.Row() {
@@ -381,19 +383,16 @@ func (g sourceGutter) draw(a *app, row, y int, style tcell.Style, current, fullR
 	a.put(g.divider, y, 1, "│", rule)
 }
 
-// sourceLine reports right overflow and whether a diagnostic needs a gutter cue.
-func (a *app) sourceLine(b *document, row int, line string, start, y, cols, left, offset int, spans map[int]span, bar tcell.Style, marked bool, issues diagnosticLine) (bool, bool) {
+// sourceLine reports right overflow and records which diagnostics are visible.
+func (a *app) sourceLine(b *document, row int, line string, start, y, cols, left, offset int, spans map[int]span, bar tcell.Style, marked bool, issues diagnosticLine, above []image.Rectangle) bool {
 	lo, hi, selected := b.Highlight(row)
 	var current span
 	x, col := 0, 0
-	visibleLo, visibleHi := 0, 0
-	overflow := false
 	g := uniseg.NewGraphemes(line)
 
 	for g.Next() {
 		if x >= left+cols {
-			overflow = true
-			break
+			return true
 		}
 		pos, _ := g.Positions()
 		if s, ok := spans[offset+pos]; ok {
@@ -419,14 +418,13 @@ func (a *app) sourceLine(b *document, row int, line string, start, y, cols, left
 		tab := g.Str() == "\t"
 		visible := x >= left && end <= left+cols || tab && end > left
 		if visible {
-			if visibleHi == 0 {
-				visibleLo = col
-			}
-			visibleHi = next
 			st, underline := issues.style(st, col, next)
+			from, to := start+max(x, left)-left, start+min(end, left+cols)-left
+			if underline && underlineVisible(above, y, from, to, tab) {
+				issues.reveal(col, next)
+			}
 			if tab && (paint || underline) {
-				from, to := max(x, left), min(end, left+cols)
-				a.fill(start+from-left, y, to-from, st)
+				a.fill(from, y, to-from, st)
 			} else if !tab {
 				glyph := g.Str()
 				if unicode.IsControl(g.Runes()[0]) {
@@ -441,7 +439,7 @@ func (a *app) sourceLine(b *document, row int, line string, start, y, cols, left
 	if selected && hi > col && x >= left && x < left+cols {
 		a.screen.Put(start+x-left, y, " ", a.palette[selection])
 	}
-	return overflow || x > left+cols, issues.fallback(visibleLo, visibleHi)
+	return x > left+cols
 }
 
 func (a *app) panel(w, h int) {

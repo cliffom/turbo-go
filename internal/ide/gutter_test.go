@@ -11,6 +11,46 @@ import (
 	"github.com/cliffom/turbo-go/internal/lsp"
 )
 
+func TestPausedUnderlineContrast(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := a.current()
+	a.paused = &debug.Stop{Path: d.path, Line: 1}
+	for _, p := range []palette{classicPalette(), limitedPalette()} {
+		a.palette = p
+		for severity := 1; severity <= 4; severity++ {
+			d.problems = []lsp.Diagnostic{underlineProblem(severity, 0, 0, 0, 7)}
+			a.draw()
+			_, st, _ := a.screen.Get(defaultSourceX, 2)
+			_, bg, _ := st.Decompose()
+			if st.GetUnderlineStyle() == tcell.UnderlineStyleNone || st.GetUnderlineColor() == bg {
+				t.Errorf("invisible underline for severity %d on %v", severity, bg)
+			}
+		}
+	}
+}
+
+func TestCoveredDiagnostic(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	back := a.current()
+	back.problems = []lsp.Diagnostic{underlineProblem(1, 7, 1, 7, 4)}
+	a.add(newDocument("front.go", "package main"))
+	a.maximized = false
+	a.draw()
+	if flag, _, _ := a.screen.Get(3, 9); flag != "!" {
+		t.Fatal("covered underline needs a gutter marker", screenText(a))
+	}
+	a.raise(back)
+	a.draw()
+	if flag, _, _ := a.screen.Get(3, 9); flag != " " {
+		t.Fatal("stale marker after raising window")
+	}
+	if _, st, _ := a.screen.Get(defaultSourceX+4, 9); st.GetUnderlineStyle() == tcell.UnderlineStyleNone {
+		t.Fatal("missing underline in raised window")
+	}
+}
+
 func TestGutterAndInlineStyles(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)
