@@ -69,6 +69,7 @@ crosses package boundaries.
 
 | Package | Owns | Boundary |
 | --- | --- | --- |
+| `cmd/keydiag` | Developer-only physical keyboard checks and local reports | Observe the same input stream as tcell. Keep this command out of the IDE and release archive. |
 | `cmd/tgo` | Arguments, private tool discovery, signals, screen creation, exit code | Pass a screen to the IDE. Keep behavior out of main. |
 | `internal/ide` | Event loop, commands, focus, menus, dialogs, screen layout and job updates | Only the UI goroutine mutates documents or draws. |
 | `internal/editor` | Text, positions, editing, history, breakpoints and formatting | Standard library only. No filesystem, network, processes or terminal types. |
@@ -147,6 +148,67 @@ terminal’s handling of the physical Option key. Record any unverified paths.
 `make integration` includes `TestCrossFileWorkflow` in `internal/ide`. It drives a disposable module through a failed build, an error jump, a repair, stops in two packages, stepping, cancellation, restart, a rejected breakpoint and a call into an unopened file. The scripted DAP tests in `internal/debug` also exercise incomplete and mismatched replies.
 
 For longer randomized editor checks, run `go test -fuzz=FuzzBuffer -fuzztime=30s ./internal/editor`.
+
+### Physical keyboard baseline
+
+Start in Terminal.app outside tmux with your usual macOS and terminal settings.
+From the repository root, build the developer utility and describe the settings
+you actually use. Replace the example values below. Omitted settings appear as
+unknown and can be filled in later.
+
+```sh
+go build -o bin/keydiag ./cmd/keydiag
+bin/keydiag -quick -layout 'U.S.' -fn 'media keys' -option 'Meta off'
+```
+
+The quick audit checks Ctrl+Q, Ctrl+K, Ctrl+P, Ctrl+Space, Ctrl+Left,
+Ctrl+Right, Option+S and Option+G. Omit `-quick` for all 51 prompts.
+Use `bin/keydiag -list` to preview them or `-only 'Option+G,Ctrl+Space'`
+for a focused run. Keep Terminal.app and Kitty results separate.
+
+Press Enter once per section. Press the displayed chord once and wait for
+the next prompt. Matches, known aliases and unmodified printable characters
+advance automatically. The full run pauses before each function-key section.
+First use the function row **without Fn**. In the next section **hold Fn**
+for every chord. Both gestures can produce the same event.
+
+- If nothing arrives in four seconds or the event is ambiguous, choose
+  1 for a macOS action, 2 for a dead key, 3 for a character, 4 for no
+  visible response or 5 for a terminal action. A number advances immediately.
+  Clear a pending accent with Space before choosing 2. Enter keeps the
+  result without a note. Press `r` to retry an ambiguous result.
+- Tab skips a chord. Backspace undoes the previous result and pauses.
+  Esc or Ctrl+C finishes early and saves completed prompts. Avoid typing
+  unrelated text during capture. The tool discards bracketed paste and
+  rejects bursts of multiple keys.
+- Check the private Markdown file printed on exit. Record the actual IDE
+  action and fallback separately. A silent window cannot identify a cause.
+
+To continue, use the filename printed on exit. Add `-from F1` to redo both
+function-key sections if Fn was held too early. Use the same terminal and
+settings and repeat any metadata flags. Each continuation creates a separate
+report referencing the previous one and covering just the new prompts.
+Keep the earlier rows up to the restart point.
+
+```sh
+bin/keydiag -resume bin/keyboard-123456.md
+bin/keydiag -resume bin/keyboard-123456.md -from F1
+```
+
+Repeat inside tmux with `-terminal 'Terminal.app <version>'` and in iTerm2
+if available. Compare the bytes inside tmux with a direct run. If Ctrl+B
+activates the tmux prefix, cancel it before operating the utility again.
+Use `-injected` for PTY or scripted input and keep those reports separate.
+
+With a matching unpacked build, use a disposable New Program and isolated
+state as in [packaged acceptance](#multi-file-acceptance-on-turbo-go-itself).
+Record the build revision and actual result for each chord you try. Verify
+a fallback with Ctrl+P, arrows and Enter. On the original baseline Ctrl+Q
+exits, Ctrl+K opens Live Problems and Ctrl+L opens Messages. Check word
+selection, Find and Replace, a failed build and diagnostic jump, repair,
+Run, breakpoint, both steps, Continue, Stop and unsaved review at 80×25 and
+40×14. Record remaining gaps for [#128](https://github.com/cliffom/turbo-go/issues/128)
+and [#72](https://github.com/cliffom/turbo-go/issues/72).
 
 ## Editor performance
 
