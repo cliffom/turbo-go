@@ -125,6 +125,9 @@ func (a *app) menuEffect(compact bool) string {
 	if a.item >= len(cmds) {
 		return "Focus this window"
 	}
+	if cmds[a.item].child != nil {
+		return "Open submenu"
+	}
 	id := cmds[a.item].id
 	if tool, ok := toolHints[id]; ok {
 		if !compact && widthOf(tool.invocation+" • "+tool.scope) <= 38 {

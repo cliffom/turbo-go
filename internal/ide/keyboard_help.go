@@ -109,9 +109,12 @@ func (a *app) helpRows(w int) []string {
 			if m.name != name {
 				continue
 			}
-			for _, c := range m.commands {
+			for _, c := range m.entries {
 				keys := strings.Split(a.shortcutList(c, " / "), " / ")
 				label := a.label(c)
+				if c.child != nil {
+					label += " ►"
+				}
 				if width >= 50 {
 					label = fmt.Sprintf("%-22s", label)
 				}
@@ -124,14 +127,16 @@ func (a *app) helpRows(w int) []string {
 						label += " / " + key
 						continue
 					}
-					rows = append(rows, strings.TrimSpace(label))
+					add(strings.TrimSpace(label))
 					label = "   " + key
 				}
 				rows = append(rows, label)
 			}
 		}
 	}
-	add("Enter opens a menu. Esc backs up one level. Ctrl+P closes menus.", "Build and Run save your changes first.", sections[1])
+	add("Enter opens a menu. Esc backs up one level. Ctrl+P closes menus.",
+		"On ► use Enter, Right or the underlined letter. Letters act only in the open menu.",
+		"Left or Esc returns to the parent. Use ↑↓, Home or End to select and ? for help.", "Build and Run save your changes first.", sections[1])
 	group("File")
 	add("Quick Open matches letters in order. Delete removes a Recent entry. Reopen restores positions, never discarded edits.", sections[2])
 	group("Edit")

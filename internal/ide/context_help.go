@@ -171,7 +171,7 @@ func (a *app) helpContent() (string, string) {
 	if menu {
 		m := a.activeMenu()
 		if a.item == headingOnly {
-			return "Menu bar", m.name + " selected. Type a heading letter or use Left and Right. Home and End select the first and last headings. Enter or Down opens the first item. Up opens the last.\n\nInside a menu, letters choose local commands. Esc backs out one level. Ctrl+P closes all menus."
+			return "Menu bar", m.name + " selected. Type a heading letter or use Left and Right. Home and End select the first and last headings. Enter or Down opens the first item. Up opens the last.\n\nInside a menu, letters choose local commands. Right opens ► or the next heading. Left returns from a submenu or opens the previous heading. Esc backs out one level. Ctrl+P closes all menus."
 		}
 		if a.item >= len(m.commands) {
 			d := a.windows[a.item-len(m.commands)]
@@ -181,7 +181,11 @@ func (a *app) helpContent() (string, string) {
 			}
 			return "Window", text
 		}
-		id = m.commands[a.item].id
+		c := m.commands[a.item]
+		if c.child != nil {
+			return c.label, m.name + " → " + c.label + "\n" + c.menuKeys() + "\n\nEnter, Right or a click opens this submenu. Choose an underlined letter there. Left or Esc returns to this row."
+		}
+		id = c.id
 	} else {
 		switch id {
 		case "":
@@ -299,6 +303,11 @@ func (a *app) helpContent() (string, string) {
 		}
 	}
 	if menu {
+		path := menus[a.menu].name
+		if a.menuParent != nil {
+			path += " → " + a.activeMenu().name
+		}
+		text = path + " → " + a.label(c) + "\n" + text
 		if route := c.menuKeys(); route != keys {
 			text += "\n\n" + route
 		}

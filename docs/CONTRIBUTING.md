@@ -167,6 +167,37 @@ and simulated evidence separate.
 
 For longer randomized editor checks, run `go test -fuzz=FuzzBuffer -fuzztime=30s ./internal/editor`.
 
+### Submenu checks
+
+Use `submenu` in the command catalog for a group of working commands. Mark the
+opener and each action with `&`. Letters must be unique within their own level.
+Keep command IDs unique across the whole catalog and give each action its
+own help and availability checks. Use `menu.entries` for catalog lookups and
+`activeMenu` for local navigation. Limit nesting to one child. Keep the
+heading and submenu name short enough for the compact frame at 40 columns.
+
+For a physical check in Terminal.app and Kitty outside tmux, run from the
+repository root after `make integration`.
+
+```sh
+go test -c -tags menufixture -o bin/submenu.test ./internal/ide
+bin/submenu.test -test.run '^TestSubmenuTerminal$'
+```
+
+This tagged test runs the IDE in a disposable directory with isolated state.
+Only this test catalog moves existing actions to Edit → Tools. At 80×25 press
+Ctrl+P, E, End. Try Right, Left, Enter, Esc, then O. In Tools, U should do
+nothing, F should open Find and S should toggle syntax colors. Before running
+Find, highlight Find Next and use ? twice. Return with Esc twice. Check the
+same selection at 132×43, below minimum and at 40×14. Scroll both levels,
+try the Back control and switch headings with the mouse. Exit with Ctrl+Q, Q
+after dismissing menus.
+
+Packaged acceptance builds this test separately from the archived source
+with the bundled SDK. Inspect `dist/acceptance-submenu-*.txt` for the 40, 72,
+80 and 132 column layouts. Report these injected results separately from
+physical input and the packaged IDE, which retains the ordinary catalog.
+
 ### Physical keyboard baseline
 
 Start in Terminal.app outside tmux with your usual macOS and terminal settings.

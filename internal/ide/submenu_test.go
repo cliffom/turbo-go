@@ -214,3 +214,71 @@ func TestSubmenuDiscovery(t *testing.T) {
 		t.Fatal("discovery not stopped")
 	}
 }
+
+func TestSubmenuHelp(t *testing.T) {
+	isolateState(t)
+	submenuFixture(t, "Edit")
+	a := setup(t, 40, 14)
+	press(a, tcell.KeyCtrlP, "e", tcell.KeyEnd)
+	requireHint(t, a, "Enter Open")
+	press(a, "?")
+	if _, body := a.helpTopic(); !strings.Contains(body, "Edit → Tools") || !strings.Contains(body, "Ctrl+P, E, O") || !strings.Contains(body, "Right") {
+		t.Fatal(body)
+	}
+	press(a, tcell.KeyEsc, tcell.KeyEnter, tcell.KeyDown, "?")
+	if _, body := a.helpTopic(); !strings.Contains(body, "Edit → Tools → Find Next") || !strings.Contains(body, "Ctrl+P, E, O, N") || !strings.Contains(body, "Use Find first") || !strings.Contains(body, "Ctrl+L") {
+		t.Fatal(body)
+	}
+	press(a, tcell.KeyEsc, tcell.KeyEnd)
+	before := screenText(a)
+	press(a, "??", tcell.KeyTab, tcell.KeyDown, tcell.KeyEnter)
+	for _, w := range []int{40, 58, 80, 132, 40} {
+		a.screen.SetSize(w, 14)
+		a.draw()
+		rows := a.shortcutRows(w)
+		for _, row := range rows {
+			if widthOf(row) > overlayWidth(w)-4 {
+				t.Fatal(w, row)
+			}
+		}
+		for _, want := range []string{"Ctrl+P, E, O, S", "Ctrl+K, T", "Ctrl+Q, G", "Tools ►", "Left or Esc"} {
+			if !strings.Contains(strings.Join(rows, "\n"), want) {
+				t.Fatal(w, want)
+			}
+		}
+	}
+	press(a, tcell.KeyEsc, tcell.KeyEsc, tcell.KeyEsc)
+	if after := screenText(a); a.topic != nil || after != before {
+		t.Fatal(after)
+	}
+}
+
+func TestSubmenuMissingSource(t *testing.T) {
+	isolateState(t)
+	submenuFixture(t, "Edit")
+	a := setup(t, 40, 14)
+	j := simulatedJob(t, a)
+	a.paused = &debug.Stop{Line: 1, Path: "missing.go"}
+	press(a, tcell.KeyCtrlP, "eof?")
+	if _, body := a.helpTopic(); !strings.Contains(body, "No source for this frame") {
+		t.Fatal(body)
+	}
+	for w := 40; w <= 132; w++ {
+		a.screen.SetSize(w, 14)
+		requireHint(t, a, "Ctrl+C Stop")
+	}
+	press(a, tcell.KeyEsc)
+	for w := 132; w >= 40; w-- {
+		a.screen.SetSize(w, 14)
+		requireHint(t, a, "Ctrl+C Stop")
+	}
+	press(a, "io")
+	if len(j.commands) != 0 || a.paused == nil {
+		t.Fatal("stepped through child")
+	}
+	press(a, "??")
+	clickHint(t, a, "Ctrl+C Stop")
+	if !j.stopping || a.topic != nil || a.menu >= 0 {
+		t.Fatal("Stop lost priority")
+	}
+}
