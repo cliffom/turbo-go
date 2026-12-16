@@ -110,16 +110,18 @@ func (a *app) hiddenModal() bool {
 // Input goes to exactly one owner, from the top modal layer down. Paste
 // contents never reach mnemonic or shortcut dispatch.
 func (a *app) key(k *tcell.EventKey) {
+	a.validateInput()
+	key := k.Key()
+	stop := key == tcell.KeyCtrlC && (a.job != nil || a.discovery != nil)
+	if !stop && k.When().Before(a.dialogInvalidated) {
+		return
+	}
 	a.lang.restarted = false
 	if a.prefix.notice != "" {
 		a.prefix = pendingPrefix{}
 	}
-	if !a.validateInput() && k.Key() != tcell.KeyCtrlC && !a.pasting {
-		return
-	}
 	a.mouse.cancelAction()
 	a.mouse.thumbOffset = 0
-	key := k.Key()
 	if a.clip.reading != nil {
 		if a.queueAfterPaste(k) {
 			a.clip.follow = append(a.clip.follow, k)
@@ -174,7 +176,7 @@ func (a *app) key(k *tcell.EventKey) {
 		a.localNav = false
 		return
 	}
-	if key == tcell.KeyCtrlC && (a.job != nil || a.discovery != nil) {
+	if stop {
 		a.topic = nil
 		a.localNav = false
 		a.execute("stop")

@@ -153,7 +153,7 @@ func (a *app) repeatSearch() search {
 	if !a.sourceReadOnly() {
 		return a.lastFind
 	}
-	if a.inspection != nil && a.inspection.owner == a.inputOwner().sourceOwner {
+	if a.inspection != nil && a.inspection.owner == a.sourceOwner() {
 		return a.inspection.search
 	}
 	return search{}
@@ -173,7 +173,7 @@ func (a *app) findText(s search, includeCursor bool) error {
 		}
 		d.ShowMatch(hit)
 		if a.sourceReadOnly() {
-			a.inspection = &inspectionSearch{a.inputOwner().sourceOwner, s}
+			a.inspection = &inspectionSearch{a.sourceOwner(), s}
 		} else {
 			a.lastFind = s
 		}
@@ -199,9 +199,6 @@ func (a *app) searchShortcut(key tcell.Key) bool {
 }
 
 func (a *app) submitSearch(all bool) {
-	if !a.validateInput() {
-		return
-	}
 	if len(a.input) == 0 {
 		a.focus = 0
 		a.problem = "Enter text to find"

@@ -100,6 +100,10 @@ func (a *app) inputEvent(ev tcell.Event) {
 			}
 		}
 	case *tcell.EventPaste:
+		if e.Start() && e.When().Before(a.dialogInvalidated) {
+			a.skippingPaste = true
+			return
+		}
 		a.prefix = pendingPrefix{}
 		a.localNav = false
 	}

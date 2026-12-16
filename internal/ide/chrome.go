@@ -265,9 +265,16 @@ func (a *app) footer(w, y int) {
 	a.fill(0, y, w, a.palette[menuText])
 	if a.localNav && a.topic == nil {
 		x := 0
-		for _, d := range a.destinations() {
+		destinations := a.destinations()
+		stop := a.disabled("stop") == ""
+		// Keep Help, Esc and Stop clickable even in a 40-column Find.
+		initials := stop && len(destinations)*5+22 > w
+		for _, d := range destinations {
 			label := d.label
-			if w < 60 {
+			if initials {
+				label = strings.ToUpper(string(d.key))
+				d.underline = 0
+			} else if w < 60 {
 				label = label[:min(4, len(label))]
 			}
 			a.mnemonicAt(x, y, label, d.underline, a.palette[menuText], a.palette[mnemonicText])
@@ -277,7 +284,7 @@ func (a *app) footer(w, y int) {
 		a.put(x, y, w-x, "? Help Esc", a.palette[menuText])
 		a.hintControl(x, y, 6, commandHint("help"))
 		a.hintControl(x+7, y, 3, keyHint(tcell.KeyEsc, "Esc", "Cancel"))
-		if a.disabled("stop") == "" && x+22 <= w {
+		if stop {
 			a.put(w-11, y, 11, "Ctrl+C Stop", a.palette[menuText])
 			a.hintControl(w-11, y, 11, commandHint("stop"))
 		}

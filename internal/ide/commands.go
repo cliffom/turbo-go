@@ -473,14 +473,22 @@ func (a *app) label(c command) string {
 	return c.label
 }
 
+// A job owns its status across views, including any frame load error.
+func (a *app) navigationFeedback(message string) {
+	if a.job != nil {
+		a.showPrefixNotice(message)
+	} else {
+		a.status = message
+	}
+}
+
 func (a *app) execute(id string) {
 	// A footer command can arrive without a preceding keyboard event.
 	a.interruptNavigation()
 	a.prefix = pendingPrefix{}
 	if reason := a.disabled(id); reason != "" {
-		// Keep the job status or frame load error visible after the hint expires.
-		if a.job != nil && a.view == "" && searchNavigation(id) {
-			a.showPrefixNotice(reason)
+		if searchNavigation(id) {
+			a.navigationFeedback(reason)
 		} else {
 			a.status = reason
 		}
@@ -507,10 +515,8 @@ func (a *app) execute(id string) {
 		origin := a.bookmark()
 		if a.navigationSource().MatchBracket() {
 			a.finishJump(origin)
-		} else if a.job != nil {
-			a.showPrefixNotice("No matching Go bracket")
 		} else {
-			a.status = "No matching Go bracket"
+			a.navigationFeedback("No matching Go bracket")
 		}
 		return
 	case "findNext", "findPrevious":

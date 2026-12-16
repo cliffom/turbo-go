@@ -5,6 +5,7 @@ import (
 	"context"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/gdamore/tcell/v2"
 
@@ -15,12 +16,13 @@ import (
 
 // The event loop is the sole owner of app and the tcell screen.
 type app struct {
-	prefix     pendingPrefix
-	menuOrigin bool
-	index      helpIndex
-	lang       language
-	clip       clipboard
-	pasteOwner pasteDestination
+	prefix            pendingPrefix
+	menuOrigin        bool
+	index             helpIndex
+	lang              language
+	clip              clipboard
+	pasteOwner        pasteDestination
+	dialogInvalidated time.Time
 	searchSession
 	workspacePath string
 	priorView     string
@@ -119,28 +121,37 @@ type inputOwner struct {
 	view, workspace string
 }
 
-func (a *app) inputOwner() inputOwner {
-	return inputOwner{sourceOwner{a.navigationSource(), a.paused, a.job}, a.view, a.workspacePath}
+func (a *app) sourceOwner() sourceOwner {
+	return sourceOwner{a.navigationSource(), a.paused, a.job}
 }
 
-// Discard nested help and pressed buttons along with a stale dialog. Report
-// cancellation so an in-flight key cannot submit or edit the new source.
-func (a *app) validateInput() bool {
+func (a *app) inputOwner() inputOwner {
+	return inputOwner{a.sourceOwner(), a.view, a.workspacePath}
+}
+
+// The terminal and job channels can both be ready. Remember the boundary
+// even after redraw so queued input cannot reach the next surface.
+func (a *app) invalidateNavigationDialog() {
+	if a.navigationOwner.doc != nil {
+		a.dialogInvalidated = time.Now()
+		a.mouse.cancelAction()
+		a.dialogState = dialogState{}
+	}
+}
+
+func (a *app) validateInput() {
 	owner := a.inputOwner()
 	stopping := a.job != nil && a.job.stopping
 	if a.inspection != nil && (a.inspection.owner != owner.sourceOwner || stopping) {
 		a.inspection.owner.doc.ClearMatch()
 		a.inspection = nil
 	}
-	if a.prefix.owner != owner || a.lang.popup.visible() || a.menu >= 0 || a.prompt != "" || a.switching || a.draft != nil || a.acceptingInput() {
+	if a.prefix.owner != owner || a.lang.popup.visible() || a.menu >= 0 || a.prompt != "" || a.switching || a.draft != nil || a.acceptingInput() && a.prefix.notice == "" {
 		a.prefix = pendingPrefix{}
 	}
-	if a.navigationOwner.doc != nil && (a.navigationOwner != owner || stopping) {
-		a.mouse.cancelAction()
-		a.dialogState = dialogState{}
-		return false
+	if a.navigationOwner != owner || stopping {
+		a.invalidateNavigationDialog()
 	}
-	return true
 }
 
 // Run initializes the terminal, processes events and restores the screen on exit.

@@ -395,3 +395,182 @@ func TestBuildSearchEndsWithJob(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 }
+
+// The terminal can queue input while the event loop processes a job update.
+// Create the events before the transition, then deliver them after redraw.
+func TestNavigationQueuedInput(t *testing.T) {
+	isolateState(t)
+	for _, key := range []tcell.Key{tcell.KeyCtrlF, tcell.KeyCtrlJ} {
+		for _, change := range []string{"build", "input", "pause", "stop", "paste", "click"} {
+			t.Run(keyName(key)+"/"+change, func(t *testing.T) {
+				a := setup(t, 80, 25)
+				d := a.current()
+				before := d.Text()
+				j := simulatedJob(t, a)
+				j.running = false
+				press(a, key, "2")
+				a.draw()
+				if a.prompt == "" {
+					t.Fatal("missing navigation dialog")
+				}
+				enter := tcell.NewEventKey(tcell.KeyEnter, 0, 0)
+				step := tcell.NewEventKey(tcell.KeyRune, 'i', 0)
+				stop := tcell.NewEventKey(tcell.KeyCtrlC, 0, 0)
+				paste := tcell.NewEventPaste(true)
+				click := tcell.NewEventMouse(10, 3, tcell.Button1, 0)
+				switch change {
+				case "build", "paste", "click":
+					j.action, j.positions = "build", nil
+					a.update(update{done: true})
+				case "input":
+					a.update(update{Event: runner.Event{Started: true}})
+				default:
+					a.update(update{Event: runner.Event{Paused: &debug.Stop{Line: 1}}})
+				}
+				a.draw()
+				switch change {
+				case "pause":
+					a.inputEvent(step)
+					if len(j.commands) != 0 {
+						t.Fatal("queued text stepped debugger")
+					}
+					press(a, "o")
+					if len(j.commands) != 1 || <-j.commands != debug.StepOver {
+						t.Fatal("lost fresh step")
+					}
+				case "stop":
+					a.inputEvent(stop)
+					if !j.stopping {
+						t.Fatal("lost Stop")
+					}
+				case "click":
+					a.inputEvent(click)
+					mouse(a, 10, 3, tcell.ButtonNone)
+					if d.Row() != 0 || d.Col() != 0 {
+						t.Fatal("queued click moved the editor")
+					}
+				case "paste":
+					a.inputEvent(paste)
+					for _, r := range "東京" {
+						a.inputEvent(tcell.NewEventKey(tcell.KeyRune, r, 0))
+					}
+					a.inputEvent(tcell.NewEventPaste(false))
+				default:
+					a.inputEvent(enter)
+					if len(j.input) != 0 {
+						t.Fatal("queued Enter sent program input")
+					}
+				}
+				if a.prompt != "" || d.Text() != before || d.dirty() || d.CanUndo() {
+					t.Fatal("stale dialog input reached source", screenText(a))
+				}
+				if a.job == nil {
+					a.inputEvent(tcell.NewEventKey(tcell.KeyRune, 'π', 0))
+					if d.Text() != "π"+before {
+						t.Fatal("lost fresh typing")
+					}
+				}
+				if change == "input" {
+					press(a, "π", tcell.KeyEnter)
+					if len(j.input) != 1 || <-j.input != "π\n" {
+						t.Fatal("lost fresh program input")
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestNavigationMenuPress(t *testing.T) {
+	isolateState(t)
+	for _, label := range []string{"Find Next", "Find Previous", "Go to Line", "Matching Bracket"} {
+		t.Run(label, func(t *testing.T) {
+			a := setup(t, 80, 25)
+			other := newDocument("other.go", "hidden")
+			a.add(other)
+			d := newDocument("main.go", "hidden (hello) (hello)")
+			a.add(d)
+			press(a, tcell.KeyCtrlF)
+			chooseScope(a, "a")
+			press(a, "hidden", tcell.KeyEnter)
+			j := simulatedJob(t, a)
+			j.action, j.running, j.positions = "build", false, nil
+			press(a, tcell.KeyCtrlF, "(hello)", tcell.KeyEnter, tcell.KeyCtrlP, "s")
+			x, y := modalPosition(t, a, label)
+			mouse(a, x, y, tcell.Button1)
+			a.update(update{done: true})
+			mouse(a, x, y, tcell.ButtonNone)
+			if a.menu < 0 || a.prompt != "" || a.current() != d || d.Col() != 7 {
+				t.Fatal("release acted on editable search", screenText(a))
+			}
+			// Two pauses can borrow the same buffer at the same position.
+			press(a, tcell.KeyCtrlP)
+			simulatedJob(t, a)
+			pause := func() {
+				a.update(update{Event: runner.Event{Paused: &debug.Stop{Line: 1, Path: d.path}}})
+				if a.source != d {
+					t.Fatal("expected a borrowed document")
+				}
+			}
+			pause()
+			press(a, tcell.KeyCtrlF, "(hello)", tcell.KeyEnter, tcell.KeyCtrlP, "s")
+			x, y = modalPosition(t, a, label)
+			mouse(a, x, y, tcell.Button1)
+			pause()
+			mouse(a, x, y, tcell.ButtonNone)
+			if a.menu < 0 || a.prompt != "" || d.Col() != 0 {
+				t.Fatal("release acted on a different pause", screenText(a))
+			}
+		})
+	}
+}
+
+func TestMissingSourceStatusAcrossViews(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	simulatedJob(t, a)
+	a.paused = &debug.Stop{Path: "missing.go", Line: 7}
+	const reason = "Cannot open missing.go"
+	a.status = reason
+	press(a, tcell.KeyCtrlQ, "u", tcell.KeyCtrlF)
+	if !strings.Contains(footerText(a), "Return to source first") {
+		t.Error("missing feedback", screenText(a))
+	}
+	press(a, tcell.KeyEsc)
+	if a.status != reason || !strings.Contains(screenText(a), reason) {
+		t.Fatal("lost frame error", screenText(a))
+	}
+	press(a, tcell.KeyCtrlR)
+	a.update(update{Event: runner.Event{Started: true}})
+	press(a, "draft", tcell.KeyCtrlJ)
+	if a.status != "Running" || !strings.Contains(footerText(a), "Return to source first") {
+		t.Fatal(screenText(a))
+	}
+	press(a, "?")
+	if string(a.job.line.input) != "draft?" || a.prefix.notice != "" {
+		t.Fatal("feedback interrupted typing")
+	}
+}
+
+func TestReadOnlyFindDestinationStop(t *testing.T) {
+	isolateState(t)
+	for _, w := range []int{40, 46, 47, 60, 80, 132} {
+		t.Run(strconv.Itoa(w), func(t *testing.T) {
+			a := setup(t, w, 14)
+			j := simulatedJob(t, a)
+			a.paused, a.source = &debug.Stop{Line: 1}, a.current()
+			press(a, tcell.KeyCtrlF, "draft", tcell.KeyCtrlP)
+			if w < 47 {
+				clickHint(t, a, "R ")
+				if a.localNav || a.focus != 4 || string(a.input) != "draft" {
+					t.Fatal("lost Origin destination", screenText(a))
+				}
+				press(a, tcell.KeyCtrlP)
+			}
+			clickHint(t, a, "Ctrl+C Stop")
+			if !j.stopping || a.prompt != "" || a.localNav {
+				t.Fatal(screenText(a))
+			}
+		})
+	}
+}

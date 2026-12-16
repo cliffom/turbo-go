@@ -153,9 +153,6 @@ func (a *app) confirm(choice rune) {
 }
 
 func (a *app) goToLine(input string) {
-	if !a.validateInput() {
-		return
-	}
 	d := a.dialogDocument()
 	line, err := strconv.ParseUint(input, 10, strconv.IntSize-1)
 	origin := a.bookmark()
