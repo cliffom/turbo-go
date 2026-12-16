@@ -141,7 +141,8 @@ Share commands, sequences and availability across dispatch, menus, mouse
 targets, hints and help. Show one primary per row and leave menu-only rows
 blank. Keep complete bindings and test the index and resize at 40×14,
 intermediate widths and 80×25. Only prefixed words, windows and matches
-repeat. Ctrl+L, menu actions and destructive edits are single-step. Test
+repeat. Direct Ctrl+Left/Right and Ctrl+Shift+Left/Right, Ctrl+L, menu
+actions and destructive edits are single-step. Test
 reversals, loss of ownership, Stop, cancellation, Unicode, literal punctuation,
 paste, inactive bindings and both terminal encodings. Keep physical, injected
 and simulated evidence separate.
@@ -170,7 +171,8 @@ bin/keydiag -quick -layout 'U.S.' -fn 'media keys' -option 'Meta off'
 
 The quick audit covers prefixes, Ctrl+Space, Ctrl+L, plain and shifted
 arrows, punctuation, paused step letters and two Unicode controls.
-The full audit includes unbound delivery controls. A decoded Match records
+The full audit also checks direct Ctrl arrows with and without Shift, plus
+unbound delivery controls. A decoded Match records
 the event even for a key with no IDE command.
 Use `bin/keydiag -list` to preview them or `-only 'Option+G,Ctrl+Space'`
 for a focused run. Keep Terminal.app and Kitty results separate.

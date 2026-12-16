@@ -40,6 +40,7 @@ Press **Ctrl+P** for the menu bar. Type a heading letter and then an underlined 
 | Ctrl+Z / Y / A | Undo / Redo / Select All |
 | Ctrl+X / C / V | Cut / Copy / Paste |
 | Tab / Shift+Tab | Indent / Unindent |
+| Ctrl+← / Ctrl+→ | Move one word where delivered. Add Shift to select once |
 | Ctrl+G / Ctrl+Space | Format Go / Complete |
 | Ctrl+F / L | Find / Find Next once |
 | Ctrl+J / D / ] | Go to Line / Bookmarks / Matching Bracket |
@@ -100,6 +101,8 @@ The lower left of each window shows the line and display column. **‹** and **�
 The left margin reserves separate positions for execution **▶**, a breakpoint **●** and a diagnostic **!**. The underlined space before source marks the active line. **Options → Line Numbers** toggles numbers in every window and preview. Press **Ctrl+P**, **O**, then **L**. Numbers start off each session. The field keeps at least three digits and grows with the file until the window closes.
 
 In source windows, **Ctrl+Q, →** moves to the end of a word and **Ctrl+Q, ←** moves to its start. Words contain Unicode letters, decimal digits and underscores. Movement skips punctuation, spaces, tabs and blank lines. If no word remains it stops at the file boundary. Hold Shift on the arrows to extend from the original anchor, including across it. Try **Ctrl+Q, Shift+→** before π in `pkg.π_2(x)`. In read-only source, shifted word movement moves without selecting.
+
+**Ctrl+← / Ctrl+→** and **Ctrl+Shift+← / Ctrl+Shift+→** work one word at a time when the terminal delivers them. The next plain arrow moves one character. If the system intercepts these keys or you want to repeat, press **Ctrl+Q**, release Ctrl, then use the arrows.
 
 Hold **Shift** with the arrows, Home, End or Page Up/Down to select text. Esc clears a selection. Typing, pasting or deleting replaces the selection in one undoable edit. Use **Ctrl+X**, **Ctrl+C** and **Ctrl+V** across windows and macOS apps. During discovery, Build, Run or debugging, **Ctrl+C** takes priority as Stop. While a job is stopping, pressing **Ctrl+C** again leaves the current view and clipboard unchanged.
 

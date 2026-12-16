@@ -142,7 +142,7 @@ func TestProbes(t *testing.T) {
 		}
 		seen[p.chord] = true
 	}
-	if len(seen) != 51 {
+	if len(seen) != 53 {
 		t.Fatal(len(seen))
 	}
 	if _, err := selectProbes("Ctrl+X"); err == nil {
@@ -172,7 +172,7 @@ func TestQuick(t *testing.T) {
 func TestResume(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "keyboard.md")
 	tests := probes()
-	md := report(environment{}, tests, make([]result, 37))
+	md := report(environment{}, tests, make([]result, len(tests)-14))
 	if err := os.WriteFile(path, []byte(md), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -219,5 +219,24 @@ func TestSections(t *testing.T) {
 	})
 	if err != nil || len(results) != 3 || results[1].status != "Match" || results[2].note != "Terminal action" {
 		t.Fatal(results, err)
+	}
+}
+
+func TestDirectWordProbes(t *testing.T) {
+	results, err := exercise(t, "Ctrl+Left,Ctrl+Right,Ctrl+Shift+Left,Ctrl+Shift+Right", func(send func(string), _ context.CancelFunc) {
+		send("\r")
+		for _, seq := range []string{"\x1b[1;5D", "\x1b[1;5C", "\x1b[1;6D", "\x1b[1;6C"} {
+			send(seq)
+			time.Sleep(250 * time.Millisecond)
+			synctest.Wait()
+		}
+	})
+	if err != nil || len(results) != 4 {
+		t.Fatalf("%+v %v", results, err)
+	}
+	for _, r := range results {
+		if r.status != "Match" {
+			t.Error(r)
+		}
 	}
 }

@@ -890,7 +890,7 @@ func main() {
         # the menu fallback independently, restoring the source after each edit.
         for width, height in [(80, 25), (132, 43)]:
             self.resize(width, height)
-            for route in ("prefix", "menu"):
+            for route in ("prefix", "direct", "menu"):
                 self.keys("Home")
                 for letter, arrow, column in [
                     ("w", "C", 11), ("v", "D", 4), ("x", "C", 11), ("s", "D", 4)
@@ -903,16 +903,20 @@ func main() {
                             capture(f"word-menu-{width}", screen)
                         self.keys(letter)
                     else:
-                        if letter != "v":
+                        if route == "prefix" and letter != "v":
                             self.keys("C-q")
                         direction = "Right" if arrow == "C" else "Left"
-                        self.keys(("S-" if select else "") + direction)
+                        modifier = "C-" if route == "direct" else ""
+                        self.keys(modifier + ("S-" if select else "") + direction)
                     self.expect(f"1:{column}", row=height - 2)
                     if select:
                         self.keys("Z")
                         self.expect("// Z tgo")
                         self.keys("C-z")
                         self.expect("// Command tgo", TARGET)
+                if route == "direct":
+                    self.keys("Home", "C-Right", "Right")
+                    self.expect("1:12 ", row=height - 2)
         self.resize(80, 25)
         self.keys("Home")
 

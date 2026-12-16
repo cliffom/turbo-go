@@ -33,12 +33,15 @@ func probes() []probe {
 		probe{"?", "Help after Ctrl+P", tcell.KeyRune, '?', 0},
 		probe{"I", "Step Into while paused", tcell.KeyRune, 'i', 0},
 		probe{"O", "Step Over while paused", tcell.KeyRune, 'o', 0})
+	for _, k := range []tcell.Key{tcell.KeyLeft, tcell.KeyRight} {
+		name := tcell.KeyNames[k]
+		list = append(list,
+			probe{"Ctrl+" + name, "Move one word", k, 0, tcell.ModCtrl},
+			probe{"Ctrl+Shift+" + name, "Select one word", k, 0, tcell.ModCtrl | tcell.ModShift})
+	}
 	// Delivery controls are intentionally unbound in the IDE.
 	for _, r := range "sg" {
 		list = append(list, probe{"Option+" + strings.ToUpper(string(r)), "Text or no command", tcell.KeyRune, r, tcell.ModAlt})
-	}
-	for _, k := range []tcell.Key{tcell.KeyLeft, tcell.KeyRight} {
-		list = append(list, probe{"Ctrl+" + tcell.KeyNames[k], "No word command", k, 0, tcell.ModCtrl})
 	}
 	functions := []probe{
 		{"F1", "No command", tcell.KeyF1, 0, 0},
