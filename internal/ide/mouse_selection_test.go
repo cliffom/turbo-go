@@ -19,17 +19,17 @@ func TestMouseSelection(t *testing.T) {
 	a.clip.access = delayedClipboard
 	press(a, tcell.KeyCtrlV)
 	late := a.clip.reading
-	mouse(a, 12, 2, tcell.Button1)
+	mouse(a, defaultSourceX+7, 2, tcell.Button1)
 	clipboardReply(t, late)
-	mouse(a, 8, 3, tcell.Button1)
+	mouse(a, defaultSourceX+3, 3, tcell.Button1)
 	if d.Selection() != "x\nsec" || a.clip.reading != nil {
 		t.Fatal(d.Selection(), screenText(a))
 	}
-	mouse(a, 10, 2, tcell.Button1)
+	mouse(a, defaultSourceX+5, 2, tcell.Button1)
 	if d.Selection() != "界e\u0301" {
 		t.Fatal(d.Selection())
 	}
-	mouse(a, 8, 2, 0)
+	mouse(a, defaultSourceX+3, 2, 0)
 	if d.Selection() != "\t界e\u0301" || d.dirty() || d.CanUndo() {
 		t.Fatal(d.Selection())
 	}
@@ -52,23 +52,23 @@ func TestMouseSelectWord(t *testing.T) {
 	for _, tc := range []struct {
 		x    int
 		want string
-	}{{10, "界π_2"}, {8, ""}, {15, "e\u0301"}, {25, ""}} {
-		click(a, tc.x, 2)
-		click(a, tc.x, 2)
+	}{{5, "界π_2"}, {3, ""}, {10, "e\u0301"}, {20, ""}} {
+		click(a, defaultSourceX+tc.x, 2)
+		click(a, defaultSourceX+tc.x, 2)
 		if d.Selection() != tc.want {
 			t.Fatalf("x=%d: %q", tc.x, d.Selection())
 		}
 	}
-	click(a, 6, 2)
+	click(a, defaultSourceX+1, 2)
 	a.mouse.lastWhen = time.Now().Add(-time.Second)
-	click(a, 6, 2)
+	click(a, defaultSourceX+1, 2)
 	if d.Selected() {
 		t.Fatal("slow clicks selected a word")
 	}
 	press(a, tcell.KeyDown, tcell.KeyEnd)
 	a.draw()
 	left := d.left
-	mouse(a, 8, 3, tcell.Button1)
+	mouse(a, defaultSourceX+3, 3, tcell.Button1)
 	mouse(a, 0, 3, 0)
 	if d.Col() != left || d.Selection() != "..." {
 		t.Fatal("drag selected text before the viewport", d.Col(), left, d.Selection())
@@ -79,7 +79,7 @@ func TestMouseSelectWord(t *testing.T) {
 	}
 	press(a, tcell.KeyEnd)
 	a.draw()
-	x := 5 + 100 - d.left
+	x := defaultSourceX + 100 - d.left
 	click(a, x, 3)
 	click(a, x, 3)
 	if d.left == 0 || d.Selection() != "tail" {
@@ -92,10 +92,11 @@ func TestMouseSelectRightEdge(t *testing.T) {
 	a := setup(t, 40, 14)
 	d := newDocument("long.go", strings.Repeat("x", 80))
 	a.add(d)
-	mouse(a, 5, 2, tcell.Button1)
+	mouse(a, defaultSourceX, 2, tcell.Button1)
 	mouse(a, 39, 2, tcell.Button1)
 	mouse(a, 39, 2, 0)
-	if d.Col() != 34 || len(d.Selection()) != 34 {
+	const visible = 40 - defaultSourceX - 1
+	if d.Col() != visible || len(d.Selection()) != visible {
 		t.Fatal("release extended past the last visible cell", d.Col())
 	}
 }
@@ -106,13 +107,13 @@ func TestMouseSelectOwner(t *testing.T) {
 		a := layoutApp(t, 80, 25, 2)
 		press(a, tcell.KeyCtrlP, layout)
 		back, front := a.windows[0], a.windows[1]
-		mouse(a, 5, 2, tcell.Button1)
+		mouse(a, defaultSourceX, 2, tcell.Button1)
 		mouse(a, 78, 2, tcell.Button1)
 		mouse(a, 78, 2, 0)
 		if a.current() != back || back.Selection() != "package main" || front.Selected() || front.Col() != 0 || len(a.custom) != 0 {
 			t.Fatal(layout, back.Selection(), screenText(a))
 		}
-		mouse(a, 8, 2, tcell.Button1)
+		mouse(a, defaultSourceX+3, 2, tcell.Button1)
 		mouse(a, -5, -8, 0)
 		if back.Selection() != "pac" || a.menu >= 0 {
 			t.Fatal(back.Selection(), screenText(a))
@@ -128,8 +129,8 @@ func TestMouseSelectInterrupt(t *testing.T) {
 		if interrupt == "disabled" {
 			a.enableMouse(true)
 		}
-		mouse(a, 5, 2, tcell.Button1)
-		mouse(a, 8, 2, tcell.Button1)
+		mouse(a, defaultSourceX, 2, tcell.Button1)
+		mouse(a, defaultSourceX+3, 2, tcell.Button1)
 		switch interrupt {
 		case "resize":
 			a.screen.(tcell.SimulationScreen).SetSize(40, 14)
@@ -143,8 +144,8 @@ func TestMouseSelectInterrupt(t *testing.T) {
 			simulatedJob(t, a)
 		}
 		before := d.Selection()
-		mouse(a, 11, 2, tcell.Button1)
-		mouse(a, 12, 2, 0)
+		mouse(a, defaultSourceX+6, 2, tcell.Button1)
+		mouse(a, defaultSourceX+7, 2, 0)
 		if d.Selection() != before || (interrupt == "disabled" || interrupt == "escape" || interrupt == "window") && a.current().Selected() {
 			t.Fatal(interrupt, d.Selection(), screenText(a))
 		}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/cliffom/turbo-go/internal/lsp"
 	"github.com/cliffom/turbo-go/internal/project"
 )
 
@@ -45,6 +46,8 @@ func (a *app) previewDiagnostic(follow bool) {
 			return
 		}
 		p.doc = newDocument(entry.doc.path, entry.doc.Text())
+		// The preview follows one entry. Other ranges can change independently.
+		p.doc.problems = []lsp.Diagnostic{entry.diagnostic}
 		p.doc.Move(pos.Row, pos.Col)
 		return
 	}
@@ -132,11 +135,11 @@ func (a *app) drawPreview() {
 	}
 	rows := h - 2
 	first := max(0, min(d.Len()-rows, d.Row()-rows/2))
-	digits := 0
-	if a.lineNumbers {
-		digits = max(3, len(fmt.Sprint(d.Len())))
-	}
-	start := digits + 4
+	// Keep the preview pointer visible even for a zero-width problem.
+	gutter := a.sourceGutter(d, 3)
+	gutter.extend(a, area.Min.Y+1, rows, d.Len()-first)
+	start := gutter.start()
+	issues := a.diagnosticLines(d, first, rows)
 	cols := w - start - 1
 	cx := a.cursorWidth(d.Line(d.Row()), d.Col())
 	left := max(0, cx-cols+3)
@@ -152,10 +155,11 @@ func (a *app) drawPreview() {
 				a.fill(1, y, w-2, style)
 				a.put(1, y, 1, "›", style)
 			}
-			if a.lineNumbers {
-				a.put(3, y, digits, fmt.Sprintf("%*d", digits, i+1), style)
+			gutter.draw(a, i, y, style, false, target)
+			_, fallback := a.sourceLine(d, i, line, start, y, cols, left, offset, spans, style, target, issues[i])
+			if fallback {
+				a.put(2, y, 1, "!", a.palette[diagnosticText])
 			}
-			a.sourceLine(d, i, line, start, y, cols, left, offset, spans, style, target)
 		}
 		offset += len(line) + 1
 	}

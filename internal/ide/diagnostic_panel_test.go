@@ -236,12 +236,12 @@ func TestDiagnosticPreviewOptions(t *testing.T) {
 	a.messages("main.go:8:2: typo")
 	press(a, "p")
 	s := screenText(a)
-	if _, style, _ := a.screen.Get(4, 2); style != a.palette[keyword] {
+	if _, style, _ := a.screen.Get(8, 2); style != a.palette[keyword] || !strings.Contains(s, "  1│ package main") {
 		t.Fatal("missing syntax color", s)
 	}
 	press(a, tcell.KeyCtrlP, "os", tcell.KeyCtrlP, "ol")
 	s = screenText(a)
-	if _, style, _ := a.screen.Get(7, 2); style != a.palette[sourceText] || !strings.Contains(s, "  1 package main") {
+	if _, style, _ := a.screen.Get(5, 2); style != a.palette[sourceText] || !strings.Contains(s, "│  │ package main") {
 		t.Fatal("unexpected style or line numbers", s)
 	}
 	press(a, tcell.KeyCtrlP, "w1")

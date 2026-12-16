@@ -33,14 +33,15 @@ func TestPaletteChangePreservesLayout(t *testing.T) {
 			t.Fatalf("wrong role %d at %d,%d: %v\n%s", r, x, y, got, after)
 		}
 	}
-	check(7, 2, keyword)
-	check(15, 2, sourceText)
-	check(14, 4, literal)
-	check(19, 7, numeric)
+	check(defaultSourceX+2, 2, keyword)
+	check(defaultSourceX+10, 2, sourceText)
+	check(defaultSourceX+9, 4, literal)
+	check(defaultSourceX+14, 7, numeric)
 	check(0, 1, activeFrame)
 	a.current().Move(6, 0)
 	a.current().ToggleBreakpoint()
 	check(1, 8, breakpoint)
+	check(defaultSourceX+4, 8, sourceText)
 	press(a, tcell.KeyCtrlP)
 	check(1, 0, selection)
 	check(0, 1, inactiveFrame)
@@ -69,7 +70,7 @@ func TestLimitedColorCues(t *testing.T) {
 	a.current().ToggleBreakpoint()
 	a.paused = &debug.Stop{Path: a.current().path, Line: 8}
 	text := screenText(a)
-	if !strings.Contains(text, "●      answer") || !strings.Contains(text, "▶       fmt") {
+	if !strings.Contains(text, "●   7│     answer") || !strings.Contains(text, "▶    8│     fmt") {
 		t.Fatal(text)
 	}
 	press(a, tcell.KeyCtrlP, tcell.KeyEnter)

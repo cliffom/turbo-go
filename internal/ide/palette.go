@@ -26,6 +26,10 @@ const (
 	dialogText
 	inputText
 	diagnosticText
+	diagnosticError
+	diagnosticWarning
+	diagnosticInfo
+	diagnosticHint
 	selectedDiagnostic
 	breakpoint
 	execution
@@ -62,6 +66,10 @@ func classicPalette() palette {
 		dialogText:          rgb(0x000000, gray),
 		inputText:           rgb(0xffffff, blue),
 		diagnosticText:      rgb(0x8c0000, gray),
+		diagnosticError:     rgb(0xffffff, blue).Underline(tcell.NewHexColor(0xff7777)),
+		diagnosticWarning:   rgb(0xffffff, blue).Underline(tcell.NewHexColor(0xffff55)),
+		diagnosticInfo:      rgb(0xffffff, blue).Underline(tcell.NewHexColor(0x55ffff)),
+		diagnosticHint:      rgb(0xffffff, blue).Underline(tcell.NewHexColor(0x98baff)),
 		selectedDiagnostic:  rgb(0xffffff, 0x00575f),
 		breakpoint:          rgb(0xffffff, 0xaa0000),
 		execution:           rgb(0x000000, 0x55ffff),
@@ -100,6 +108,10 @@ func limitedPalette() palette {
 		dialogText:          menu,
 		inputText:           source,
 		diagnosticText:      pair(tcell.ColorMaroon, tcell.ColorSilver),
+		diagnosticError:     source.Underline(tcell.ColorMaroon),
+		diagnosticWarning:   source.Underline(tcell.ColorOlive),
+		diagnosticInfo:      source.Underline(tcell.ColorTeal),
+		diagnosticHint:      source.Underline(tcell.ColorSilver),
 		selectedDiagnostic:  selected,
 		breakpoint:          pair(tcell.ColorSilver, tcell.ColorMaroon),
 		execution:           menu.Bold(true),

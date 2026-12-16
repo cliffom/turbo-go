@@ -379,8 +379,11 @@ endings, saves an LF copy, then chooses CRLF with Ctrl+S and retries Run.
 The bookmark fixture jumps between tiled files at both sizes and after compact
 recovery. It uses a deliberate Printf format mismatch so gopls can flag an
 executable line during a real Delve stop. Check the bookmark locations in the
-80×25 Ctrl+D capture. The tiled and paused captures should show a gap after
-the diagnostic and keep execution, breakpoint and diagnostic markers in cells 2–4.
+80×25 Ctrl+D capture. Inspect the tiled and paused captures for the execution
+and breakpoint cells. The script checks the tmux underline on the format verb
+even while stopped. Keep the third marker cell free for **!** when a problem
+cannot be underlined. Check that the cursor number stays distinct and that
+breakpoints leave the source colors intact.
 The editing fixture checks word and line edits, Tab and Shift+Tab, typed braces,
 bracket matching and reopening a tiled file at both sizes after compact recovery.
 It opens contextual help during Save As and unsaved-file review, then jumps
@@ -395,8 +398,8 @@ sizes. Compare `acceptance-preview-find-*.txt` for the single-file scope and
 on line 7. Check `acceptance-find-destinations-*.txt` for Stop beside the
 Find destinations. The packaged run navigates a real gopls definition and a temporary
 Delve frame, steps after inspection and stops from Find help. The self-hosting
-fixture enables line numbers for precise row checks.
-The desktop fixture uses the default gutter. Test every new prompt with Ctrl+P, ?, including Esc back to the same draft.
+fixture uses the default line numbers for precise row checks.
+Check `dist/acceptance-gutter-{40,80,132}.txt` for the continuous divider and the fallback marker at compact width. The script checks actual terminal attributes before saving plain text captures, hides and restores numbers and scrolls the diagnostic into view. Test every new prompt with Ctrl+P, ?, including Esc back to the same draft.
 
 The tab width fixture checks the session preview, compiler and definition jumps, and unchanged source bytes. Inspect `dist/acceptance-tabs-{40,80,132}.txt`. The mouse fixture drags across tiles and double-clicks an identifier in a cascade. Compare `dist/acceptance-selection-{80,132}.txt`. Exercise the same gestures at each tab width with `TestSelectionAtTabStops`.
 

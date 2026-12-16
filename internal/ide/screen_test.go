@@ -51,12 +51,12 @@ func TestWorkspaceScreen(t *testing.T) {
 				}
 			}
 			row(1, "main.go ", " 1/2", "┐╔", "app.go *", " 2/2")
-			row(3, "●  ", "clean := false", "// draft!")
-			row(5, strings.Repeat("x", w/2-8)+"│║")
+			row(3, "●   2│     clean := false", "// draft!")
+			row(5, strings.Repeat("x", w/2-defaultSourceX-3)+"│║")
 			row(h-2, "┘╚", "2:10")
 			row(h-1, "│./cmd/tgo")
 			row(h-1, "Ctrl+P Menu", "Ctrl+B Build", "Ctrl+Q, ↓ Next Window")
-			cursor(w/2+14, 3)
+			cursor(w/2+defaultSourceX+9, 3)
 			before := screenText(a)
 
 			press(a, tcell.KeyCtrlP, tcell.KeyEnter)
@@ -76,7 +76,7 @@ func TestWorkspaceScreen(t *testing.T) {
 			cursor(-1, -1)
 			press(a, tcell.KeyEnter)
 			row(1, "╗┌")
-			cursor(5, 3)
+			cursor(defaultSourceX, 3)
 			press(a, tcell.KeyCtrlQ, tcell.KeyDown, tcell.KeyCtrlF)
 			typeText(a, "draft")
 			row(h/2-8, " Find ")
@@ -99,7 +99,7 @@ func TestWorkspaceScreen(t *testing.T) {
 			if got := screenText(a); got != before || !a.editable() || a.current() != helper {
 				t.Fatalf("dialog recovery\n%s", got)
 			}
-			cursor(w/2+14, 3)
+			cursor(w/2+defaultSourceX+9, 3)
 
 			commands := make(chan debug.Command, 1)
 			a.job = &job{action: "run", commands: commands, cancel: func() {}}
@@ -110,29 +110,29 @@ func TestWorkspaceScreen(t *testing.T) {
 			}
 			pause(2, "args = []")
 			row(1, "main.go [read only]")
-			row(3, "▶●  ", "clean := false")
+			row(3, "▶●   2│     clean := false")
 			row(h-8, "╚══ 2:1 ")
 			row(h-1, "│./cmd/tgo")
 			row(h-7, " Locals ")
 			row(h-6, "args = []")
 			row(h-5, "║ "+strings.Repeat("L", w-4)+" ║")
 			row(h-1, "I Step Into", "O Step Over", "Ctrl+R Continue", "Ctrl+C Stop")
-			cursor(5, 3)
+			cursor(defaultSourceX, 3)
 			press(a, "o")
 			if len(commands) != 1 || <-commands != debug.StepOver {
 				t.Fatal("O did not step over")
 			}
 			pause(3, "clean = false")
-			row(3, "●  ", "clean := false")
-			row(4, "▶   ", "println(clean)")
+			row(3, "●   2│     clean := false")
+			row(4, "▶    3│     println(clean)")
 			row(h-6, "clean = false")
-			cursor(5, 4)
+			cursor(defaultSourceX, 4)
 			press(a, tcell.KeyCtrlC)
 			a.update(update{done: true, err: context.Canceled})
 			row(1, "┐╔", "app.go *", " 2/2")
 			row(h-2, "Stopped")
 			row(h-1, "Ctrl+B Build", "Ctrl+Q, ↓ Next Window")
-			cursor(w/2+14, 3)
+			cursor(w/2+defaultSourceX+9, 3)
 			if !a.editable() || a.current() != helper || !caller.Marked(2) || strings.Contains(screenText(a), " Locals ") {
 				t.Fatal(screenText(a))
 			}
