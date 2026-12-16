@@ -140,7 +140,7 @@ func (a *app) helpRows(w int) []string {
 	group("File")
 	add("Quick Open matches letters in order. Delete removes a Recent entry. Reopen restores positions, never discarded edits.", sections[2])
 	group("Edit")
-	add("Shift+arrows select. Tab inserts a tab or indents selected lines. Shift+Tab unindents. A selection ending at column 1 skips that line. Duplicate keeps breakpoints on the original. Undo once per edit.")
+	add("Shift+arrows select. In editable source, drag to select text or double-click a word.", "Tab inserts a tab or indents selected lines. Shift+Tab unindents. A selection ending at column 1 skips that line. Duplicate keeps breakpoints on the original. Undo once per edit.")
 	for n, key := range []tcell.Key{tcell.KeyCtrlQ, tcell.KeyCtrlK} {
 		add(sections[3+n])
 		for _, s := range sequences {

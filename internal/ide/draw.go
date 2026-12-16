@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/uniseg"
@@ -121,7 +122,7 @@ func widthOf(s string) int {
 	n := 0
 	for i, part := range strings.Split(s, "\t") {
 		if i > 0 {
-			n += 4 - n%4
+			n = nextTab(n, defaultTabWidth)
 		}
 		n += uniseg.StringWidth(part)
 	}
@@ -181,15 +182,24 @@ func (a *app) editors() {
 	}
 }
 
-// Measure the rune prefix without converting the hidden suffix to []rune.
-func cursorWidth(line string, col int) int {
-	for i := range line {
-		if col == 0 {
-			return widthOf(line[:i])
-		}
-		col--
+// The renderer reserves a cell even for a standalone combining mark.
+// Keep that fallback identical in source drawing, cursor and pointer geometry.
+func nextSourceCell(g *uniseg.Graphemes, x, tabWidth int) int {
+	if g.Str() == "\t" {
+		return nextTab(x, tabWidth)
 	}
-	return widthOf(line)
+	return x + max(1, g.Width())
+}
+
+// Measure the rune prefix without converting the hidden suffix to []rune.
+func (a *app) cursorWidth(line string, col int) int {
+	g := uniseg.NewGraphemes(line)
+	x := 0
+	for col > 0 && g.Next() {
+		x = nextSourceCell(g, x, a.tabWidth)
+		col -= utf8.RuneCountInString(g.Str())
+	}
+	return x
 }
 
 func (a *app) editor(b *document, rect image.Rectangle, status string) {
@@ -216,13 +226,13 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 	}
 	rows, cols := rect.Dy()-2, rect.Max.X-start-1
 	first := b.firstVisible(rows)
-	cx := cursorWidth(b.Line(b.Row()), b.Col())
+	cx := a.cursorWidth(b.Line(b.Row()), b.Col())
 	left := max(0, min(cx, max(b.left, cx-cols+1)))
 	// A resize under a navigation dialog must not change the starting viewport.
 	if active && a.topic == nil && a.draft == nil && a.prompt == "" {
 		b.top, b.left = first, left
 	}
-	v := viewport{doc: b, rect: rect, first: first, left: left, start: start}
+	v := viewport{doc: b, rect: rect, first: first, left: left, start: start, tabWidth: a.tabWidth}
 	a.mouse.windows = append(a.mouse.windows, v)
 	var spans map[int]span
 	if a.highlight {
@@ -375,24 +385,21 @@ func (a *app) sourceLine(b *document, row int, line string, start, y, cols, left
 				st = a.palette[selectedMnemonic].Underline(true)
 			}
 		}
+		end := nextSourceCell(g, x, a.tabWidth)
 		if g.Str() == "\t" {
 			if paint {
-				for i := max(x, left); i < min(x+4-x%4, left+cols); i++ {
+				for i := max(x, left); i < min(end, left+cols); i++ {
 					a.screen.Put(start+i-left, y, " ", st)
 				}
 			}
-			x += 4 - x%4
-			continue
-		}
-		n := max(1, g.Width())
-		if x >= left && x+n <= left+cols {
+		} else if x >= left && end <= left+cols {
 			if unicode.IsControl(g.Runes()[0]) {
 				a.screen.Put(start+x-left, y, " ", st)
 			} else {
 				a.screen.Put(start+x-left, y, g.Str(), st)
 			}
 		}
-		x += n
+		x = end
 	}
 	if selected && hi > col && x >= left && x < left+cols {
 		a.screen.Put(start+x-left, y, " ", a.palette[selection])

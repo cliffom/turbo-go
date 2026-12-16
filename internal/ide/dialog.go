@@ -15,6 +15,7 @@ import (
 )
 
 type dialogState struct {
+	tabDraft        int
 	localIndex      int
 	localOffset     int
 	navigationOwner inputOwner
@@ -87,6 +88,8 @@ func (a *app) activeForm() (form, bool) {
 		return a.commandForm(), true
 	case "bookmarks":
 		return a.bookmarkForm(), true
+	case "tabWidth":
+		return a.tabWidthForm(), true
 	case "locals":
 		return a.localsForm(), true
 	case "discard", "reload", "endings":

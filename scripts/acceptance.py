@@ -603,6 +603,46 @@ class Terminal:
         self.exit()
         print("PASS packaged documentation links and history", flush=True)
 
+    def tab_width(self):
+        self.repo = self.tmp / "tabs"
+        self.repo.mkdir()
+        (self.repo / "go.mod").write_text("module example.org/tabs\ngo 1.22\n")
+        main = self.repo / "main.go"
+        src = "package main\nfunc main() {\n\tanswer := 42\n\tprintln(answer, xanswer)\n}\n"
+        main.write_text(src)
+        self.start("│. (tabs)")
+        self.keys("C-j", "3", "Enter", "Right")
+        self.expect("3:5 ")
+        self.keys("C-p", "o", "t", "8")
+        capture("tabs-80", self.expect("Tab Width", "|        name", "« Apply »"))
+        self.keys("C-p", "?")
+        self.expect("Help • Tab Width")
+        self.keys("Escape", "Enter")
+        screen = self.expect("3:9 ", "Ctrl+B Build")
+        # Click the last cell of the tab, then move across it with the keyboard.
+        x = screen.splitlines()[4].index("answer")
+        self.keys("-l", f"\033[<0;{x};5M\033[<0;{x};5m")
+        self.expect("3:1 ")
+        self.keys("Right", "C-b")
+        self.expect(" Messages ", "main.go:4:18: undefined: xanswer", timeout=120)
+        self.keys("Enter")
+        self.expect("4:25 ", "Ctrl+B Build")
+        self.keys(*(["Left"] * 8), "C-q", "g")
+        self.expect("3:9 ", timeout=45)
+        self.keys("C-p", "o", "t", "2")
+        run(*self.tmux, "resize-window", "-x", "40", "-y", "14")
+        capture("tabs-40", self.expect("F  E  S  R", "Tab Width", "|  name", "«Apply»"))
+        self.keys("Escape")
+        self.expect("3:9 ", "Ctrl+P Menu")
+        self.resize(132, 43)
+        self.keys("C-p", "o", "t", "r")
+        capture("tabs-132", self.expect("Tab Width", "|    name", "(•) 4"))
+        self.keys("Enter", "C-s")
+        self.expect("3:5 ", "Ctrl+B Build")
+        self.exit()
+        check(main.read_bytes() == src.encode(), "Changed source bytes while adjusting tabs")
+        print("PASS tab width preview, mouse, compiler and gopls jumps, reset and cancel", flush=True)
+
     def bookmarks(self):
         self.repo = self.tmp / "marks"
         self.repo.mkdir()
@@ -794,6 +834,43 @@ class Terminal:
         check(main.read_text() == src, "Edit and repair changed source bytes")
         self.exit()
         print("PASS editing, bracket pairs, help, reopen, error navigation and repair", flush=True)
+
+    def mouse_selection(self):
+        self.repo = self.tmp / "mouse"
+        self.repo.mkdir()
+        (self.repo / "go.mod").write_text("module example.org/mouse\ngo 1.22\n")
+        main, other = self.repo / "main.go", self.repo / "other.go"
+        src = "package main\n// 東京e\u0301 tail\nfunc main() {}\n"
+        main.write_text(src)
+        other.write_text("package main\n// alpha_2.end\n")
+        self.start("│. (mouse)")
+        self.keys("C-o", str(other), "Enter", "C-p", "w", "t")
+        tiled = self.expect("┐╔", "// 東京", "// alpha_2.end")
+        y, row = next((i, s) for i, s in enumerate(tiled.splitlines(), 1) if "// 東京" in s)
+        x = row.index("// 東京") + 4
+        # Cross into the other tile, then reverse past the original anchor.
+        self.keys("-l", f"\033[<0;{x+5};{y}M\033[<32;76;{y}M\033[<32;{x};{y}M\033[<0;{x};{y}m")
+        self.keys("Z")
+        capture("selection-80", self.expect("main.go *", "// Z tail", "// alpha_2.end"))
+        self.keys("C-z", "C-p", "w", "a")
+        # Cascaded frames stop short of the rightmost column.
+        run(*self.tmux, "resize-window", "-x", "132", "-y", "43")
+        self.expect("Ctrl+Q, Q Exit")
+        self.keys("C-q", "Down", "Escape")
+        cascade = self.expect("// alpha_2.end", "other.go", "main.go")
+        y, row = next((i, s) for i, s in enumerate(cascade.splitlines(), 1) if "alpha_2.end" in s)
+        x = row.index("alpha_2.end") + 2
+        self.keys("-l", f"\033[<0;{x};{y}M\033[<0;{x};{y}m" * 2)
+        self.keys("Z")
+        capture("selection-132", self.expect("other.go *", "// Z.end"))
+        self.keys("C-z", "C-p", "w", "t")
+        self.expect("┐╔", "// alpha_2.end")
+        self.resize(40, 14)
+        self.resize(80, 25)
+        self.expect("// 東京", "// alpha_2.end")
+        self.exit()
+        check(main.read_text() == src, "Mouse selection wrote source")
+        print("PASS tiled Unicode drag, overlap double-click, undo and compact recovery", flush=True)
 
     def dialogs(self):
         # Use a separate module to keep extra files out of the search fixture.
@@ -1380,9 +1457,11 @@ if __name__ == "__main__":
             terminal.organize_imports()
             terminal.language()
             terminal.documentation()
+            terminal.tab_width()
             terminal.bookmarks()
             terminal.comments()
             terminal.productivity()
+            terminal.mouse_selection()
             terminal.dialogs()
             terminal.search()
             terminal.exit_status()

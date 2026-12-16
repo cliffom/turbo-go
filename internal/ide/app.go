@@ -45,6 +45,7 @@ type app struct {
 	targetWidth          int
 	targetLabel          string
 	lineNumbers          bool
+	tabWidth             int
 	targetOrigin         string
 	discovery            <-chan discovery
 	cancelDiscovery      context.CancelFunc
@@ -92,6 +93,7 @@ func create(screen tcell.Screen) *app {
 		palette:   classicPalette(),
 		menu:      -1,
 		highlight: true,
+		tabWidth:  defaultTabWidth,
 		updates:   make(chan update, 32),
 		quit:      make(chan struct{}),
 	}
