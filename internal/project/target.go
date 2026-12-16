@@ -61,13 +61,18 @@ type module struct {
 }
 
 type goPackage struct {
-	Name, Dir         string
-	physical          string            // Resolved directory for matching open documents.
-	links             map[string]string // Source filename to resolved symlink destination.
-	GoFiles, CgoFiles []string
-	Module            *module
-	DepOnly           bool
-	Error             *struct{ Err string }
+	Name, Dir               string
+	physical                string            // Resolved directory for matching open documents.
+	links                   map[string]string // Source filename to resolved symlink destination.
+	GoFiles, CgoFiles       []string
+	CFiles, CXXFiles        []string
+	MFiles, HFiles          []string
+	FFiles, SFiles          []string
+	SwigFiles, SwigCXXFiles []string
+	SysoFiles, EmbedFiles   []string
+	Module                  *module
+	DepOnly                 bool
+	Error                   *struct{ Err string }
 }
 
 // Go emits consecutive JSON objects, one per package or main module.

@@ -54,6 +54,8 @@ var briefEffects = map[string]string{
 	"setBookmark":     "Mark this line",
 	"clearBookmark":   "Remove a mark",
 	"run":             "Build and launch",
+	"arguments":       "Set run arguments",
+	"buildAs":         "Save an executable",
 	"stop":            "Cancel active work",
 	"build":           "Compile the target",
 	"target":          "Choose what to run",

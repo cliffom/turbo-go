@@ -26,6 +26,22 @@ These instructions apply throughout the repository. Start with the
    reproduce it and add a regression test that fails before the fix. For a
    feature, cover the normal path and relevant failure or cancellation paths.
 
+## Deliver a release batch
+
+- Follow the [release workflow](docs/CONTRIBUTING.md#release-workflow).
+  Compare the published release with the tracker and issue labels. Group the
+  agreed issues by user workflow and state which ones are deferred.
+- When parallel work is authorized, assign separate worktrees to independent
+  PRs. Give shared files and final integration an explicit owner. Coordinate
+  menu letters and interfaces before editing. Reuse the keyboard decisions in
+  [#128](https://github.com/cliffom/turbo-go/issues/128) through 1.0.
+- Carry each authorized batch through tests, review fixes and CI. Make routine
+  choices within the existing conventions. Escalate product decisions that
+  would change scope, compatibility or data safety.
+- Verify the combined candidate. Give the maintainer one physical walkthrough
+  with focused retests for subsequent changes. Report untested physical steps
+  separately and respect the authorization boundaries below.
+
 ## Protect the working IDE
 
 - Keep the keyboard path from New Program through Build, Run, diagnostic

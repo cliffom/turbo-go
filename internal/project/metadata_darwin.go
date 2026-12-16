@@ -53,3 +53,6 @@ func checkMetadata(path string, st *syscall.Stat_t) error {
 	}
 	return nil
 }
+
+// Also detect in-place writes followed by restoration of the modification time.
+func statusChanged(a, b *syscall.Stat_t) bool { return a.Ctimespec != b.Ctimespec }

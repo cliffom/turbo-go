@@ -129,6 +129,7 @@ var menus = []menu{
 	{"Run", []command{
 		bind("run", "&Run", tcell.KeyCtrlR),
 		bind("stop", "&Stop", tcell.KeyCtrlC),
+		bind("arguments", "&Arguments", 0),
 	}},
 	{"Compile", []command{
 		bind("build", "&Build", tcell.KeyCtrlB),
@@ -138,6 +139,7 @@ var menus = []menu{
 		bind("problemDetails", "Problem &Details", tcell.KeyCtrlU),
 		bind("prevError", "Pre&vious Error", 0),
 		bind("nextError", "&Next Error", 0),
+		bind("buildAs", "Build &As", 0),
 	}},
 	{"Debug", []command{
 		bind("break", "Toggle &Breakpoint", 0),
@@ -469,7 +471,7 @@ func (a *app) disabled(id string) string {
 	if id == "reload" && a.current().path == "" {
 		return "Save the file first"
 	}
-	if id == "target" && a.current().path == "" {
+	if (id == "target" || (id == "arguments" || id == "buildAs") && a.target.Dir == "") && a.current().path == "" {
 		return "Open a project file first"
 	}
 	if (id == "nextWindow" || id == "prevWindow") && len(a.windows) < 2 {
@@ -495,7 +497,7 @@ func (a *app) label(c command) string {
 		return "Clear Breakpoint"
 	}
 	switch c.id {
-	case "new", "newFile", "open", "quick", "recent", "saveAs", "copy", "openWorkspace", "find", "replace", "findFiles", "goToLine", "jumpBookmark", "setBookmark", "clearBookmark", "target":
+	case "new", "newFile", "open", "quick", "recent", "saveAs", "copy", "openWorkspace", "find", "replace", "findFiles", "goToLine", "jumpBookmark", "setBookmark", "clearBookmark", "target", "arguments", "buildAs":
 		return c.label + "…"
 	}
 	return c.label
@@ -595,13 +597,16 @@ func (a *app) execute(id string) {
 	// Keep the underlying view visible until a dialog succeeds. Escape
 	// should return to the exact help page, output or diagnostic selection.
 	switch id {
+	case "arguments", "buildAs":
+		a.configureCommand(id)
+		return
 	case "build", "run":
 		if a.paused == nil {
 			if a.current().path == "" && a.target.Dir == "" && a.targetOrigin == "" {
 				a.pending = id
 				a.prompt = "project"
 			} else {
-				a.start(id)
+				a.start(id, nil)
 			}
 			return
 		}

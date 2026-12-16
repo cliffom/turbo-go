@@ -38,6 +38,7 @@ const (
 // Session links a compiled executable and source breakpoints to Delve.
 type Session struct {
 	Binary, Dir string
+	Args        []string
 	Breakpoints []Breakpoints
 	Commands    <-chan Command
 	Input       *os.File
@@ -200,7 +201,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 				}
 				return fmt.Errorf("debugger %s: %s", m.Command, message)
 			case *dap.InitializeResponse:
-				err = send("launch", args{"mode": "exec", "program": s.Binary, "cwd": s.Dir, "outputMode": "remote"})
+				err = send("launch", args{"mode": "exec", "program": s.Binary, "args": s.Args, "cwd": s.Dir, "outputMode": "remote"})
 			case *dap.InitializedEvent:
 				if initialized {
 					return errors.New("duplicate initialization from Delve")

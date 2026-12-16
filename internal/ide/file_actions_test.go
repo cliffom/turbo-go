@@ -484,3 +484,67 @@ func TestContendedBuildSave(t *testing.T) {
 		})
 	}
 }
+
+func TestLiteralPathSpaces(t *testing.T) {
+	for _, route := range []string{"fc", "fa", "ff"} {
+		t.Run(route, func(t *testing.T) {
+			isolateState(t)
+			a := setup(t, 80, 25)
+			dir := t.TempDir()
+			openPath(t, a, fixture(t, dir, "sibling.go"))
+			openPath(t, a, fixture(t, dir, "main.go"))
+			existing := fixture(t, dir, "copy.go")
+			for _, name := range []string{" copy.go", filepath.Join(dir, "copy.go ")} {
+				path := name
+				if !filepath.IsAbs(path) {
+					path = filepath.Join(dir, name)
+				}
+				want := a.current().Text()
+				if route == "ff" {
+					want = ""
+				}
+				press(a, tcell.KeyCtrlP, route)
+				a.inputEvent(tcell.NewEventPaste(true))
+				typeText(a, name)
+				a.inputEvent(tcell.NewEventPaste(false))
+				press(a, tcell.KeyEnter)
+				checkFile(t, path, want)
+				if route != "fc" {
+					press(a, tcell.KeyCtrlW)
+				}
+				if d := openPath(t, a, name); d.name() != filepath.Base(path) || d.Text() != want {
+					t.Fatal(screenText(a))
+				}
+				checkFile(t, existing, "package main\n")
+				submitName(a, route, name)
+				if a.problem == "" || string(a.input) != name {
+					t.Fatal(screenText(a))
+				}
+				press(a, tcell.KeyEsc)
+			}
+		})
+	}
+}
+
+func TestProgramPathSpaces(t *testing.T) {
+	isolateState(t)
+	dir := t.TempDir()
+	for _, cmd := range []string{"new", "build"} {
+		a := setup(t, 80, 25)
+		a.execute(cmd)
+		press(a, tcell.KeyEnter)
+		if a.problem == "" {
+			t.Fatal("accepted empty path")
+		}
+		path := filepath.Join(dir, cmd+" ")
+		press(a, path, tcell.KeyEnter)
+		wait(t, a)
+		checkFile(t, filepath.Join(path, "main.go"), a.current().Text())
+		b := setup(t, 80, 25)
+		submitName(b, "fw", path)
+		finishSwitch(t, b)
+		if got := filepath.Base(filepath.Dir(b.current().path)); got != cmd+" " {
+			t.Fatal(screenText(b))
+		}
+	}
+}
