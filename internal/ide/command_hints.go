@@ -39,6 +39,7 @@ var briefEffects = map[string]string{
 	"deleteLine":      "Remove lines",
 	"duplicate":       "Copy text in place",
 	"indent":          "Add indentation",
+	"toggleComment":   "Toggle // on lines",
 	"unindent":        "Remove indentation",
 	"find":            "Find literal text",
 	"findNext":        "Repeat forward",

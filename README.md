@@ -81,7 +81,7 @@ In the following table press the prefix once, then the second key. A slash separ
 | Heading | Local letters |
 | --- | --- |
 | F File | N New Program, F New File, O Open, Q Quick Open, R Open Recent, E Reopen Closed, S Save, A Save As, C Save a Copy, L Save All, D Reload, W Open Workspace, P Close Workspace, X Exit |
-| E Edit | U Undo, R Redo, T Cut, C Copy, P Paste, A Select All, M Complete, F Format, V/W previous/next word, S/X select by word, L/G delete word, E Delete Line, D Duplicate, I/N Indent/Unindent |
+| E Edit | U Undo, R Redo, T Cut, C Copy, P Paste, A Select All, M Complete, F Format, V/W previous/next word, S/X select by word, L/G delete word, E Delete Line, D Duplicate, I/N Indent/Unindent, O Toggle Comment |
 | S Search | F Find, N Next, P Previous, R Replace, I Find in Files, L Line, M Bracket, D Definition, B/O Back/Forward, J/S/C jump/set/clear bookmark, T/E line start/end, A/X file start/end, V/W viewport top/bottom |
 | R Run | R Run or Continue, S Stop, A Arguments |
 | C Compile | B Build, T Select Target, M Messages, P Live Problems, D Problem Details, V/N previous/next error, A Build As, L Diagnostic Panel |
@@ -116,8 +116,9 @@ Press **Ctrl+P**, then **E** for Edit. Use these local letters.
 - **E** deletes the current line or every line touched by a selection, including partially selected lines. Deleting the only line leaves an empty editor.
 - **D** duplicates the current line below it, keeping breakpoints and bookmarks on the original. Duplicating a last line without a final newline adds a separator between the lines and leaves the copy unterminated. With a selection, the command inserts an exact copy immediately after it and selects the copy.
 - **I** or **N** shifts the selected lines in or out, just like **Tab** or **Shift+Tab**. Indent adds a tab to each line, including blank lines. Unindent removes one initial tab or up to four leading spaces. The block stays selected for another shift. Without a selection, **Tab** inserts a tab at the cursor. **Shift+Tab** removes a tab immediately before the cursor, even in the middle of a line. Otherwise it unindents the current line by one level. If there’s no indentation to remove, nothing changes.
+- **O** toggles line comments. It adds `// ` after indentation on each nonblank line, including existing comments in a mixed selection. If all nonblank lines start with `//`, it removes one pair of slashes and at most one following space. The affected lines stay selected when you start with a selection.
 
-Delete Line, Indent and Unindent leave the last line alone if the selection ends at its first column. These editing commands leave the clipboard untouched. Each change takes one **Ctrl+Z** to undo. **Ctrl+Y** redoes it.
+Toggle Comment, Delete Line, Indent and Unindent leave the last line alone if the selection ends at its first column. These editing commands leave the clipboard untouched. Each change takes one **Ctrl+Z** to undo. **Ctrl+Y** redoes it.
 
 **Enter** copies leading whitespace and adds a tab after a Go opening brace, even with trailing spaces or a comment. Typing a closing brace on a blank line aligns it with the matching opener. Pasted text keeps its indentation. **Ctrl+G** still formats the file explicitly.
 

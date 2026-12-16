@@ -204,7 +204,6 @@ func TestMenuBudgets(t *testing.T) {
 		}
 	}
 	edit := menus[1]
-	edit.commands = append(slices.Clone(edit.commands), command{})
 	if l := layoutMenu(edit, 0, 21, 18, 0); len(l.rows) != 21 || l.rows[6] != menuRule || l.rows[9] != menuRule {
 		t.Fatal(l)
 	}

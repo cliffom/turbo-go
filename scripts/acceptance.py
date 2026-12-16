@@ -648,6 +648,38 @@ class Terminal:
         self.exit()
         print("PASS tiled bookmarks, unsaved jumps, diagnostics and live breakpoint", flush=True)
 
+    def comments(self):
+        self.repo = self.tmp / "comments"
+        self.repo.mkdir()
+        (self.repo / "go.mod").write_text("module example.org/comments\ngo 1.22\n")
+        main = self.repo / "main.go"
+        src = "package main\nfunc main() {\n\tπ := 1\n\t// note\n\tprintln(π)\n}"
+        main.write_text(src)
+        self.start("│. (comments)")
+        self.keys("C-j", "3", "Enter", "S-Down", "S-Down", "C-p", "e", "End")
+        capture("comments-80", self.expect("› Toggle Comment", "Enter Choose"))
+        self.keys("Enter")
+        self.expect("// π := 1", "// // note", "println(π)", "main.go *")
+        self.keys("C-p", "e", "o")
+        self.expect("═ main.go ═", "Ctrl+B Build")
+        self.keys("C-z")
+        self.expect("// π := 1", "// // note")
+        self.keys("C-y")
+        self.expect("═ main.go ═")
+        run(*self.tmux, "resize-window", "-x", "40", "-y", "14")
+        self.expect("F  E  S  R")
+        self.keys("C-p", "e", "End", "?")
+        capture("comments-40", self.expect("Toggle Comment", "Add //"))
+        self.keys("Escape", "C-p")
+        self.resize(132, 43)
+        self.keys("C-j", "5", "Enter", "C-p", "e", "o")
+        capture("comments-132", self.expect("// println(π)", "main.go *"))
+        self.keys("C-z")
+        self.expect("═ main.go ═")
+        check(main.read_text() == src, "Toggle Comment wrote to disk")
+        self.exit()
+        print("PASS Toggle Comment, mixed selection, undo, redo and compact help", flush=True)
+
     def productivity(self):
         self.repo = self.tmp / "editing"
         self.repo.mkdir()
@@ -1323,6 +1355,7 @@ if __name__ == "__main__":
             terminal.language()
             terminal.documentation()
             terminal.bookmarks()
+            terminal.comments()
             terminal.productivity()
             terminal.dialogs()
             terminal.search()

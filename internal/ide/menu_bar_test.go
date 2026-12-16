@@ -69,6 +69,7 @@ func TestMenuUnderlines(t *testing.T) {
 		{"reload", "F, D", "Reload from &Disk"},
 		{"duplicate", "E, D", "&Duplicate"},
 		{"unindent", "E, N", "U&nindent"},
+		{"toggleComment", "E, O", "T&oggle Comment"},
 		{"wordRight", "E, W", "Next &Word"},
 		{"findNext", "S, N", "Find &Next"},
 		{"target", "C, T", "Select &Target"},
@@ -117,7 +118,7 @@ func TestMenuBarRoutes(t *testing.T) {
 	d := newDocument("", "\tone two")
 	a.add(d)
 	press(a, tcell.KeyCtrlP)
-	typeText(a, "eob")
+	typeText(a, "ejb")
 	if a.menu != 1 || d.dirty() {
 		t.Fatal("Edit accepted an unassigned letter")
 	}

@@ -58,6 +58,7 @@ var effects = map[string]string{
 	"deleteLine":      "Remove the current line or all lines touched by the selection.",
 	"duplicate":       "Copy selected text after itself or duplicate this line below. The clipboard stays unchanged.",
 	"indent":          "Add a tab to each selected line. With no selection Tab inserts a tab.",
+	"toggleComment":   "Add // after indentation on this line or selected lines. If every nonblank line starts with //, remove one layer instead. Skip blank lines and a last line selected only up to column one. Undo once for the whole change.",
 	"unindent":        "Remove one leading tab or up to four spaces from each selected line. With no selection, remove a tab just before the cursor or unindent the current line.",
 	"find":            "Find literal text. Ctrl+L repeats once. Ctrl+Q then period repeats forward and comma backward in the last valid scope.",
 	"findPrevious":    "Repeat backward in the last scope, wrapping once.",

@@ -104,6 +104,7 @@ var menus = []menu{
 		bind("duplicate", "&Duplicate", 0),
 		bind("indent", "&Indent", tcell.KeyTab),
 		bind("unindent", "U&nindent", tcell.KeyBacktab),
+		bind("toggleComment", "T&oggle Comment", 0),
 	}},
 	{"Search", []command{
 		bind("find", "&Find", tcell.KeyCtrlF),
@@ -422,7 +423,7 @@ func (a *app) disabled(id string) string {
 		if a.view != "" || !a.current().Selected() {
 			return "Select source text first"
 		}
-	case "indent", "unindent", "deleteLeft", "deleteRight", "deleteLine", "duplicate", "prevError", "nextError":
+	case "indent", "unindent", "deleteLeft", "deleteRight", "deleteLine", "duplicate", "toggleComment", "prevError", "nextError":
 		if a.view != "" {
 			return "Focus a source window first"
 		}
@@ -749,6 +750,9 @@ func (a *app) execute(id string) {
 	case "deleteLine":
 		a.status = ""
 		a.current().DeleteLines()
+	case "toggleComment":
+		a.status = ""
+		a.current().ToggleComment()
 	case "duplicate":
 		a.status = ""
 		a.current().Duplicate()
