@@ -50,7 +50,7 @@ func TestPrefixHelpAndCommands(t *testing.T) {
 	for _, w := range []int{40, 80} {
 		a.screen.(tcell.SimulationScreen).SetSize(w, 14)
 		row := footerText(a)
-		for _, want := range []string{"Ctrl+K", "P Live Problems", "I Indent", "F1", "Esc"} {
+		for _, want := range []string{"Ctrl+K, P Live Problems", "I Indent", "F1", "Esc"} {
 			if !strings.Contains(row, want) {
 				t.Fatal(row)
 			}

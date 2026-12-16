@@ -105,11 +105,11 @@ for encoding in legacy extended; do
     q=$'\033[113;5u' k=$'\033[107;5u' p=$'\033[112;5u'
   fi
   keys -l "$q"
-  expect 'Ctrl+Q Q Exit'
+  expect 'Ctrl+Q, Q Exit'
   keys -l "$q"
   expect 'F9 Build'
   keys -l "$k"
-  expect 'Ctrl+K P Live Problems'
+  expect 'Ctrl+K, P Live Problems'
   keys -l "$k"
   expect 'F9 Build'
   keys -l "$k$p"
@@ -130,8 +130,10 @@ for encoding in legacy extended; do
   keys -l "${q}q"
   expect 'Unsaved'
   keys Escape
+  expect 'F10 Menu' 50 24
   expect 'xpackage'
   keys C-z
+  expect '1:1' 50 23
 done
 keys C-j
 expect 'Go to Line'

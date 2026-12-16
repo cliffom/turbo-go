@@ -172,7 +172,7 @@ func (a *app) prefixFooter(w, y int) bool {
 		}
 		x += size + 1
 	}
-	put(keyName(first), 0, 0, a.palette[mnemonicText].Bold(true))
+	put(keyName(first)+",", 0, 0, a.palette[mnemonicText].Bold(true))
 	for _, s := range sequences {
 		if s.first == first && a.sequenceReason(s) == "" {
 			put(string(s.second)+" "+commandByID(s.id).label, tcell.KeyRune, s.second, a.palette[menuText])
@@ -180,7 +180,7 @@ func (a *app) prefixFooter(w, y int) bool {
 	}
 	help, cancel := "F1", "Esc"
 	if w >= 65 {
-		help, cancel = "F1 Help", "Esc Cancel"
+		help, cancel = "F1 More", "Esc Cancel"
 	}
 	put(help, tcell.KeyF1, 0, a.palette[menuText])
 	put(cancel, tcell.KeyEsc, 0, a.palette[menuText])
