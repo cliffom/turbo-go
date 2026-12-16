@@ -322,6 +322,7 @@ func TestSearchSessionPrivacy(t *testing.T) {
 		t.Fatal(string(data), err)
 	}
 	press(a, tcell.KeyCtrlZ, tcell.KeyCtrlQ)
+	typeText(a, "q")
 	if !a.exiting || len(a.queries)+len(a.replacements) > 0 || a.lastFind.query != "" {
 		t.Fatal("exit retained history")
 	}

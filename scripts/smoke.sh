@@ -29,7 +29,7 @@ expect() {
 check_language() {
   keys Down Down Down Down Down Down Down Home Right Right Right Right t
   expect 'undefined: fmtt' 450
-  keys C-k
+  keys C-k p
   expect ' Live Problems '
   expect 'undefined: fmtt'
   terminal capture-pane -p
@@ -97,6 +97,48 @@ start_ide() {
 }
 start_ide
 expect 'NONAME.GO'
+# Feedback must yield to the normal controls without another keystroke.
+keys C-k z
+expect 'Unknown Ctrl+K command' 50 24
+expect 'F9 Build' 50 24
+# Replay the control bytes and CSI-u sequences observed in Terminal.app and Kitty.
+for encoding in legacy extended; do
+  if [[ $encoding == legacy ]]; then
+    q=$'\021' k=$'\013' p=$'\020'
+  else
+    q=$'\033[113;5u' k=$'\033[107;5u' p=$'\033[112;5u'
+  fi
+  keys -l "$q"
+  expect 'Ctrl+Q, Q Exit'
+  keys -l "$q"
+  expect 'F9 Build'
+  keys -l "$k"
+  expect 'Ctrl+K, P Live Problems'
+  keys -l "$k"
+  expect 'F9 Build'
+  keys -l "$k$p"
+  expect ' Live Problems '
+  keys Escape
+  expect 'F9 Build'
+  keys -l "$p"
+  expect 'New Program'
+  keys Escape
+  expect 'F9 Build'
+  keys -l 'ß©'
+  expect 'ß©package'
+  keys C-z
+  expect 'ßpackage'
+  keys C-z
+  expect 'package main'
+  keys -l 'x'
+  keys -l "${q}q"
+  expect 'Unsaved'
+  keys Escape
+  expect 'F10 Menu' 50 24
+  expect 'xpackage'
+  keys C-z
+  expect '1:1' 50 23
+done
 keys C-j
 expect 'Go to Line'
 keys 8 Enter
@@ -106,7 +148,7 @@ expect 'Go to Line'
 keys 1 Enter
 expect '1:1' 50 23
 check_language
-keys M-x
+keys C-q q
 sleep 0.3
 if terminal has-session 2>/dev/null; then echo 'Scratch exit failed'; exit 1; fi
 start_ide

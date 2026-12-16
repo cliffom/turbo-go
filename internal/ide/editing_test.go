@@ -244,8 +244,17 @@ func TestInputAndModals(t *testing.T) {
 	defer func() { a.job = nil }()
 	a.view = "User Screen"
 	a.key(tcell.NewEventKey(tcell.KeyRune, 'x', tcell.ModAlt))
+	press(a, tcell.KeyCtrlQ)
+	typeText(a, "q")
+	press(a, tcell.KeyCtrlK)
+	typeText(a, "s")
+	if a.prompt != "" || a.exiting || string(j.line.input) != "qs" || a.prefix.first != 0 {
+		t.Fatal("shortcut took program input", screenText(a))
+	}
+	press(a, tcell.KeyCtrlU, tcell.KeyCtrlP)
+	typeText(a, "x")
 	if a.prompt != "discard" || len(j.line.input) != 0 {
-		t.Fatal("Alt+X did not start exit review")
+		t.Fatal("File > Exit did not start exit review")
 	}
 	typeText(a, "s")
 	a.inputEvent(tcell.NewEventPaste(true))

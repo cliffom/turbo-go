@@ -226,6 +226,9 @@ func (a *app) menuRow(x, y, w, item int) {
 			base = base.Bold(true)
 		}
 		label, key := a.label(c), c.shortcut()
+		if c.id == "exit" && a.acceptingInput() {
+			key = ""
+		}
 		pad := 1
 		if widthOf(label)+widthOf(key)+4 > w {
 			pad = 0

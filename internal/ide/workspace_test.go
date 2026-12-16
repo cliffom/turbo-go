@@ -279,6 +279,7 @@ func TestExitReviewKeepsRunningDocument(t *testing.T) {
 	a.job = &job{action: "run"}
 	defer func() { a.job = nil }()
 	press(a, tcell.KeyCtrlQ)
+	typeText(a, "q")
 	if a.current() != main || !strings.Contains(screenText(a), "other.go") {
 		t.Error("review stole focus from the running program")
 	}

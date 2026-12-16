@@ -89,6 +89,18 @@ func (a *app) stopStartup() {
 // Buffer input for an explicit launch until the destination is known.
 // Scratch launches accept edits immediately, even before history arrives.
 func (a *app) inputEvent(ev tcell.Event) {
+	switch e := ev.(type) {
+	case *tcell.EventFocus:
+		if !e.Focused {
+			a.prefix = pendingPrefix{}
+			// A buffered first stroke only becomes pending during replay.
+			if a.loading && len(a.queued) > 0 {
+				a.queued = append(a.queued, e)
+			}
+		}
+	case *tcell.EventPaste:
+		a.prefix = pendingPrefix{}
+	}
 	// Ignore a paste that began during a switch or contextual help, including
 	// any keys still in flight when the new workspace becomes active.
 	if a.skippingPaste || a.switching || a.topic != nil {

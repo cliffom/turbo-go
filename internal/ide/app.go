@@ -15,6 +15,7 @@ import (
 
 // The event loop is the sole owner of app and the tcell screen.
 type app struct {
+	prefix     pendingPrefix
 	lang       language
 	clip       clipboard
 	pasteOwner pasteDestination
@@ -119,6 +120,8 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, 
 		select {
 		case <-ctx.Done():
 			return nil
+		case <-a.prefix.expires:
+			a.prefix = pendingPrefix{}
 		case r := <-a.startup:
 			if err := a.applyStartup(r); err != nil {
 				return err

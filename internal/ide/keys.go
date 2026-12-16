@@ -70,6 +70,10 @@ func (a *app) hiddenModal() bool {
 // contents never reach mnemonic or shortcut dispatch.
 func (a *app) key(k *tcell.EventKey) {
 	a.lang.restarted = false
+	if a.prefix.notice != "" {
+		a.prefix = pendingPrefix{}
+	}
+	a.validatePrefix()
 	a.mouse.cancelAction()
 	a.mouse.thumbOffset = 0
 	key := k.Key()
@@ -129,10 +133,17 @@ func (a *app) key(k *tcell.EventKey) {
 		a.dialogKey(k)
 		return
 	}
+	if a.menu < 0 && a.prefixKey(k) {
+		return
+	}
 	if a.languageKey(k) {
 		return
 	}
 	if key == tcell.KeyRune && k.Modifiers()&tcell.ModAlt != 0 {
+		// Consume Alt+X without inserting x. File > Exit still works.
+		if a.acceptingInput() && a.shortcut(k) == "exit" {
+			return
+		}
 		for i, m := range menus {
 			if unicode.ToLower(k.Rune()) == m.mnemonic() {
 				a.menu = i

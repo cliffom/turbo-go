@@ -40,7 +40,7 @@ var menus = []menu{
 		{"reload", "Reload from Disk", 'l', tcell.KeyF4, tcell.ModCtrl, 0},
 		{"openWorkspace", "Open Workspace", 'w', tcell.KeyF3, tcell.ModCtrl, 0},
 		{"closeWorkspace", "Close Workspace", 'p', tcell.KeyF4, tcell.ModShift, 0},
-		{"exit", "Exit", 'x', tcell.KeyRune, tcell.ModAlt, tcell.KeyCtrlQ},
+		{"exit", "Exit", 'x', tcell.KeyRune, tcell.ModAlt, 0},
 	}},
 	{"Edit", []command{
 		{"undo", "Undo", 'u', tcell.KeyCtrlZ, 0, 0},
@@ -85,7 +85,7 @@ var menus = []menu{
 		{"build", "Build", 'b', tcell.KeyF9, 0, tcell.KeyCtrlB},
 		{"target", "Select Target", 't', tcell.KeyF9, tcell.ModShift, 0},
 		{"messages", "Messages", 'm', tcell.KeyCtrlL, 0, 0},
-		{"problems", "Live Problems", 'p', tcell.KeyCtrlK, 0, 0},
+		{"problems", "Live Problems", 'p', 0, 0, 0},
 		{"problemDetails", "Problem Details", 'd', tcell.KeyCtrlU, 0, 0},
 		{"prevError", "Previous Error", 'v', tcell.KeyF7, tcell.ModAlt, 0},
 		{"nextError", "Next Error", 'n', tcell.KeyF8, tcell.ModAlt, 0},
@@ -125,6 +125,9 @@ func (c command) bookmarkChoice() bool {
 }
 
 func (c command) shortcut() string {
+	if c.id == "exit" || c.key == 0 {
+		return c.sequence()
+	}
 	if c.id == "numbers" {
 		return "Alt+O, L"
 	}
@@ -160,6 +163,19 @@ func (c command) shortcut() string {
 		prefix = "Alt+"
 	}
 	return prefix + keyName(c.key)
+}
+
+func (c command) shortcutList(separator string) string {
+	key := c.shortcut()
+	switch {
+	case c.id == "exit":
+		return key + separator + "Alt+" + string(unicode.ToUpper(c.mnemonic))
+	case c.alternate != 0:
+		return key + separator + keyName(c.alternate)
+	case c.key != 0 && c.sequence() != "":
+		return key + separator + c.sequence()
+	}
+	return key
 }
 
 func keyName(k tcell.Key) string { return strings.ReplaceAll(tcell.KeyNames[k], "-", "+") }
@@ -215,7 +231,7 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 	}
 	for _, m := range menus {
 		for _, c := range m.commands {
-			if c.id == "numbers" {
+			if c.id == "numbers" || c.key == 0 {
 				continue
 			}
 			if c.bookmarkChoice() && a.prompt != "bookmarks" {
@@ -388,6 +404,7 @@ func (a *app) label(c command) string {
 }
 
 func (a *app) execute(id string) {
+	a.prefix = pendingPrefix{}
 	if reason := a.disabled(id); reason != "" {
 		a.status = reason
 		return
