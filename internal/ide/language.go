@@ -20,6 +20,7 @@ type language struct {
 	sent            lsp.State
 	serial          int
 	restarted       bool
+	offline         bool
 	refresh         bool
 	status          string
 	query           lsp.Request
@@ -147,9 +148,10 @@ func (a *app) languageEvent(e lsp.Event) {
 	switch {
 	case e.Ready:
 		l.restarted = l.status != ""
+		l.offline = false
 		l.status = ""
 	case e.Status != "":
-		l.status, l.restarted = e.Status, false
+		l.status, l.restarted, l.offline = e.Status, false, e.Failed
 		if e.Failed {
 			// The worker has exhausted its retries. A manual restart creates
 			// a new inbox and sends fresh snapshots of the remaining windows.

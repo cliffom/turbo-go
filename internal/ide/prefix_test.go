@@ -286,3 +286,182 @@ func TestPrefixNoticeJobTransition(t *testing.T) {
 		t.Fatal("Stop control was not restored")
 	}
 }
+
+func TestTerminalEditingPrefixes(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := a.current()
+	before := d.Text()
+	press(a, tcell.KeyCtrlK)
+	typeText(a, "t")
+	if !d.Marked(1) {
+		t.Fatal("missing breakpoint")
+	}
+	press(a, tcell.KeyCtrlK, tcell.KeyCtrlT)
+	if d.Marked(1) || a.prompt != "" {
+		t.Fatal("held Ctrl opened Quick Open or failed to clear")
+	}
+	press(a, tcell.KeyCtrlK, tcell.KeyEnter)
+	if d.Text() != before || a.lang.query.ID != 0 || a.status == "Go language tools unavailable" {
+		t.Fatal("Enter escaped the prefix")
+	}
+	press(a, tcell.KeyCtrlK, tcell.KeyCtrlM)
+	if a.status != "Go language tools unavailable" {
+		t.Fatal("missing language server check")
+	}
+	press(a, tcell.KeyCtrlT)
+	if a.prompt != "quick" {
+		t.Fatal("lost standalone Quick Open")
+	}
+}
+
+func TestFindNextAndMessages(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 40, 14)
+	d := newDocument("test.go", "x x x")
+	a.add(d)
+	a.messages("last build")
+	press(a, tcell.KeyEsc, tcell.KeyCtrlL)
+	if a.view != "" || a.status != "Use Find first" {
+		t.Fatal(screenText(a))
+	}
+	for _, key := range []tcell.Key{tcell.KeyCtrlP, tcell.KeyF10} {
+		press(a, key)
+		typeText(a, "cm")
+		if a.view != "Messages" {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyEsc)
+	}
+	a.key(tcell.NewEventKey(tcell.KeyRune, 'c', tcell.ModAlt))
+	typeText(a, "m")
+	if a.view != "Messages" {
+		t.Fatal("Alt+C, M lost Messages")
+	}
+	press(a, tcell.KeyEsc, tcell.KeyCtrlF)
+	typeText(a, "x")
+	press(a, tcell.KeyEnter)
+	for _, step := range []struct {
+		key tcell.Key
+		col int
+	}{{tcell.KeyCtrlL, 2}, {tcell.KeyCtrlL, 4}, {tcell.KeyF31, 0}} {
+		press(a, step.key)
+		if a.view != "" || d.Col() != step.col {
+			t.Fatal(screenText(a))
+		}
+	}
+	simulatedJob(t, a)
+	press(a, tcell.KeyCtrlL)
+	if d.Col() != 0 || a.view != "" || a.status != "Stop the current job first" {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestPrefixPopupOwnership(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.lang.inbox = make(chan lsp.State, 1)
+	a.syncLanguage()
+	before := a.current().Text()
+	for _, p := range []popup{
+		{items: []lsp.Suggestion{{Label: "late"}}},
+		{docPage: docPage{doc: "documentation"}},
+		{details: true, docPage: docPage{doc: "diagnostic"}},
+	} {
+		for _, first := range []tcell.Key{tcell.KeyCtrlQ, tcell.KeyCtrlK, tcell.KeyCtrlP, tcell.KeyF10} {
+			press(a, tcell.KeyCtrlSpace)
+			old := a.lang.query.ID
+			a.lang.popup = p
+			press(a, first)
+			if a.lang.popup.visible() || a.lang.query.ID != 0 {
+				t.Fatal("popup survived", first)
+			}
+			switch first {
+			case tcell.KeyCtrlQ:
+				typeText(a, "l")
+				if !strings.Contains(a.prefix.notice, "Unknown") {
+					t.Fatal("lost second stroke")
+				}
+			case tcell.KeyCtrlK:
+				typeText(a, "m")
+				if a.lang.query.ID != old+1 || a.lang.query.Method != "completion" {
+					t.Fatal(a.lang.query)
+				}
+			default:
+				if a.menu < 0 || a.item != headingOnly {
+					t.Fatal("menu not focused")
+				}
+			}
+			a.languageEvent(lsp.Event{ID: old, Documentation: "late"})
+			if a.lang.popup.visible() || a.current().Text() != before {
+				t.Fatal("stale popup or source edit")
+			}
+			if first != tcell.KeyCtrlQ {
+				press(a, tcell.KeyEsc)
+			}
+		}
+	}
+}
+
+func TestEditingPrefixAvailability(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.lang.inbox = make(chan lsp.State, 1)
+	d := a.current()
+	before := d.Text()
+	check := func() {
+		t.Helper()
+		for _, key := range []tcell.Key{tcell.KeyCtrlT, tcell.KeyCtrlM} {
+			press(a, tcell.KeyCtrlK)
+			if row := footerText(a); strings.Contains(row, "Breakpoint") || strings.Contains(row, "Complete") {
+				t.Fatal(row)
+			}
+			press(a, key)
+			if d.Marked(1) || a.active().Marked(1) || a.lang.query.ID != 0 || d.Text() != before || a.prompt != "" {
+				t.Fatal(screenText(a))
+			}
+		}
+	}
+	for _, view := range []string{"Messages", "Live Problems", "User Screen"} {
+		a.view = view
+		check()
+		if a.view != view {
+			t.Fatal("command changed view")
+		}
+	}
+	a.view = ""
+	a.lang.preview = newDocument("lib.go", "package lib")
+	check()
+	a.lang.preview = nil
+	simulatedJob(t, a)
+	check()
+	a.paused = &debug.Stop{}
+	a.source = newDocument("frame.go", "package main")
+	check()
+}
+
+func TestTerminalShortcutHelp(t *testing.T) {
+	for _, size := range [][2]int{{40, 14}, {80, 25}} {
+		a := setup(t, size[0], size[1])
+		help := strings.Join(a.helpRows(size[0]), "\n")
+		for _, key := range []string{"Ctrl+K, T", "Ctrl+K, M", "Ctrl+L", "Ctrl+P, C, M", "Ctrl+P, O, G", "Alt+G"} {
+			if !strings.Contains(help, key) {
+				t.Errorf("missing %s at %d", key, size[0])
+			}
+		}
+		press(a, tcell.KeyCtrlK)
+		if size[0] == 80 {
+			for _, hint := range []string{"T Breakpoint", "M Complete", "F1 More", "Esc Cancel"} {
+				requireHint(t, a, hint)
+			}
+		}
+		press(a, tcell.KeyF1)
+		if s := screenText(a); !strings.Contains(s, "Ctrl+K, T") || !strings.Contains(s, "Ctrl+K, M") {
+			t.Fatal(s)
+		}
+		press(a, tcell.KeyEsc, tcell.KeyCtrlT)
+		if !a.current().Marked(1) {
+			t.Fatal("lost prefix after help")
+		}
+	}
+}

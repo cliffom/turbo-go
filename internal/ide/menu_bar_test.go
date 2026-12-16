@@ -204,3 +204,60 @@ func TestCompactKeyboardHelp(t *testing.T) {
 		}
 	}
 }
+
+func TestCompactShortcutHelpDuringInput(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 40, 14)
+	j := simulatedJob(t, a)
+	a.view = "User Screen"
+	typeText(a, "draft")
+	press(a, tcell.KeyCtrlP)
+	typeText(a, "f")
+	press(a, tcell.KeyEnd, tcell.KeyF1, tcell.KeyF1)
+	if a.topic == nil || !a.topic.shortcuts {
+		t.Fatal(screenText(a))
+	}
+	for !strings.Contains(screenText(a), "Ctrl+P, F, X") {
+		before := a.topic.scroll
+		press(a, tcell.KeyDown)
+		if a.topic.scroll == before {
+			t.Fatal("missing menu route for Exit")
+		}
+	}
+	// Place Exit above the bottom edge so an extra alias would also be visible.
+	press(a, tcell.KeyDown, tcell.KeyDown)
+	s := screenText(a)
+	if !strings.Contains(s, "Ctrl+P, F, X") || strings.Contains(s, "Ctrl+Q, Q") || strings.Contains(s, "Alt+X") {
+		t.Fatal(s)
+	}
+	press(a, tcell.KeyEsc, tcell.KeyEsc, tcell.KeyEsc, tcell.KeyEsc)
+	if !a.acceptingInput() || string(j.line.input) != "draft" {
+		t.Fatal("help changed the program input draft")
+	}
+}
+
+func TestKeyboardHelpShortcutWidths(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 60, 14)
+	press(a, tcell.KeyF1)
+	for w := 40; w <= 80; w++ {
+		a.screen.SetSize(w, 14)
+		rows := a.helpRows(w)
+		for _, tc := range []struct{ label, primary, alternative string }{
+			{"Complete", "Ctrl+Space", "Ctrl+K, M"},
+			{"Toggle Breakpoint", "Ctrl+F8", "Ctrl+K, T"},
+			{"Find Next", "Ctrl+F7", "Ctrl+L"},
+		} {
+			a.scroll = slices.IndexFunc(rows, func(row string) bool { return strings.Contains(row, tc.label) })
+			if a.scroll < 0 {
+				t.Fatal("missing", tc.label)
+			}
+			page := screenText(a)
+			for _, want := range []string{tc.label, tc.primary, tc.alternative} {
+				if !strings.Contains(page, want) {
+					t.Errorf("%d columns: %s missing %q", w, tc.label, want)
+				}
+			}
+		}
+	}
+}

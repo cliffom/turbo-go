@@ -78,7 +78,8 @@ func Add(x int) int {
 	}
 	press(a, tcell.KeyF32, tcell.KeyF6)
 	caller.Move(4, 0)
-	press(a, tcell.KeyF32)
+	press(a, tcell.KeyCtrlK)
+	typeText(a, "t")
 	other := openPath(t, a, unrelated)
 	other.Insert("// unsaved\n")
 	press(a, tcell.KeyF32)
@@ -205,12 +206,16 @@ func TestDiagnosticLocations(t *testing.T) {
 			t.Fatal(x, y, screenText(a))
 		}
 	}
-	press(a, tcell.KeyCtrlL, tcell.KeyDown, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlP)
+	typeText(a, "cm")
+	press(a, tcell.KeyDown, tcell.KeyEnter)
 	waitSource(t, a)
 	if a.current().name() != "c.go" || a.current().Col() != 8 || len(a.windows) != 3 || a.target.Dir != root {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyCtrlL, tcell.KeyDown, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlP)
+	typeText(a, "cm")
+	press(a, tcell.KeyDown, tcell.KeyEnter)
 	waitSource(t, a)
 	if a.current() != d || d.Row() != 0 || d.Col() != 0 || original.top != top || original.left != left || !original.Marked(51) || original.Col() != 80 || !original.dirty() {
 		t.Fatal(screenText(a))

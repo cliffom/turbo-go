@@ -135,8 +135,10 @@ route and verify access through Ctrl+P and the menu keys. For example, Go to
 Line uses Ctrl+J and also works with Ctrl+P, S, L.
 
 `TestCommandCatalog` checks that new Alt+letter bindings have a direct
-alternative. Restart gopls is the existing exception. Test the shortcut in a
-real terminal as well. Sending an Alt sequence through tmux bypasses the
+alternative. Restart gopls is the only exception. It is infrequent maintenance,
+and the offline notice shows **Ctrl+P, O, G**. Keep **Alt+G** optional and
+leave **Ctrl+K, G** unassigned. Test the shortcut in a real terminal
+as well. Sending an Alt sequence through tmux bypasses the
 terminal’s handling of the physical Option key. Record any unverified paths.
 
 1. Register each action in `internal/ide/commands.go`. Choose a unique key and a distinct mnemonic within the menu. In `bind`, put `&` before the exact letter to underline. Check both the keyboard path and the menu path. Help and footer hints should use the same binding. Explain unavailable actions in context.
@@ -203,8 +205,8 @@ Use `-injected` for PTY or scripted input and keep those reports separate.
 With a matching unpacked build, use a disposable New Program and isolated
 state as in [packaged acceptance](#multi-file-acceptance-on-turbo-go-itself).
 Record the build revision and actual result for each chord you try. Verify
-a fallback with Ctrl+P, arrows and Enter. On the original baseline Ctrl+Q
-exits, Ctrl+K opens Live Problems and Ctrl+L opens Messages. Check word
+a fallback with Ctrl+P, arrows and Enter. Check Ctrl+K, T for breakpoints,
+Ctrl+K, M for completion, Ctrl+L for Find Next and Ctrl+P, C, M for Messages. Check word
 selection, Find and Replace, a failed build and diagnostic jump, repair,
 Run, breakpoint, both steps, Continue, Stop and unsaved review at 80×25 and
 40×14. Record remaining gaps for [#128](https://github.com/cliffom/turbo-go/issues/128)

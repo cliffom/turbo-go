@@ -21,6 +21,8 @@ var sequences = []sequence{
 	{tcell.KeyCtrlQ, 'Q', "exit"},
 	{tcell.KeyCtrlK, 'P', "problems"},
 	{tcell.KeyCtrlK, 'I', "indent"},
+	{tcell.KeyCtrlK, 'T', "break"},
+	{tcell.KeyCtrlK, 'M', "completion"},
 }
 
 func (s sequence) name() string { return keyName(s.first) + ", " + string(s.second) }
@@ -71,6 +73,9 @@ func (a *app) validatePrefix() {
 func (a *app) sequenceReason(s sequence) string {
 	if s.id != "exit" && (a.view == "Help" || a.paused != nil && a.source == nil) {
 		return "Only Exit is available here"
+	}
+	if a.view != "" && (s.id == "break" || s.id == "completion") {
+		return "Focus a source window first"
 	}
 	return a.disabled(s.id)
 }
@@ -149,7 +154,7 @@ func (a *app) prefixHelp(first tcell.Key) string {
 	lines = append(lines, "", "Use either case. Ctrl may stay down for a different letter. Release Ctrl before repeating Q or K as a letter.",
 		"Repeat the prefix, or press Esc, Enter or Backspace to cancel. Ctrl+C stops an active job.")
 	if first == tcell.KeyCtrlK {
-		lines = append(lines, "Tab also indents once.")
+		lines = append(lines, "Tab also indents once. Release Ctrl before M if Ctrl+M sends Enter.")
 	}
 	return strings.Join(lines, "\n")
 }
@@ -184,18 +189,32 @@ func (a *app) prefixFooter(w, y int) bool {
 		x += size + 1
 	}
 	put(keyName(first)+",", 0, 0, a.palette[mnemonicText].Bold(true))
-	for _, s := range sequences {
-		if s.first == first && a.sequenceReason(s) == "" {
-			put(string(s.second)+" "+commandByID(s.id).label, tcell.KeyRune, s.second, a.palette[menuText])
-		}
-	}
 	help, cancel := "F1", "Esc"
 	if w >= 65 {
 		help, cancel = "F1 More", "Esc Cancel"
 	}
+	// Leave room for help, cancellation and Stop even as families grow.
+	limit := w - len(help) - len(cancel) - 2
+	stop := a.disabled("stop") == ""
+	if stop {
+		limit -= len("Ctrl+C Stop ")
+	}
+	for _, s := range sequences {
+		if s.first != first || a.sequenceReason(s) != "" {
+			continue
+		}
+		label := commandByID(s.id).label
+		if s.id == "break" {
+			label = "Breakpoint"
+		}
+		hint := string(s.second) + " " + label
+		if x+widthOf(hint) <= limit {
+			put(hint, tcell.KeyRune, s.second, a.palette[menuText])
+		}
+	}
 	put(help, tcell.KeyF1, 0, a.palette[menuText])
 	put(cancel, tcell.KeyEsc, 0, a.palette[menuText])
-	if a.disabled("stop") == "" {
+	if stop {
 		put("Ctrl+C Stop", tcell.KeyCtrlC, 0, a.palette[menuText])
 	}
 	return true

@@ -306,7 +306,13 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 		}
 	}
 	notice := a.lang.status
-	if a.lang.restarted {
+	if a.lang.offline {
+		available := w - len(loc) - 9
+		if status != "" {
+			available -= widthOf(status + " • ")
+		}
+		notice = recoveryHint(available)
+	} else if a.lang.restarted {
 		notice = "gopls ready"
 	}
 	if notice != "" && a.draft == nil {

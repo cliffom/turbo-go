@@ -72,7 +72,7 @@ func run(ctx context.Context, exe string, updates <-chan State, events chan<- Ev
 		failed := failures >= 3 || errors.Is(err, os.ErrNotExist)
 		status := fmt.Sprintf("gopls restarting (%d/3)", failures+1)
 		if failed {
-			status = "gopls unavailable • Options → Restart gopls"
+			status = "gopls unavailable"
 		}
 		select {
 		case events <- Event{Status: status, Failed: failed, Err: err}:
