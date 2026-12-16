@@ -314,7 +314,20 @@ var helpIntro = []string{
 }
 
 func (a *app) helpRows(w int) []string {
-	return slices.Concat(helpIntro, a.shortcutCatalog(w, w < 60))
+	compact := w < 60
+	intro := helpIntro
+	if compact {
+		// At 40×14 the first page has eight 32-cell rows. Leave two for Run and Stop.
+		intro = []string{
+			"F10 or Ctrl+P for the menu bar.",
+			"Type the two underlined letters.",
+			"F, N opens New Program.",
+			"F1 explains an item or dialog.",
+			"F1 again lists shortcuts.",
+			"In dialogs, [■] works like Esc.",
+		}
+	}
+	return slices.Concat(intro, a.shortcutCatalog(w, compact))
 }
 
 func (a *app) shortcutCatalog(w int, compact bool) []string {

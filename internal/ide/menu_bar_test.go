@@ -183,3 +183,24 @@ func TestStarterMenuHint(t *testing.T) {
 		}
 	}
 }
+
+func TestCompactKeyboardHelp(t *testing.T) {
+	a := setup(t, 40, 14)
+	press(a, tcell.KeyF1)
+	screen := screenText(a)
+	page := strings.Join(strings.Fields(screen), " ")
+	for _, want := range []string{
+		"F10 or Ctrl+P for the menu bar.",
+		"Type the two underlined letters.",
+		"F, N opens New Program.",
+		"F1 explains an item or dialog.",
+		"F1 again lists shortcuts.",
+		"In dialogs, [■] works like Esc.",
+		"Run Ctrl+F9",
+		"Stop Ctrl+C",
+	} {
+		if !strings.Contains(page, want) {
+			t.Fatalf("missing %q on the first page\n%s", want, screen)
+		}
+	}
+}
