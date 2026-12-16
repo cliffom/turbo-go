@@ -578,6 +578,46 @@ class Terminal:
         self.exit()
         print("PASS packaged documentation links and history", flush=True)
 
+    def tab_width(self):
+        self.repo = self.tmp / "tabs"
+        self.repo.mkdir()
+        (self.repo / "go.mod").write_text("module example.org/tabs\ngo 1.22\n")
+        main = self.repo / "main.go"
+        src = "package main\nfunc main() {\n\tanswer := 42\n\tprintln(answer, xanswer)\n}\n"
+        main.write_text(src)
+        self.start("│. (tabs)")
+        self.keys("C-j", "3", "Enter", "Right")
+        self.expect("3:5 ")
+        self.keys("C-p", "o", "t", "8")
+        capture("tabs-80", self.expect("Tab Width", "|        name", "« Apply »"))
+        self.keys("C-p", "?")
+        self.expect("Help • Tab Width")
+        self.keys("Escape", "Enter")
+        screen = self.expect("3:9 ", "Ctrl+B Build")
+        # Click the last cell of the tab, then move across it with the keyboard.
+        x = screen.splitlines()[4].index("answer")
+        self.keys("-l", f"\033[<0;{x};5M\033[<0;{x};5m")
+        self.expect("3:1 ")
+        self.keys("Right", "C-b")
+        self.expect(" Messages ", "main.go:4:18: undefined: xanswer", timeout=120)
+        self.keys("Enter")
+        self.expect("4:25 ", "Ctrl+B Build")
+        self.keys(*(["Left"] * 8), "C-q", "g")
+        self.expect("3:9 ", timeout=45)
+        self.keys("C-p", "o", "t", "2")
+        run(*self.tmux, "resize-window", "-x", "40", "-y", "14")
+        capture("tabs-40", self.expect("F  E  S  R", "Tab Width", "|  name", "«Apply»"))
+        self.keys("Escape")
+        self.expect("3:9 ", "Ctrl+P Menu")
+        self.resize(132, 43)
+        self.keys("C-p", "o", "t", "r")
+        capture("tabs-132", self.expect("Tab Width", "|    name", "(•) 4"))
+        self.keys("Enter", "C-s")
+        self.expect("3:5 ", "Ctrl+B Build")
+        self.exit()
+        check(main.read_bytes() == src.encode(), "Changed source bytes while adjusting tabs")
+        print("PASS tab width preview, mouse, compiler and gopls jumps, reset and cancel", flush=True)
+
     def bookmarks(self):
         self.repo = self.tmp / "marks"
         self.repo.mkdir()
@@ -1322,6 +1362,7 @@ if __name__ == "__main__":
             terminal.diagnostics()
             terminal.language()
             terminal.documentation()
+            terminal.tab_width()
             terminal.bookmarks()
             terminal.productivity()
             terminal.dialogs()

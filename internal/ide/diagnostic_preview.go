@@ -138,7 +138,7 @@ func (a *app) drawPreview() {
 	}
 	start := digits + 4
 	cols := w - start - 1
-	cx := cursorWidth(d.Line(d.Row()), d.Col())
+	cx := a.cursorWidth(d.Line(d.Row()), d.Col())
 	left := max(0, cx-cols+3)
 	offset := 0
 	for i := 0; i < min(d.Len(), first+rows); i++ {

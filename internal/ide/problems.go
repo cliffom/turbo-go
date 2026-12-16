@@ -69,7 +69,7 @@ func (a *app) problemLocation(item problem) string {
 	start := item.diagnostic.Range.Start
 	col := 0
 	if p, ok := bufferPosition(item.doc, start); ok {
-		col = widthOf(string([]rune(item.doc.Line(p.Row))[:p.Col]))
+		col = a.cursorWidth(item.doc.Line(p.Row), p.Col)
 	}
 	return fmt.Sprintf("%s:%d:%d", a.windowName(item.doc), start.Line+1, col+1)
 }

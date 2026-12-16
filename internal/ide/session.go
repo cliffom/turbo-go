@@ -266,7 +266,7 @@ func (a *app) applyStartup(r startup) error {
 		d.openedFrom = w.OpenedFrom
 		d.Move(w.Row, w.Col)
 		d.top = max(0, min(w.Top, d.Row()))
-		d.left = max(0, min(w.Left, widthOf(string([]rune(d.Line(d.Row()))[:d.Col()]))))
+		d.left = max(0, min(w.Left, a.cursorWidth(d.Line(d.Row()), d.Col())))
 		a.add(d)
 		depth[d] = w.Depth
 		b := w.Bounds

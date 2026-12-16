@@ -151,6 +151,7 @@ var menus = []menu{
 	{"Options", []command{
 		bind("colors", "&Syntax Colors", 0),
 		bind("numbers", "&Line Numbers", 0),
+		bind("tabWidth", "&Tab Width", 0),
 		bind("restart", "Restart &gopls", 0),
 	}},
 	{"Window", []command{
@@ -392,7 +393,7 @@ func (a *app) disabled(id string) string {
 	}
 	if a.lang.preview != nil {
 		switch id {
-		case "back", "forward", "definition", "hover", "help", "restart", "exit", "colors", "numbers", "run", "build", "stop", "problems", "messages", "nextWindow", "prevWindow":
+		case "back", "forward", "definition", "hover", "help", "restart", "exit", "colors", "numbers", "tabWidth", "run", "build", "stop", "problems", "messages", "nextWindow", "prevWindow":
 		default:
 			return "Read only • return with Esc"
 		}
@@ -444,7 +445,7 @@ func (a *app) disabled(id string) string {
 		if a.active().currentProblem() < 0 {
 			return "No problems on this line"
 		}
-	case "help", "numbers", "colors", "screen", "exit":
+	case "help", "numbers", "colors", "tabWidth", "screen", "exit":
 		return ""
 	case "stop":
 		if a.job != nil && a.job.stopping {
@@ -532,7 +533,7 @@ func (a *app) execute(id string) {
 		return
 	}
 	a.closeMenus()
-	if id != "numbers" && id != "colors" {
+	if id != "numbers" && id != "colors" && id != "tabWidth" {
 		a.stopPreview()
 	}
 	a.dismissLanguage()
@@ -572,6 +573,9 @@ func (a *app) execute(id string) {
 				a.status = err.Error()
 			}
 		}
+		return
+	case "tabWidth":
+		a.dialogState = dialogState{prompt: id, tabDraft: a.tabWidth, navigationOwner: a.inputOwner()}
 		return
 	case "numbers":
 		a.lineNumbers = !a.lineNumbers

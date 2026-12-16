@@ -88,6 +88,7 @@ var effects = map[string]string{
 	"locals":          "Read the values supplied by Delve for this stop. Use ↑↓, PgUp/PgDn or Home and End to select a variable. Scroll a long row with ←→. Esc returns to the pause. Ctrl+C stops the program.",
 	"stepIn":          "Advance execution into a call and show the next stop.",
 	"next":            "Execute this line, stepping over calls, and show the next stop.",
+	"tabWidth":        "Choose 2, 4 or 8 columns with the arrows or digits. The sample shows one tab. Reset selects the default of 4. Apply changes all source windows and previews for this session. Esc cancels. Source text and indentation commands stay unchanged.",
 	"numbers":         "Show or hide line numbers in all windows and previews for this session.",
 	"colors":          "Toggle syntax highlighting without changing the text.",
 	"restart":         "Ctrl+P, O, G restarts gopls. The server receives the latest open text, including unsaved edits.",

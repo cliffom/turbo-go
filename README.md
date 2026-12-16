@@ -86,7 +86,7 @@ In the following table press the prefix once, then the second key. A slash separ
 | R Run | R Run or Continue, S Stop, A Arguments |
 | C Compile | B Build, T Select Target, M Messages, P Live Problems, D Problem Details, V/N previous/next error, A Build As, L Diagnostic Panel |
 | D Debug | B Breakpoint, I Step Into, O Step Over, L Locals |
-| O Options | S Syntax Colors, L Line Numbers, G Restart gopls |
+| O Options | S Syntax Colors, L Line Numbers, T Tab Width, G Restart gopls |
 | W Window | N/P Next/Previous, T Tile, A Cascade, M Maximize or Restore, S Size/Move, C Close, O Close All, U User Screen, 1–9 select a window |
 | H Help | H Keyboard Help, G Go Documentation |
 
@@ -101,6 +101,8 @@ Build and Run [save changes in the selected command and its dependencies](#choos
 The lower left of each window shows the line and display column. **‹** and **›** in the bottom frame indicate horizontal scrolling and more text to the right on this line. The bold title and double frame identify the active window. The window number stays at the right.
 
 The left margin reserves separate positions for execution **▶**, a breakpoint **●** and a diagnostic **!**. The underlined space before source marks the active line. **Options → Line Numbers** toggles numbers in every window and preview. Press **Ctrl+P**, **O**, then **L**. Numbers start off each session. The field keeps at least three digits and grows with the file until the window closes.
+
+**Options → Tab Width** (**Ctrl+P, O, T**) changes how source tabs appear in all windows, previews and paused code for this session. Tabs advance to the next multiple of 4 columns by default. Use the arrows or **2**, **4** or **8** to preview a different spacing. Press **Enter** on the choice or **A** to apply. **R** resets the preview to 4. **Esc** cancels. The setting leaves source bytes, selections, undo history and indentation commands unchanged. Live Problems shows display columns. Compiler messages keep the original byte columns.
 
 In source windows, **Ctrl+Q, →** moves to the end of a word and **Ctrl+Q, ←** moves to its start. Words contain Unicode letters, decimal digits and underscores. Movement skips punctuation, spaces, tabs and blank lines. If no word remains it stops at the file boundary. Hold Shift on the arrows to extend from the original anchor, including across it. Try **Ctrl+Q, Shift+→** before π in `pkg.π_2(x)`. In read-only source, shifted word movement moves without selecting.
 

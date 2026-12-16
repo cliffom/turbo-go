@@ -70,6 +70,7 @@ var briefEffects = map[string]string{
 	"stepIn":          "Step into a call",
 	"next":            "Step over a call",
 	"colors":          "Toggle highlighting",
+	"tabWidth":        "Set source tab stops",
 	"numbers":         "Toggle line numbers",
 	"restart":         "Restart Go analysis",
 	"nextWindow":      "Focus next file",

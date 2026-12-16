@@ -73,6 +73,7 @@ type viewport struct {
 	doc                *document
 	rect               image.Rectangle
 	first, left, start int
+	tabWidth           int
 }
 
 type drag struct {
@@ -334,22 +335,18 @@ func (a *app) pressWindow(v viewport, p image.Point) {
 	row := min(v.first+p.Y-r.Min.Y-1, v.doc.Len()-1)
 	col := 0
 	if p.X >= v.start {
-		col = sourceColumn(v.doc.Line(row), p.X-v.start+v.left)
+		col = v.sourceColumn(v.doc.Line(row), p.X-v.start+v.left)
 	}
 	v.doc.Move(row, col)
 }
 
 // Both halves of a wide glyph and all cells of a tab belong to its
 // leading rune. Keep combining sequences together.
-func sourceColumn(line string, cell int) int {
+func (v viewport) sourceColumn(line string, cell int) int {
 	col, x := 0, 0
 	g := uniseg.NewGraphemes(line)
 	for g.Next() {
-		if g.Str() == "\t" {
-			x += 4 - x%4
-		} else {
-			x += max(1, g.Width())
-		}
+		x = nextSourceCell(g, x, v.tabWidth)
 		if x > cell {
 			break
 		}

@@ -4,6 +4,7 @@
 
 | Entry points | Form and interaction | Regression coverage in internal/ide |
 | --- | --- | --- |
+| Ctrl+P, O, T | Tab Width previews source tab stops of 2, 4 or 8 columns. Reset selects 4. Apply changes the display for this session. Cancel leaves all views unchanged | TestTabWidth, TestTabWidthGeometry, TestTabWidthScroll, TestTabWidthReadOnly, packaged acceptance |
 | Ctrl+J and Search menu | Go to Line shows the displayed source range and keeps invalid input editable. A changed source owner closes the dialog | TestGoToLineAvailability, TestNavigationDialogOwner, TestGoToLineValidation, TestCompactLineBounds, TestGoToLinePasteSeparators, TestActiveFrameAndListSurface |
 | Ctrl+N, Ctrl+P, F, F, Ctrl+P, F, W | New Program, New File and Open Workspace accept paths. Workspace changes can lead to batch review | TestModalResizeRecovery, TestBatchReview, TestEntrySpacing |
 | Ctrl+S, Ctrl+P, F, A, Ctrl+P, F, C, Save All and unnamed buffers during close | Save As and Save a Copy distinguish changing identity from writing a separate file | TestScratchSaveAll, TestSaveAsRespectsOpenPath, TestContextHelp, TestEntryFeedback |
