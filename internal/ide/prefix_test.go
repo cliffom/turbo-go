@@ -469,3 +469,53 @@ func TestTerminalShortcutHelp(t *testing.T) {
 		}
 	}
 }
+
+func TestPrefixHelpAvailability(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 40, 14)
+	a.lang.preview = newDocument("preview.go", "one two")
+	press(a, tcell.KeyCtrlQ, "?")
+	_, guide := a.helpTopic()
+	if !strings.Contains(guide, "Shift+→  Next Word\n") || !strings.Contains(guide, "Shift+←  Previous Word\n") || strings.Contains(guide, "Shift to select") {
+		t.Error("read-only guide should describe movement without selection")
+	}
+	press(a, tcell.KeyEsc)
+	a.key(tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModShift))
+	if a.active().Col() != 3 || a.active().Selected() {
+		t.Fatal("read-only shortcut disagrees with help")
+	}
+	press(a, tcell.KeyEsc)
+	a.lang.preview = nil
+	simulatedJob(t, a)
+	a.paused = &debug.Stop{}
+	press(a, tcell.KeyCtrlQ, "?")
+	_, guide = a.helpTopic()
+	if strings.Contains(guide, "Only Exit") || !strings.Contains(guide, "U  User Screen\n") || !strings.Contains(guide, "Q  Exit\n") {
+		t.Error("guide must offer both Exit and User Screen without source")
+	}
+	press(a, tcell.KeyEsc, "u")
+	if a.view != "User Screen" {
+		t.Fatal("User Screen unavailable from missing frame")
+	}
+}
+
+func TestUserScreenInputHelp(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	j := simulatedJob(t, a)
+	a.view = "User Screen"
+	press(a, "draft", tcell.KeyCtrlP, "?")
+	_, help := a.helpTopic()
+	if !strings.Contains(help, "Enter sends") || !strings.Contains(help, "Ctrl+D") {
+		t.Fatal(help)
+	}
+	press(a, tcell.KeyEsc, tcell.KeyEnter, tcell.KeyCtrlD, tcell.KeyCtrlP, "?")
+	_, help = a.helpTopic()
+	if !j.eof || strings.Contains(help, "Ctrl+D") || strings.Contains(help, "Enter sends") || !strings.Contains(help, "Enter") {
+		t.Fatal(help)
+	}
+	press(a, tcell.KeyEsc, tcell.KeyEnter)
+	if a.view != "" || len(j.input) != 1 || <-j.input != "draft\n" {
+		t.Fatal("output-only Enter must return without sending input")
+	}
+}

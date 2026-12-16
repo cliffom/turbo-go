@@ -95,7 +95,7 @@ var effects = map[string]string{
 
 // Keep the underlying input owner intact, even across a second ?.
 func (a *app) openContext() {
-	if a.prompt == "fileResults" && a.interruptNavigation() {
+	if a.interruptNavigation() && a.prompt == "fileResults" {
 		a.problem = ""
 	}
 	a.topic = &contextHelp{}
@@ -190,8 +190,10 @@ func (a *app) helpContent() (string, string) {
 			switch {
 			case a.lang.popup.visible():
 				return "Details", "Esc returns to source. Use arrows to scroll and Tab to select links."
+			case a.acceptingInput():
+				return a.view, "Enter sends a line. Ctrl+D on an empty line ends input. Ctrl+C stops. Esc returns to source. Use File → Exit during input."
 			case a.view == "User Screen":
-				return a.view, "Enter sends a line. Ctrl+D ends input. Ctrl+C stops. Esc returns to source. Use File → Exit during input."
+				return a.view, "Use arrows to scroll output. Enter or Esc returns to source."
 			case a.view != "":
 				return a.view, "Use arrows to navigate and Esc to return."
 			case a.paused != nil:

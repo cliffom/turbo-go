@@ -668,3 +668,54 @@ func TestProgramInputFeedbackWithTarget(t *testing.T) {
 		check(tcell.KeyEnter, "Input busy, retry")
 	}
 }
+
+func TestDirectWordArrows(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("words.go", "pkg.π_2(x)")
+	a.add(d)
+	for _, tc := range []struct {
+		key        tcell.Key
+		start, end int
+		arrow      string
+	}{
+		{tcell.KeyLeft, 7, 4, "←"},
+		{tcell.KeyRight, 4, 7, "→"},
+	} {
+		for _, shift := range []bool{false, true} {
+			mod, selection, binding := tcell.ModCtrl, "", "Ctrl+"+tc.arrow
+			if shift {
+				mod |= tcell.ModShift
+				selection, binding = "π_2", "Ctrl+Shift+"+tc.arrow
+			}
+			d.Move(0, tc.start)
+			a.key(tcell.NewEventKey(tc.key, 0, mod))
+			if d.Col() != tc.end || d.Selection() != selection || a.prefix.repeat != single {
+				t.Errorf("%s: column %d selection %q repeat %v", binding, d.Col(), d.Selection(), a.prefix.repeat)
+			}
+			if !strings.Contains(strings.Join(a.helpRows(40), "\n"), binding) {
+				t.Errorf("missing %s from compact Keyboard Help", binding)
+			}
+		}
+	}
+	press(a, tcell.KeyHome, tcell.KeyCtrlQ, tcell.KeyRight)
+	a.key(tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModCtrl))
+	press(a, tcell.KeyRight)
+	if d.Col() != 8 || a.prefix.repeat != single {
+		t.Error("direct arrow must end repetition and leave the next arrow character-sized")
+	}
+	d.Move(0, 0)
+	a.lang.preview = newDocument("preview.go", "one two")
+	a.key(tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModCtrl|tcell.ModShift))
+	if a.active().Col() != 3 || a.active().Selected() || d.Col() != 0 {
+		t.Error("direct shifted arrow must move only in the preview")
+	}
+	a.lang.preview = nil
+	j := simulatedJob(t, a)
+	a.view = "User Screen"
+	typeText(a, "abc")
+	a.key(tcell.NewEventKey(tcell.KeyLeft, 0, tcell.ModCtrl))
+	if j.line.caret != 2 || d.Col() != 0 {
+		t.Fatal("direct arrow escaped program input")
+	}
+}

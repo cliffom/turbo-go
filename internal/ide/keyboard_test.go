@@ -383,3 +383,52 @@ func TestHelpAlternatives(t *testing.T) {
 		}
 	}
 }
+
+func TestRetiredKeysRespectHelpOwner(t *testing.T) {
+	isolateState(t)
+	for _, event := range []*tcell.EventKey{
+		tcell.NewEventKey(tcell.KeyF1, 0, 0),
+		tcell.NewEventKey(tcell.KeyF10, 0, tcell.ModCtrl),
+		tcell.NewEventKey(tcell.KeyRune, 'x', tcell.ModAlt),
+	} {
+		a := setup(t, 80, 25)
+		d := a.current()
+		before := d.Text()
+		press(a, tcell.KeyCtrlA, tcell.KeyCtrlQ, "?")
+		a.key(event)
+		press(a, tcell.KeyEsc, "f")
+		if a.prompt != "find" || d.Text() != before || d.Selection() != before {
+			t.Errorf("%s lost pending Find or changed the selection: %q", event.Name(), d.Text())
+		}
+
+		a = setup(t, 40, 14)
+		press(a, tcell.KeyCtrlF, "draft", tcell.KeyCtrlP, "??")
+		a.key(event)
+		press(a, tcell.KeyEsc, tcell.KeyEsc, "o")
+		if a.focus != 1 || string(a.input) != "draft" || a.localNav {
+			t.Errorf("%s lost Options destination: %s", event.Name(), screenText(a))
+		}
+	}
+}
+
+func TestWordRepeatMouseTargets(t *testing.T) {
+	isolateState(t)
+	for _, w := range []int{40, 80} {
+		a := setup(t, w, 14)
+		press(a, tcell.KeyCtrlQ)
+		a.key(tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModShift))
+		clickHint(t, a, "Shift Select")
+		if a.current().Selection() != "package" || a.prefix.repeat != single {
+			t.Fatal("passive hint changed the selection or retained repetition", screenText(a))
+		}
+		press(a, tcell.KeyHome, tcell.KeyCtrlQ, tcell.KeyRight)
+		clickHint(t, a, "←")
+		if a.current().Col() != 0 {
+			t.Fatal("left arrow did not reverse")
+		}
+		clickHint(t, a, "→")
+		if a.current().Col() != 7 || a.prefix.repeat != words {
+			t.Fatal("right arrow did not repeat")
+		}
+	}
+}

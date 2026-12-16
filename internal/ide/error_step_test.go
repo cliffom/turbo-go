@@ -146,3 +146,24 @@ func TestCancelErrorStep(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 }
+
+func TestWindowSwitchCancelsErrorJump(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	writeFixture(t, root, "delayed.go", "package main")
+	for _, route := range []string{"footer", "shortcut", "menu"} {
+		a := setup(t, 80, 25)
+		first := a.current()
+		a.add(newDocument("other.go", "package main"))
+		a.messages("header\ndelayed.go:1:1: problem")
+		a.messageDir = root
+		press(a, tcell.KeyEsc, tcell.KeyCtrlQ, "n")
+		if a.navigation == nil {
+			t.Fatal("expected a pending diagnostic lookup")
+		}
+		invokeCommand(t, a, "nextWindow", route)
+		if a.navigation != nil || a.current() != first || (a.prefix.repeat == windows) != (route == "shortcut") {
+			t.Errorf("%s: pending=%v, window=%s, repeat=%v", route, a.navigation != nil, a.current().name(), a.prefix.repeat)
+		}
+	}
+}

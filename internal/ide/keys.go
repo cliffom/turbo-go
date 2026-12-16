@@ -163,6 +163,9 @@ func (a *app) key(k *tcell.EventKey) {
 		return
 	}
 	if k.Modifiers()&(tcell.ModAlt|tcell.ModMeta) != 0 || key >= tcell.KeyF1 && key <= tcell.KeyF64 {
+		if a.topic != nil {
+			return // Help owns this key. Leave the suspended second stroke alone.
+		}
 		if a.prefix.first != 0 {
 			a.showPrefixNotice("Unknown command")
 		}
@@ -199,7 +202,12 @@ func (a *app) key(k *tcell.EventKey) {
 		} else {
 			a.focusMenu(0, headingOnly)
 			a.menuOrigin = true
-			a.lang.query = lsp.Request{}
+			// Keep completed suggestions and documentation for ?, but never
+			// leave a refresh indicator waiting for a cancelled reply.
+			if a.lang.query.ID != 0 {
+				a.lang.query = lsp.Request{}
+				a.lang.popup.message = ""
+			}
 		}
 		return
 	}

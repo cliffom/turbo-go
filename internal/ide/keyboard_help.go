@@ -89,6 +89,13 @@ func (i *helpIndex) resize(w int, offset *int, build func(int) []string) {
 	i.width = w
 }
 
+func (a *app) repeatGuide() string {
+	if a.sourceReadOnly() {
+		return "Repeat words with ←/→. Shift moves without selecting. Esc finishes in place."
+	}
+	return "Repeat words with ←/→ and Shift to select. Repeat windows or matches with ↑/↓. Esc finishes in place. Ctrl+L finds once."
+}
+
 func (a *app) helpRows(w int) []string {
 	width := overlayWidth(w) - 4
 	rows := []string{sections[0], "Ctrl+P Menu    Tab Index", "Run Ctrl+R     Stop Ctrl+C", "Ctrl+P, F, N New Program", "Ctrl+P, ? Help   ? All keys", "Ctrl+Q Navigate   Ctrl+K Edit", "Type the two underlined letters.", "In dialogs, [■] works like Esc."}
@@ -133,11 +140,12 @@ func (a *app) helpRows(w int) []string {
 		add(sections[3+n])
 		for _, s := range sequences {
 			if s.first == key && (s.id != "exit" || !a.acceptingInput()) {
-				add(fmt.Sprintf("%-9s %s", s.second, commandByID(s.id).label))
+				c, _ := a.resolveSequence(s)
+				add(fmt.Sprintf("%-9s %s", s.second, c.label))
 			}
 		}
 		if key == tcell.KeyCtrlQ {
-			add("Repeat words with ←/→ and Shift to select. Repeat windows or matches with ↑/↓. Esc finishes in place. Ctrl+L finds once.")
+			add(a.repeatGuide(), "Direct Ctrl+← and Ctrl+→ work once. Use Ctrl+Q if the system intercepts them.")
 		}
 	}
 	add(sections[5])

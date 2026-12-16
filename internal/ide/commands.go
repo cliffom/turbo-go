@@ -187,8 +187,14 @@ func (a *app) shortcutList(c command, separator string) string {
 	}
 	keys := []string{primary}
 	for _, s := range sequences {
-		if s.id == c.id && s.name() != primary {
+		if s.id != c.id {
+			continue
+		}
+		if s.name() != primary {
 			keys = append(keys, s.name())
+		}
+		if dir, _ := wordMotion(s.id); dir != 0 {
+			keys = append(keys, "Ctrl+"+s.second)
 		}
 	}
 	return strings.Join(keys, separator)
@@ -215,6 +221,18 @@ func catalogEntry(id string) (menu, command) {
 func (a *app) shortcut(k *tcell.EventKey) string {
 	key, mod := k.Key(), k.Modifiers()
 	switch key {
+	case tcell.KeyLeft, tcell.KeyRight:
+		// Direct Ctrl arrows use the same word actions as Ctrl+Q, but
+		// ordinary dispatch runs them once without arming repetition.
+		if !a.sourceFocused() || mod&tcell.ModCtrl == 0 {
+			return ""
+		}
+		if s, ok := lookupSequence(tcell.KeyCtrlQ, arrowStroke(key, mod&^tcell.ModCtrl)); ok {
+			if c, reason := a.resolveSequence(s); reason == "" {
+				return c.id
+			}
+		}
+		return ""
 	case tcell.KeyGS, tcell.KeyCtrlRightSq:
 		key, mod = tcell.KeyCtrlRightSq, mod&^tcell.ModCtrl
 	case tcell.KeyNUL:
@@ -445,6 +463,8 @@ func (a *app) label(c command) string {
 }
 
 func (a *app) execute(id string) {
+	// A footer command can arrive without a preceding keyboard event.
+	a.interruptNavigation()
 	a.prefix = pendingPrefix{}
 	if reason := a.disabled(id); reason != "" {
 		a.status = reason

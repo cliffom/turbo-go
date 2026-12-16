@@ -917,3 +917,48 @@ func TestManualLanguageRecovery(t *testing.T) {
 		}
 	}
 }
+
+func TestMenuDuringCompletionRefresh(t *testing.T) {
+	isolateState(t)
+	for _, help := range []bool{false, true} {
+		for _, late := range []bool{false, true} {
+			a := setup(t, 80, 25)
+			a.lang.inbox = make(chan lsp.State, 1)
+			d := a.current()
+			d.ReplaceText("fmt.")
+			d.Move(0, 4)
+			press(a, tcell.KeyCtrlSpace)
+			items := []lsp.Suggestion{{Label: "Println"}}
+			a.languageEvent(lsp.Event{ID: a.lang.query.ID, Suggestions: items})
+			press(a, "P")
+			refresh := a.lang.query.ID
+			if refresh == 0 || a.lang.popup.message == "" {
+				t.Fatal("expected completion refresh")
+			}
+			press(a, tcell.KeyCtrlP)
+			if help {
+				press(a, "?")
+			}
+			reply := lsp.Event{ID: refresh, Suggestions: items}
+			if !late {
+				a.languageEvent(reply)
+			}
+			if help {
+				press(a, tcell.KeyEsc)
+			} else {
+				press(a, tcell.KeyCtrlP)
+			}
+			if late {
+				a.languageEvent(reply)
+			}
+			if !a.editable() || a.lang.popup.visible() || a.lang.query.ID != 0 || d.Text() != "fmt.P" {
+				t.Errorf("help=%v late=%v: stale completion %q", help, late, a.lang.popup.message)
+			}
+			press(a, tcell.KeyCtrlSpace)
+			a.languageEvent(lsp.Event{ID: a.lang.query.ID, Suggestions: items})
+			if len(a.lang.popup.items) != 1 || a.lang.popup.message != "" {
+				t.Fatal("fresh completion unavailable")
+			}
+		}
+	}
+}
