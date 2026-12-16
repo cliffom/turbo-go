@@ -52,3 +52,24 @@ func TestCompletionNoChangePreservesRedo(t *testing.T) {
 		t.Fatal("import was not undone in one step")
 	}
 }
+
+func TestApplyEditsTracksCursor(t *testing.T) {
+	const src = "one\nαβγ\nthree\n"
+	for _, tc := range []struct{ before, after Position }{
+		{Position{0, 1}, Position{0, 1}},
+		{Position{1, 1}, Position{2, 1}},
+		{Position{1, 3}, Position{2, 2}},
+		{Position{2, 3}, Position{3, 3}},
+	} {
+		b := New(src)
+		b.Move(tc.before.Row, tc.before.Col)
+		if !b.ApplyEdits([]Edit{{Position{1, 0}, Position{1, 2}, "new\nδ"}, {Position{2, 4}, Position{2, 5}, "!"}}) ||
+			b.Text() != "one\nnew\nδγ\nthre!\n" || b.Row() != tc.after.Row || b.Col() != tc.after.Col {
+			t.Fatal(tc, b.Text(), b.Row(), b.Col())
+		}
+		b.Undo()
+		if b.Text() != src || b.Row() != tc.before.Row || b.Col() != tc.before.Col || b.CanUndo() {
+			t.Fatal(tc, b.Text())
+		}
+	}
+}

@@ -158,6 +158,8 @@ Give checkbox panels a cursor and radio panels one checked choice. Use unique le
 
 Keep one server per IDE workspace. Combine queued updates into the latest complete set of open Go documents. Check document versions for diagnostics and request identity, cursor and focus for replies. Convert between UTF-16 positions and editor runes at the boundary. Keep completion and import edits in one undo record. Keep live Problems separate from build Messages and definition previews separate from paused debugger sources.
 
+For Organize Imports, accept only versioned text edits for the active snapshot. Exercise the pinned server with unsaved text and a restart. Check the packaged `dist/acceptance-imports-80.txt` for a kept alias and a newly resolved package. Verify undo, retry and an unchanged file on disk.
+
 Run `make integration` for offline scratch, multi-module, Go workspace and unsaved edit tests with the pinned server. The manifest tests check that saving `go.mod` or `go.work` changes dependency resolution for unsaved Go source. Use the packaged smoke test to check that Ctrl+P, ? shows the highlighted completion’s documentation and Esc restores the selection with empty caches. Verify restart while stopped in Delve and operation without gopls. Packaged acceptance checks arrow navigation and the return to text scrolling in **See also**, follows both links from `log.Fatal` and checks that Esc restores the selection. It terminates only the disposable server, edits the buffer during recovery and checks the new diagnostic, undo and build.
 
 ## Workspace persistence

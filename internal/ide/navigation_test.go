@@ -276,7 +276,7 @@ func TestWordCommands(t *testing.T) {
 	}
 	d.Move(0, 4)
 	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyEnter)
-	click(a, 42, 16)
+	clickModalText(t, a, "Select Next Word")
 	if d.Selection() != "π_2" {
 		t.Fatal(screenText(a))
 	}

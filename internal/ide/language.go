@@ -79,6 +79,10 @@ func (l *language) diskChanged(path string) {
 	}
 }
 
+func goSource(d *document) bool {
+	return d.path == "" || strings.EqualFold(filepath.Ext(d.path), ".go")
+}
+
 func (a *app) syncLanguage() {
 	l := &a.lang
 	if l.inbox == nil || a.loading || a.switching {
@@ -89,7 +93,7 @@ func (a *app) syncLanguage() {
 	}
 	var state lsp.State
 	collect := func(d *document) {
-		if d.path != "" && !strings.EqualFold(filepath.Ext(d.path), ".go") {
+		if !goSource(d) {
 			d.snapshot = lsp.File{}
 			d.problems = nil
 			return
@@ -105,6 +109,9 @@ func (a *app) syncLanguage() {
 	// A change elsewhere in the file can leave the cursor in exactly the
 	// same place while invalidating the ranges returned by gopls.
 	if l.version != 0 && l.version != a.active().snapshot.Version {
+		if l.query.Method == "organizeImports" {
+			a.status = "Import request expired"
+		}
 		a.dismissLanguage()
 	}
 	state.Query = l.query
@@ -129,7 +136,7 @@ func (a *app) dismissLanguage() {
 
 func (a *app) askLanguage(method string, automatic bool) {
 	d, l := a.active(), &a.lang
-	if l.inbox == nil || a.job != nil || d.path != "" && !strings.EqualFold(filepath.Ext(d.path), ".go") {
+	if l.inbox == nil || a.job != nil || !goSource(d) {
 		if !automatic {
 			a.status = "Go language tools unavailable"
 		}
@@ -175,6 +182,9 @@ func (a *app) languageEvent(e lsp.Event) {
 		l.popup.message = ""
 		d := a.active()
 		if !a.sourceFocused() || a.job != nil || a.pasting || d.path != q.Path || d.snapshot.Version != l.version || d.snapshot.Text != d.Text() || q.Position != lsp.At(d.Row(), d.Col(), d.Line(d.Row())) {
+			if q.Method == "organizeImports" && a.editable() {
+				a.status = "Import request expired"
+			}
 			return
 		}
 		switch {
@@ -183,6 +193,10 @@ func (a *app) languageEvent(e lsp.Event) {
 		case e.Err != nil:
 			if !l.automatic {
 				a.status = "gopls: " + e.Err.Error()
+			}
+		case q.Method == "organizeImports":
+			if a.editable() {
+				a.applyImports(d, e.ImportEdits)
 			}
 		case len(e.Suggestions) > 0:
 			l.popup = popup{items: e.Suggestions}
@@ -255,21 +269,38 @@ func (a *app) acceptSuggestion() {
 	}
 	d := a.current()
 	item := p.items[p.index]
-	var edits []editor.Edit
 	if version != d.snapshot.Version || d.snapshot.Text != d.Text() {
 		a.status = "Completion expired"
 		return
 	}
-	for _, e := range append([]lsp.Edit{*item.TextEdit}, item.AdditionalTextEdits...) {
+	edits := bufferEdits(d, append([]lsp.Edit{*item.TextEdit}, item.AdditionalTextEdits...))
+	if len(edits) == 0 || !d.Apply(edits[0], edits[1:]) {
+		a.status = "Invalid completion"
+	}
+}
+
+func (a *app) applyImports(d *document, changes []lsp.Edit) {
+	before := d.Text()
+	edits := bufferEdits(d, changes)
+	switch {
+	case len(edits) != len(changes) || !d.ApplyEdits(edits):
+		a.status = "Invalid import edits"
+	case d.Text() == before:
+		a.status = "Imports unchanged"
+	default:
+		a.status = "Imports organized"
+	}
+}
+
+func bufferEdits(d *document, changes []lsp.Edit) []editor.Edit {
+	var edits []editor.Edit
+	for _, e := range changes {
 		start, ok := bufferPosition(d, e.Range.Start)
 		end, valid := bufferPosition(d, e.Range.End)
 		if !ok || !valid {
-			a.status = "Invalid completion"
-			return
+			return nil
 		}
 		edits = append(edits, editor.Edit{Start: start, End: end, Text: strings.ReplaceAll(e.NewText, "\r\n", "\n")})
 	}
-	if !d.Apply(edits[0], edits[1:]) {
-		a.status = "Invalid completion"
-	}
+	return edits
 }

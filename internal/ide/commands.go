@@ -94,6 +94,7 @@ var menus = []menu{
 		bind("selectAll", "Select &All", tcell.KeyCtrlA),
 		bind("completion", "Co&mplete", tcell.KeyCtrlSpace),
 		bind("format", "&Format Go", tcell.KeyCtrlG),
+		bind("organizeImports", "Organi&ze Imports", 0),
 		bind("wordLeft", "Pre&vious Word", 0),
 		bind("wordRight", "Next &Word", 0),
 		bind("selectWordLeft", "&Select Prev Word", 0),
@@ -437,6 +438,13 @@ func (a *app) disabled(id string) string {
 		if a.view != "" {
 			return "Return to the editor to use bookmarks"
 		}
+	case "organizeImports":
+		if a.view != "" || !goSource(a.current()) {
+			return "Focus Go source"
+		}
+		if a.lang.inbox == nil {
+			return "gopls unavailable"
+		}
 	case "problemDetails":
 		if a.view != "" {
 			return "Return to the editor for problem details"
@@ -586,7 +594,7 @@ func (a *app) execute(id string) {
 		a.lang.version = d.snapshot.Version
 		a.lang.popup = popup{details: true, docPage: docPage{doc: d.problemDetails()}}
 		return
-	case "hover", "completion", "definition":
+	case "hover", "completion", "definition", "organizeImports":
 		a.view = ""
 		a.askLanguage(id, false)
 		return

@@ -129,6 +129,9 @@ func (a *app) languageKey(k *tcell.EventKey) bool {
 		return false
 	}
 	if k.Key() == tcell.KeyEsc {
+		if l.query.Method == "organizeImports" {
+			a.status = "Import update cancelled"
+		}
 		a.docBack()
 		return true
 	}

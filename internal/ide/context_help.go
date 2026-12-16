@@ -43,6 +43,7 @@ var effects = map[string]string{
 	"exit":            "Review unsaved files and save this workspace layout before quitting.",
 	"undo":            "Reverse the last edit in this window.",
 	"redo":            "Reapply the last edit undone in this window.",
+	"organizeImports": "Ask gopls to add missing imports and remove unused ones in this Go file. Esc cancels. Undo reverses the whole change. No files are saved or packages installed.",
 	"format":          "Format Go source in one edit. Changed text clears breakpoints.",
 	"cut":             "Copy the selection and remove it in one edit.",
 	"clipCopy":        "Copy the selection without changing the file. During a job Ctrl+C stops it.",

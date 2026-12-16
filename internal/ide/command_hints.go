@@ -30,6 +30,7 @@ var briefEffects = map[string]string{
 	"selectAll":       "Select entire file",
 	"completion":      "Suggest Go names",
 	"format":          "Format Go source",
+	"organizeImports": "Update Go imports",
 	"wordLeft":        "Move to word start",
 	"wordRight":       "Move to word end",
 	"selectWordLeft":  "Select to word start",

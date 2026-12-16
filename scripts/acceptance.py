@@ -508,6 +508,31 @@ class Terminal:
         self.exit()
         print("PASS diagnostic panel, preview, explanations, repair and Delve", flush=True)
 
+    def organize_imports(self):
+        self.repo = self.tmp / "imports"
+        self.repo.mkdir()
+        (self.repo / "go.mod").write_text("module example.org/imports\ngo 1.22\n")
+        main = self.repo / "main.go"
+        src = ('package main\n\nimport (\n\tout "fmt" // keep\n\t"os"\n)\n\n'
+               'func main(){ out.Println(trings.ToUpper("東京")) }\n')
+        main.write_text(src)
+        self.start("│. (imports)")
+        self.keys("C-f", "trings.ToUpper", "Enter", "s", "C-p", "o", "g")
+        self.keys("C-p", "e", "z")
+        updated = self.expect("Imports organized", "main.go *", 'out "fmt" // keep',
+                              '"strings"', "東京", "strings.ToUpper", timeout=45)
+        capture("imports-80", updated)
+        check('"os"' not in updated, updated)
+        self.keys("C-z")
+        self.expect('"os"', "strings.ToUpper")
+        self.keys("C-y", "C-p", "e", "z")
+        self.expect("Imports unchanged", '"strings"', timeout=45)
+        check(main.read_text() == src, "Organize Imports saved the source")
+        self.keys("C-z", "C-z")
+        self.expect('"os"', "(trings.ToUpper", "Ctrl+B Build")
+        self.exit()
+        print("PASS Organize Imports, unsaved edit, alias, restart, undo and retry", flush=True)
+
     def language(self):
         self.repo = self.tmp / "language"
         self.repo.mkdir()
@@ -1058,13 +1083,13 @@ func main() {
                 continue
             label = "› Tools" if w == 132 else "← Back"
             if w == 132:
-                self.expect(label, row=24)
+                self.expect(label, row=25)
             screen = self.expect(label, "› Syntax Colors")
             if w != 132:
                 check("Edit → Tools" in screen and "►" not in screen, screen)
             capture(f"submenu-{w}", screen)
         click("← Back")
-        self.expect("› Tools", "10–19 / 19")
+        self.expect("› Tools", "11–20 / 20")
         self.keys("Right", "Home", "f")
         self.expect("▶ Find", "«OK»", "Current")
         self.keys("Escape", "C-p", "e", "o", "Left", "Escape", "Escape")
@@ -1320,6 +1345,7 @@ if __name__ == "__main__":
             terminal.save_recovery()
             terminal.inspect_locals()
             terminal.diagnostics()
+            terminal.organize_imports()
             terminal.language()
             terminal.documentation()
             terminal.bookmarks()
