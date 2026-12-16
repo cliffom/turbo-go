@@ -72,7 +72,17 @@ func TestPausedLocals(t *testing.T) {
 	a.inputEvent(tcell.NewEventPaste(true))
 	press(a, "biho", tcell.KeyEnter)
 	a.inputEvent(tcell.NewEventPaste(false))
-	press(a, tcell.KeyTab, tcell.KeyBacktab, "io", tcell.KeyCtrlR)
+	for range 2 {
+		press(a, tcell.KeyTab)
+		if got := screenText(a); strings.Contains(got, "←→ Scroll") || strings.Contains(got, "↑↓ Select") {
+			t.Fatal(got)
+		}
+	}
+	press(a, tcell.KeyBacktab, tcell.KeyBacktab)
+	if got := screenText(a); !strings.Contains(got, "←→ Scroll") {
+		t.Fatal(got)
+	}
+	press(a, "io", tcell.KeyCtrlR)
 	if a.prompt != "locals" || len(j.commands) != 0 || len(j.input) != 0 {
 		t.Fatal(screenText(a))
 	}

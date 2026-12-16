@@ -26,13 +26,10 @@ func (a *app) localsForm() form {
 			return row
 		},
 	}
-	if len(lines) > 0 {
+	if len(lines) > 0 && a.focus == 0 {
 		f.detail = "↑↓ Select   ←→ Scroll value"
 		f.extra = []hint{{key: "←→", label: "Scroll"}}
 		f.shortcut = func(key tcell.Key) bool {
-			if a.focus != 0 {
-				return false
-			}
 			switch key {
 			case tcell.KeyLeft:
 				a.localOffset = max(0, a.localOffset-8)
