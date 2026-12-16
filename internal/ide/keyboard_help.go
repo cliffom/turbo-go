@@ -158,6 +158,7 @@ func (a *app) helpRows(w int) []string {
 	add("Bracket matching checks under the cursor, then just before it.",
 		"In previews and during jobs, Find, Go to Line and Matching Bracket use only the displayed source. Start a new Find after changing frames. Replace requires editable source.", sections[6])
 	group("Compile")
+	add("In Messages or Live Problems", diagnosticGuide)
 	add("Select Target applies across windows. Error jumps wrap in Messages or Live Problems. A failed build selects Messages. Enter jumps.", sections[7])
 	group("Run")
 	group("Debug")

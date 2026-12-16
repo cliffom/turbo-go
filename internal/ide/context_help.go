@@ -83,6 +83,7 @@ var effects = map[string]string{
 	"problemDetails":  "Read all diagnostics for this line. Scroll with arrows or Page Up and Page Down.",
 	"prevError":       "Jump to the previous usable location in Messages or Live Problems, wrapping at the start.",
 	"nextError":       "Jump to the next usable location in Messages or Live Problems, wrapping at the end.",
+	"diagnostics":     "Keep Messages or Live Problems below the editor. " + diagnosticGuide,
 	"break":           "Set or clear a breakpoint on this line for debugging.",
 	"stepIn":          "Advance execution into a call and show the next stop.",
 	"next":            "Execute this line, stepping over calls, and show the next stop.",
@@ -139,8 +140,9 @@ func (a *app) destinations() []accessLabel {
 }
 
 type contextHelp struct {
-	index  helpIndex
-	family tcell.Key
+	explanation string
+	index       helpIndex
+	family      tcell.Key
 	formState
 	priorFocus    int
 	shortcuts     bool
@@ -168,6 +170,9 @@ func (a *app) helpTopic() (string, string) {
 const inspectionGuide = "Ctrl+F Find   Ctrl+J Go to Line   Ctrl+] Matching Bracket\nRead only. Search just this source. Ctrl+L finds once. Ctrl+Q then comma or period starts repeat. Use ↑ or ↓ to reverse or continue."
 
 func (a *app) helpContent() (string, string) {
+	if a.topic != nil && a.topic.explanation != "" {
+		return "Explain", a.topic.explanation
+	}
 	if a.topic != nil && a.topic.family != 0 {
 		return keyName(a.topic.family), a.prefixHelp(a.topic.family)
 	}
@@ -208,6 +213,8 @@ func (a *app) helpContent() (string, string) {
 				return a.view, "Enter sends a line. Ctrl+D on an empty line ends input. Ctrl+C stops. Esc returns to source. Use File → Exit during input."
 			case a.view == "User Screen":
 				return a.view, "Use arrows to scroll output. Enter or Esc returns to source."
+			case a.diagnosticList():
+				return a.view, diagnosticGuide
 			case a.view != "":
 				return a.view, "Use arrows to navigate and Esc to return."
 			case a.paused != nil:

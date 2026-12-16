@@ -68,6 +68,10 @@ type app struct {
 	cancelScan                      context.CancelFunc
 	items                           []string
 	useProblems                     bool
+	docked                          bool
+	peek                            *diagnosticPreview
+	previewResult                   <-chan navigation
+	cancelPreview                   context.CancelFunc
 	messageDir, failedPath          string
 	switching, switchCanceled       bool
 	skippingPaste                   bool
@@ -209,6 +213,8 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, 
 			a.languageEvent(event)
 		case u := <-a.updates:
 			a.update(u)
+		case result := <-a.previewResult:
+			a.showPreview(result)
 		case result := <-a.navigation:
 			a.showLocation(result)
 		case result := <-a.discovery:
@@ -258,6 +264,7 @@ func (a *app) shutdown() {
 	a.cancelRead()
 	a.stopStartup()
 	a.stopNavigation()
+	a.stopPreview()
 	a.stopScan()
 	a.stopDiscovery()
 	// Drain the serialized writes, including a cut queued just before Exit.

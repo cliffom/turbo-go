@@ -90,22 +90,38 @@ func problemColumn(lines []string, offset, height int) []string {
 	return lines[start:min(start+height, len(lines))]
 }
 
-func (a *app) drawProblems(w, h int) {
+func (a *app) drawProblems(w, h int) { a.paintProblems(w, h, 0) }
+
+func (a *app) paintProblems(w, h, panelHeight int) {
 	items, l := a.problems(), &a.lang
 	width := floatingWidth(w, 104)
 	x := floatingX(w, width, (w-width)/2)
 	base := a.palette[dialogText]
+	dock := panelHeight > 0
+	if dock {
+		width, x = w, 0
+	}
 	if len(items) == 0 {
 		l.offset, l.problemLimit = 0, 0
 		msg := l.status
 		if msg == "" {
 			msg = "No problems reported"
 		}
+		if dock {
+			a.put(2, h-1-panelHeight/2, width-4, msg, base)
+			return
+		}
 		a.box(x, h/2-1, width, 3, " Live Problems ", base, raisedFrame)
 		a.put(x+2, h/2, width-4, msg, base)
 		return
 	}
 	index, _ := l.problemIndex(items)
+	if dock && !a.diagnosticList() {
+		// A stale selection is a gap for Next Error, even when the panel
+		// displays its nearest remaining row.
+		snapshot := *l
+		l = &snapshot
+	}
 	l.selectProblem(items, index)
 	locations := make([]string, len(items))
 	locWidth := len("Location")
@@ -127,6 +143,9 @@ func (a *app) drawProblems(w, h int) {
 	lines := max(len(messages), len(paths))
 	// Keep half the rows for navigation when the list is crowded.
 	room := h - 8
+	if dock {
+		room = panelHeight - 4
+	}
 	extra := min(lines-1, max(room/2, room-len(items)))
 	l.problemLimit = lines - 1 - extra
 	l.offset = min(l.offset, l.problemLimit)
@@ -134,7 +153,12 @@ func (a *app) drawProblems(w, h int) {
 	first := max(0, l.problem-n+1)
 	height := n + extra + 4
 	y := (h - height) / 2
-	a.box(x, y, width, height, " Live Problems ", base, raisedFrame)
+	if dock {
+		height = panelHeight
+		y = h - 1 - height
+	} else {
+		a.box(x, y, width, height, " Live Problems ", base, raisedFrame)
+	}
 	header := base.Bold(true)
 	a.put(x+2, y+1, 7, "Level", header)
 	a.put(locX, y+1, locWidth, "Location", header)

@@ -381,7 +381,9 @@ func (a *app) problemKey(key tcell.Key) {
 	l.selectProblem(rows, index)
 	switch key {
 	case tcell.KeyEnter:
-		a.landProblem(rows[l.problem])
+		if !a.landProblem(rows[l.problem]) {
+			a.status = "Invalid source position"
+		}
 	case tcell.KeyUp:
 		l.problem--
 	case tcell.KeyDown:
@@ -401,12 +403,17 @@ func (a *app) problemKey(key tcell.Key) {
 	l.offset = 0
 }
 
-func (a *app) landProblem(entry problem) bool {
+func problemPosition(entry problem) (editor.Position, bool) {
 	d := entry.doc
 	if d.snapshot.Version != 0 && (d.snapshot.Text != d.Text() || d.snapshot.Path != d.path) {
-		return false
+		return editor.Position{}, false
 	}
-	pos, ok := bufferPosition(d, entry.diagnostic.Range.Start)
+	return bufferPosition(d, entry.diagnostic.Range.Start)
+}
+
+func (a *app) landProblem(entry problem) bool {
+	d := entry.doc
+	pos, ok := problemPosition(entry)
 	if !ok {
 		return false
 	}

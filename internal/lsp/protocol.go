@@ -72,8 +72,22 @@ type Suggestion struct {
 // Member reports whether gopls identified a method or field (LSP kinds 2 and 5).
 func (s Suggestion) Member() bool { return s.Kind == 2 || s.Kind == 5 }
 
+// DiagnosticCode retains symbolic gopls codes. Numeric codes from other
+// producers have no matching local topics and must not drop the report.
+type DiagnosticCode string
+
+// UnmarshalJSON accepts string codes and ignores non-string codes.
+func (c *DiagnosticCode) UnmarshalJSON(data []byte) error {
+	*c = ""
+	if len(data) > 0 && data[0] == '"' {
+		return json.Unmarshal(data, (*string)(c))
+	}
+	return nil
+}
+
 // Diagnostic describes a problem in a specific version of an open file.
 type Diagnostic struct {
+	Code     DiagnosticCode
 	Range    Range
 	Severity int
 	Message  string
