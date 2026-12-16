@@ -168,7 +168,7 @@ func TestMouseSourceCells(t *testing.T) {
 	before := d.Text()
 	for _, tc := range []struct{ x, col, cursor int }{
 		{1, 0, 0}, {4, 0, 0}, {6, 0, 0}, {7, 0, 0}, {8, 0, 0},
-		{9, 0, 0}, {12, 0, 0}, {13, 1, 4}, {14, 1, 4}, {15, 2, 6}, {16, 4, 7},
+		{9, 0, 0}, {10, 0, 0}, {13, 0, 0}, {14, 1, 4}, {15, 1, 4}, {16, 2, 6}, {17, 4, 7},
 	} {
 		click(a, tc.x, 2)
 		a.draw()
@@ -405,7 +405,9 @@ func TestMouseFocusAfterShrink(t *testing.T) {
 	click(a, defaultSourceX+3, 3)
 	a.draw()
 	x, y, on := a.screen.(tcell.SimulationScreen).GetCursor()
-	if a.current() != d || !on || x != defaultSourceX+3 || y != 3 || d.Row() != 26 || d.Col() != 54 {
+	// After shrinking, column 80 occupies the last source cell in a 40-cell tile.
+	const first = 80 - (40 - defaultSourceX - 2)
+	if a.current() != d || !on || x != defaultSourceX+3 || y != 3 || d.Row() != 26 || d.Col() != first+3 {
 		t.Fatal(x, y, d.Row(), d.Col(), screenText(a))
 	}
 }

@@ -51,7 +51,7 @@ func TestWorkspaceScreen(t *testing.T) {
 				}
 			}
 			row(1, "main.go ", " 1/2", "┐╔", "app.go *", " 2/2")
-			row(3, "●   2│     clean := false", "// draft!")
+			row(3, "●   2 │     clean := false", "// draft!")
 			row(5, strings.Repeat("x", w/2-defaultSourceX-3)+"│║")
 			row(h-2, "┘╚", "2:10")
 			row(h-1, "│./cmd/tgo")
@@ -110,7 +110,7 @@ func TestWorkspaceScreen(t *testing.T) {
 			}
 			pause(2, "args = []")
 			row(1, "main.go [read only]")
-			row(3, "▶●   2│     clean := false")
+			row(3, "▶●   2 │     clean := false")
 			row(h-8, "╚══ 2:1 ")
 			row(h-1, "│./cmd/tgo")
 			row(h-7, " Locals ")
@@ -123,8 +123,8 @@ func TestWorkspaceScreen(t *testing.T) {
 				t.Fatal("O did not step over")
 			}
 			pause(3, "clean = false")
-			row(3, "●   2│     clean := false")
-			row(4, "▶    3│     println(clean)")
+			row(3, "●   2 │     clean := false")
+			row(4, "▶    3 │     println(clean)")
 			row(h-6, "clean = false")
 			cursor(defaultSourceX, 4)
 			press(a, tcell.KeyCtrlC)

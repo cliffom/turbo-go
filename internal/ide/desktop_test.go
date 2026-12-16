@@ -17,7 +17,7 @@ import (
 )
 
 // First source cell in a window with the default three-digit line numbers.
-const defaultSourceX = 9
+const defaultSourceX = 10
 
 func TestDesktopGeometry(t *testing.T) {
 	for _, size := range [][2]int{{40, 14}, {80, 25}, {132, 43}} {
@@ -77,7 +77,7 @@ func TestDesktopMarkers(t *testing.T) {
 			if !numbers {
 				press(a, tcell.KeyCtrlP, tcell.KeyLeft, tcell.KeyLeft, tcell.KeyLeft, tcell.KeyEnter)
 				typeText(a, "l")
-				start = 6
+				start = 7
 			}
 			a.draw()
 			for i, glyph := range []string{"▶", "●", "!"} {
@@ -93,9 +93,13 @@ func TestDesktopMarkers(t *testing.T) {
 			if !numbers && bits&1 == 0 && rule != a.palette[currentLine] {
 				t.Fatal("missing current line cue", screenText(a))
 			}
-			gap, st, _ := a.screen.Get(start-1, 2)
-			_, _, attrs := st.Decompose()
-			if x != start+4 || divider != "│" || gap != " " || attrs&tcell.AttrUnderline != 0 || d.dirty() {
+			for _, col := range []int{start - 3, start - 1} {
+				gap, st, _ := a.screen.Get(col, 2)
+				if gap != " " || st.GetUnderlineStyle() != tcell.UnderlineStyleNone {
+					t.Fatal("missing space beside divider", screenText(a))
+				}
+			}
+			if x != start+4 || divider != "│" || d.dirty() {
 				t.Fatal(screenText(a))
 			}
 		}
@@ -113,17 +117,17 @@ func TestNumberFieldLifetime(t *testing.T) {
 			t.Fatal(screenText(a))
 		}
 	}
-	check(9)
+	check(defaultSourceX)
 	d.Insert("\n")
-	check(10)
+	check(defaultSourceX + 1)
 	d.Undo()
 	a.execute("numbers")
-	check(6)
+	check(7)
 	a.execute("numbers")
-	check(10)
+	check(defaultSourceX + 1)
 	a.closeCurrent()
 	a.add(newDocument(d.path, d.Text()))
-	check(9)
+	check(defaultSourceX)
 }
 
 func TestSourceEdges(t *testing.T) {
@@ -131,7 +135,7 @@ func TestSourceEdges(t *testing.T) {
 		a := setup(t, w, 25)
 		for _, numbers := range []bool{false, true} {
 			a.lineNumbers = numbers
-			cols := w - 7
+			cols := w - 8
 			if numbers {
 				cols -= 3
 			}
