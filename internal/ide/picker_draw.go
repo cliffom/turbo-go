@@ -43,7 +43,9 @@ func (a *app) pickerForm() form {
 	case "target":
 		l.title, l.empty = "Go commands", "No commands"
 		f.notice = "Use this target in all windows"
-		if a.pending != "" {
+		if a.pending == "arguments" || a.pending == "buildAs" {
+			f.notice = "Select to open " + commandByID(a.pending).label
+		} else if a.pending != "" {
 			f.notice = "Selecting a target starts " + commandByID(a.pending).label
 		}
 		f.buttons = []formButton{{markedLabel("&Select"), func() {

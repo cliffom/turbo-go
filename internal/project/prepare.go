@@ -51,6 +51,8 @@ type Preparation struct {
 	Saved    []string
 	Conflict string
 	Compiled map[string]string
+	// Build As must protect all inputs, including files without open windows.
+	packages []goPackage
 }
 
 func (p goPackage) compiledPath(path string) string {
@@ -120,6 +122,7 @@ func (t Target) Prepare(ctx context.Context, sources []Source, run GoCommand) (P
 	if listErr != nil {
 		return result, listErr
 	}
+	result.packages = pkgs
 	for _, src := range edits {
 		if err := ctx.Err(); err != nil {
 			return result, err
@@ -158,7 +161,11 @@ func (t Target) listPackages(ctx context.Context, run GoCommand, sources []build
 	if dir == "" {
 		dir = t.Root
 	}
-	args := []string{"list", mode, "-e", "-json=Dir,Name,Module,GoFiles,CgoFiles,DepOnly,Error"}
+	fields := "-json=Dir,Name,Module,GoFiles,CgoFiles,DepOnly,Error"
+	if mode == "-deps" {
+		fields += ",CFiles,CXXFiles,MFiles,HFiles,FFiles,SFiles,SwigFiles,SwigCXXFiles,SysoFiles,EmbedFiles"
+	}
+	args := []string{"list", mode, "-e", fields}
 	var cache, manifest string
 	var replacements overlay
 	if slices.ContainsFunc(sources, func(src buildSource) bool { return src.Text != src.Saved.Text }) {

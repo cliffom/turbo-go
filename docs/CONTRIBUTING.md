@@ -18,6 +18,37 @@ reproduces the original failure. For features, include relevant failure,
 cancellation and recovery cases. Update the README when commands or behavior
 change. Update this guide and the agent instructions when the workflow changes.
 
+## Release workflow
+
+Compare the [release plan](https://github.com/cliffom/turbo-go/issues/15)
+and `release:` labels with the [published releases](https://github.com/cliffom/turbo-go/releases).
+Milestones group related features across releases. Record the agreed workflows,
+their issue numbers, stretch items and deferrals. Update GitHub planning records
+when authorized. Keep completion tied to the acceptance criteria.
+
+1. Group issues that share a user journey and tests into a reviewable PR.
+   Choose a merge order and list the interfaces, command IDs, menu letters
+   and shared fixtures before splitting work. Prefer a free local mnemonic.
+   Preserve [the keyboard model](https://github.com/cliffom/turbo-go/issues/128)
+   through 1.0 and use the existing forms and help.
+2. When working in parallel, use a topic branch and worktree per PR. Assign
+   ownership of the command catalog, shared files, integration and final
+   review. Within a checkout, divide files and coordinate edits and commits.
+   Keep each checkout's packaged artifacts separate.
+3. Run focused checks during development. Complete the verification and
+   [review loop](#pull-request-review) below for each PR. Ask an independent
+   reviewer to check interactions across workflows when available. After
+   integrating an earlier change, recheck the diff and CI against the new base.
+4. Exercise the combined candidate from a clean checkout. Collect one
+   keyboard walkthrough covering the changed workflows, the starter, recovery
+   and real stepping. Record which terminal, revision and steps were physically
+   tested. Repeat affected steps after fixes. Report any gaps alongside the
+   separate automated, live tool and injected PTY results.
+
+Opening a PR leaves merge and release decisions with the maintainer unless
+they expressly delegate them. Follow any conditions on that delegation and
+the [release checks](#release-checks) before publishing.
+
 ## Before opening a pull request
 
 Run these commands from the repository root with the Go version in
@@ -375,6 +406,12 @@ rune columns while the editor status reports display cells. Keep the matcher
 in `internal/editor`, file traversal in `internal/project` and the worker
 that connects them in `internal/ide`. Include cancellation and stale matches
 in focused tests.
+
+The two-command fixture in `Terminal.commands` edits a helper, compares
+literal arguments in Run and Delve and changes targets. It cancels and fails
+an export, checks the previous binary, repairs the error and executes the
+replacement outside the IDE. Inspect `acceptance-arguments-*.txt` and
+`acceptance-replace-executable-*.txt` for target identity and safe defaults.
 
 Another disposable module exercises Unicode selection and replacement review, then reads input under Delve and during a normal run. At a breakpoint it checks why Copy is disabled and steps over a silent read using the clickable O hint. After Stop and restart it repeats the step by keyboard and checks EOF and cursor restoration. Use an injected clipboard in automated tests because a private HOME still shares the host pasteboard. Inspect
 `dist/acceptance-*.txt` after a successful run for the terminal captures.

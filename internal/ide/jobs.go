@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 
 	"github.com/cliffom/turbo-go/internal/debug"
@@ -24,6 +25,7 @@ type job struct {
 }
 
 type update struct {
+	builtPath string
 	runner.Event
 	prepared *preparation
 	done     bool
@@ -63,7 +65,7 @@ func (a *app) buildSources() []project.Source {
 
 // Freeze source text while the worker resolves imports and saves. Even Stop
 // must deliver the list of completed writes before editing can resume.
-func (a *app) start(action string) {
+func (a *app) start(action string, dest *project.Destination) {
 	a.stopNavigation()
 	a.stopDiscovery()
 	target, saved, origin := a.target, a.savedTarget, a.targetOrigin
@@ -88,11 +90,15 @@ func (a *app) start(action string) {
 	}
 	a.job = j
 	a.status = "Checking target…"
-	req := runner.Request{BuildOnly: action == "build", Commands: j.commands, Input: j.input}
+	req := runner.Request{BuildOnly: action != "run", Commands: j.commands, Input: j.input}
 	// Snapshot on the UI goroutine. The worker matches these copies to the
 	// selected build after resolving unsaved imports and build constraints.
+	var arguments map[project.Target]programArguments
 	points := make(map[string][]int)
 	if !req.BuildOnly {
+		// Run can beat discovery. Match immutable argument lists only
+		// after preparation resolves the actual command.
+		arguments = maps.Clone(a.arguments)
 		for _, d := range a.windows {
 			if lines := d.Breakpoints(); len(lines) > 0 {
 				points[d.path] = lines
@@ -116,6 +122,7 @@ func (a *app) start(action string) {
 			return
 		}
 		req.Dir, req.Env = p.target.Dir, p.target.Env()
+		req.Args = arguments[p.target].values
 		for _, src := range sources {
 			if path, lines := p.Compiled[src.Path], points[src.Path]; path != "" && len(lines) > 0 {
 				req.Breakpoints = append(req.Breakpoints, debug.Breakpoints{Path: path, Lines: lines})
@@ -127,12 +134,20 @@ func (a *app) start(action string) {
 			case <-ctx.Done():
 			}
 		}
-		err = req.Run(ctx, emit)
-		if ctx.Err() != nil {
+		var builtPath string
+		if dest != nil {
+			err = dest.Export(ctx, p.target, p.Preparation, runner.Export)
+			if err == nil {
+				builtPath = dest.Path
+			}
+		} else {
+			err = req.Run(ctx, emit)
+		}
+		if ctx.Err() != nil && builtPath == "" {
 			err = ctx.Err()
 		}
 		select {
-		case a.updates <- update{done: true, err: err}:
+		case a.updates <- update{done: true, err: err, builtPath: builtPath}:
 		case <-a.quit:
 		}
 	}()
@@ -140,7 +155,8 @@ func (a *app) start(action string) {
 
 func (a *app) update(u update) {
 	defer a.validateInput()
-	if a.job.stopping {
+	// A late Stop cannot undo an executable already published.
+	if a.job.stopping && u.builtPath == "" {
 		u.err = context.Canceled
 	}
 	if p := u.prepared; p != nil {
@@ -160,7 +176,7 @@ func (a *app) update(u update) {
 		}
 		if len(p.choices) == 0 && !errors.Is(u.err, context.Canceled) {
 			a.view = ""
-			if a.job.action != "build" {
+			if a.job.action == "run" {
 				a.output, a.scroll = "", 0
 			}
 			a.status = "Building…"
@@ -235,6 +251,9 @@ func (a *app) finishJob(u update) {
 		a.status = j.priorStatus
 		a.dialogState = dialogState{prompt: "target", pending: j.action, picker: &picker{}}
 		a.showTargets(u.prepared.choices)
+	case u.builtPath != "":
+		a.lastExport = u.builtPath
+		a.status = "Built " + u.builtPath
 	case j.action == "build":
 		a.status = "Build successful"
 	default:

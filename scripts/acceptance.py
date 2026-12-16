@@ -1138,6 +1138,105 @@ func main() {
         self.reopen(line, app_line)
         check(all(path.read_text() == text for path, text in edited.items()), "Lost saved edits")
 
+    def commands(self, width, height):
+        self.repo = self.tmp / f"commands{width}"
+        self.repo.mkdir()
+        (self.repo / "go.mod").write_text("module example.org/run\ngo 1.22\n")
+        for name in ("one", "two"):
+            folder = self.repo / "cmd" / name
+            folder.mkdir(parents=True)
+            (folder / "main.go").write_text(
+                'package main\nimport "example.org/run/helper"\n'
+                f'func main() {{ helper.Show("{name}") }}\n'
+            )
+        helper = self.repo / "helper/show.go"
+        helper.parent.mkdir()
+        helper.write_text(
+            'package helper\nimport ("fmt"; "os")\nfunc Show(name string) {\n'
+            '  version := 1\n  version++\n  fmt.Printf("%s v%d %q\\n", name, version, os.Args[1:])\n}\n'
+        )
+        self.start("│Choose…")
+        self.resize(width, height)
+        self.keys("C-p", "c", "t")
+        self.expect("Select Target", "./cmd/one", "./cmd/two")
+        self.keys("Home", "Enter", "C-k", "1", "C-o", str(helper), "Enter")
+        target = "│./cmd/one"
+        self.expect(target, "show.go")
+        self.keys("C-j", "5", "Enter", "C-k", "2", "C-q", "1")
+        self.expect('helper.Show("one")', target)
+        self.keys("C-q", "2", "Home", "C-q", "S-Right", "version")
+        self.expect("version++", "show.go", target)
+        self.keys("End", " // edit", "C-p", "r", "a", 'flag "Ada Lovelace" "" * $HOME')
+        capture(f"arguments-{width}", self.expect("Arguments", "$HOME", "./cmd/one"))
+        self.keys("C-p", "?")
+        self.expect("Help • Arguments")
+        self.keys("Escape")
+        run(*self.tmux, "resize-window", "-x", "40", "-y", "14")
+        self.expect("Args", "$HOME")
+        run(*self.tmux, "resize-window", "-x", str(width), "-y", str(height))
+        self.expect("Arguments", "$HOME")
+        self.keys("Enter", "C-r")
+        output = 'one v2 ["flag" "Ada Lovelace" "" "*" "$HOME"]'
+        self.expect("Program finished", output, timeout=120)
+        check("version++ // edit" in helper.read_text(), "Helper edit was not saved")
+        self.keys("Escape", "C-k", "t", "C-r")
+        self.expect("▶●", " Locals ", "version = 1", target, timeout=120)
+        self.keys("o")
+        self.expect("version = 2", "step  show.go:6")
+        self.keys("C-r")
+        self.expect("Program finished", output, timeout=120)
+        self.keys("Escape", "C-p", "c", "t")
+        self.expect("Select Target")
+        self.keys("End", "Enter")
+        self.expect("│./cmd/two", "Ctrl+B Build")
+        self.keys("C-k", "t")
+        self.expect("│./cmd/two", "Breakpoint cleared")
+        self.keys("C-r")
+        self.expect("Program finished", "two v2 []", timeout=120)
+        self.keys("Escape", "C-p", "c", "t")
+        self.expect("Select Target")
+        self.keys("Home", "Enter")
+        self.expect(target)
+
+        name = "demo 雪"
+        binary = self.repo / "cmd/one" / name
+
+        def build_as():
+            self.keys("C-p", "c", "a", "C-u", name)
+            self.expect("Build As", name, "./cmd/one")
+            self.keys("Enter")
+
+        build_as()
+        self.expect("Built ", timeout=120)
+        original = binary.read_bytes(), binary.stat().st_mode
+        check(run(binary, env=self.env) == "one v2 []", "Unexpected exported program")
+        build_as()
+        capture(f"replace-executable-{width}", self.expect("Replace Executable", "« Cancel »"))
+        self.keys("Enter")
+        self.expect("Build As", name)
+        self.keys("Escape")
+        check(original == (binary.read_bytes(), binary.stat().st_mode), "Cancel replaced binary")
+        self.keys("C-j", "6", "Enter", "Right", "Right", "x")
+        build_as()
+        self.expect("Replace Executable")
+        self.keys("r")
+        self.expect(" Messages ", "show.go:6:3: undefined: xfmt", timeout=120)
+        self.keys("Enter")
+        self.expect("show.go", "6:3", "xfmt.Printf", target)
+        self.keys("C-r")
+        self.expect(" Messages ", "undefined: xfmt", timeout=120)
+        self.idle()
+        check(original == (binary.read_bytes(), binary.stat().st_mode), "Failed build replaced binary")
+        self.keys("Enter", "C-z", "C-j", "4", "Enter", "End", "BSpace", "9")
+        self.expect("version := 9")
+        build_as()
+        self.expect("Replace Executable")
+        self.keys("r")
+        self.expect("Built ", timeout=120)
+        self.exit()
+        check(run(binary, "a b", "", "*", env=self.env) == 'one v10 ["a b" "" "*"]', "Stale output")
+        print(f"PASS {width}×{height} arguments, Delve, target isolation and Build As", flush=True)
+
 
 def capture(name, text):
     Path(f"dist/acceptance-{name}.txt").write_text(text + "\n")
@@ -1167,5 +1266,7 @@ if __name__ == "__main__":
             terminal.dialogs()
             terminal.search()
             terminal.interactive()
+            terminal.commands(80, 25)
+            terminal.commands(132, 43)
         finally:
             terminal.cleanup()

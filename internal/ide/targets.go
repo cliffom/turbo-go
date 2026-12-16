@@ -227,7 +227,7 @@ func (a *app) chooseTarget() {
 	a.dialogState = dialogState{}
 	a.status = ""
 	if action != "" {
-		a.start(action)
+		a.execute(action)
 	}
 }
 

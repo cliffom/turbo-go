@@ -195,8 +195,8 @@ func (a *app) key(k *tcell.EventKey) {
 			a.paste.WriteRune(k.Rune())
 		case tcell.KeyEnter, tcell.KeyCtrlJ, tcell.KeyTab:
 			switch {
-			case a.prompt == "goToLine":
-				// Keep digits separate when the field strips control characters.
+			case a.prompt == "goToLine" || a.prompt == "arguments":
+				// Keep numbers and arguments separate when the field strips control characters.
 				a.paste.WriteByte(' ')
 			case key == tcell.KeyTab:
 				a.paste.WriteByte('\t')

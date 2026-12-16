@@ -11,6 +11,12 @@ import (
 	"github.com/gdamore/tcell/v2"
 )
 
+const argumentsGuide = `Enter arguments for Run and Delve for this command only. Separate values with spaces. Use single or double quotes for spaces and "" for an empty argument. A backslash quotes the next character outside single quotes. No shell expansion.
+
+Example: --name "Ada Lovelace" "" *
+
+Enter confirms without running. Ctrl+U then Enter clears. Esc keeps the previous arguments. Leaving the workspace forgets them.`
+
 // Look up effects by catalog ID. Labels, keys and availability come from
 // the live command so a topic cannot advertise a different binding.
 var effects = map[string]string{
@@ -69,6 +75,8 @@ var effects = map[string]string{
 	"run":             "Save relevant edits, build and run the selected command. Breakpoints start Delve. When paused, continue execution.",
 	"stop":            "Cancel discovery, building, running or debugging.",
 	"build":           "Save relevant edits and compile the selected command without running it.",
+	"arguments":       argumentsGuide,
+	"buildAs":         "Save relevant edits and build an executable without launching it. Relative paths start in the selected package directory. Ctrl+U clears the proposed name. Existing files require confirmation. Esc cancels. Ctrl+C stops a build. Run always builds a fresh program.",
 	"messages":        "Show the last messages and use this list for error navigation. Enter jumps to a source location.",
 	"target":          "Choose the command to build and run. Selecting a target resumes a pending build or run.",
 	"problems":        "Show live diagnostics for open files and use them for error navigation. Enter jumps to source.",
@@ -232,6 +240,8 @@ func (a *app) helpContent() (string, string) {
 				return a.bookmarkVerb() + " Bookmark", "Enter confirms the change. Esc returns to the same slot without changing the bookmark."
 			}
 			id = a.bookmarkAction
+		case "replaceExecutable":
+			return "Replace Executable", a.executable.Path + "\n\nR builds and replaces this file only on success. Enter on Cancel or Esc returns to Build As."
 		case "discard":
 			return prompts[id].title, a.decisionHelp("S saves this file. D marks it for discard. Esc cancels the review and keeps pending edits. Earlier saves stand.")
 		case "endings":
@@ -287,7 +297,10 @@ func (a *app) helpContent() (string, string) {
 	if id == "run" && a.paused != nil {
 		text = keys + "\n\nContinue execution until the next stop or program exit."
 	}
-	if id == "run" || id == "target" || id == "build" {
+	if id == "buildAs" && a.lastExport != "" {
+		text += "\n\nLast executable built in this workspace\n" + a.lastExport
+	}
+	if id == "run" || id == "target" || id == "build" || id == "arguments" || id == "buildAs" {
 		text += "\n\n" + a.targetHelp()
 	}
 	if !menu && id == "reload" {

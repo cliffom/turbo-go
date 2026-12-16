@@ -83,8 +83,8 @@ In the following table press the prefix once, then the second key. A slash separ
 | F File | N New Program, F New File, O Open, Q Quick Open, R Open Recent, E Reopen Closed, S Save, A Save As, C Save a Copy, L Save All, D Reload, W Open Workspace, P Close Workspace, X Exit |
 | E Edit | U Undo, R Redo, T Cut, C Copy, P Paste, A Select All, M Complete, F Format, V/W previous/next word, S/X select by word, L/G delete word, E Delete Line, D Duplicate, I/N Indent/Unindent |
 | S Search | F Find, N Next, P Previous, R Replace, I Find in Files, L Line, M Bracket, D Definition, B/O Back/Forward, J/S/C jump/set/clear bookmark, T/E line start/end, A/X file start/end, V/W viewport top/bottom |
-| R Run | R Run or Continue, S Stop |
-| C Compile | B Build, T Select Target, M Messages, P Live Problems, D Problem Details, V/N previous/next error, L Diagnostic Panel |
+| R Run | R Run or Continue, S Stop, A Arguments |
+| C Compile | B Build, T Select Target, M Messages, P Live Problems, D Problem Details, V/N previous/next error, A Build As, L Diagnostic Panel |
 | D Debug | B Breakpoint, I Step Into, O Step Over |
 | O Options | S Syntax Colors, L Line Numbers, G Restart gopls |
 | W Window | N/P Next/Previous, T Tile, A Cascade, M Maximize or Restore, S Size/Move, C Close, O Close All, U User Screen, 1–9 select a window |
@@ -286,7 +286,7 @@ Press **Ctrl+P, W, S** to adjust the active window. Arrow keys move it and **Shi
 
 ### Creating files and recovering edits
 
-**Ctrl+P, F, F** creates an empty file in a new window. **Ctrl+P, F, A** saves the current text under a new name and continues editing there with the same cursor, undo history and breakpoints. The original stays on disk. **Ctrl+P, F, C** writes a copy and keeps the original window and any unsaved changes. All three commands require an unused name in an existing folder. Relative paths start in the active file’s folder, or the launch directory for an unnamed buffer. The selected command stays the same.
+**Ctrl+P, F, F** creates an empty file in a new window. **Ctrl+P, F, A** saves the current text under a new name and continues editing there with the same cursor, undo history and breakpoints. The original stays on disk. **Ctrl+P, F, C** writes a copy and keeps the original window and any unsaved changes. All three commands require an unused name in an existing folder. Leading and trailing spaces in typed or pasted paths are part of the filename, just as in Open. Relative paths start in the active file’s folder, or the launch directory for an unnamed buffer. The selected command stays the same.
 
 When two Turbo Go instances edit the same file, the first save wins. The other instance reports a conflict and keeps your edits. This also applies to Save All and automatic saves before Build or Run. If a save reports that the folder is busy, retry after the other save finishes.
 
@@ -313,6 +313,22 @@ Use the arrows, Home, End or Page Up/Down. Enter selects the command and resumes
 For example, launch `tgo .` in this repository. Choose `./cmd/tgo`, open `internal/ide/jobs.go` with Ctrl+T and edit it. **Ctrl+B** builds Turbo Go while you stay in that file. **Ctrl+R** runs the same command from its package directory, under Delve if any open file compiled into the command has breakpoints.
 
 Before a build, Turbo Go checks open Go sources in the command and its dependency packages for external changes, then saves edits in those packages. Unsaved imports count. Automatic saves skip tests, names starting with a dot or underscore and unrelated packages. Use Ctrl+S or Save All for other files, including module and workspace files. A conflict or an unsaved edit to a dependency in the Go module cache stops the build. If a command disappears, select another one explicitly. **Ctrl+C** stops discovery, a build or a running job.
+
+### Passing program arguments
+
+Press **Ctrl+P, R, A** for **Run → Arguments**. If the project has no selected command, choose one first in Select Target. Check the target in the dialog and enter the arguments only. For example, `--name "Ada Lovelace" "" *` passes four arguments, including an empty string and a literal asterisk.
+
+Separate arguments with spaces. Single or double quotes group text. Outside single quotes, a backslash makes the next character literal. For example, `a\"b` passes `a"b` and `'a\b'` passes `a\b`. Pasted tabs and line breaks become spaces. Turbo Go passes arguments directly, so `$HOME` and wildcards stay literal.
+
+**Enter** confirms without running. **Esc** keeps the previous arguments. **Ctrl+U**, then **Enter**, clears them. **Ctrl+R** uses the same arguments for ordinary runs and debugging. Continue resumes the current process. Each command keeps its own arguments until you switch or close the workspace or exit. They stay out of saved layouts and recent history.
+
+### Saving an executable
+
+Press **Ctrl+P, C, A** for **Compile → Build As**. Select a target if prompted. Edit the suggested name or clear it with **Ctrl+U**. Relative paths start in the selected command’s directory. Absolute paths and `~/` work too. Use an existing folder. Type spaces directly, without quotes. **Enter** submits the path and **Esc** cancels.
+
+For an existing file, **R** confirms replacement. **Enter** on Cancel or **Esc** returns to the path field. **Ctrl+P, ?** shows the full path. Choose a destination outside open documents, build inputs and protected files. Symlinks, directories, Go source names, `go.mod`, `go.sum`, `go.work` and `go.work.sum` are unavailable.
+
+Build As saves the same source edits as Build and creates a normal executable even with breakpoints set. It never starts the program. **Ctrl+C** stops the build. A failed build or cancellation before publication leaves any previous executable intact. Turbo Go rechecks the destination under the same advisory folder lock used for source saves, then publishes the complete executable atomically. The status line shows the result. For the full path of the last successful export, highlight Build As and press **?**. **Ctrl+B** still builds to a temporary path and **Ctrl+R** always builds afresh.
 
 ## Following errors and execution
 
