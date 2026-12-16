@@ -20,8 +20,8 @@ func TestCommandCatalog(t *testing.T) {
 		access[m.mnemonic()] = true
 		letters := map[rune]bool{}
 		for _, c := range m.commands {
-			// macOS terminals can turn Option+letter into text. Restart gopls
-			// predates the requirement for a direct shortcut without Alt.
+			// Option may produce text. Restart gopls is infrequent maintenance
+			// with a dedicated offline menu hint, so it alone needs no direct alias.
 			if c.key == tcell.KeyRune && c.mod&tcell.ModAlt != 0 && c.alternate == 0 && c.sequence() == "" && c.id != "restart" {
 				t.Errorf("%s needs a direct shortcut without Alt", c.label)
 			}

@@ -86,7 +86,7 @@ var menus = []menu{
 	}},
 	{"Search", []command{
 		bind("find", "&Find", tcell.KeyCtrlF, 0, 0),
-		bind("findNext", "Find &Next", tcell.KeyF7, tcell.ModCtrl, 0),
+		bind("findNext", "Find &Next", tcell.KeyF7, tcell.ModCtrl, tcell.KeyCtrlL),
 		bind("findPrevious", "Find &Previous", tcell.KeyF11, tcell.ModShift, 0),
 		bind("replace", "&Replace", tcell.KeyF6, tcell.ModCtrl, 0),
 		bind("findFiles", "Find &in Files", tcell.KeyF11, 0, 0),
@@ -106,7 +106,7 @@ var menus = []menu{
 	{"Compile", []command{
 		bind("build", "&Build", tcell.KeyF9, 0, tcell.KeyCtrlB),
 		bind("target", "Select &Target", tcell.KeyF9, tcell.ModShift, 0),
-		bind("messages", "&Messages", tcell.KeyCtrlL, 0, 0),
+		bind("messages", "&Messages", 0, 0, 0),
 		bind("problems", "Live &Problems", 0, 0, 0),
 		bind("problemDetails", "Problem &Details", tcell.KeyCtrlU, 0, 0),
 		bind("prevError", "Pre&vious Error", tcell.KeyF7, tcell.ModAlt, 0),

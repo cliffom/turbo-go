@@ -56,6 +56,17 @@ func commandHint(id string) hint {
 	return hint{c.shortcut(), c.label, c}
 }
 
+// Never truncate a recovery sequence to a different command.
+func recoveryHint(available int) string {
+	route := commandByID("restart").menuKeys()
+	for _, hint := range []string{"gopls offline • " + route + " Restart", "gopls offline " + route, "gopls! " + route} {
+		if widthOf(hint) <= available {
+			return hint
+		}
+	}
+	return ""
+}
+
 // Shorten the action before dropping a binding in narrow or tiled windows.
 func starterHint(available int) string {
 	newProgram := commandByID("new")
@@ -348,6 +359,12 @@ func (a *app) shortcutCatalog(w int, compact bool) []string {
 					key = c.menuKeys()
 				}
 				rows = append(rows, fmt.Sprintf("%-18s %s", a.label(c), key))
+				if seq := c.sequence(); seq != "" && seq != key {
+					rows = append(rows, "    "+seq)
+				}
+				if c.id == "findNext" {
+					rows = append(rows, "    "+keyName(c.alternate))
+				}
 			} else {
 				group := ""
 				if i == 0 {
@@ -382,6 +399,7 @@ func (a *app) shortcutCatalog(w int, compact bool) []string {
 		"Previous and Next Error wrap through Messages or Live Problems.",
 		"Open either list to choose it. Failed builds choose Messages.",
 		"Messages recalls errors. Enter jumps to the selected line.",
+		commandByID("restart").menuKeys()+" Restart gopls",
 		"Run uses breakpoints in all open files built into the target.",
 		"● Breakpoint   ▶ Execution line   ▶● Both",
 		"Set a breakpoint on line 7 of the starter, then Run.", "Build and Run save your changes first.", "")

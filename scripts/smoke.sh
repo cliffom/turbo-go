@@ -66,6 +66,10 @@ check_language() {
   keys BSpace BSpace BSpace
   expect 'fmt.('
   expect 'Errorf  func' 150
+  keys Escape
+  expect 'F9 Build'
+  keys C-k m
+  expect '›Append ' 150
   # Reopen the list with both legacy and extended Ctrl+Space encodings.
   keys Escape
   expect 'F9 Build'
@@ -189,7 +193,7 @@ keys Enter
 expect '8:5'
 keys C-z F9
 expect 'Build successful'
-keys Up C-F8
+keys Up C-k t
 expect '●'
 keys C-F9
 expect 'answer = 40' 450
@@ -346,7 +350,14 @@ mv "$tmp/turbo-go/gopls" "$tmp/turbo-go/gopls.disabled"
 terminal new-session -d -x 80 -y 25 -c "$tmp" \
   "exec /usr/bin/env -i TERM=xterm LANG=en_US.UTF-8 PATH=/usr/bin:/bin HOME=$tmp XDG_CONFIG_HOME=$tmp/config ./turbo-go/tgo hello"
 expect 'main.go'
-expect 'gopls unavailable'
+expect 'gopls offline • Ctrl+P, O, G Restart'
+terminal resize-window -x 40 -y 14
+expect 'gopls offline Ctrl+P, O, G'
+keys C-p o g
+expect 'gopls offline Ctrl+P, O, G'
+terminal capture-pane -p
+terminal resize-window -x 80 -y 25
+expect 'gopls offline • Ctrl+P, O, G Restart'
 keys M-f r
 expect 'third/main.go'
 expect 'alpha 你好/main.go'

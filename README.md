@@ -59,7 +59,7 @@ In dialogs, **▶** marks focus and **« »** marks the action Enter will run. T
 | Indent / Unindent | Tab / Shift+Tab | Edit → Indent / Unindent |
 | Select all | Ctrl+A | Edit → Select All |
 | Cut / copy / paste | Ctrl+X / Ctrl+C / Ctrl+V | Edit menu |
-| Complete | Ctrl+Space | Edit → Complete |
+| Complete | Ctrl+K, M | Ctrl+Space |
 | Matching Bracket | Ctrl+] | Alt+S, M |
 | Go to Line | Ctrl+J | Search → Go to Line |
 | Jump to Bookmark | Ctrl+D | Search → Jump to Bookmark |
@@ -68,8 +68,9 @@ In dialogs, **▶** marks focus and **« »** marks the action Enter will run. T
 | Go to Definition | F12 | Search → Go to Definition |
 | Back / Forward | Alt+Left / Alt+Right | Search menu |
 | Go Documentation | Shift+F1 | Help → Go Documentation |
-| Restart gopls | Alt+G | Options → Restart gopls |
-| Find / Find Next | Ctrl+F / Ctrl+F7 | Search menu |
+| Restart gopls | Ctrl+P, O, G | F10, O, G or Alt+G |
+| Find | Ctrl+F | Search → Find |
+| Find Next | Ctrl+L | Ctrl+F7 |
 | Find Previous | Shift+F11 | Search → Find Previous |
 | Find in Files | F11 | Search → Find in Files |
 | Return to file results | F11, F5 | Find in Files → Previous results |
@@ -78,18 +79,18 @@ In dialogs, **▶** marks focus and **« »** marks the action Enter will run. T
 | Live Problems | Ctrl+K, P | Compile → Live Problems |
 | Problem Details | Ctrl+U | Compile → Problem Details |
 | Previous / Next Error | Alt+F7 / Alt+F8 | Compile → Previous Error / Next Error |
-| Messages | Ctrl+L | Alt+C, M |
+| Messages | Ctrl+P, C, M | F10, C, M or Alt+C, M |
 | Select Target | Shift+F9 | Alt+C, T |
 | Run or continue | Ctrl+F9 | Ctrl+R |
-| Toggle breakpoint | Ctrl+F8 | Alt+D, B |
+| Toggle breakpoint | Ctrl+K, T | Ctrl+F8 or Alt+D, B |
 | Step into / over | F7 / F8 | Alt+D, I / O |
 | Program output | Alt+F5 | Window → User Screen |
 | Stop | Ctrl+C | Run → Stop |
 | Exit | Ctrl+Q, Q | Alt+X or File → Exit |
 
-A comma separates two keystrokes. For **Ctrl+Q, Q**, press Ctrl+Q, release Ctrl, then press Q to exit. For **Ctrl+K, P**, press Ctrl+K then P to open Live Problems. **Ctrl+K, I** or **Ctrl+K, Tab** indents once. Letters work in either case. You can keep Ctrl down for a different letter.
+A comma separates two keystrokes. For **Ctrl+Q, Q**, press Ctrl+Q, release Ctrl, then press Q to exit. For **Ctrl+K, P**, press Ctrl+K then P to open Live Problems. **Ctrl+K, I** or **Ctrl+K, Tab** indents once. Letters work in either case. You can keep Ctrl down for a different letter. For **Ctrl+K, M**, release Ctrl before M if your terminal sends Enter for Ctrl+M. Enter cancels a pending prefix.
 
-After the first key, the footer lists available commands. There is no timeout. **F1** opens the family guide and **Esc** returns one layer at a time. To cancel, repeat the same Ctrl chord or press Esc, Enter or Backspace. An unknown second key cancels without typing or running another shortcut. The footer explains unknown or unavailable commands for up to two seconds. **Ctrl+C** still stops a job or cancels discovery.
+After the first key, the footer lists commands that fit. There is no timeout. **F1** opens the full family guide and **Esc** returns one layer at a time. To cancel, repeat the same Ctrl chord or press Esc, Enter or Backspace. An unknown second key cancels without typing or running another shortcut. The footer explains unknown or unavailable commands for up to two seconds. **Ctrl+C** still stops a job or cancels discovery.
 
 The prefixes dismiss editor popups. Switching documents, pasting or losing terminal focus cancels a pending command. Focus reporting stays enabled with `--no-mouse` on terminals that support it. Read-only source and lists offer only available actions. Standalone Help and a paused debugger without source offer only Exit. Menus and dialogs handle their own keys. While the User Screen accepts input, use **Ctrl+P, F, X** for File → Exit. Both prefixes and direct Alt+X are inactive there.
 
@@ -174,7 +175,7 @@ Panel letters work in the focused panel. F2, F3, F4 and F5 still toggle case, wh
 
 Try **Ctrl+F**, type `count`, then press **Tab**, **C**, **W**, **Enter** with the initial settings. In `count COUNT counter`, Find highlights the first word without selecting it. Repeat forward to reach `COUNT`. The prefix of `counter` is skipped.
 
-**Ctrl+F7** always repeats forward. **Shift+F11** repeats backward. Each wraps once in the last valid scope. All open files includes unsaved edits and follows opening order, reversed for backward search. Selection uses the original bounds, even across lines. Replacements adjust the bounds. After unrelated edits, select the text again and start a new search.
+**Ctrl+L** or **Ctrl+F7** repeats forward. **Shift+F11** repeats backward. Each wraps once in the last valid scope. All open files includes unsaved edits and follows opening order, reversed for backward search. Selection uses the original bounds, even across lines. Replacements adjust the bounds. After unrelated edits, select the text again and start a new search.
 
 Fresh dialogs start in Current file with From cursor selected. Confirmed matching options and direction carry over. The last 20 distinct queries and 20 replacements, including an empty replacement, stay in memory until you switch workspaces or exit. Cancelling a dialog leaves the defaults alone.
 
@@ -202,9 +203,9 @@ If a shortcut is intercepted, press **Ctrl+P**, **S** for Search, then **F** for
 
 Turbo Go starts one bundled gopls server for the workspace as soon as a Go file opens. It sees unsaved edits in every open Go file, including files from other modules. The initial **NONAME.GO** program uses a private temporary module. You can try the following before saving or building. The first analysis may take a few seconds.
 
-- Change `fmt` on line 8 to `fmtt`. A **!** marks the line. Read the message on the current line or press **Ctrl+K, P** for Live Problems across all open files. Use ↑/↓ to select a problem. The selected location and message wrap in place. When a shortened location could refer to several open files, its number matches the Window menu. If more lines remain, scroll with ←/→. Press Enter to jump to the source. **Ctrl+L** still shows the last build messages. Undo with **Ctrl+Z**.
+- Change `fmt` on line 8 to `fmtt`. A **!** marks the line. Read the message on the current line or press **Ctrl+K, P** for Live Problems across all open files. Use ↑/↓ to select a problem. The selected location and message wrap in place. When a shortened location could refer to several open files, its number matches the Window menu. If more lines remain, scroll with ←/→. Press Enter to jump to the source. **Ctrl+P, C, M** shows the last build messages. Undo with **Ctrl+Z**.
 - On a line marked **!**, an ellipsis means the preview is incomplete. Press **Ctrl+U** or click **Details** in the footer to read the full message. If several problems share a line, the one you jumped to appears first. Scroll with ↑/↓ or Page Up/Down and press **Esc** to return to the same spot.
-- Type a dot after a package or value, or press **Ctrl+Space**. Keep typing to narrow the list. **Backspace** broadens it again, even after a typo leaves no matches. For example, erase `app` from `fmt.app` to see all of `fmt.` again. Deleting the dot or pressing **Esc** closes the list. Press **Ctrl+Space** or choose **Edit → Complete** to reopen it.
+- Type a dot after a package or value, or press **Ctrl+K, M** or **Ctrl+Space**. Keep typing to narrow the list. **Backspace** broadens it again, even after a typo leaves no matches. For example, erase `app` from `fmt.app` to see all of `fmt.` again. Deleting the dot or pressing **Esc** closes the list. Press **Ctrl+Space** or choose **Edit → Complete** to reopen it.
 - Use ↑/↓ to highlight a suggestion and **Enter** to accept it. **Tab** still indents. When gopls supplies a missing import, Turbo Go applies it with the completion. One undo removes both. Accepting a suggestion neither saves the file nor installs a package.
 - With a suggestion highlighted, press **F1** to read its signature and available documentation before inserting it. Links in completion help follow the imports in your editor, including aliases and versioned paths such as `example.com/widget/v2`. Scroll with ↑/↓ or Page Up/Down. **Esc** returns to the same selection. Press **Enter** to accept it or **Esc** again to dismiss the list.
 - In the editor, **Shift+F1** shows documentation for the symbol under the cursor, such as `Println`. Press it just after the opening parenthesis in a call like `log.Fatal(` to see the function signature and documentation while you type. **F1** opens shortcut help.
@@ -214,7 +215,7 @@ Turbo Go starts one bundled gopls server for the workspace as soon as a Go file 
 
 When you save changes to `go.mod` or `go.work`, Turbo Go restarts gopls to pick up the new dependencies and resends your open Go files, including unsaved edits. Language tools may take a few seconds to refresh.
 
-After a crash, Turbo Go retries after 1, 2 and 4 seconds and sends the latest open text. If the server stays unavailable, use **Ctrl+P, O, G** or **Alt+G** to retry. Editing, saving, building, running and debugging work independently of gopls.
+After a crash, Turbo Go retries after 1, 2 and 4 seconds and sends the latest open text. If the server stays offline, the source status line shows **Ctrl+P, O, G** for Options → Restart gopls. **F10, O, G** also works. Use **Alt+G** if your terminal sends it. Editing, saving, building, running and debugging work independently of gopls.
 
 ## Using a mouse
 
@@ -313,13 +314,13 @@ Before a build, Turbo Go checks open Go sources in the command and its dependenc
 
 ## Following errors and execution
 
-On a failed build, select a diagnostic in Messages with ↑/↓ and press **Enter**. Turbo Go opens the file at the reported token or brings its existing window forward. **Ctrl+L** (Compile → Messages) recalls the last list and selection, even after switching targets. Relative paths still use the original build directory. Use ←/→ to read long messages. If a file or position is unavailable, choose another row or press Esc.
+On a failed build, select a diagnostic in Messages with ↑/↓ and press **Enter**. Turbo Go opens the file at the reported token or brings its existing window forward. **Ctrl+P, C, M** (Compile → Messages) recalls the last list and selection, even after switching targets. Relative paths still use the original build directory. Use ←/→ to read long messages. If a file or position is unavailable, choose another row or press Esc.
 
-From source, press **Alt+F7** for the previous error or **Alt+F8** for the next. For the keyboard menu route, press **Ctrl+P**, **C** for Compile, then **V** or **N**. A failed build selects Messages. Open Live Problems with **Ctrl+K, P** or Messages with **Ctrl+L** to choose a list, then return to source. Each list remembers its own selection.
+From source, press **Alt+F7** for the previous error or **Alt+F8** for the next. For the keyboard menu route, press **Ctrl+P**, **C** for Compile, then **V** or **N**. A failed build selects Messages. Open Live Problems with **Ctrl+K, P** or Messages with **Ctrl+P, C, M** to choose a list, then return to source. Each list remembers its own selection.
 
 The status line shows the list, row number and whether the jump wrapped. Turbo Go skips unusable locations and leaves you in place if none are available. Live Problems follows the selected diagnostic as the list changes. If you fix it, Next Error visits the row that took its place and Previous Error visits the row before it. **Esc** cancels a pending file lookup.
 
-Press **Ctrl+F8** to toggle breakpoints on executable lines in the command and its imported packages. **Ctrl+F9** starts debugging from any source window. Breakpoints in other commands, tests and files excluded by build constraints stay in their windows. If Delve rejects a breakpoint, execution stops before the program runs. Press Enter on the message, clear the breakpoint with Ctrl+F8, choose an executable line and run again.
+Press **Ctrl+K, T** or **Ctrl+F8** to toggle breakpoints on executable lines in the command and its imported packages. **Ctrl+F9** starts debugging from any source window. Breakpoints in other commands, tests and files excluded by build constraints stay in their windows. If Delve rejects a breakpoint, execution stops before the program runs. Press Enter on the message, clear the breakpoint with Ctrl+F8, choose an executable line and run again.
 
 A pause expands the source above Locals. **●** marks a breakpoint, **▶** marks the execution line and **▶●** shows both. **F7** steps into a call, **F8** steps over it and **Ctrl+F9** continues. A stop in an open file uses that buffer. Other files, including standard-library code, appear temporarily as read-only source. They leave the window list and recent files unchanged. You can still step, continue or stop if source is unavailable.
 

@@ -46,7 +46,7 @@ var effects = map[string]string{
 	"duplicate":       "Copy selected text after itself or duplicate this line below. The clipboard stays unchanged.",
 	"indent":          "Add a tab to each selected line. With no selection Tab inserts a tab.",
 	"unindent":        "Remove one leading tab or up to four spaces from each selected line. With no selection, remove a tab just before the cursor or unindent the current line.",
-	"find":            "Find literal text. Ctrl+F7 repeats forward and Shift+F11 backward in the last valid scope.",
+	"find":            "Find literal text. Ctrl+L or Ctrl+F7 repeats forward and Shift+F11 backward in the last valid scope.",
 	"findPrevious":    "Repeat backward in the last scope, wrapping once.",
 	"findFiles":       "Search UTF-8 text in go.work members, the module or folder. Unsaved text wins. F2 toggles case, F3 whole words, F6 resets, Up recalls text, Down opens history. After a search, press F5 or Tab out of the field and press P for Previous results. Esc cancels. Hidden entries, symlinks, vendor and node_modules are excluded. Limits: 2 MiB per file, 10,000 files, 50,000 entries and 1,000 results.",
 	"findNext":        "Repeat forward in the last scope, wrapping once.",
@@ -73,7 +73,7 @@ var effects = map[string]string{
 	"next":            "Execute this line, stepping over calls, and show the next stop.",
 	"numbers":         "Show or hide line numbers in all windows and previews for this session.",
 	"colors":          "Toggle syntax highlighting without changing the text.",
-	"restart":         "Restart gopls and send the latest open text, including unsaved edits.",
+	"restart":         "Restart gopls with Ctrl+P, O, G or F10, O, G. Alt+G also works when delivered. The server receives the latest open text, including unsaved edits.",
 	"nextWindow":      "Focus the next file in opening order. Keep the build target.",
 	"prevWindow":      "Focus the previous file in opening order. Keep the build target.",
 	"tile":            "Arrange windows side by side, replacing manual adjustments.",
@@ -152,7 +152,7 @@ func (a *app) helpContent() (string, string) {
 		case "project":
 			return prompts[id].title, "Choose a new directory under an existing parent to save this program as a module and resume the pending command. Esc keeps the draft."
 		case "find", "replace":
-			text := "Tab and Shift+Tab move between fields, panels and buttons. In a field, Up recalls text, Down opens history and Esc restores the draft. Only the active panel shows its letter shortcuts. Use those letters or the arrows. Space toggles a checkbox. Enter runs the focused button or OK. Esc cancels. Ctrl+R or F6 resets options.\n\nSelect text before opening to limit the scope. From cursor wraps once. Entire scope starts at the first match forward or last backward. Ctrl+F7 repeats forward and Shift+F11 backward."
+			text := "Tab and Shift+Tab move between fields, panels and buttons. In a field, Up recalls text, Down opens history and Esc restores the draft. Only the active panel shows its letter shortcuts. Use those letters or the arrows. Space toggles a checkbox. Enter runs the focused button or OK. Esc cancels. Ctrl+R or F6 resets options.\n\nSelect text before opening to limit the scope. From cursor wraps once. Entire scope starts at the first match forward or last backward. Ctrl+L or Ctrl+F7 repeats forward and Shift+F11 backward."
 			if id == "replace" {
 				text += "\n\nTab to New text. Empty deletes. In history, Delete clears the field and quoted entries insert literal text. OK replaces one. From New text, press Tab then L for Change All. Across files you confirm before applying. Prompt on replace reviews each match."
 			}

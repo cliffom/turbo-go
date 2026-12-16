@@ -1,6 +1,7 @@
 package ide
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -55,7 +56,8 @@ func TestLanguageSnapshots(t *testing.T) {
 	if screen := screenText(a); !strings.Contains(screen, " Problems ") || !strings.Contains(screen, ":8:5  a live error") {
 		t.Fatal(screen)
 	}
-	press(a, tcell.KeyEnter, tcell.KeyCtrlL)
+	press(a, tcell.KeyEnter, tcell.KeyCtrlP)
+	typeText(a, "cm")
 	if a.view != "Messages" || a.messageOffset != 3 || len(a.items) != 1 || !strings.Contains(a.items[0], "old build") {
 		t.Fatal(screenText(a))
 	}
@@ -392,6 +394,13 @@ func TestLiveLanguageWorkspace(t *testing.T) {
 	scratch := a.current()
 	scratch.ReplaceText("package main\n\nfunc main(){ strings.ToU }\n")
 	scratch.Move(2, 24)
+	press(a, tcell.KeyCtrlK)
+	typeText(a, "m")
+	await(func() bool { return a.lang.popup.visible() })
+	press(a, tcell.KeyEsc)
+	if a.lang.popup.visible() || scratch.Text() != "package main\n\nfunc main(){ strings.ToU }\n" {
+		t.Fatal("cancelling completion changed scratch")
+	}
 	press(a, tcell.KeyCtrlSpace)
 	await(func() bool { return a.lang.popup.visible() })
 	found := false
@@ -413,6 +422,13 @@ func TestLiveLanguageWorkspace(t *testing.T) {
 	if scratch.Text() != "package main\n\nfunc main(){ strings.ToU }\n" {
 		t.Fatal(scratch.Text())
 	}
+	// Verify diagnostics from a fresh server before opening the saved modules.
+	press(a, tcell.KeyF10)
+	typeText(a, "og")
+	scratch.ReplaceText("package main\nfunc main(){ scratchAfterRestart() }\n")
+	await(func() bool {
+		return len(scratch.problems) > 0 && strings.Contains(scratch.problems[0].Message, "scratchAfterRestart")
+	})
 	var docs []*document
 	for _, name := range []string{"first", "second"} {
 		path, err := project.New(filepath.Join(root, name))
@@ -430,10 +446,23 @@ func TestLiveLanguageWorkspace(t *testing.T) {
 		return len(docs[0].problems) > 0 && strings.Contains(docs[0].problems[0].Message, "first") && len(docs[1].problems) > 0 && strings.Contains(docs[1].problems[0].Message, "second")
 	}
 	await(check)
-	a.execute("restart")
+	press(a, tcell.KeyCtrlP)
+	typeText(a, "og")
+	scratch.ReplaceText("package main\nfunc scratchAfterRestart() { missing() }\n")
 	typeText(a, "// recovery")
 	press(a, tcell.KeyEnter)
 	await(check)
+	a.raise(scratch)
+	scratch.Move(1, 7)
+	press(a, tcell.KeyF13)
+	waitLanguageQuery(t, a)
+	if !strings.Contains(a.lang.popup.doc, "scratchAfterRestart") {
+		t.Fatal("missing unsaved scratch declaration after restart", a.lang.popup.doc, a.status)
+	}
+	press(a, tcell.KeyEsc)
+	if scratch.path != "" || !scratch.dirty() {
+		t.Fatal("restart persisted scratch")
+	}
 	if a.target != target || !strings.HasPrefix(docs[1].Text(), "// recovery") {
 		t.Fatal("lost edits or target")
 	}
@@ -441,7 +470,6 @@ func TestLiveLanguageWorkspace(t *testing.T) {
 	if err != nil || string(saved) != project.Starter() {
 		t.Fatal("unexpected write", err)
 	}
-	a.raise(scratch)
 	press(a, tcell.KeyF26)
 	typeText(a, filepath.Join(root, "loose.go"))
 	press(a, tcell.KeyEnter)
@@ -806,5 +834,91 @@ func TestLiveLanguageCaseAlias(t *testing.T) {
 	}
 	if !strings.Contains(lib.problems[0].Message, "missing") {
 		t.Fatal(lib.problems)
+	}
+}
+
+func TestLanguageRecoveryHint(t *testing.T) {
+	isolateState(t)
+	for _, size := range [][2]int{{40, 14}, {80, 25}} {
+		a := setup(t, size[0], size[1])
+		a.lang.inbox = make(chan lsp.State, 1)
+		const route = "Ctrl+P, O, G"
+		a.languageEvent(lsp.Event{Status: "gopls restarting (3/3)"})
+		if s := screenText(a); !strings.Contains(s, "restarting (3/3)") || strings.Contains(s, route) {
+			t.Fatal(s)
+		}
+		fail := lsp.Event{Status: "gopls unavailable", Failed: true}
+		a.languageEvent(fail)
+		if s := screenText(a); !strings.Contains(s, route) || !strings.Contains(s, "gopls") {
+			t.Fatal(s)
+		}
+		a.status = strings.Repeat("x", size[0]-23)
+		if s := screenText(a); !strings.Contains(s, a.status) || strings.Contains(s, "Ctrl+P,") {
+			t.Fatal(s)
+		}
+		a.status = ""
+		if !strings.Contains(screenText(a), route) {
+			t.Fatal("lost recovery hint")
+		}
+		a.languageEvent(lsp.Event{Ready: true})
+		if s := screenText(a); strings.Contains(s, route) || !strings.Contains(s, "gopls ready") {
+			t.Fatal(s)
+		}
+	}
+}
+
+func TestManualLanguageRecovery(t *testing.T) {
+	isolateState(t)
+	for _, size := range [][2]int{{40, 14}, {80, 25}} {
+		a := setup(t, size[0], size[1])
+		a.lang.exe = filepath.Join(t.TempDir(), "missing-gopls")
+		typeText(a, "©")
+		before := a.current().Text()
+		if !strings.HasPrefix(before, "©") {
+			t.Fatal("Option character consumed")
+		}
+		checkUnassigned := func() {
+			t.Helper()
+			done := a.lang.done
+			for _, held := range []bool{false, true} {
+				press(a, tcell.KeyCtrlK)
+				if held {
+					press(a, tcell.KeyCtrlG)
+				} else {
+					typeText(a, "g")
+				}
+				if a.lang.done != done || a.current().Text() != before || !strings.Contains(a.prefix.notice, "Unknown") {
+					t.Fatal(screenText(a))
+				}
+			}
+		}
+		checkUnassigned()
+		for _, key := range []tcell.Key{tcell.KeyCtrlP, tcell.KeyF10, tcell.KeyRune} {
+			old := a.lang.done
+			if key == tcell.KeyRune {
+				a.key(tcell.NewEventKey(key, 'g', tcell.ModAlt))
+			} else {
+				press(a, key)
+				typeText(a, "og")
+			}
+			if s := screenText(a); a.lang.done == old || !strings.Contains(s, "Restarting gopls") || strings.Contains(s, "Ctrl+P, O, G") {
+				t.Fatal(s)
+			}
+			checkUnassigned()
+			a.syncLanguage()
+			select {
+			case e := <-a.lang.events:
+				if !e.Failed || !errors.Is(e.Err, os.ErrNotExist) {
+					t.Fatal(e)
+				}
+				a.languageEvent(e)
+			case <-time.After(10 * time.Second):
+				t.Fatal("missing server timeout")
+			}
+			if s := screenText(a); !strings.Contains(s, "Ctrl+P, O, G") || a.current().Text() != before {
+				t.Fatal(s)
+			}
+			checkUnassigned()
+		}
 	}
 }

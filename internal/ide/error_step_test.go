@@ -117,7 +117,9 @@ func TestStepErrors(t *testing.T) {
 	if !strings.Contains(a.status, "No usable") || d.Col() != 3 {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyCtrlL, tcell.KeyEsc, tcell.KeyF56)
+	press(a, tcell.KeyF10)
+	typeText(a, "cm")
+	press(a, tcell.KeyEsc, tcell.KeyF56)
 	if a.navigation == nil {
 		t.Fatal("expected missing file lookup")
 	}
