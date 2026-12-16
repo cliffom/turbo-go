@@ -16,6 +16,7 @@ import (
 type Request struct {
 	Dir         string
 	Env         []string
+	Args        []string // Passed only to the compiled program.
 	BuildOnly   bool
 	Breakpoints []debug.Breakpoints
 	Commands    <-chan debug.Command
@@ -73,11 +74,11 @@ func (r Request) Run(ctx context.Context, emit func(Event)) error {
 	started := func() { emit(Event{Started: true}) }
 	output := func(s string) { emit(Event{Output: s}) }
 	if debugging {
-		session := debug.Session{Input: input, Running: started, Binary: exe, Dir: dir, Breakpoints: points, Commands: r.Commands,
+		session := debug.Session{Input: input, Running: started, Binary: exe, Dir: dir, Args: r.Args, Breakpoints: points, Commands: r.Commands,
 			Paused: func(p debug.Stop) { emit(Event{Paused: &p}) }, Output: output}
 		return session.Run(ctx)
 	}
-	cmd := exec.CommandContext(ctx, exe)
+	cmd := exec.CommandContext(ctx, exe, r.Args...)
 	cmd.Dir = dir
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }

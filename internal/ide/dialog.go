@@ -17,6 +17,7 @@ import (
 type dialogState struct {
 	navigationOwner inputOwner
 	parent          *dialogState
+	executable      *project.Destination
 	progress        <-chan int
 	scanned         int
 	topic           *contextHelp // Closing or replacing a picker also closes its help.
@@ -80,6 +81,8 @@ func (a *app) activeForm() (form, bool) {
 	switch a.prompt {
 	case "new", "newFile", "save", "copy", "project", "openWorkspace", "goToLine":
 		return a.entryForm(), true
+	case "arguments", "buildAs", "replaceExecutable":
+		return a.commandForm(), true
 	case "bookmarks":
 		return a.bookmarkForm(), true
 	case "discard", "reload", "endings":
@@ -165,9 +168,9 @@ func (a *app) goToLine(input string) {
 }
 
 func (a *app) submit() {
-	input := strings.TrimSpace(string(a.input))
+	input := string(a.input)
 	if a.prompt == "goToLine" {
-		a.goToLine(input)
+		a.goToLine(strings.TrimSpace(input))
 		return
 	}
 	if input == "" {

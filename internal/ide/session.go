@@ -218,6 +218,7 @@ func (a *app) applyStartup(r startup) error {
 		a.stopNavigation()
 		a.workspacePath = ""
 		a.searchSession = searchSession{}
+		a.arguments, a.lastExport = nil, ""
 		a.recent, a.items = nil, nil
 		a.useProblems = false
 		a.messageDir, a.failedPath, a.output, a.priorView = "", "", "", ""

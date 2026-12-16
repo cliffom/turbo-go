@@ -72,6 +72,8 @@ func TestMenuUnderlines(t *testing.T) {
 		{"wordRight", "E, W", "Next &Word"},
 		{"findNext", "S, N", "Find &Next"},
 		{"target", "C, T", "Select &Target"},
+		{"arguments", "R, A", "&Arguments"},
+		{"buildAs", "C, A", "Build &As"},
 		{"closeAll", "W, O", "Cl&ose All"},
 		{"break", "D, B", "Toggle &Breakpoint"},
 		{"break", "D, B", "Clear &Breakpoint"},

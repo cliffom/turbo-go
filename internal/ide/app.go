@@ -38,6 +38,8 @@ type app struct {
 	queued               []tcell.Event
 	savedTarget          project.Target
 	target               project.Target
+	arguments            map[project.Target]programArguments
+	lastExport           string
 	targetHint           string
 	targetList           []project.Target
 	targetWidth          int
