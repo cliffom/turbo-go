@@ -301,6 +301,9 @@ func (a *app) editor(b *document, rect image.Rectangle, status string) {
 	if a.lastExport != "" && status == "Built "+a.lastExport {
 		status = "Built " + shortName(a.lastExport, w-len(loc)-15)
 	}
+	if a.lang.query.Method == "organizeImports" {
+		status = "Organizing… Esc cancels"
+	}
 	status = a.markerNotice.fit(status, w-len(loc)-9)
 	status = fitProblemStatus(status, w-len(loc)-9)
 	if status == "" {

@@ -145,7 +145,7 @@ func TestReadOnlyNavigation(t *testing.T) {
 			if a.disabled("findNext") == "" {
 				t.Fatal("inherited editor search")
 			}
-			for _, id := range []string{"replace", "findFiles", "format", "save", "break", "duplicate", "indent", "deleteLine", "selectWordLeft", "selectAll", "cut", "paste", "undo"} {
+			for _, id := range []string{"replace", "findFiles", "format", "save", "break", "duplicate", "toggleComment", "indent", "deleteLine", "selectWordLeft", "selectAll", "cut", "paste", "undo"} {
 				if a.disabled(id) == "" {
 					t.Errorf("%s enabled", id)
 				}

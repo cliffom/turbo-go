@@ -94,6 +94,7 @@ var menus = []menu{
 		bind("selectAll", "Select &All", tcell.KeyCtrlA),
 		bind("completion", "Co&mplete", tcell.KeyCtrlSpace),
 		bind("format", "&Format Go", tcell.KeyCtrlG),
+		bind("organizeImports", "Organi&ze Imports", 0),
 		bind("wordLeft", "Pre&vious Word", 0),
 		bind("wordRight", "Next &Word", 0),
 		bind("selectWordLeft", "&Select Prev Word", 0),
@@ -104,6 +105,7 @@ var menus = []menu{
 		bind("duplicate", "&Duplicate", 0),
 		bind("indent", "&Indent", tcell.KeyTab),
 		bind("unindent", "U&nindent", tcell.KeyBacktab),
+		bind("toggleComment", "T&oggle Comment", 0),
 	}},
 	{"Search", []command{
 		bind("find", "&Find", tcell.KeyCtrlF),
@@ -422,7 +424,7 @@ func (a *app) disabled(id string) string {
 		if a.view != "" || !a.current().Selected() {
 			return "Select source text first"
 		}
-	case "indent", "unindent", "deleteLeft", "deleteRight", "deleteLine", "duplicate", "prevError", "nextError":
+	case "indent", "unindent", "deleteLeft", "deleteRight", "deleteLine", "duplicate", "toggleComment", "prevError", "nextError":
 		if a.view != "" {
 			return "Focus a source window first"
 		}
@@ -436,6 +438,13 @@ func (a *app) disabled(id string) string {
 	case "jumpBookmark", "setBookmark", "clearBookmark":
 		if a.view != "" {
 			return "Return to the editor to use bookmarks"
+		}
+	case "organizeImports":
+		if a.view != "" || !goSource(a.current()) {
+			return "Focus Go source"
+		}
+		if a.lang.inbox == nil {
+			return "gopls unavailable"
 		}
 	case "problemDetails":
 		if a.view != "" {
@@ -586,7 +595,7 @@ func (a *app) execute(id string) {
 		a.lang.version = d.snapshot.Version
 		a.lang.popup = popup{details: true, docPage: docPage{doc: d.problemDetails()}}
 		return
-	case "hover", "completion", "definition":
+	case "hover", "completion", "definition", "organizeImports":
 		a.view = ""
 		a.askLanguage(id, false)
 		return
@@ -749,6 +758,9 @@ func (a *app) execute(id string) {
 	case "deleteLine":
 		a.status = ""
 		a.current().DeleteLines()
+	case "toggleComment":
+		a.status = ""
+		a.current().ToggleComment()
 	case "duplicate":
 		a.status = ""
 		a.current().Duplicate()

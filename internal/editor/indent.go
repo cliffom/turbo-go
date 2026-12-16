@@ -123,6 +123,10 @@ func (b *Buffer) Indent(out bool) {
 		b.Move(b.row, col)
 		return
 	}
+	b.selectLines(first, last, reverse)
+}
+
+func (b *Buffer) selectLines(first, last int, reverse bool) {
 	a, z := Position{first, 0}, Position{last + 1, 0}
 	if z.Row == b.Len() {
 		z = Position{last, utf8.RuneCountInString(b.lines[last])}

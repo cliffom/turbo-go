@@ -116,6 +116,7 @@ type Event struct {
 	Problems      []Diagnostic
 	ID            int
 	Suggestions   []Suggestion
+	ImportEdits   []Edit
 	Documentation string
 	Receiver      string
 	ImportPath    string
@@ -199,6 +200,9 @@ func (s *session) reply(m message) Event {
 		return e
 	}
 	switch q.Method {
+	case "organizeImports":
+		id := s.fileURI(q.Path)
+		e.ImportEdits, e.Err = importEdits(m.Result, id, s.files[id].Version)
 	case "completion":
 		var result struct{ Items []Suggestion }
 		e.Err = json.Unmarshal(m.Result, &result)

@@ -41,7 +41,7 @@ func submenuFixture(t *testing.T, heading string) {
 	t.Cleanup(func() { menus = original })
 	menus = slices.Clone(menus)
 	var children []command
-	for _, id := range strings.Fields("find findNext findPrevious replace findFiles goToLine matchBracket definition forward jumpBookmark break colors") {
+	for _, id := range strings.Fields("find findNext findPrevious replace findFiles goToLine matchBracket definition toggleComment jumpBookmark break colors") {
 		children = append(children, commandByID(id))
 	}
 	for i, m := range menus {

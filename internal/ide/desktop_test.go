@@ -204,8 +204,12 @@ func TestMenuBudgets(t *testing.T) {
 		}
 	}
 	edit := menus[1]
-	edit.commands = append(slices.Clone(edit.commands), command{})
-	if l := layoutMenu(edit, 0, 21, 18, 0); len(l.rows) != 21 || l.rows[6] != menuRule || l.rows[9] != menuRule {
+	// At 80×25 keep all twenty actions and the first major divider.
+	if l := layoutMenu(edit, 0, 21, 19, 0); len(l.rows) != 21 || l.rows[6] != menuRule || l.rows[20] != 19 {
+		t.Fatal(l)
+	}
+	// With one more row the word commands regain their divider.
+	if l := layoutMenu(edit, 0, 22, 19, 0); len(l.rows) != 22 || l.rows[6] != menuRule || l.rows[10] != menuRule {
 		t.Fatal(l)
 	}
 }
