@@ -352,7 +352,7 @@ func (a *app) sourceGutter(d *document, from int) sourceGutter {
 	return g
 }
 
-func (g sourceGutter) start() int { return g.divider + 2 }
+func (g sourceGutter) start() int { return g.divider + 1 }
 
 // Continue the divider through the unused rows below the file.
 func (g sourceGutter) extend(a *app, top, rows, used int) {

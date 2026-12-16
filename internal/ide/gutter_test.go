@@ -88,6 +88,26 @@ func TestBreakpointOnlyChangesDot(t *testing.T) {
 	}
 }
 
+func TestSourceStartsBesideDivider(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 40, 14)
+	d := a.current()
+	for _, numbers := range []bool{true, false} {
+		a.lineNumbers = numbers
+		screen := screenText(a)
+		if !strings.Contains(screen, "│package main") {
+			t.Fatal(screen)
+		}
+		start := a.mouse.windows[0].start
+		for _, col := range []int{1, 0, 2, -1} {
+			click(a, start+col, 2)
+			if d.Col() != max(0, col) || d.Row() != 0 {
+				t.Fatalf("click offset %d placed cursor at %d,%d", col, d.Row(), d.Col())
+			}
+		}
+	}
+}
+
 func TestGutterAndInlineStyles(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)
@@ -138,7 +158,7 @@ func TestGutterAndInlineStyles(t *testing.T) {
 func TestGutterClippedDiagnostics(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 40, 14)
-	d := newDocument("main.go", "\t界e\u0301"+strings.Repeat("x", 22)+"界")
+	d := newDocument("main.go", "\t界e\u0301"+strings.Repeat("x", 23)+"界")
 	a.add(d)
 	d.problems = []lsp.Diagnostic{underlineProblem(2, 0, 0, 0, 4)}
 	a.draw()
@@ -156,9 +176,9 @@ func TestGutterClippedDiagnostics(t *testing.T) {
 	}
 	check(" ")
 	// Only half of the final wide glyph fits. Its underline cannot be drawn.
-	d.problems = append(d.problems, underlineProblem(1, 0, 26, 0, 27))
+	d.problems = append(d.problems, underlineProblem(1, 0, 27, 0, 28))
 	check("!")
-	d.Move(0, 27)
+	d.Move(0, 28)
 	check(" ")
 	a.underlineStyle = tcell.UnderlineStyleNone
 	check("!")
@@ -177,18 +197,18 @@ func TestLivePreviewUnderline(t *testing.T) {
 	}
 	publish()
 	press(a, tcell.KeyCtrlK, "pp")
-	if !strings.Contains(screenText(a), "›   1│ package main") {
+	if !strings.Contains(screenText(a), "›   1│package main") {
 		t.Fatal(screenText(a))
 	}
-	if _, st, _ := a.screen.Get(16, 2); st.GetUnderlineStyle() != tcell.UnderlineStyleCurly {
+	if _, st, _ := a.screen.Get(15, 2); st.GetUnderlineStyle() != tcell.UnderlineStyleCurly {
 		t.Fatal("missing preview underline")
 	}
 	p.Range.End = p.Range.Start
 	publish()
-	if !strings.Contains(screenText(a), "›!  1│ package main") {
+	if !strings.Contains(screenText(a), "›!  1│package main") {
 		t.Fatal(screenText(a))
 	}
-	if _, st, _ := a.screen.Get(16, 2); st.GetUnderlineStyle() != tcell.UnderlineStyleNone {
+	if _, st, _ := a.screen.Get(15, 2); st.GetUnderlineStyle() != tcell.UnderlineStyleNone {
 		t.Fatal("stale preview underline")
 	}
 }

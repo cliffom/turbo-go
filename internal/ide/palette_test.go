@@ -70,7 +70,7 @@ func TestLimitedColorCues(t *testing.T) {
 	a.current().ToggleBreakpoint()
 	a.paused = &debug.Stop{Path: a.current().path, Line: 8}
 	text := screenText(a)
-	if !strings.Contains(text, "●   7│     answer") || !strings.Contains(text, "▶    8│     fmt") {
+	if !strings.Contains(text, "●   7│    answer") || !strings.Contains(text, "▶    8│    fmt") {
 		t.Fatal(text)
 	}
 	press(a, tcell.KeyCtrlP, tcell.KeyEnter)

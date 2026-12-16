@@ -108,7 +108,7 @@ func TestTabWidthReadOnly(t *testing.T) {
 	a.paused = &debug.Stop{Path: d.path, Line: 1}
 	a.source = d
 	press(a, tcell.KeyCtrlP, "ot2", tcell.KeyEnter)
-	if s := screenText(a); !strings.Contains(s, "1:3 ") || !strings.Contains(s, "▶    1│   value") {
+	if s := screenText(a); !strings.Contains(s, "1:3 ") || !strings.Contains(s, "▶    1│  value") {
 		t.Fatal(s)
 	}
 }
