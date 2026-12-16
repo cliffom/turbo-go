@@ -877,6 +877,28 @@ class Terminal:
         self.exit()
         print("PASS search, selection, history, review, unsaved workspace hits and undo", flush=True)
 
+    def exit_status(self):
+        self.repo = self.tmp / "status"
+        self.repo.mkdir()
+        (self.repo / "go.mod").write_text("module example.org/status\ngo 1.22\n")
+        (self.repo / "main.go").write_text(
+            'package main\nimport "os"\nfunc main() {\n'
+            '    println("before exit")\n    os.Exit(7)\n}\n'
+        )
+        self.start("│. (status)")
+        for debug in (False, True):
+            if debug:
+                self.keys("C-j", "5", "Enter", "C-k", "t", "C-r")
+                self.expect("▶●", " Locals ", timeout=120)
+            self.keys("C-r")
+            self.expect(" Messages ", "exit status 7", "Failed", timeout=120)
+            self.keys("Escape", "C-q", "u")
+            self.expect("before exit", "Esc Editor")
+            self.keys("Escape")
+            self.idle()
+        self.exit()
+        print("PASS Run and Delve report exit status 7 and preserve output", flush=True)
+
     def interactive(self):
         self.repo = self.tmp / "input"
         self.repo.mkdir()
@@ -1265,6 +1287,7 @@ if __name__ == "__main__":
             terminal.productivity()
             terminal.dialogs()
             terminal.search()
+            terminal.exit_status()
             terminal.interactive()
             terminal.commands(80, 25)
             terminal.commands(132, 43)

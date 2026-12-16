@@ -82,15 +82,14 @@ func (s Session) Run(ctx context.Context) (err error) {
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait(); closeListener() }()
 	defer func() {
+		var waitErr error
 		select {
-		case waitErr := <-done:
-			if err == nil {
-				err = waitErr
-			}
+		case waitErr = <-done:
 		case <-time.After(2 * time.Second):
-			killErr := cmd.Process.Kill()
-			waitErr := <-done
-			err = errors.Join(err, killErr, waitErr)
+			waitErr = errors.Join(cmd.Process.Kill(), <-done)
+		}
+		if waitErr != nil {
+			err = errors.Join(err, fmt.Errorf("waiting for Delve: %w", waitErr))
 		}
 		if err != nil && log.Len() > 0 {
 			err = fmt.Errorf("%w\n%s", err, log.String())
@@ -109,6 +108,28 @@ func (s Session) Run(ctx context.Context) (err error) {
 		return fmt.Errorf("connect to Delve: %w", err)
 	}
 	return s.serve(ctx, conn)
+}
+
+func readMessage(r *bufio.Reader) (dap.Message, error) {
+	data, err := dap.ReadBaseMessage(r)
+	if err != nil {
+		return nil, err
+	}
+	msg, err := dap.DecodeProtocolMessage(data)
+	// go-dap's int field conflates a missing or null exitCode with zero.
+	// Only an explicit zero establishes successful program completion.
+	if exited, ok := msg.(*dap.ExitedEvent); ok && err == nil && exited.Body.ExitCode == 0 {
+		var event struct {
+			Body struct{ ExitCode *int }
+		}
+		if err := json.Unmarshal(data, &event); err != nil {
+			return nil, err
+		}
+		if event.Body.ExitCode == nil {
+			exited.Body.ExitCode = -1
+		}
+	}
+	return msg, err
 }
 
 type args map[string]any
@@ -143,7 +164,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 		defer close(readerDone)
 		r := bufio.NewReader(conn)
 		for {
-			msg, err := dap.ReadProtocolMessage(r)
+			msg, err := readMessage(r)
 			if err != nil {
 				failed <- err
 				return
@@ -174,6 +195,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 	var stop Stop
 	var thread int
 	var commands <-chan Command
+	var exited *dap.ExitedEvent
 	for err == nil {
 		select {
 		case <-ctx.Done():
@@ -258,9 +280,21 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 				commands = s.Commands
 			case *dap.OutputEvent:
 				s.Output(m.Body.Output)
+			case *dap.ExitedEvent:
+				// Keep draining output until the adapter ends the session.
+				if exited != nil {
+					return errors.New("duplicate program exit from Delve")
+				}
+				exited = m
 			case *dap.TerminatedEvent:
 				if request != 0 {
 					return pending[0].relativeTo(s.Dir).failure("Delve terminated before confirming breakpoints")
+				}
+				if exited == nil || exited.Body.ExitCode < 0 {
+					return errors.New("program exit status unknown")
+				}
+				if code := exited.Body.ExitCode; code != 0 {
+					return fmt.Errorf("exit status %d", code)
 				}
 				return nil
 			}

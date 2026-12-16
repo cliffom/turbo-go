@@ -348,7 +348,7 @@ Press **Ctrl+K, T** to toggle breakpoints on executable lines in the command and
 
 A pause expands the source above Locals. **●** marks a breakpoint, **▶** marks the execution line and **▶●** shows both. **I** steps into a call, **O** steps over it and **Ctrl+R** continues. A stop in an open file uses that buffer. Other files, including standard-library code, appear temporarily as read-only source. They leave the window list and recent files unchanged. You can still step, continue or stop if source is unavailable.
 
-**Ctrl+C** stops debugging and returns to the window that started the run. After normal completion, Esc leaves the User Screen. After a failure, Esc leaves Messages. Both return to the same workspace and target.
+**Ctrl+C** stops debugging and returns to the window that started the run. A zero exit leaves the User Screen open. A nonzero exit opens Messages with the exit status, including when you continue from a breakpoint. If Delve ends the session without reporting a status, Messages shows **program exit status unknown**. Press Esc to return to the same workspace and target, then **Ctrl+Q, U** to review the output.
 
 ### Entering program input
 
