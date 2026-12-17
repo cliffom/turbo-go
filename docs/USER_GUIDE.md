@@ -51,6 +51,7 @@ A slash separates alternatives. For example, **Ctrl+S / W** means
 | Ctrl+← / Ctrl+→ | Move one word where delivered. Add Shift to select once |
 | Ctrl+G / Ctrl+Space | Format Go / Complete |
 | Ctrl+/ | Command Palette |
+| Ctrl+. | Window Selector |
 | Ctrl+F / L | Find / Find Next once |
 | Ctrl+J / D / ] | Go to Line / Bookmarks / Matching Bracket |
 | Ctrl+B / R / U | Build / Run or Continue / Problem Details |
@@ -102,14 +103,14 @@ After Ctrl+P, use these letters. A blank shortcut column in a menu means the men
 | C Compile | B Build, T Select Target, M Messages, P Live Problems, D Problem Details, V/N previous/next error, A Build As, L Diagnostic Panel |
 | D Debug | B Breakpoint, I Step Into, O Step Over, L Locals |
 | O Options | S Syntax Colors, L Line Numbers, T Tab Width, G Restart gopls |
-| W Window | N/P Next/Previous, T Tile, A Cascade, M Maximize or Restore, S Size/Move, C Close, O Close All, U User Screen, 1–9 select a window |
+| W Window | N/P Next/Previous, W Window Selector, T Tile, A Cascade, M Maximize or Restore, S Size/Move, C Close, O Close All, U User Screen, 1–9 select a window |
 | H Help | H Keyboard Help, G Go Documentation |
 
 ### Dialog routes
 
 In dialogs, **▶** marks focus and **« »** marks the action Enter will run. The marks follow button focus and return to the default when you leave the buttons. **Tab** and **Shift+Tab** cycle through enabled controls. **Enter** runs the focused button or the default. Use arrows within a list or option group and **Space** to toggle a checkbox. In a field, letters and pasted text enter the draft. Outside fields, use underlined letters for quick actions. Only the focused option group shows its letter shortcuts. **Esc** or the **[■]** close box backs out one level.
 
-Ctrl+P shows local destinations. In Find and Replace use T for text, N for replacement, O for options, D for direction, S for scope or R for origin. In Open use P for path or F for files. In Quick Open use F for find or P for project files. Find in Files offers T and O. A letter moves focus once. Esc or Ctrl+P cancels. Esc from help returns to the pending destinations. Use Ctrl+U to clear fields.
+Ctrl+P shows local destinations. In Find and Replace use T for text, N for replacement, O for options, D for direction, S for scope or R for origin. In Open use P for path or F for files. In Quick Open use F for find or P for project files. In Window Selector use F for Filter or W for Windows. Find in Files offers T and O. A letter moves focus once. Esc or Ctrl+P cancels. Esc from help returns to the pending destinations. Use Ctrl+U to clear fields.
 
 ### Shortcuts during a job
 
@@ -172,6 +173,11 @@ Turbo Go treats folder names literally, including `[`, `*` and `?`. When choosin
 ## Working with several files
 
 Press **Ctrl+O** to open another file without losing the current one. **Ctrl+Q, ↓** and **Ctrl+Q, ↑** cycle in opening order. The title shows the window position and an asterisk for unsaved changes. **Ctrl+P, W** lists open windows, with a check mark on the active file. Use arrows and Enter or press a digit from 1 to 9. Duplicate filenames include their parent directories.
+
+Press **Ctrl+.** (Control and period) to open **Window Selector**. If your terminal sends a plain period, use **Ctrl+P, W, W**. The highlight starts on the active window. Type letters in order to filter the displayed names, including folders shown for duplicate filenames. For example, `svm` matches `server/main.go`. **Ctrl+U** clears the filter.
+
+- Press **1–9** to focus a matching window immediately. Filtering keeps the original window numbers. A digit with no matching window leaves the selector open. Paste a name to include digits in the filter.
+- Use **↑/↓** or **Page Up/Down** and **Enter** for any window, including windows 10 and above. **Esc** cancels without switching. **Ctrl+P, ?** shows the selected file’s full path.
 
 Press **Ctrl+P, F, E** to reopen the last closed file at its previous position. Repeat to go further back. After Close All, the last focused file comes back first. Turbo Go keeps up to 20 positions in this workspace until you switch workspaces or exit. Open Recent has its own history.
 

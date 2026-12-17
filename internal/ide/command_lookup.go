@@ -14,6 +14,7 @@ var commandTerms = map[string]string{
 	"break":           "break point debug pause",
 	"numbers":         "gutter margin numbering",
 	"findFiles":       "grep project search",
+	"windowSelector":  "switch windows open files",
 	"quick":           "fuzzy file finder",
 	"completion":      "autocomplete suggestions",
 	"references":      "usages uses",
@@ -92,7 +93,7 @@ func (a *app) commandMatches(query string, palette bool) []commandMatch {
 				prefixes = append(prefixes, result)
 			case match || strokes != "" && strings.Contains(compactKeys(keys), strokes):
 				results = append(results, result)
-			case palette && (commandSubsequence(name, query) || name != c.label && commandSubsequence(c.label, query)):
+			case palette && (matchesLetters(name, query) || name != c.label && matchesLetters(c.label, query)):
 				fuzzy = append(fuzzy, result)
 			}
 		}

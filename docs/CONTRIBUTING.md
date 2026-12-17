@@ -438,6 +438,7 @@ and breakpoint cells. The script checks the tmux underline on the format verb
 even while stopped. Keep the third marker cell free for **!** when a problem
 cannot be underlined. Check that the cursor number stays distinct and that
 breakpoints leave the source colors intact.
+Check `dist/acceptance-windows-{40,80,132}.txt` for the Window Selector, duplicate filenames, stable numbering and keyboard hints. The fixture injects Ctrl+. through a PTY. Check physical Ctrl+. separately in Terminal.app and Kitty, including plain period and Ctrl+Q then period.
 The editing fixture checks word and line edits, Tab and Shift+Tab, typed braces,
 bracket matching and reopening a tiled file at both sizes after compact recovery.
 It opens contextual help during Save As and unsaved-file review, then jumps

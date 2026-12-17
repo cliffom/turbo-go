@@ -7,9 +7,8 @@ import (
 	"github.com/gdamore/tcell/v2"
 )
 
-// Keep fuzzy matches inside a command name. Crossing menu boundaries
-// would match "save" against "Search → Viewport Top".
-func commandSubsequence(text, query string) bool {
+// Match a lower-case query against a single name in order.
+func matchesLetters(text, query string) bool {
 	rest := strings.ToLower(text)
 	for _, r := range query {
 		var ok bool

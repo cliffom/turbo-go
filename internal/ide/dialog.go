@@ -18,6 +18,8 @@ type dialogState struct {
 	browse          *browseResults
 	tabDraft        int
 	paletteID       string
+	windowRows      []int
+	windowIndex     int
 	localIndex      int
 	localOffset     int
 	navigationOwner inputOwner
@@ -91,6 +93,8 @@ func (a *app) activeForm() (form, bool) {
 		return a.bookmarkForm(), true
 	case "tabWidth":
 		return a.tabWidthForm(), true
+	case "windowSelector":
+		return a.windowSelectorForm(), true
 	case "palette":
 		return a.paletteForm(), true
 	case "locals":
@@ -116,6 +120,12 @@ func (a *app) activeForm() (form, bool) {
 func (a *app) dialogKey(k *tcell.EventKey) {
 	if a.prompt == "target" && k.Key() == tcell.KeyCtrlC {
 		a.cancelDialog()
+		return
+	}
+	if a.prompt == "windowSelector" && k.Key() == tcell.KeyRune && k.Modifiers() == 0 && k.Rune() >= '1' && k.Rune() <= '9' {
+		if i := slices.Index(a.windowRows, int(k.Rune()-'1')); i >= 0 {
+			a.focusWindowRow(i)
+		}
 		return
 	}
 	f, ok := a.activeForm()

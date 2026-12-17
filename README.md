@@ -123,7 +123,7 @@ Press **Ctrl+P, H, H** then **/** to [look up a command](docs/USER_GUIDE.md#keyb
 | Task | Keys |
 | --- | --- |
 | [Open a file or search by name](docs/USER_GUIDE.md#finding-files) | **Ctrl+O** to browse, **Ctrl+T** for Quick Open |
-| [Work across windows](docs/USER_GUIDE.md#working-with-several-files) | **Ctrl+Q, ↓** for the next window, **Ctrl+P, W, T** to tile |
+| [Work across windows](docs/USER_GUIDE.md#working-with-several-files) | **Ctrl+.** or **Ctrl+P, W, W** for Window Selector, **Ctrl+Q, ↓** for the next window, **Ctrl+P, W, T** to tile |
 | [Find and replace](docs/USER_GUIDE.md#find-and-replace) | **Ctrl+F** to find, **Ctrl+Q, A** to replace |
 | [Browse Go symbols](docs/USER_GUIDE.md#symbols-and-references) | **Ctrl+P, B, P** for the package, **Ctrl+P, B, W** for the workspace |
 | [Trace a symbol](docs/USER_GUIDE.md#symbols-and-references) | **Ctrl+P, B, R** to find references, **Ctrl+P, B, L** to reopen the list |

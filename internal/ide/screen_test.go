@@ -66,7 +66,8 @@ func TestWorkspaceScreen(t *testing.T) {
 			cursor(-1, -1)
 			press(a, tcell.KeyLeft, tcell.KeyLeft, tcell.KeyEnd, tcell.KeyUp)
 			row(2, "Next Window", "Ctrl+Q, ↓")
-			divider := 13
+			row(4, "Window Selector", "Ctrl+.")
+			divider := 14
 			if h > 25 {
 				divider++
 			}

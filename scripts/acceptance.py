@@ -665,6 +665,40 @@ class Terminal:
         self.exit()
         print("PASS command palette shortcuts, completion, resize and mouse", flush=True)
 
+    def window_selector(self):
+        self.repo = self.tmp / "windows"
+        self.repo.mkdir()
+        for name in ("client/main.go", "server/main.go", "settings.go"):
+            path = self.repo / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_text("package main\n")
+        self.launch(self.tmp / "turbo-go/tgo", "client/main.go")
+        self.expect("main.go", "Ctrl+B Build")
+        for i, name in enumerate(("server/main.go", "settings.go"), 2):
+            self.keys("C-o", str(self.repo / name), "Enter")
+            self.expect(f" {i}/{i} ", name)
+        self.keys("-l", "\033[200~// draft\033[201~")
+        self.keys("C-n")
+        self.expect("NONAME.GO", " 4/4 ")
+        # Inject the modified period that extended keyboards report via CSI-u.
+        self.keys("-l", "\033[46;5u")
+        capture("windows-80", self.expect("Window Selector", "client/main.go", "server/main.go",
+                                         "settings.go *", "› ✓  4  NONAME.GO", "1–9 Jump"))
+        self.keys("mng", "Down")
+        run(*self.tmux, "resize-window", "-x", "40", "-y", "14")
+        capture("windows-40", self.expect("F  E  S  B", "2 / 2", "server/main.go", "Esc Cancel"))
+        self.keys("Enter")
+        self.expect("server/main.go", " 2/4 ")
+        self.keys("C-p", "w", "w", "stg")
+        run(*self.tmux, "resize-window", "-x", "132", "-y", "43")
+        capture("windows-132", self.expect("Window  Help", "1 / 1", "3  settings.go *"))
+        self.keys("3")
+        self.expect(" 3/4 ", "// draft", "Ctrl+B Build")
+        self.keys("C-z")
+        self.expect("│package main")
+        self.exit()
+        print("PASS Window Selector filter, arrows and numeric focus", flush=True)
+
     def browse(self):
         self.repo = self.tmp / "browse"
         self.repo.mkdir()
@@ -1603,6 +1637,7 @@ if __name__ == "__main__":
             terminal.gutter()
             terminal.language()
             terminal.command_palette()
+            terminal.window_selector()
             terminal.browse()
             terminal.documentation()
             terminal.tab_width()

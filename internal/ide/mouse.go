@@ -487,7 +487,7 @@ func (a *app) hintControl(x, y, size int, h hint) {
 				a.execute(c.id)
 				return
 			}
-			a.key(tcell.NewEventKey(c.key, c.mnemonic, 0))
+			a.key(c.keyEvent())
 		}
 		if a.prompt != "" || a.topic != nil {
 			a.actionControl(x, y, n, "hint:"+h.key+" "+h.label, run, nil)

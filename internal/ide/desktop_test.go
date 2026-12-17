@@ -201,7 +201,7 @@ func TestMenuBudgets(t *testing.T) {
 				if len(l.rows) > budget || l.rows[0] < 0 || l.rows[len(l.rows)-1] < 0 || !slices.Contains(l.rows, item) {
 					t.Fatal(files, budget, item, l)
 				}
-				if files == 12 && (budget == 39 && len(l.rows) != 27 || budget == 21 && l.last-l.first != 7 || budget == 10 && len(l.rows) != 10) {
+				if files == 12 && (budget == 39 && len(l.rows) != 28 || budget == 21 && l.last-l.first != 6 || budget == 10 && len(l.rows) != 10) {
 					t.Fatal(budget, l)
 				}
 			}
