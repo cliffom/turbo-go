@@ -137,3 +137,18 @@ func TestWindowSelectorShortcut(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 }
+
+func TestWindowSelectorDraftNames(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 40, 14)
+	a.addOpened(newDocument("/src/NONAME.GO", ""))
+	press(a, tcell.KeyCtrlN, tcell.KeyCtrlP, "ww")
+	s := screenText(a)
+	if !strings.Contains(s, "1  src/NONAME.GO") || !strings.Contains(s, "2  NONAME.GO") {
+		t.Fatal(s)
+	}
+	press(a, "src", tcell.KeyEnter)
+	if a.current().path != "/src/NONAME.GO" || a.prompt != "" {
+		t.Fatal(screenText(a))
+	}
+}

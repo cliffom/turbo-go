@@ -64,7 +64,9 @@ func (a *app) cancelRead() {
 func (a *app) queueAfterPaste(k *tcell.EventKey) bool {
 	switch k.Key() {
 	case tcell.KeyRune:
-		return k.Modifiers()&tcell.ModAlt == 0
+		// A modified rune can open the window selector. Its next digit
+		// belongs to the dialog even if the clipboard read fails.
+		return k.Modifiers()&tcell.ModAlt == 0 && a.shortcut(k) != "windowSelector"
 	case tcell.KeyEnter, tcell.KeyCtrlV, tcell.KeyBackspace, tcell.KeyBackspace2, tcell.KeyDelete, tcell.KeyTab, tcell.KeyBacktab:
 		return true
 	case tcell.KeyCtrlD, tcell.KeyCtrlU, tcell.KeyHome, tcell.KeyEnd, tcell.KeyLeft, tcell.KeyRight:

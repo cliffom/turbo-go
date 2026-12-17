@@ -22,13 +22,18 @@ func (w *workspace) windowPath(d *document) string {
 	name := d.name()
 	if d.path != "" {
 		for _, other := range w.windows {
-			if other == d || other.path == "" {
+			if other == d {
 				continue
 			}
-			for strings.HasSuffix(other.path, "/"+name) && name != d.path {
+			path := other.path
+			if path == "" {
+				// Drafts keep their bare names. Qualify a saved namesake.
+				path = "/" + other.name()
+			}
+			for strings.HasSuffix(path, "/"+name) && name != d.path {
 				parent := strings.TrimSuffix(d.path, "/"+name)
 				if parent == "" {
-					break
+					return d.path
 				}
 				name = filepath.Join(filepath.Base(parent), name)
 			}

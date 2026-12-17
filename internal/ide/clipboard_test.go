@@ -27,7 +27,7 @@ func clipboardReply(t *testing.T, ch <-chan clipResult) clipResult {
 }
 
 func TestInterruptedPaste(t *testing.T) {
-	for _, action := range []string{"left", "window", "dialog", "mouse"} {
+	for _, action := range []string{"left", "window", "selector", "dialog", "mouse"} {
 		t.Run(action, func(t *testing.T) {
 			isolateState(t)
 			a := setup(t, 80, 25)
@@ -51,6 +51,12 @@ func TestInterruptedPaste(t *testing.T) {
 			case "window":
 				press(a, tcell.KeyCtrlQ, tcell.KeyDown)
 				if a.current() != other || other.dirty() {
+					t.Fatal(screenText(a))
+				}
+			case "selector":
+				a.key(tcell.NewEventKey(tcell.KeyRune, '.', tcell.ModCtrl))
+				press(a, "2")
+				if a.current() != other || other.dirty() || a.prompt != "" {
 					t.Fatal(screenText(a))
 				}
 			case "dialog":
