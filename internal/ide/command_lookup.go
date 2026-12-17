@@ -15,6 +15,7 @@ var commandTerms = map[string]string{
 	"findFiles":       "grep project search",
 	"quick":           "fuzzy file finder",
 	"completion":      "autocomplete suggestions",
+	"references":      "usages uses",
 	"definition":      "jump declaration",
 	"hover":           "documentation docs signature",
 	"organizeImports": "cleanup unused imports",

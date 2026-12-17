@@ -32,6 +32,8 @@ func TestCommandLookup(t *testing.T) {
 			{"Go to Definition", "Search → Go to Definition", "Ctrl+Q, G", "gopls unavailable"},
 			{"Go Documentation", "Help → Go Documentation", "Ctrl+Q, H", "gopls unavailable"},
 			{"Complete", "Edit → Complete", "Ctrl+K, M", "gopls unavailable"},
+			{"Find References", "Browse → Find References", "Ctrl+P, B, R", "gopls unavailable"},
+			{"usages", "Browse → Find References", "Ctrl+P, B, R", "gopls unavailable"},
 			{"Organize Imports", "Edit → Organize Imports", "Ctrl+P, E, Z", "gopls unavailable"},
 		} {
 			press(a, tcell.KeyCtrlU, tc.query)

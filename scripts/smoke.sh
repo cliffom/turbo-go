@@ -364,6 +364,25 @@ expect 'main.go'
 expect 'gopls offline • Ctrl+P, O, G Restart'
 terminal resize-window -x 40 -y 14
 expect 'gopls offline Ctrl+P, O, G'
+keys C-p h h / args
+expect 'Run → Arguments'
+keys C-u gutter
+expect 'Options → Line Numbers'
+keys C-u 'toggle breakpoint'
+expect 'Debug → Toggle Breakpoint'
+keys C-u 'find references'
+expect 'Browse → Find References'
+expect 'Ctrl+P, B, R'
+expect 'gopls unavailable'
+terminal capture-pane -p
+keys C-u xyzzy
+expect 'No matching commands'
+keys Escape
+sleep 0.15
+expect 'Getting Started'
+keys Escape
+sleep 0.15
+expect 'gopls offline Ctrl+P, O, G'
 keys C-p o g
 expect 'gopls offline Ctrl+P, O, G'
 terminal capture-pane -p

@@ -425,7 +425,7 @@ func (a *app) disabledIn(id, view string) string {
 	}
 	switch id {
 	case "packageSymbols", "workspaceSymbols", "references", "referenceResults":
-		return a.browseDisabled(id, a.view)
+		return a.browseDisabled(id, view)
 	}
 	if a.lang.preview != nil {
 		switch id {
