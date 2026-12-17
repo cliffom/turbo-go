@@ -1351,11 +1351,14 @@ func main() {
         self.expect(" 2/2 ", "app.go", TARGET)
         self.keys("End", " acceptance-app")
         self.keys("C-f", "a.reset()", "Enter", "C-k", "t")
-        self.expect("Breakpoint set", "a.reset()")
+        editor = self.expect("Breakpoint set", "a.reset()")
         # SGR mouse reports use one-based coordinates. Click Window, Tile, then wheel.
-        self.keys("-l", "\033[<0;55;1M\033[<0;55;1m")
-        self.expect("2 open", "✓  2  app.go *")
-        self.keys("-l", "\033[<0;51;5M\033[<0;51;5m")
+        x = editor.splitlines()[0].index("Window") + 1
+        self.keys("-l", f"\033[<0;{x};1M\033[<0;{x};1m")
+        menu = self.expect("2 open", "✓  2  app.go *", "Tile")
+        y, row = next((i, row) for i, row in enumerate(menu.splitlines(), 1) if " Tile " in row)
+        x = row.index(" Tile ") + 2
+        self.keys("-l", f"\033[<0;{x};{y}M\033[<0;{x};{y}m")
         self.expect("┐╔", " 1/2 ", "main.go *", " 2/2 ", "app.go *")
         self.keys("-l", "\033[<65;51;8M")
         self.expect(f"║   {app_line - 17:3}│", row=2)
