@@ -27,6 +27,7 @@ type session struct {
 	events      chan<- Event
 	state       *State
 	sdk, cache  string
+	draftChecks map[string]string // request ID to draft URI
 	scratch     map[string]string // draft key to private module directory
 	files       map[string]File
 	folders     map[string]documentPath // keyed by editor path
@@ -195,6 +196,10 @@ func (s *session) initialize() error {
 func (s *session) handle(m message) error {
 	switch m.Method {
 	case "":
+		if len(m.ID) > 0 && m.ID[0] == '"' {
+			s.draftDiagnostics(m)
+			return nil
+		}
 		if string(m.ID) == "-1" {
 			if m.Error != nil {
 				return errors.New(m.Error.Message)
@@ -232,6 +237,10 @@ func (s *session) handle(m message) error {
 			return nil
 		}
 		if f, ok := s.files[d.URI]; ok && d.Version == f.Version {
+			// gopls can send an empty report before it has checked a draft.
+			if len(d.Diagnostics) != 0 {
+				delete(s.draftChecks, draftID(f))
+			}
 			s.emit(Event{Version: f.Version, Path: f.Path, Problems: d.Diagnostics})
 		}
 	case "workspace/configuration":
@@ -257,6 +266,27 @@ func (s *session) handle(m message) error {
 		}
 	}
 	return nil
+}
+
+// Editor versions are unique across windows. String IDs keep background
+// diagnostics separate from numeric IDs for interactive requests.
+func draftID(f File) string { return "draft-" + strconv.Itoa(f.Version) }
+
+func (s *session) draftDiagnostics(m message) {
+	var id string
+	if json.Unmarshal(m.ID, &id) != nil {
+		return
+	}
+	uri, ok := s.draftChecks[id]
+	if !ok {
+		return
+	}
+	delete(s.draftChecks, id)
+	f, open := s.files[uri]
+	var report struct{ Items []Diagnostic }
+	if open && draftID(f) == id && m.Error == nil && json.Unmarshal(m.Result, &report) == nil && len(report.Items) != 0 {
+		s.emit(Event{Version: f.Version, Path: f.Path, Problems: report.Items})
+	}
 }
 
 func (s *session) removeUnusedScratch(active map[string]documentPath) {
@@ -360,6 +390,7 @@ func (s *session) sync() error {
 	}
 	for id := range s.files {
 		if _, ok := next[id]; !ok {
+			delete(s.draftChecks, draftID(s.files[id]))
 			if err := s.notify("textDocument/didClose", object{"textDocument": object{"uri": id}}); err != nil {
 				return err
 			}
@@ -379,6 +410,7 @@ func (s *session) sync() error {
 			doc["languageId"], doc["text"] = "go", f.Text
 			err = s.notify("textDocument/didOpen", object{"textDocument": doc})
 		case f.Version != old.Version:
+			delete(s.draftChecks, draftID(old))
 			err = s.notify("textDocument/didChange", object{"textDocument": doc, "contentChanges": []object{{"text": f.Text}}})
 		}
 		if err != nil {
@@ -386,6 +418,23 @@ func (s *session) sync() error {
 		}
 		if ok && f.Saved && (!old.Saved || old.Version != f.Version) {
 			if err := s.notify("textDocument/didSave", object{"textDocument": object{"uri": id}}); err != nil {
+				return err
+			}
+		}
+	}
+	// When restoring several overlays at once, gopls may publish problems
+	// only for the last one. Request missing diagnostics for new drafts.
+	if len(next) > 1 {
+		for uri, f := range next {
+			if _, open := s.files[uri]; open || filepath.IsAbs(f.Path) || f.Text == "" {
+				continue
+			}
+			if s.draftChecks == nil {
+				s.draftChecks = make(map[string]string)
+			}
+			s.draftChecks[draftID(f)] = uri
+			params := object{"textDocument": object{"uri": uri}}
+			if err := s.send(object{"id": draftID(f), "method": "textDocument/diagnostic", "params": params}); err != nil {
 				return err
 			}
 		}
