@@ -2,6 +2,8 @@ LINT_VERSION := 2.15.0
 DLV_VERSION := 1.27.2
 TOOLS := $(CURDIR)/.cache/tools
 LINT := $(TOOLS)/golangci-lint-$(LINT_VERSION)
+# An enclosing workspace may include only the IDE module.
+GRAPHICS := cd graphics && export GOWORK=off
 export GOLANGCI_LINT_CACHE := $(CURDIR)/.cache/lint
 
 .PHONY: build fmt lint check test integration release
@@ -21,15 +23,20 @@ $(LINT):
 
 fmt: $(LINT)
 	"$(LINT)" fmt ./...
+	$(GRAPHICS) && "$(LINT)" fmt ./...
 
 lint: $(LINT)
 	go mod tidy -diff
 	go mod verify
 	go vet ./...
 	"$(LINT)" run ./...
+	$(GRAPHICS) && go mod tidy -diff && go mod verify && go vet ./...
+	$(GRAPHICS) && "$(LINT)" run ./...
 
 test:
 	go test -race ./...
+	$(GRAPHICS) && go test -race ./...
+	$(GRAPHICS) && CGO_ENABLED=0 go build ./...
 
 check: lint test build
 
@@ -41,6 +48,7 @@ integration:
 	bin/dlv version
 	bash scripts/gopls.sh "$(CURDIR)/bin"
 	PATH="$(CURDIR)/bin:$$PATH" go test -race -count=1 ./...
+	$(GRAPHICS) && go test -race -count=1 ./...
 
 release: check integration
 	./scripts/package.sh
