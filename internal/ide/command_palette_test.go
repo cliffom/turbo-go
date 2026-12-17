@@ -168,8 +168,8 @@ func TestCommandPaletteMouse(t *testing.T) {
 func TestCommandPaletteDiscovery(t *testing.T) {
 	isolateState(t)
 	for _, tc := range []struct{ query, route string }{
-		{"Ctrl+C", "Enter"}, {"Ctrl+C", "Run button"}, {"Ctrl+C", "double-click"}, {"Ctrl+C", "held click"},
-		{"copy", "Enter"}, {"copy", "Run mnemonic"}, {"copy", "held click"},
+		{"Ctrl+C", "Enter"}, {"Ctrl+C", "Run button"}, {"Ctrl+C", "double-click"}, {"Ctrl+C", "held click"}, {"Ctrl+C", "queued release"},
+		{"copy", "Enter"}, {"copy", "Run mnemonic"}, {"copy", "held click"}, {"copy", "queued release"},
 	} {
 		t.Run(tc.query+"/"+tc.route, func(t *testing.T) {
 			a := setup(t, 80, 25)
@@ -195,9 +195,12 @@ func TestCommandPaletteDiscovery(t *testing.T) {
 				for range 2 {
 					queued = append(queued, tcell.NewEventMouse(x, y, tcell.Button1, 0), tcell.NewEventMouse(x, y, 0, 0))
 				}
-			case "held click":
+			case "held click", "queued release":
 				click(a, x, y)
 				mouse(a, x, y, tcell.Button1)
+				if tc.route == "queued release" {
+					queued = append(queued, tcell.NewEventMouse(x, y, tcell.ButtonNone, 0))
+				}
 			}
 			a.discovered(discovery{})
 			for _, event := range queued {
@@ -231,14 +234,31 @@ func TestCommandPaletteDiscovery(t *testing.T) {
 
 func TestCommandPaletteStablePress(t *testing.T) {
 	isolateState(t)
-	a := setup(t, 40, 14)
-	a.discovery = make(chan discovery)
-	press(a, tcell.KeyUS, "find")
-	x, y := modalPosition(t, a, "«Run»")
-	mouse(a, x, y, tcell.Button1)
-	a.discovered(discovery{})
-	mouse(a, x, y, 0)
-	if a.prompt != "find" {
-		t.Fatal("discovery cancelled an unchanged action", screenText(a))
+	for _, tc := range []struct{ route, label string }{
+		{"held", "«Run»"}, {"queued release", "«Run»"},
+		{"queued footer release", "Enter Run"}, {"queued double-click release", "› Search → Find"},
+	} {
+		t.Run(tc.route, func(t *testing.T) {
+			a := setup(t, 40, 14)
+			a.discovery = make(chan discovery)
+			press(a, tcell.KeyUS, "find")
+			x, y := modalPosition(t, a, tc.label)
+			if tc.route == "queued double-click release" {
+				click(a, x, y)
+			}
+			mouse(a, x, y, tcell.Button1)
+			if tc.route == "held" {
+				a.discovered(discovery{})
+				mouse(a, x, y, tcell.ButtonNone)
+			} else {
+				release := tcell.NewEventMouse(x, y, tcell.ButtonNone, 0)
+				a.discovered(discovery{})
+				a.draw()
+				a.inputEvent(release)
+			}
+			if a.prompt != "find" {
+				t.Fatal("discovery cancelled an unchanged action", screenText(a))
+			}
+		})
 	}
 }

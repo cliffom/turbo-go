@@ -193,7 +193,10 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 		stale = stale || !e.When().After(m.scrolled)
 	}
 	if (p.Y == m.size.Y-1 || a.prompt == "palette") && !e.When().After(a.discoveryEnded) {
-		stale = true // Stop and Copy can change the footer and palette rows.
+		// A queued press could hit a different command. For a press we
+		// already tracked, releaseAction checks the target after redraw.
+		tracked := a.prompt == "palette" && m.pressed.name != ""
+		stale = stale || !tracked
 	}
 	if m.size != image.Pt(a.screen.Size()) || a.loading || a.pasting || stale {
 		m.cancelAction()
