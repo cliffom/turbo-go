@@ -162,6 +162,15 @@ and runs `go mod vendor` in a temporary directory. Keep version pins in
 change, check the vendored licenses, rebuild twice and compare the
 SHA-256 files. Keep generated archives and vendor trees out of Git.
 
+Keep each gallery program in one `graphics/examples/<name>/main.go`
+using the public graphics package. Add its directory constant in
+`internal/project/graphics.go`, label and experiment in
+`internal/ide/graphics.go` and entry in `Terminal.graphics_examples`.
+The generator rewrites the import for the local module. Only entry points
+vary in the archive. Project creation extracts one as `main.go` alongside
+the shared library and dependencies. Check the generated source with
+`TestGraphicsExamples` and build every selection offline.
+
 The IDE verifies the adjacent template before copying it into a private
 sibling directory. A worker owns cleanup until the event loop accepts its
 result. Only a successful publish selects the new command. The template
@@ -172,8 +181,23 @@ offline completion, documentation, navigation, restart and dependency
 conflicts with the pinned gopls. Run [packaged acceptance](#multi-file-acceptance-on-turbo-go-itself)
 on a Mac with a desktop. The graphics scenario opens temporary windows,
 checks Build As and builds the moved project with empty caches. Inspect
-`dist/acceptance-graphics-{40,80,132}.txt` and repeat the first drawing
-with a physical keyboard to verify color, focus and window close.
+`dist/acceptance-graphics-{40,80,132}.txt` and the corresponding
+`acceptance-examples` captures. The gallery check uses real Delve on
+Hello Graphics and Bouncing Ball. Keep the desktop available for the
+ball to take focus. Inspect `acceptance-drawing-step.txt` and
+`acceptance-moving-step.txt` for the expanded Locals values.
+
+For the physical check, use the isolated environment and Delve guard
+from `prepare` with fresh Go build and module caches. Record the Mac,
+OS, terminal, revision, bundled tools and archive size. At 80×25 start
+timing at launch and follow the [first drawing](../README.md#first-drawing)
+by keyboard through the second visible color. Aim for under two minutes.
+Repeat at 132×43 with warm caches. Shrink the gallery to 40×14 and
+recover. Try each [example](USER_GUIDE.md#graphics-examples), switch focus,
+exercise Paint and Brick Breaker and close with Esc. Follow both debugger
+walkthroughs, check Stop while paused and running and confirm the windows
+and processes disappear. Record these observations separately from
+injected terminal input and live tool results.
 
 ### Standalone window checks
 

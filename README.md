@@ -105,8 +105,8 @@ the User Screen to edit. Change `graphics.Yellow` in the call to
 
 The [drawing project](docs/USER_GUIDE.md#turbo-graphics) contains its
 own Go source and dependencies. Keep the whole directory together.
-Try [animating the ball](docs/USER_GUIDE.md#animate-a-drawing) with
-the arrow keys or drawing with the mouse.
+Press **Ctrl+P, F, M, G** for [eight offline examples](docs/USER_GUIDE.md#graphics-examples).
+Highlight one and press **Ctrl+P, ?** for controls and an experiment to try.
 
 ## Using Turbo Go
 

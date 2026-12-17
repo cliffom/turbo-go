@@ -93,7 +93,7 @@ func (e graphicsExample) help() string {
 	return e.name + " • " + e.description + "\n" + e.experiment
 }
 
-const graphicsGuide = `Ctrl+R runs main.go. Esc closes the drawing, then Esc in the User Screen returns to source. Change graphics.Yellow to graphics.LightCyan and run again.
+const graphicsGuide = `Ctrl+R runs main.go. Esc closes the drawing, then Esc in the User Screen returns to source. In the New Graphics Project starter, change graphics.Yellow to graphics.LightCyan and run again.
 
 Type screen. then Ctrl+K, M for completion. Ctrl+Q, H on Circle opens its Go documentation.
 
@@ -101,7 +101,7 @@ Pixels start at (0,0) in the upper left. X grows right and Y down. Drawing clips
 
 Call Show once for a picture or Animate once for moving frames. Clear each frame to avoid trails. Only the focused window takes graphics input. Switch to the terminal for Ctrl+C Stop.
 
-For optional debugging use Ctrl+K, T to mark a line, Ctrl+R to run, O to step and Ctrl+R to continue. Check Locals. A paused window may stop repainting.`
+For optional debugging use Ctrl+K, T to mark a line, Ctrl+R to run, O to step and Ctrl+R to continue. Ctrl+P, D, L shows all Locals. A paused window may stop repainting.`
 
 func (a *app) graphicsExamplesForm() form {
 	_, h := a.screen.Size()
