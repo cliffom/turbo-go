@@ -16,25 +16,46 @@ var displayStarted atomic.Bool
 // Show displays the finished canvas until Esc or window close. Call it once
 // from main, even if startup fails. Do not draw while Show is running.
 func (c *Canvas) Show() error {
-	return show(c, &displayStarted, runWindow)
+	return show(c, nil, &displayStarted, runWindow)
 }
 
-func show(c *Canvas, started *atomic.Bool, run func(*window) error) error {
+// Animate calls next once per focused display frame. The rate depends on
+// the display and the work in next. Missed frames are never replayed.
+// Draw only inside next while Animate runs. Return true to present the
+// completed picture and continue. Pixels persist until overwritten or
+// cleared with Clear. Return false to exit without presenting another frame.
+//
+// Losing focus pauses callbacks. On return, previously held controls report
+// a release, and controls already down are ignored until released. Escape,
+// window close and returning false end normally. Call either Show or Animate
+// once from main. Both report display errors.
+func (c *Canvas) Animate(next func(Input) bool) error {
+	if next == nil {
+		return errors.New("graphics: Animate needs a frame callback")
+	}
+	return show(c, next, &displayStarted, runWindow)
+}
+
+func show(c *Canvas, next func(Input) bool, started *atomic.Bool, run func(*window) error) error {
 	if c == nil || c.pixels == nil {
-		return errors.New("graphics: create a canvas with New before calling Show")
+		return errors.New("graphics: create a canvas with New before displaying it")
 	}
 	if started.Swap(true) {
-		return errors.New("graphics: Show can only be called once per program")
+		return errors.New("graphics: call Show or Animate only once per program")
 	}
-	if err := run(&window{pixels: c.pixels}); err != nil {
+	if err := run(&window{pixels: c.pixels, next: next}); err != nil {
 		return fmt.Errorf("graphics: show window: %w", err)
 	}
 	return nil
 }
 
 type window struct {
-	pixels *image.RGBA
-	frame  *ebiten.Image
+	pixels  *image.RGBA
+	frame   *ebiten.Image
+	next    func(Input) bool
+	input   inputState
+	dirty   bool
+	stopped bool
 }
 
 func runWindow(w *window) error {
@@ -47,6 +68,10 @@ func runWindow(w *window) error {
 	ebiten.SetWindowTitle("Turbo Graphics")
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
 	ebiten.SetWindowSize(size.X, size.Y)
+	// Sample focus even in the background. Sync avoids catch-up updates
+	// after slow frames, debugger stops and focus changes.
+	ebiten.SetRunnableOnUnfocused(true)
+	ebiten.SetTPS(ebiten.SyncWithFPS)
 	return ebiten.RunGame(w)
 }
 
@@ -66,16 +91,40 @@ func (w *window) Layout(_, _ int) (int, int) {
 }
 
 func (w *window) Update() error {
-	if ebiten.IsKeyPressed(ebiten.KeyEscape) {
+	focused := ebiten.IsFocused()
+	var raw sample
+	if focused {
+		raw = readControls(w.next == nil)
+	}
+	return w.advance(focused, raw)
+}
+
+func (w *window) advance(focused bool, raw sample) error {
+	// Native resizing can force extra updates before the backend exits.
+	if w.stopped {
 		return ebiten.Termination
 	}
+	if !focused {
+		w.input.paused = true
+		return nil
+	}
+	in := w.input.filter(raw, w.pixels.Bounds().Size())
+	if in.KeyDown(keyEscape) || (w.next != nil && !w.next(in)) {
+		w.stopped = true
+		return ebiten.Termination
+	}
+	w.dirty = w.next != nil
 	return nil
 }
 
 func (w *window) Draw(screen *ebiten.Image) {
-	// Upload once and repaint from the same image on every redraw.
+	// Update and Draw are serialized. Reuse the texture across frames,
+	// including redraws of a paused animation or a static picture.
 	if w.frame == nil {
 		w.frame = ebiten.NewImageFromImage(w.pixels)
+	} else if w.dirty {
+		w.frame.WritePixels(w.pixels.Pix)
 	}
+	w.dirty = false
 	screen.DrawImage(w.frame, nil)
 }
