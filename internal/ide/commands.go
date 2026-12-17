@@ -128,6 +128,12 @@ var menus = []menu{
 		bind("viewTop", "&Viewport Top", 0),
 		bind("viewBottom", "Lo&west Visible Line", 0),
 	}},
+	{"Browse", []command{
+		bind("packageSymbols", "&Package Symbols", 0),
+		bind("workspaceSymbols", "&Workspace Symbols", 0),
+		bind("references", "Find &References", 0),
+		bind("referenceResults", "Reference Resu&lts", 0),
+	}},
 	{"Run", []command{
 		bind("run", "&Run", tcell.KeyCtrlR),
 		bind("stop", "&Stop", tcell.KeyCtrlC),
@@ -417,6 +423,10 @@ func (a *app) disabledIn(id, view string) string {
 		}
 		return ""
 	}
+	switch id {
+	case "packageSymbols", "workspaceSymbols", "references", "referenceResults":
+		return a.browseDisabled(id, a.view)
+	}
 	if a.lang.preview != nil {
 		switch id {
 		case "back", "forward", "definition", "hover", "help", "restart", "exit", "colors", "numbers", "tabWidth", "run", "build", "stop", "problems", "messages", "nextWindow", "prevWindow":
@@ -538,7 +548,7 @@ func (a *app) label(c command) string {
 		return "Clear Breakpoint"
 	}
 	switch c.id {
-	case "new", "newFile", "open", "quick", "recent", "saveAs", "copy", "openWorkspace", "find", "replace", "findFiles", "goToLine", "jumpBookmark", "setBookmark", "clearBookmark", "target", "arguments", "buildAs":
+	case "new", "newFile", "open", "quick", "recent", "saveAs", "copy", "openWorkspace", "find", "replace", "findFiles", "packageSymbols", "workspaceSymbols", "references", "referenceResults", "goToLine", "jumpBookmark", "setBookmark", "clearBookmark", "target", "arguments", "buildAs":
 		return c.label + "…"
 	}
 	return c.label
@@ -623,6 +633,8 @@ func (a *app) execute(id string) {
 		a.lang.version = d.snapshot.Version
 		a.lang.popup = popup{details: true, docPage: docPage{doc: d.problemDetails()}}
 		return
+	case "packageSymbols", "workspaceSymbols", "references", "referenceResults":
+		a.openBrowse(id)
 	case "hover", "completion", "definition", "organizeImports":
 		a.view = ""
 		a.askLanguage(id, false)

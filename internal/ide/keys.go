@@ -232,6 +232,9 @@ func (a *app) key(k *tcell.EventKey) {
 		a.execute("stop")
 		return
 	}
+	if a.browse != nil && a.interruptNavigation() && key == tcell.KeyEsc {
+		return // Keep the browser selection when cancelling a pending file load.
+	}
 	if a.contextKey(k) {
 		return
 	}

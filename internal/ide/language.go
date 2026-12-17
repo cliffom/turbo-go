@@ -84,6 +84,7 @@ func goSource(d *document) bool {
 }
 
 func (a *app) syncLanguage() {
+	a.checkBrowse()
 	l := &a.lang
 	if l.inbox == nil || a.loading || a.switching {
 		return
@@ -129,6 +130,9 @@ func (a *app) syncLanguage() {
 }
 
 func (a *app) dismissLanguage() {
+	if a.browse != nil && a.lang.query.ID != 0 {
+		a.problem = "Lookup interrupted • Esc to close"
+	}
 	a.lang.query = lsp.Request{}
 	a.lang.version = 0
 	a.lang.popup = popup{}
@@ -178,6 +182,11 @@ func (a *app) languageEvent(e lsp.Event) {
 	case e.ID != 0 && e.ID == l.query.ID:
 		q := l.query
 		l.query = lsp.Request{}
+		if a.browse != nil {
+			l.version = 0
+			a.browseReply(q, e)
+			return
+		}
 		refreshing := l.popup.message != ""
 		l.popup.message = ""
 		d := a.active()

@@ -13,7 +13,7 @@ Press **Ctrl+P, ?** for help in the IDE and **Esc** to return.
 | Protect my work | [Saving and recovery](#creating-files-and-recovering-edits) · [Line endings](#line-endings) · [Conflicts](#protected-files-and-conflicts) |
 | Edit source | [Line numbers and tabs](#editing-and-searching) · [Words and lines](#editing-words-and-lines) · [Clipboard and navigation](#clipboard-and-navigation) · [Bookmarks](#bookmarks) |
 | Search a project | [Find and replace](#find-and-replace) · [Review changes](#reviewing-replacements) · [Find in Files](#find-in-files) · [Read-only source](#exploring-read-only-source) |
-| Work with Go | [Live problems](#go-language-tools) · [Completion and imports](#completion-and-imports) · [Documentation and definitions](#documentation-and-definitions) |
+| Work with Go | [Live problems](#go-language-tools) · [Completion and imports](#completion-and-imports) · [Symbols and references](#symbols-and-references) · [Documentation and definitions](#documentation-and-definitions) |
 | Build and run | [Targets and automatic saves](#choosing-what-to-build) · [Arguments](#passing-program-arguments) · [Build As](#saving-an-executable) · [Program input](#entering-program-input) |
 | Fix a problem | [Compiler errors](#following-errors-and-execution) · [Breakpoints and Locals](#debugging-with-delve) · [Restart gopls](#restarting-gopls) |
 
@@ -89,6 +89,7 @@ After Ctrl+P, use these letters. A blank shortcut column in a menu means the men
 | F File | N New Program, F New File, O Open, Q Quick Open, R Open Recent, E Reopen Closed, S Save, A Save As, C Save a Copy, L Save All, D Reload, W Open Workspace, P Close Workspace, X Exit |
 | E Edit | U Undo, R Redo, T Cut, C Copy, P Paste, A Select All, M Complete, F Format, Z Organize Imports, V/W previous/next word, S/X select by word, L/G delete word, E Delete Line, D Duplicate, I/N Indent/Unindent, O Toggle Comment |
 | S Search | F Find, N Next, P Previous, R Replace, I Find in Files, L Line, M Bracket, D Definition, B/O Back/Forward, J/S/C jump/set/clear bookmark, T/E line start/end, A/X file start/end, V/W viewport top/bottom |
+| B Browse | P Package Symbols, W Workspace Symbols, R Find References, L Reference Results |
 | R Run | R Run or Continue, S Stop, A Arguments |
 | C Compile | B Build, T Select Target, M Messages, P Live Problems, D Problem Details, V/N previous/next error, A Build As, L Diagnostic Panel |
 | D Debug | B Breakpoint, I Step Into, O Step Over, L Locals |
@@ -320,6 +321,17 @@ Live Problems underlines the affected text. On supported terminals, errors use r
 - Type a dot after a package or value, or press **Ctrl+K, M** or **Ctrl+Space**. Keep typing to narrow the list. **Backspace** broadens it again, even after a typo leaves no matches. For example, erase `app` from `fmt.app` to see all of `fmt.` again. Deleting the dot or pressing **Esc** closes the list. Press **Ctrl+Space** or choose **Edit → Complete** to reopen it.
 - Use ↑/↓ to highlight a suggestion and **Enter** to accept it. **Tab** still indents. When gopls supplies a missing import, Turbo Go applies it with the completion. One undo removes both. Accepting a suggestion neither saves the file nor installs a package.
 - **Edit → Organize Imports** (**Ctrl+P, E, Z**) asks gopls to remove unused imports and add missing imports it can resolve in the current Go file, including unsaved changes. **Esc** cancels a pending request. Typing also cancels it. **Ctrl+Z** reverses the whole change. The command leaves files on disk untouched and does not install packages. **Format Go** remains separate.
+
+### Symbols and references
+
+From a Go source window, open **Browse** with **Ctrl+P, B**. These commands use gopls and include unsaved changes.
+
+- **P** opens **Package Symbols**. Type part of a name to filter declarations in the current package, ignoring case.
+- **W** opens **Workspace Symbols**. Type a name or abbreviation to search across packages. Compare the kind, package and path to tell similar names apart. Both browsers show up to 100 matches. Narrow the filter to see more.
+- **R** runs **Find References** on the name at the cursor. Try it on `answer` in the starter. **Decl** marks the declaration and **Use** marks a reference. Each row includes the file, line and a source excerpt when available. The list holds up to 500 locations. To find matching text in comments or strings, use [Find in Files](#find-in-files).
+- **L** reopens **Reference Results** at the last selection. After an edit, the list is marked stale. Return to the symbol and run **Find References** again before jumping.
+
+Choose a row with ↑/↓ or Page Up/Down. **Ctrl+P, ?** shows the full location. **Enter** or a double-click opens it, reusing unsaved windows and previewing library source read-only. Use **Ctrl+Q, P** for Back and **Ctrl+Q, O** for Forward. **Esc** cancels a pending file load and keeps the selection. Press **Esc** in the list to return to the editor. Browsing preserves your build target.
 
 ### Documentation and definitions
 

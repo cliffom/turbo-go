@@ -15,6 +15,7 @@ import (
 )
 
 type dialogState struct {
+	browse          *browseResults
 	tabDraft        int
 	localIndex      int
 	localOffset     int
@@ -96,6 +97,8 @@ func (a *app) activeForm() (form, bool) {
 		return a.decisionForm(), true
 	case "findFiles", "scanning":
 		return a.fileSearchForm(), true
+	case "packageSymbols", "workspaceSymbols", "references", "referenceResults":
+		return a.browseForm(), true
 	case "fileResults":
 		return a.resultsForm(), true
 	case "reviewReplace":

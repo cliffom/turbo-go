@@ -609,13 +609,13 @@ func TestDisabledRunPressDuringBuild(t *testing.T) {
 	a := setup(t, 80, 25)
 	j := simulatedJob(t, a)
 	j.action, j.running = "build", false
-	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyRight, tcell.KeyRight, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyRight, tcell.KeyRight, tcell.KeyRight, tcell.KeyEnter)
 	a.draw()
 	x := a.mouse.listArea.Min.X + 3
 	mouse(a, x, 2, tcell.Button1)
 	a.update(update{done: true})
 	mouse(a, x, 2, tcell.ButtonNone)
-	if a.menu != 3 || a.job != nil || a.prompt != "" {
+	if a.menu != 4 || a.job != nil || a.prompt != "" {
 		t.Fatal("release activated Run after Build finished", screenText(a))
 	}
 }
