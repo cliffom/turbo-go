@@ -1,0 +1,198 @@
+package ide
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/cliffom/turbo-go/internal/project"
+)
+
+func graphicsApp(t *testing.T, width, height int) *app {
+	t.Helper()
+	tools := os.Getenv("TGO_TEST_GRAPHICS_DIR")
+	if tools == "" {
+		t.Skip("make test builds the graphics bundle")
+	}
+	isolateState(t)
+	t.Setenv("GOPROXY", "off")
+	t.Setenv("CGO_ENABLED", "0")
+	t.Setenv("GOMODCACHE", t.TempDir())
+	a := setup(t, width, height)
+	a.graphicsBundle = filepath.Join(tools, project.GraphicsBundle)
+	return a
+}
+
+func TestNewGraphicsProject(t *testing.T) {
+	for _, size := range [][2]int{{80, 25}, {132, 43}, {40, 14}} {
+		t.Run(fmt.Sprint(size), func(t *testing.T) {
+			a := graphicsApp(t, size[0], size[1])
+			root, err := filepath.EvalSymlinks(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeFixture(t, root, "go.work", "go 1.22\nuse ./other\n")
+			writeFixture(t, root, "other/go.mod", "module example.org/other\ngo 1.22\n")
+			d := a.current()
+			press(a, "// keep me")
+			target := project.NewProgramTarget(filepath.Join(root, "other", "main.go"))
+			a.setTarget(target)
+			dir := filepath.Join(root, "my drawing")
+			submitName(a, "fg", dir)
+			if !a.copyingGraphics() || !strings.Contains(screenText(a), "Copying graphics") {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyEsc)
+			if a.prompt != "" || a.current() != d || a.target != target || !d.dirty() {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyCtrlP, "fg", root, tcell.KeyEnter)
+			waitPicker(t, a)
+			if a.problem == "" || a.current() != d || a.target != target {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyEsc)
+			switch size[0] {
+			case 132:
+				clickModalText(t, a, "File")
+				clickModalText(t, a, "New Graphics Project")
+				typeText(a, dir)
+				clickModalText(t, a, "Create »")
+			case 40:
+				press(a, tcell.KeyCtrlQ, "/", "graphics", tcell.KeyEnter)
+				a.screen.(tcell.SimulationScreen).SetSize(80, 25)
+				press(a, dir, tcell.KeyEnter)
+			default:
+				press(a, tcell.KeyCtrlP, "fg", tcell.KeyCtrlP, "?")
+				if !strings.Contains(screenText(a), "offline graphics") {
+					t.Fatal(screenText(a))
+				}
+				press(a, tcell.KeyEsc, dir, tcell.KeyEnter)
+			}
+			waitPicker(t, a)
+			if a.job != nil || a.prompt != "" || a.current().dirty() || !project.SamePath(a.current().path, filepath.Join(dir, "main.go")) || !strings.Contains(a.current().Text(), "screen.Circle(320, 240, 100, graphics.Yellow)") || !project.SamePath(a.target.Dir, dir) || a.target.Work != "" || d.Text() != "// keep me" || !d.dirty() {
+				t.Fatal(screenText(a), a.target)
+			}
+			if size[0] == 80 {
+				press(a, tcell.KeyCtrlB)
+				wait(t, a)
+				if !strings.Contains(screenText(a), "Build successful") {
+					t.Fatal(screenText(a))
+				}
+			}
+		})
+	}
+}
+
+func TestGraphicsFailureAndRetry(t *testing.T) {
+	isolateState(t)
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := setup(t, 80, 25)
+	a.graphicsBundle = filepath.Join(root, project.GraphicsBundle)
+	dir := filepath.Join(root, "new")
+	submitName(a, "fg", dir)
+	a.inputEvent(tcell.NewEventPaste(true))
+	typeText(a, "late paste")
+	waitPicker(t, a)
+	a.inputEvent(tcell.NewEventPaste(false))
+	if !strings.Contains(a.problem, "template unavailable") || string(a.input) != dir {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc)
+	a.add(newDocument(filepath.Join(dir, "graphics", "canvas.go"), "// missing file"))
+	submitName(a, "fg", dir)
+	waitPicker(t, a)
+	if !strings.Contains(a.problem, "already open") {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc)
+	submitName(a, "fn", dir)
+	if a.current().Text() != project.Starter() {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestLiveGraphicsTools(t *testing.T) {
+	exe, err := exec.LookPath("gopls")
+	if err != nil {
+		t.Skip("make integration installs gopls")
+	}
+	a := graphicsApp(t, 80, 25)
+	submitName(a, "fg", filepath.Join(t.TempDir(), "circle"))
+	waitPicker(t, a)
+	d, target := a.current(), a.target
+	src := d.Text()
+	row := strings.Index(src, "screen.Circle")
+	if row < 0 {
+		t.Fatal(screenText(a))
+	}
+	line := strings.Count(src[:row], "\n")
+	col := strings.Index(d.Line(line), "Circle")
+	a.startLanguage(exe)
+	d.ReplaceText(strings.Replace(src, "screen.Circle", "screen.Cir", 1))
+	d.Move(line, col+len("Cir"))
+	press(a, tcell.KeyCtrlK, "m")
+	waitLanguageQuery(t, a)
+	if len(a.lang.popup.items) == 0 || a.lang.popup.items[0].Label != "Circle" {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc)
+	d.ReplaceText(strings.Replace(src, "graphics.Yellow)", "graphics.LightCyan)", 1))
+	d.Move(line, col)
+	origin := a.bookmark()
+	press(a, tcell.KeyCtrlQ, "h")
+	waitLanguageQuery(t, a)
+	if !strings.Contains(a.lang.popup.doc, "Circle outlines") {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc, tcell.KeyCtrlQ, "g")
+	waitLanguageQuery(t, a)
+	waitSource(t, a)
+	if a.current().name() != "shapes.go" || a.target != target {
+		t.Fatal(screenText(a))
+	}
+	shape := a.current()
+	press(a, tcell.KeyCtrlQ, "p")
+	waitSource(t, a)
+	if a.bookmark() != origin || !d.dirty() || !strings.Contains(d.Text(), "LightCyan)") {
+		t.Fatal(screenText(a))
+	}
+	d.ReplaceText(strings.Replace(src, "screen.Circle", "screen.Circlx", 1))
+	for attempt := range 2 {
+		if attempt > 0 {
+			press(a, tcell.KeyCtrlP, "og")
+		}
+		a.syncLanguage()
+		timeout := time.After(60 * time.Second)
+		for len(d.problems) == 0 || !strings.Contains(d.problems[0].Message, "Circlx") {
+			select {
+			case e := <-a.lang.events:
+				a.languageEvent(e)
+				a.syncLanguage()
+			case <-timeout:
+				t.Fatal("missing diagnostic", screenText(a))
+			}
+		}
+		checkFile(t, d.path, src)
+	}
+	d.ReplaceText(src)
+	shape.ReplaceText("// pending\n" + shape.Text())
+	if err := os.WriteFile(shape.path, []byte("// external\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	press(a, tcell.KeyCtrlB)
+	wait(t, a)
+	if !shape.dirty() || a.target != target || !strings.Contains(screenText(a), "changed on disk") {
+		t.Fatal(screenText(a))
+	}
+	checkFile(t, shape.path, "// external\n")
+}

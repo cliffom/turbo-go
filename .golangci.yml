@@ -33,11 +33,14 @@ linters:
             - pkg: net
               desc: "Keep the editor independent of network services"
         project:
-          files: ["**/internal/project/*.go", "!$test"]
+          files: ["**/internal/project/*.go", "!**/internal/project/publish_darwin.go", "!$test"]
           allow: ["$gostd"]
           deny:
             - pkg: os/exec
               desc: "Use runner for builds and execution"
+        project-publish:
+          files: ["**/internal/project/publish_darwin.go"]
+          allow: ["golang.org/x/sys/unix"]
         debugger:
           files: ["**/internal/debug/*.go", "!$test"]
           allow: ["$gostd", "github.com/google/go-dap"]

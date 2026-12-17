@@ -113,7 +113,7 @@ func TestModalResizeRecovery(t *testing.T) {
 	for _, palette := range []palette{classicPalette(), limitedPalette()} {
 		a := setup(t, 80, 25)
 		a.palette = palette
-		for _, id := range []promptID{promptNew, promptSave, promptCopy, promptProject, promptOpenWorkspace, promptGoToLine, promptFind, promptReplace, promptFindFiles} {
+		for _, id := range []promptID{promptNew, promptNewGraphics, promptSave, promptCopy, promptProject, promptOpenWorkspace, promptGoToLine, promptFind, promptReplace, promptFindFiles} {
 			a.dialogState = dialogState{prompt: id}
 			typeText(a, "draftcafé")
 			press(a, tcell.KeyTab)

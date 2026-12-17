@@ -606,6 +606,116 @@ class Terminal:
         check(main.read_text() == src, "Gutter navigation changed the source")
         print("PASS numbered gutter, inline diagnostics, compact fallback and Problem Details", flush=True)
 
+    def graphics(self):
+        app = self.tmp / "turbo-go"
+        self.repo = self.tmp / "graphics projects"
+        self.repo.mkdir()
+        source = self.repo / "drawing"
+        binary = self.tmp / "exported drawing"
+        offline = dict(CGO_ENABLED="0", GOMODCACHE=str(self.tmp / "empty-modules"))
+        self.launch(app / "tgo", **offline)
+        self.expect("NONAME.GO", "Ctrl+P Menu")
+        self.keys("C-p", "f")
+        pane = self.expect("New Graphics Project")
+        y, row = next((i, r) for i, r in enumerate(pane.splitlines(), 1) if "New Graphics Project" in r)
+        x = row.index("New Graphics Project") + 1
+        self.keys("-l", f"\033[<0;{x};{y}M\033[<0;{x};{y}m")
+        self.expect("New Graphics Project", "Enter Create")
+        for width, height in [(40, 14), (132, 43), (80, 25)]:
+            run(*self.tmux, "resize-window", "-x", str(width), "-y", str(height))
+            pane = self.expect("Enter Create", row=height - 1)
+            check("New Graphics Project" in pane, "Graphics dialog did not resize")
+            capture(f"graphics-{width}", pane)
+        self.keys("Escape", "C-p", "f", "g", str(source), "Enter")
+        self.expect("screen.Circle(", "graphics.Yellow)", "│. (drawing)", timeout=30)
+        main = source / "main.go"
+        original = main.read_text()
+        line = next(i for i, row in enumerate(original.splitlines(), 1) if "screen.Circle(" in row)
+        self.keys("C-j", str(line), "Enter", "Home", "Right", *(["Right"] * len("screen.")), "C-q", "h")
+        self.expect("Circle outlines", timeout=90)
+        self.keys("Escape", "C-q", "g")
+        self.expect("shapes.go", "func (c *Canvas) Circle", "│. (drawing)", timeout=45)
+        self.keys("C-q", "p")
+        self.expect("main.go", "screen.Circle(")
+
+        def run_and_stop():
+            self.keys("C-r")
+            self.expect("Enter Send", "Ctrl+D EOF", timeout=120)
+            self.keys("C-c")
+            self.expect("Stopped", "Ctrl+B Build")
+            self.idle()
+
+        def export():
+            self.keys("C-p", "c", "a", "C-u", str(binary), "Enter")
+
+        run_and_stop()
+        export()
+        self.expect("Built ", timeout=120)
+        first = binary.read_bytes()
+        export()
+        self.expect("Replace Executable")
+        self.keys("Enter", "Escape")
+        check(binary.read_bytes() == first, "Cancel changed the export")
+        self.keys("C-j", str(line), "Enter", "End", "Home", "Right", *(["Right"] * len("screen.")), "x")
+        self.expect("screen.xCircle", "main.go *")
+        self.keys("C-p", "o", "g", "C-k", "p")
+        self.expect("Live Problems", "xCircle", timeout=90)
+        check(main.read_text() == original, "Language restart saved the typo")
+        self.keys("Escape")
+        for action in ("C-b", "C-r", "export"):
+            if action == "export":
+                export()
+                self.expect("Replace Executable")
+                self.keys("r")
+            else:
+                self.keys(action)
+            self.expect(" Messages ", "xCircle", f"main.go:{line}:", timeout=120)
+            self.idle()
+            self.keys("Enter")
+            self.expect("screen.xCircle", "Ctrl+B Build")
+        check(binary.read_bytes() == first, "Failed build replaced the export")
+        self.keys("C-z", "End", "Left", *(["BSpace"] * len("Yellow")), "LightCyan")
+        self.expect("graphics.LightCyan)")
+        run_and_stop()
+        export()
+        self.expect("Replace Executable")
+        self.keys("r")
+        self.expect("Built ", timeout=120)
+        self.exit()
+        check(binary.read_bytes() != first, "Export did not change after the edit")
+        check("graphics.LightCyan)" in main.read_text(), "Run did not save the new color")
+
+        moved = self.tmp / "moved drawing"
+        source.rename(moved)
+        env = dict(self.env, **offline, GOCACHE=str(self.tmp / "cold-cache"))
+        sdk = app / "go/bin/go"
+        run(sdk, "list", "-deps", ".", cwd=moved, env=dict(env, GOCACHE=str(self.tmp / "list-cache")))
+        start = time.monotonic()
+        run(sdk, "build", "-o", self.tmp / "normal", ".", cwd=moved, env=env)
+        cold = time.monotonic() - start
+        run(sdk, "build", "-gcflags=all=-N -l", "-o", self.tmp / "debug", ".", cwd=moved, env=env)
+        with subprocess.Popen([binary], cwd=self.tmp, env=env) as drawing:
+            try:
+                drawing.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                drawing.terminate()
+            else:
+                raise RuntimeError("Export closed before the window could be used")
+        # Exercise the moved module with the bundled server missing in this private unpack.
+        self.repo = moved
+        hidden = self.tmp / "disabled-gopls"
+        (app / "gopls").rename(hidden)
+        try:
+            self.launch(app / "tgo", "main.go", **offline)
+            self.expect("main.go", "graphics.LightCyan)", "│. (moved drawing)")
+            self.keys("C-b")
+            self.expect("Build successful", timeout=120)
+            run_and_stop()
+            self.exit()
+        finally:
+            hidden.rename(app / "gopls")
+        print(f"PASS offline graphics, move, debug build, export and missing gopls, cold build {cold:.1f}s", flush=True)
+
     def language(self):
         self.repo = self.tmp / "language"
         self.repo.mkdir()
@@ -1651,5 +1761,6 @@ if __name__ == "__main__":
             terminal.interactive()
             terminal.commands(80, 25)
             terminal.commands(132, 43)
+            terminal.graphics()
         finally:
             terminal.cleanup()

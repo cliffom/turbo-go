@@ -16,25 +16,36 @@ Press **Ctrl+P, ?** for help in the IDE and **Esc** to return.
 | Work with Go | [Live problems](#go-language-tools) · [Completion and imports](#completion-and-imports) · [Symbols and references](#symbols-and-references) · [Documentation and definitions](#documentation-and-definitions) |
 | Build and run | [Targets and automatic saves](#choosing-what-to-build) · [Arguments](#passing-program-arguments) · [Build As](#saving-an-executable) · [Program input](#entering-program-input) |
 | Fix a problem | [Compiler errors](#following-errors-and-execution) · [Breakpoints and Locals](#debugging-with-delve) · [Restart gopls](#restarting-gopls) |
-| Draw a picture | [Turbo Graphics from a source checkout](#turbo-graphics) |
+| Draw a picture | [Turbo Graphics](#turbo-graphics) |
 
 ## Turbo Graphics
 
-The source checkout includes a standalone graphics module for Apple Silicon
-Macs. From the repository root with Go installed, run
+Press **Ctrl+P, F, G** for **File → New Graphics Project**. Enter a new
+directory in an existing folder. The IDE copies a complete Go module and
+opens `main.go`. Your other edits stay open. **Esc** cancels copying.
+An existing directory, an open file at the destination or a copy error
+keeps the previous target and lets you correct the path. If the graphics
+template is missing or damaged, unpack the full distribution again.
+**Ctrl+P, F, N** still creates a console project.
 
-```sh
-cd graphics
-GOWORK=off go run ./examples/circles
-```
+Press **Ctrl+R** to open a 640×480 drawing with a yellow circle.
+Resize the graphics window or cover it and return. Close it with **Esc**
+or the window's close button, then press **Esc** on the User Screen.
+Change `graphics.Yellow` in `screen.Circle` to `graphics.LightCyan` and
+run again. With the terminal focused, **Ctrl+C** stops the running program.
 
-The first build may download dependencies. `GOWORK=off` lets this module run
-even if a surrounding workspace includes only the IDE. The example opens a
-window with ten yellow rings. Resize it to scale the picture while preserving
-its proportions. Press **Esc** in that window or click its close button.
-In `examples/circles/main.go`, change `graphics.Yellow` to
-`graphics.LightCyan` and run again. The IDE's New Project still creates
-the console starter.
+Place the cursor on `Circle` and use **Ctrl+Q, H** to read its documentation
+or **Ctrl+Q, G** to open the definition. **Ctrl+Q, P** returns to the caller.
+The [usual build and save rules](#choosing-what-to-build) apply to the
+local graphics package too. [Build As](#saving-an-executable) produces a
+standalone Mac executable. To move the source, copy the entire project,
+including `graphics/` and `vendor/`. With a compatible Go SDK you can run
+`GOWORK=off go build .` there offline. Adding new dependencies may require
+downloads and refreshing the vendored source.
+
+From a Turbo Go source checkout, try ten rings with
+`cd graphics` then `GOWORK=off go run ./examples/circles`.
+This development example may download dependencies on first use.
 
 To draw your own picture, replace the example's loop with these calls.
 
@@ -135,7 +146,7 @@ After Ctrl+P, use these letters. A blank shortcut column in a menu means the men
 
 | Heading | Local letters |
 | --- | --- |
-| F File | N New Project, F New File, O Open, Q Quick Open, R Open Recent, E Reopen Closed, S Save, A Save As, C Save a Copy, L Save All, D Reload, W Open Workspace, P Close Workspace, X Exit |
+| F File | N New Project, F New File, G New Graphics Project, O Open, Q Quick Open, R Open Recent, E Reopen Closed, S Save, A Save As, C Save a Copy, L Save All, D Reload, W Open Workspace, P Close Workspace, X Exit |
 | E Edit | U Undo, R Redo, T Cut, C Copy, P Paste, A Select All, M Complete, F Format, Z Organize Imports, V/W previous/next word, S/X select by word, L/G delete word, E Delete Line, D Duplicate, I/N Indent/Unindent, O Toggle Comment |
 | S Search | F Find, N Next, P Previous, R Replace, I Find in Files, K Command Palette, L Line, M Bracket, D Definition, B/O Back/Forward, J/S/C jump/set/clear bookmark, T/E line start/end, A/X file start/end, V/W viewport top/bottom |
 | B Browse | P Package Symbols, W Workspace Symbols, R Find References, L Reference Results |

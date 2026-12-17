@@ -22,7 +22,7 @@ instructions when the workflow changes.
 
 ## Development setup
 
-On an Apple Silicon Mac, install the Go version in `go.mod` and Xcode or
+On an Apple Silicon Mac, install Python 3, the Go version in `go.mod` and Xcode or
 Command Line Tools for debugging. From the repository root, run
 
 ```sh
@@ -134,7 +134,7 @@ the package that should own it. Leave unrelated cleanup for a separate change.
 | `cmd/tgo` | Arguments, private tool discovery, signals, screen creation, exit code | Pass a screen to the IDE. Keep behavior out of main. |
 | `internal/ide` | Event loop, commands, focus, menus, dialogs, screen layout and job updates | Only the UI goroutine mutates documents or draws. |
 | `internal/editor` | Text, positions, editing, history, breakpoints and formatting | Standard library only. No filesystem, network, processes or terminal types. |
-| `internal/project` | Paths, modules, workspace and target discovery, source loading, directory scans, fuzzy matching, recent paths, session storage and safe saves | Define Go metadata queries and interpret their results. No child processes or UI state. |
+| `internal/project` | Paths, modules, workspace and target discovery, source loading, directory scans, fuzzy matching, recent paths, session storage and safe saves | Define Go metadata queries and interpret their results. No child processes or UI state. Only the Darwin project publisher imports `x/sys/unix` for exclusive directory rename. |
 | `internal/runner` | SDK processes, build artifacts, package execution, input pipes, output, macOS clipboard commands, cancellation and debug launch | Take a request snapshot. Emit events without touching the UI. |
 | `internal/lsp` | gopls protocol, workspace folders, document synchronization, requests and recovery | Exchange immutable snapshots and typed events. Use `internal/runner` to launch the server and `internal/project` for scratch modules and library paths. |
 | `internal/debug` | Delve lifetime, socket, DAP messages and paused state | Keep wire types private. Emit typed stops and accept debugger commands. |
@@ -149,6 +149,33 @@ nested module. A root `go test ./...` skips it. Keep graphics dependencies
 in `graphics/go.mod`. The bitmap face comes from Go's
 [`basicfont.Face7x13`](https://pkg.go.dev/golang.org/x/image/font/basicfont),
 derived from the public domain X11 misc-fixed font.
+
+### Offline graphics template
+
+`make build` and `make integration` generate `bin/graphics.zip` and its
+SHA-256 file beside the IDE. Run `make graphics-bundle` to refresh just
+these files. Packaging runs the same [generator](../scripts/graphics.py)
+with the bundled SDK. It verifies module hashes and tidiness, copies the
+production Go files, expands the module name in `graphics/starter.txt`
+and runs `go mod vendor` in a temporary directory. Keep version pins in
+`graphics/go.mod` and checksums in `graphics/go.sum`. After a dependency
+change, check the vendored licenses, rebuild twice and compare the
+SHA-256 files. Keep generated archives and vendor trees out of Git.
+
+The IDE verifies the adjacent template before copying it into a private
+sibling directory. A worker owns cleanup until the event loop accepts its
+result. Only a successful publish selects the new command. The template
+checksum detects damage. Verify the distribution checksum before use.
+
+`make test` exercises the generated template. `make integration` also checks
+offline completion, documentation, navigation, restart and dependency
+conflicts with the pinned gopls. Run [packaged acceptance](#multi-file-acceptance-on-turbo-go-itself)
+on a Mac with a desktop. The graphics scenario opens temporary windows,
+checks Build As and builds the moved project with empty caches. Inspect
+`dist/acceptance-graphics-{40,80,132}.txt` and repeat the first drawing
+with a physical keyboard to verify color, focus and window close.
+
+### Standalone window checks
 
 On an Apple Silicon Mac with a desktop, run these commands from the repository root.
 
