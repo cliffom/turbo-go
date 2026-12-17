@@ -167,6 +167,7 @@ func (a *app) helpRows(w int) []string {
 	group("Debug")
 	add("I and O step only in paused source. Run uses breakpoints across the target. Try line 7 in a new project created with Ctrl+P, F, N.", "● Breakpoint   ▶ Execution", "Navigation leaves ▶ in place. Without source you can still step, continue, stop or use Ctrl+Q, U for the User Screen.", "Enter sends a line. Ctrl+D ends input. During input use File → Exit.", sections[8])
 	group("Window")
+	add("Window Selector also opens with " + commandByID("windowSelector").menuKeys() + ". Type to filter, then use 1–9 or ↑↓ and Enter.")
 	add("Use Ctrl+P, W then 1–9. Size / Move uses arrows and Tab. Shift+arrows resize. Enter accepts. Esc cancels. Drag a title or lower corner.", sections[9])
 	add("Ctrl+P shows destinations. Tab cycles controls. Space toggles an option. Enter uses the focused or default button. Esc goes back.", "Find / Replace: T text, N new text, O options, D direction, S scope, R origin. Ctrl+R resets options.", "Open: P path, F files. Ctrl+B browses, Ctrl+Y recalls paths. Quick Open: F find, P files.", "Find in Files: T text, O options. Tab then P recalls results. S starts a new search in results.", sections[10])
 	group("Options")

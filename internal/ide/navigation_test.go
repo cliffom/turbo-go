@@ -75,12 +75,12 @@ func checkCommandCatalog(t *testing.T) {
 				a.paused = &debug.Stop{}
 			}
 			if c.bookmarkChoice() {
-				if a.shortcut(tcell.NewEventKey(c.key, c.mnemonic, 0)) != "" {
+				if a.shortcut(c.keyEvent()) != "" {
 					t.Fatal("bookmark shortcut intercepted normal typing")
 				}
 				press(a, tcell.KeyCtrlD)
 			}
-			if !strings.Contains(help, c.shortcut()) || a.shortcut(tcell.NewEventKey(c.key, c.mnemonic, 0)) != c.id {
+			if !strings.Contains(help, c.shortcut()) || a.shortcut(c.keyEvent()) != c.id {
 				t.Errorf("help or shortcut mismatch: %v", c)
 			}
 			if c.bookmarkChoice() {

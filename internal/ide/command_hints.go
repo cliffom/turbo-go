@@ -76,6 +76,7 @@ var briefEffects = map[string]string{
 	"tabWidth":        "Set source tab stops",
 	"numbers":         "Toggle line numbers",
 	"restart":         "Restart Go analysis",
+	"windowSelector":  "Filter open windows",
 	"nextWindow":      "Focus next file",
 	"prevWindow":      "Focus previous file",
 	"tile":            "Arrange side by side",

@@ -18,22 +18,32 @@ func (w *workspace) cycle(delta int) {
 }
 
 // Show the shortest unique path suffix when basenames collide.
-func (w *workspace) windowName(d *document) string {
+func (w *workspace) windowPath(d *document) string {
 	name := d.name()
 	if d.path != "" {
 		for _, other := range w.windows {
-			if other == d || other.path == "" {
+			if other == d {
 				continue
 			}
-			for strings.HasSuffix(other.path, "/"+name) && name != d.path {
+			path := other.path
+			if path == "" {
+				// Drafts keep their bare names. Qualify a saved namesake.
+				path = "/" + other.name()
+			}
+			for strings.HasSuffix(path, "/"+name) && name != d.path {
 				parent := strings.TrimSuffix(d.path, "/"+name)
 				if parent == "" {
-					break
+					return d.path
 				}
 				name = filepath.Join(filepath.Base(parent), name)
 			}
 		}
 	}
+	return name
+}
+
+func (w *workspace) windowName(d *document) string {
+	name := w.windowPath(d)
 	if d.dirty() {
 		name += " *"
 	}
@@ -122,17 +132,14 @@ func shortName(name string, limit int) string {
 
 // Keep the distinguishing part of a long directory even when both ends match.
 func (a *app) windowLabel(d *document, limit int) string {
-	name := a.windowName(d)
-	if d.dirty() {
-		name = strings.TrimSuffix(name, " *")
-	}
+	name := a.windowPath(d)
 	if widthOf(name) <= limit {
 		return name
 	}
 	at := 0
 	for _, other := range a.windows {
 		if other != d && other.name() == d.name() {
-			at = max(at, commonStart(name, strings.TrimSuffix(a.windowName(other), " *")))
+			at = max(at, commonStart(name, a.windowPath(other)))
 		}
 	}
 	if at > 0 {

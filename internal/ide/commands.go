@@ -17,6 +17,7 @@ type command struct {
 	mnemonic  rune
 	underline int
 	key       tcell.Key
+	ctrlRune  rune
 	child     *menu
 }
 
@@ -39,6 +40,13 @@ func bind(id, marked string, key tcell.Key) command {
 	m := markedLabel(marked)
 	return command{id: id, label: m.label, mnemonic: m.key,
 		underline: m.underline, key: key}
+}
+
+// Some Ctrl combinations have no distinct ASCII control code.
+func bindCtrlRune(id, marked string, r rune) command {
+	c := bind(id, marked, tcell.KeyRune)
+	c.ctrlRune = r
+	return c
 }
 
 type menu struct {
@@ -166,6 +174,7 @@ var menus = []menu{
 	{"Window", []command{
 		bind("nextWindow", "&Next Window", 0),
 		bind("prevWindow", "&Previous Window", 0),
+		bindCtrlRune("windowSelector", "&Window Selector", '.'),
 		bind("tile", "&Tile", 0),
 		bind("cascade", "C&ascade", 0),
 		bind("zoom", "&Maximize / Restore", 0),
@@ -187,6 +196,13 @@ func (c command) bookmarkChoice() bool {
 	return c.id == "setBookmark" || c.id == "clearBookmark"
 }
 
+func (c command) keyEvent() *tcell.EventKey {
+	if c.ctrlRune != 0 {
+		return tcell.NewEventKey(tcell.KeyRune, c.ctrlRune, tcell.ModCtrl)
+	}
+	return tcell.NewEventKey(c.key, c.mnemonic, 0)
+}
+
 func (c command) shortcut() string {
 	if c.key == 0 {
 		return c.sequence()
@@ -196,6 +212,9 @@ func (c command) shortcut() string {
 	}
 	if c.bookmarkChoice() {
 		return commandByID("jumpBookmark").shortcut() + ", " + strings.ToUpper(string(c.mnemonic))
+	}
+	if c.ctrlRune != 0 {
+		return "Ctrl+" + string(c.ctrlRune)
 	}
 	if c.key == tcell.KeyRune {
 		return strings.ToUpper(string(c.mnemonic))
@@ -285,7 +304,7 @@ func (a *app) ownsShortcut(c command, view string) bool {
 		return !a.acceptingInputIn(view)
 	case c.id == "clipCopy":
 		return a.job == nil && a.discovery == nil
-	case c.key == tcell.KeyRune:
+	case c.key == tcell.KeyRune && c.ctrlRune == 0:
 		return a.paused != nil && view == ""
 	}
 	return true
@@ -334,6 +353,12 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 	for _, m := range menus {
 		for _, c := range m.entries {
 			if c.key == 0 || !a.ownsShortcut(c, a.view) {
+				continue
+			}
+			if c.ctrlRune != 0 {
+				if key == tcell.KeyRune && mod == tcell.ModCtrl && k.Rune() == c.ctrlRune {
+					return c.id
+				}
 				continue
 			}
 			if c.bookmarkChoice() && a.prompt != "bookmarks" {
@@ -417,6 +442,9 @@ func (a *app) disabled(id string) string {
 func (a *app) disabledIn(id, view string) string {
 	dir, extend := wordMotion(id)
 	movement := dir != 0 || boundary(id)
+	if id == "windowSelector" && view != "" {
+		return "Return to source first"
+	}
 	if searchNavigation(id) || movement || id == "palette" {
 		if view != "" {
 			return "Return to source first"
@@ -441,7 +469,7 @@ func (a *app) disabledIn(id, view string) string {
 	}
 	if a.lang.preview != nil {
 		switch id {
-		case "back", "forward", "definition", "hover", "help", "restart", "exit", "colors", "numbers", "tabWidth", "run", "build", "stop", "problems", "messages", "nextWindow", "prevWindow":
+		case "back", "forward", "definition", "hover", "help", "restart", "exit", "colors", "numbers", "tabWidth", "run", "build", "stop", "problems", "messages", "nextWindow", "prevWindow", "windowSelector":
 		default:
 			return "Read only • return with Esc"
 		}
@@ -580,7 +608,7 @@ func (a *app) execute(id string) {
 	a.interruptNavigation()
 	a.prefix = pendingPrefix{}
 	if reason := a.disabled(id); reason != "" {
-		if searchNavigation(id) || id == "palette" {
+		if searchNavigation(id) || id == "palette" || id == "windowSelector" {
 			a.navigationFeedback(reason)
 		} else {
 			a.status = reason
@@ -604,6 +632,10 @@ func (a *app) execute(id string) {
 		return
 	}
 	switch id {
+	case "windowSelector":
+		a.dialogState = dialogState{prompt: id, navigationOwner: a.inputOwner()}
+		a.filterWindows()
+		return
 	case "locals", "palette":
 		a.dialogState = dialogState{prompt: id, navigationOwner: a.inputOwner()}
 		return

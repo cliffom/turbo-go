@@ -95,6 +95,7 @@ var effects = map[string]string{
 	"numbers":         "Line numbers start on in every window and preview. Hide them for this session to highlight the divider at the cursor line instead.",
 	"colors":          "Toggle Go syntax colors and highlighting of the partner of the bracket under the cursor.",
 	"restart":         "Ctrl+P, O, G restarts gopls. The server receives the latest open text, including unsaved edits.",
+	"windowSelector":  "Type letters in order to filter window names. Ctrl+U clears the filter. Press 1–9 to focus a matching window by its original number, or use ↑↓ and Enter. Esc cancels.",
 	"nextWindow":      "Focus the next file in opening order. Keep the build target.",
 	"prevWindow":      "Focus the previous file in opening order. Keep the build target.",
 	"tile":            "Arrange windows side by side, replacing manual adjustments.",
@@ -150,6 +151,8 @@ func (a *app) destinations() []accessLabel {
 		labels = []string{"&Filter", "&Symbols"}
 	case "references", "referenceResults":
 		labels = []string{"&Results"}
+	case "windowSelector":
+		labels = []string{"&Filter", "&Windows"}
 	case "palette":
 		labels = []string{"&Search", "&Matches"}
 	case "quick":
@@ -264,6 +267,13 @@ func (a *app) helpContent() (string, string) {
 				return a.bookmarkVerb() + " Bookmark", "Enter confirms the change. Esc returns to the same slot without changing the bookmark."
 			}
 			id = a.bookmarkAction
+		case "windowSelector":
+			text := effects[id]
+			if len(a.windowRows) > 0 {
+				d := a.windows[a.windowRows[a.windowIndex]]
+				text = "Selected: " + cmp.Or(d.path, d.name()) + "\n\n" + text
+			}
+			return commandByID(id).label, text
 		case "replaceExecutable":
 			return "Replace Executable", a.executable.Path + "\n\nR builds and replaces this file only on success. Enter on Cancel or Esc returns to Build As."
 		case "discard":

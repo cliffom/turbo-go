@@ -349,7 +349,7 @@ func invokeCommand(t *testing.T, a *app, id, route string) {
 			press(a, tcell.KeyCtrlP, "hh")
 			return
 		}
-		a.key(tcell.NewEventKey(c.key, c.mnemonic, 0))
+		a.key(c.keyEvent())
 	case "menu":
 		for _, m := range menus {
 			for _, item := range m.commands {

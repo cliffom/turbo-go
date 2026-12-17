@@ -183,6 +183,8 @@ Keep one server per IDE workspace. Use absolute paths for named sources and a di
 
 For Organize Imports, accept only versioned text edits for the active snapshot. Exercise the pinned server with unsaved text and a restart. Check the packaged `dist/acceptance-imports-80.txt` for a kept alias and a newly resolved package. Verify undo, retry and an unchanged file on disk.
 
+When testing gopls shutdown, keep the temporary directory until the server exits. Closing stdin lets gopls stop Go commands in separate process groups. Check both `TestLanguageServerShutdown` and `TestStopHungServer`, then run `TestLiveBrowse` with the pinned server and the race detector.
+
 Run `make integration` for offline scratch, multi-module, Go workspace and unsaved edit tests with the pinned server. The manifest tests check that saving `go.mod` or `go.work` changes dependency resolution for unsaved Go source. Use the packaged smoke test to check that Ctrl+P, ? shows the highlighted completion’s documentation and Esc restores the selection with empty caches. Verify restart while stopped in Delve and operation without gopls. Packaged acceptance checks arrow navigation and the return to text scrolling in **See also**, follows both links from `log.Fatal` and checks that Esc restores the selection. It terminates only the disposable server, edits the buffer during recovery and checks the new diagnostic, undo and build.
 
 ## Workspace persistence
@@ -438,6 +440,7 @@ and breakpoint cells. The script checks the tmux underline on the format verb
 even while stopped. Keep the third marker cell free for **!** when a problem
 cannot be underlined. Check that the cursor number stays distinct and that
 breakpoints leave the source colors intact.
+Check `dist/acceptance-windows-{40,80,132}.txt` for the Window Selector, duplicate filenames, stable numbering and keyboard hints. The fixture injects Ctrl+. through a PTY. Check physical Ctrl+. separately in Terminal.app and Kitty, including plain period and Ctrl+Q then period.
 The editing fixture checks word and line edits, Tab and Shift+Tab, typed braces,
 bracket matching and reopening a tiled file at both sizes after compact recovery.
 It opens contextual help during Save As and unsaved-file review, then jumps
