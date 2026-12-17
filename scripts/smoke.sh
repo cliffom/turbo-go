@@ -138,9 +138,9 @@ for encoding in legacy extended; do
   keys -l "$p"
   expect 'Enter Open' 50 24
   keys f
-  expect '› New Program'
+  expect '› New Project'
   keys h
-  expect '› New Program'
+  expect '› New Project'
   keys Escape
   expect 'Enter Open' 50 24
   keys Escape
@@ -188,7 +188,7 @@ sleep 0.15
 keys C-p
 expect 'Enter Open' 50 24
 keys Enter
-expect '› New Program'
+expect '› New Project'
 keys Right
 expect 'Nothing to undo'
 keys Left Enter
@@ -227,7 +227,7 @@ expect 'Program finished'
 expect 'Hello, Turbo Go! 42' 450
 keys Escape
 sleep 0.15
-keys C-n world Enter
+keys C-p f n world Enter
 expect 'world/main.go'
 expect ' 2/2 '
 keys C-q Down Escape
@@ -300,7 +300,7 @@ keys C-p f l
 expect 'All changes saved'
 grep -qx '//x' "$tmp/world/main.go"
 grep -qx '//y' "$tmp/hello/main.go"
-keys C-n third Enter
+keys C-p f n third Enter
 expect 'third/main.go'
 expect ' 3/3 '
 keys C-p w t

@@ -577,7 +577,7 @@ func TestRestoreNewProgramTarget(t *testing.T) {
 	root := commandsFixture(t)
 	a := launch(t, root, false, 80, 25)
 	openPath(t, a, "go.mod")
-	press(a, tcell.KeyCtrlN)
+	press(a, tcell.KeyCtrlP, "fn")
 	typeText(a, filepath.Join(t.TempDir(), "another module"))
 	press(a, tcell.KeyEnter)
 	want := a.target

@@ -133,7 +133,7 @@ func TestMenuFocus(t *testing.T) {
 
 func TestPromptRecovery(t *testing.T) {
 	a := setup(t, 80, 25)
-	press(a, tcell.KeyCtrlN)
+	press(a, tcell.KeyCtrlP, "fn")
 	dir := t.TempDir()
 	typeText(a, dir)
 	press(a, tcell.KeyEnter)
@@ -184,7 +184,7 @@ func TestResponsiveScreen(t *testing.T) {
 		}
 		press(a, tcell.KeyEsc, tcell.KeyCtrlP, tcell.KeyEnter)
 		text = screenText(a)
-		if !strings.Contains(text, "New Program") {
+		if !strings.Contains(text, "New Project") {
 			t.Fatal(text)
 		}
 		press(a, tcell.KeyEsc, tcell.KeyEsc)

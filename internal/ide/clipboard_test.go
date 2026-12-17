@@ -54,7 +54,7 @@ func TestInterruptedPaste(t *testing.T) {
 					t.Fatal(screenText(a))
 				}
 			case "dialog":
-				press(a, tcell.KeyCtrlN)
+				press(a, tcell.KeyCtrlP, "fn")
 				if a.prompt != "new" || len(a.input) != 0 {
 					t.Fatal(screenText(a))
 				}

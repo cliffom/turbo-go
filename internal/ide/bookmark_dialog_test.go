@@ -122,7 +122,7 @@ func TestBookmarkRoutes(t *testing.T) {
 				}
 			}
 			s := screenText(a)
-			if a.bookmarkAction != id || !strings.Contains(s, "#1 NONAME.GO:1") || !strings.Contains(s, "#2 NONAME.GO:1") || !strings.Contains(s, "#3 …") || !strings.Contains(s, "#4 …") {
+			if a.bookmarkAction != id || !strings.Contains(s, "#1 NONAME.GO:1") || !strings.Contains(s, "#2 NONAME2.GO:1") || !strings.Contains(s, "#3 …") || !strings.Contains(s, "#4 …") {
 				t.Fatal(s)
 			}
 			press(a, tcell.KeyEsc)

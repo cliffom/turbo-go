@@ -51,7 +51,7 @@ func (a *app) entryForm() form {
 		label = "Directory"
 		if a.prompt == "new" {
 			verb = "&Create"
-			f.lines = []string{"Selects the new module for Build and Run."}
+			f.lines = []string{"Creates go.mod and main.go for Build and Run."}
 		} else if a.pending != "" {
 			f.lines = []string{"Saving resumes " + commandByID(a.pending).label + "."}
 		}
@@ -60,19 +60,16 @@ func (a *app) entryForm() form {
 		f.lines = []string{"Review unsaved edits before switching workspaces."}
 	default:
 		if a.prompt == "save" && d.path == "" {
-			spec.hint = "Choose a file name for this draft."
+			spec.hint = "Choose a file name for " + d.name() + "."
 		}
 		if a.prompt == "save" && a.parent != nil {
 			spec.hint = "Save to a new file before closing. Esc returns to review."
-		}
-		if a.prompt == "newFile" {
-			verb = "&Create"
 		}
 		if a.prompt == "copy" {
 			verb = "&Copy"
 		}
 		base = a.fileDir(d)
-		if a.prompt != "newFile" && d.saved.Endings == project.Mixed {
+		if d.saved.Endings == project.Mixed {
 			f.lines = append(f.lines, "New file will use LF endings")
 		}
 	}

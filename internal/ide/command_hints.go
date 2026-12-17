@@ -9,7 +9,7 @@ var briefEffects = map[string]string{
 	"lineEnd":         "Go to Line End",
 	"lineStart":       "Go to Line Start",
 	"new":             "Create a Go module",
-	"newFile":         "Create a file",
+	"newFile":         "Start a blank file",
 	"open":            "Open file or folder",
 	"quick":           "Find a module file",
 	"recent":          "Open recent work",

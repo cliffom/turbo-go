@@ -70,8 +70,8 @@ func (m menu) entries(yield func(opener, row command) bool) {
 
 var menus = []menu{
 	{"File", []command{
-		bind("new", "&New Program", tcell.KeyCtrlN),
-		bind("newFile", "New &File", 0),
+		bind("new", "&New Project", 0),
+		bind("newFile", "New &File", tcell.KeyCtrlN),
 		bind("open", "&Open", tcell.KeyCtrlO),
 		bind("quick", "&Quick Open", tcell.KeyCtrlT),
 		bind("recent", "Open &Recent", tcell.KeyCtrlE),
@@ -560,7 +560,7 @@ func (a *app) label(c command) string {
 		return "Clear Breakpoint"
 	}
 	switch c.id {
-	case "new", "newFile", "open", "quick", "recent", "saveAs", "copy", "openWorkspace", "find", "replace", "findFiles", "packageSymbols", "workspaceSymbols", "references", "referenceResults", "goToLine", "jumpBookmark", "setBookmark", "clearBookmark", "target", "arguments", "buildAs":
+	case "new", "open", "quick", "recent", "saveAs", "copy", "openWorkspace", "find", "replace", "findFiles", "packageSymbols", "workspaceSymbols", "references", "referenceResults", "goToLine", "jumpBookmark", "setBookmark", "clearBookmark", "target", "arguments", "buildAs":
 		return c.label + "…"
 	}
 	return c.label
@@ -733,7 +733,14 @@ func (a *app) execute(id string) {
 	case "replace":
 		a.dialogState = dialogState{prompt: id, searchOptions: a.defaults}
 		return
-	case "new", "newFile", "copy", "openWorkspace":
+	case "newFile":
+		d := newDocument("", "")
+		d.draftDir = a.fileDir(a.current())
+		a.addOpened(d)
+		a.pruneHistory()
+		a.view, a.status = "", ""
+		return
+	case "new", "copy", "openWorkspace":
 		a.prompt = id
 		return
 	case "exit", "saveAll", "closeAll", "close", "closeWorkspace":

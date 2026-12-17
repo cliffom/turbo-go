@@ -193,7 +193,7 @@ func TestCompactKeyboardHelp(t *testing.T) {
 	screen := screenText(a)
 	page := strings.Join(strings.Fields(screen), " ")
 	for _, want := range []string{
-		"Getting Started", "Ctrl+P Menu", "Tab Index", "Ctrl+P, F, N New Program", "Ctrl+P, ? Help", "? All keys", "Type the two underlined letters.",
+		"Getting Started", "Ctrl+P Menu", "Tab Index", "Ctrl+P, F, N New Project", "Ctrl+P, ? Help", "? All keys", "Type the two underlined letters.",
 		"In dialogs, [■] works like Esc.",
 		"Run Ctrl+R",
 		"Stop Ctrl+C",

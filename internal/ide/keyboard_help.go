@@ -98,7 +98,7 @@ func (a *app) repeatGuide() string {
 
 func (a *app) helpRows(w int) []string {
 	width := overlayWidth(w) - 4
-	rows := []string{sections[0], "Ctrl+P Menu    Tab Index", "Run Ctrl+R     Stop Ctrl+C", "Ctrl+P, F, N New Program", "Ctrl+P, ? Help   ? All keys", "Ctrl+Q Navigate   Ctrl+K Edit", "Type the two underlined letters.", "In dialogs, [■] works like Esc."}
+	rows := []string{sections[0], "Ctrl+P Menu    Tab Index", "Run Ctrl+R     Stop Ctrl+C", "Ctrl+P, F, N New Project", "Ctrl+P, ? Help   ? All keys", "Ctrl+Q Navigate   Ctrl+K Edit", "Type the two underlined letters.", "In dialogs, [■] works like Esc."}
 	add := func(lines ...string) {
 		for _, line := range lines {
 			rows = append(rows, wrapDoc(line, width)...)
@@ -134,7 +134,7 @@ func (a *app) helpRows(w int) []string {
 			}
 		}
 	}
-	add("Start with tgo or tgo . for a blank editor. Ctrl+O opens a file, Ctrl+S lets you name a draft and Ctrl+N creates a program.",
+	add("Start with tgo or tgo . for a blank editor. Ctrl+N starts a new file, Ctrl+O opens a file and Ctrl+S lets you name a draft.",
 		"Enter opens a menu. Esc backs up one level. Ctrl+P closes menus.",
 		"On ► use Enter, Right or the underlined letter. Letters act only in the open menu.",
 		"Left or Esc returns to the parent. Use ↑↓, Home or End to select and ? for help.", "Build and Run save your changes first.", sections[1])
@@ -165,7 +165,7 @@ func (a *app) helpRows(w int) []string {
 	add("Select Target applies across windows. Error jumps wrap in Messages or Live Problems. A failed build selects Messages. Enter jumps.", sections[7])
 	group("Run")
 	group("Debug")
-	add("I and O step only in paused source. Run uses breakpoints across the target. Try line 7 in a new program created with Ctrl+N.", "● Breakpoint   ▶ Execution", "Navigation leaves ▶ in place. Without source you can still step, continue, stop or use Ctrl+Q, U for the User Screen.", "Enter sends a line. Ctrl+D ends input. During input use File → Exit.", sections[8])
+	add("I and O step only in paused source. Run uses breakpoints across the target. Try line 7 in a new project created with Ctrl+P, F, N.", "● Breakpoint   ▶ Execution", "Navigation leaves ▶ in place. Without source you can still step, continue, stop or use Ctrl+Q, U for the User Screen.", "Enter sends a line. Ctrl+D ends input. During input use File → Exit.", sections[8])
 	group("Window")
 	add("Use Ctrl+P, W then 1–9. Size / Move uses arrows and Tab. Shift+arrows resize. Enter accepts. Esc cancels. Drag a title or lower corner.", sections[9])
 	add("Ctrl+P shows destinations. Tab cycles controls. Space toggles an option. Enter uses the focused or default button. Esc goes back.", "Find / Replace: T text, N new text, O options, D direction, S scope, R origin. Ctrl+R resets options.", "Open: P path, F files. Ctrl+B browses, Ctrl+Y recalls paths. Quick Open: F find, P files.", "Find in Files: T text, O options. Tab then P recalls results. S starts a new search in results.", sections[10])

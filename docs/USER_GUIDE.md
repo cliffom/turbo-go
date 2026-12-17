@@ -43,7 +43,7 @@ A slash separates alternatives. For example, **Ctrl+S / W** means
 
 | Direct shortcut | Action |
 | --- | --- |
-| Ctrl+N / O / T / E | New Program / Open / Quick Open / Open Recent |
+| Ctrl+N / O / T / E | New File / Open / Quick Open / Open Recent |
 | Ctrl+S / W | Save / Close Window |
 | Ctrl+Z / Y / A | Undo / Redo / Select All |
 | Ctrl+X / C / V | Cut / Copy / Paste |
@@ -86,7 +86,7 @@ For the next table, press the prefix once, then the second key. Release Ctrl bef
 
 ### Menu routes
 
-Press **Ctrl+P** for the menu bar. Type a heading letter and then an underlined command letter. For example, **Ctrl+P, F, N** opens New Program. Left and Right wrap. Home and End choose File and Help. Enter or Down opens at the first row, Up at the last. In a dropdown, letters choose only local actions. Up and Down wrap. Home and End select the first and last rows. Esc backs up one level and Ctrl+P closes all menus.
+Press **Ctrl+P** for the menu bar. Type a heading letter and then an underlined command letter. For example, **Ctrl+P, F, N** opens New Project. Left and Right wrap. Home and End choose File and Help. Enter or Down opens at the first row, Up at the last. In a dropdown, letters choose only local actions. Up and Down wrap. Home and End select the first and last rows. Esc backs up one level and Ctrl+P closes all menus.
 
 A **►** marks a submenu. Open it with Enter, Right, its underlined letter or a click. On other rows of the first dropdown, Right opens the next heading. Left opens the previous heading. In a submenu, **Left** or **Esc** restores the parent row and scroll position. If there is room for only one panel, look for the path at the top and **← Back** at the bottom.
 
@@ -94,7 +94,7 @@ After Ctrl+P, use these letters. A blank shortcut column in a menu means the men
 
 | Heading | Local letters |
 | --- | --- |
-| F File | N New Program, F New File, O Open, Q Quick Open, R Open Recent, E Reopen Closed, S Save, A Save As, C Save a Copy, L Save All, D Reload, W Open Workspace, P Close Workspace, X Exit |
+| F File | N New Project, F New File, O Open, Q Quick Open, R Open Recent, E Reopen Closed, S Save, A Save As, C Save a Copy, L Save All, D Reload, W Open Workspace, P Close Workspace, X Exit |
 | E Edit | U Undo, R Redo, T Cut, C Copy, P Paste, A Select All, M Complete, F Format, Z Organize Imports, V/W previous/next word, S/X select by word, L/G delete word, E Delete Line, D Duplicate, I/N Indent/Unindent, O Toggle Comment |
 | S Search | F Find, N Next, P Previous, R Replace, I Find in Files, K Command Palette, L Line, M Bracket, D Definition, B/O Back/Forward, J/S/C jump/set/clear bookmark, T/E line start/end, A/X file start/end, V/W viewport top/bottom |
 | B Browse | P Package Symbols, W Workspace Symbols, R Find References, L Reference Results |
@@ -132,7 +132,7 @@ For native terminal selection, start with `tgo --no-mouse .` (also works with `-
 
 ## Opening and switching workspaces
 
-- `tgo` opens a blank **NONAME.GO** at line 1, column 1, even inside a project. Type immediately or use **Ctrl+N** for New Program. Opening a file replaces the untouched buffer and keeps an edited draft in its own window. Exiting an untouched buffer creates no source file. Scratch sessions only update Open Recent.
+- `tgo` opens a blank **NONAME.GO** at line 1, column 1, even inside a project. Type immediately or use **Ctrl+P, F, N** for New Project. Opening a file replaces the untouched buffer and keeps an edited draft in its own window. Exiting an untouched buffer creates no source file. Scratch sessions only update Open Recent.
 - `tgo .` or `tgo path/to/project` always starts blank, even with saved windows. **Ctrl+O** and **Save As** start in the requested directory. Turbo Go checks the saved command and keeps the previous layout if you exit without any named windows.
 - `tgo path/to/file.go` restores that workspace and focuses the requested file, opening it if necessary.
 - **`tgo --clean .`** skips the saved layout and command. Exit normally to save the new arrangement. See also `tgo --help`.
@@ -151,7 +151,7 @@ A damaged layout is ignored and can be replaced with `--clean`. Newer versions a
 
 ## Finding files
 
-**Ctrl+O** starts in the active file’s folder or, for an unnamed buffer, the directory passed to `tgo` (the current directory if omitted). Use ↑/↓ or Page Up/Down to select a row. Enter opens a file or descends into a folder. With an empty path, press Backspace or click **[../]** to go up one level. Esc returns to your previous view.
+**Ctrl+O** starts in the active file’s folder or the folder where you started the draft. On launch this is the directory passed to `tgo` (the current directory if omitted). Use ↑/↓ or Page Up/Down to select a row. Enter opens a file or descends into a folder. With an empty path, press Backspace or click **[../]** to go up one level. Esc returns to your previous view.
 
 The line below the list shows which path **Open** will use for the highlighted row. When there is room, it also shows the file size or folder label and the last modification time.
 
@@ -189,7 +189,9 @@ Press **Ctrl+P, W, S** to adjust the active window. Arrow keys move it and **Shi
 
 Click **Save** or press **Ctrl+S** in an unnamed buffer to open **Save As**. Type an unused filename such as `greeting.go` and press **Enter**. The **Base** line shows where a relative name will be saved. **Esc** keeps your draft. Once the file has a name, **Save** writes to it directly.
 
-**Ctrl+P, F, F** creates an empty file in a new window. **Ctrl+P, F, A** saves the current text under a new name and continues editing there with the same cursor, undo history and breakpoints. The original stays on disk. **Ctrl+P, F, C** writes a copy and keeps the original window and any unsaved changes. All three commands require an unused name in an existing folder. Leading and trailing spaces in typed or pasted paths are part of the filename, just as in Open. Relative paths start in the active file’s folder, or the folder shown on the Base line for an unnamed buffer. The selected command stays the same.
+**Ctrl+N** or **Ctrl+P, F, F** opens **New File**. Start typing immediately. The first save asks for a name and defaults to the folder of the file you were editing. Turbo Go numbers additional drafts, such as **NONAME2.GO**, so you can tell them apart during Save All. To create a Go module with `go.mod` and `main.go`, use **Ctrl+P, F, N** for **New Project**.
+
+**Ctrl+P, F, A** saves the current text under a new name and continues editing there with the same cursor, undo history and breakpoints. The original stays on disk. **Ctrl+P, F, C** writes a copy and keeps the original window and any unsaved changes. Both commands require an unused name in an existing folder. Leading and trailing spaces in typed or pasted paths are part of the filename, just as in Open. Relative paths start in the active file’s folder, or the folder shown on the Base line for an unnamed buffer. The selected command stays the same.
 
 When two Turbo Go instances edit the same file, the first save wins. The other instance reports a conflict and keeps your edits. This also applies to Save All and automatic saves before Build or Run. If a save reports that the folder is busy, retry after the other save finishes.
 
@@ -325,7 +327,7 @@ If a shortcut is intercepted, press **Ctrl+P**, **S** for Search, then **F** for
 
 ## Go language tools
 
-Turbo Go starts one bundled gopls server for the workspace as soon as a Go file opens. It sees unsaved edits in every open Go file, including files from other modules. Turbo Go analyzes **NONAME.GO** in a private temporary module and shows diagnostics once you start typing. The first analysis may take a few seconds. For the examples below, use **Ctrl+N** to create the [first program](../README.md#first-program).
+Turbo Go starts one bundled gopls server for the workspace as soon as a Go file opens. It sees unsaved edits in every open Go file, including files from other modules. Turbo Go analyzes each unnamed draft in its own private temporary module and shows diagnostics once you start typing. The first analysis may take a few seconds. For the examples below, use **Ctrl+P, F, N** to create the [first program](../README.md#first-program).
 
 Live Problems underlines the affected text. On supported terminals, errors use red, warnings yellow, information cyan and hints a muted dotted line. Other terminals may show a plain underline. A **!** in the gutter marks a problem whose range starts on this line but is empty, entirely out of view or otherwise unavailable for underlining.
 
@@ -344,7 +346,7 @@ From a Go source window, open **Browse** with **Ctrl+P, B**. These commands use 
 
 - **P** opens **Package Symbols**. Type part of a name to filter declarations in the current package, ignoring case.
 - **W** opens **Workspace Symbols**. Type a name or abbreviation to search across packages. Compare the kind, package and path to tell similar names apart. Both browsers show up to 100 matches. Narrow the filter to see more.
-- **R** runs **Find References** on the name at the cursor. Try it on `answer` in the program created with **Ctrl+N**. **Decl** marks the declaration and **Use** marks a reference. Each row includes the file, line and a source excerpt when available. The list holds up to 500 locations. To find matching text in comments or strings, use [Find in Files](#find-in-files).
+- **R** runs **Find References** on the name at the cursor. Try it on `answer` in the program created with **Ctrl+P, F, N**. **Decl** marks the declaration and **Use** marks a reference. Each row includes the file, line and a source excerpt when available. The list holds up to 500 locations. To find matching text in comments or strings, use [Find in Files](#find-in-files).
 - **L** reopens **Reference Results** at the last selection. After an edit, the list is marked stale. Return to the symbol and run **Find References** again before jumping.
 
 Choose a row with ↑/↓ or Page Up/Down. **Ctrl+P, ?** shows the full location. **Enter** or a double-click opens it, reusing unsaved windows and previewing library source read-only. Use **Ctrl+Q, P** for Back and **Ctrl+Q, O** for Forward. **Esc** cancels a pending file load and keeps the selection. Press **Esc** in the list to return to the editor. Browsing preserves your build target.
@@ -375,7 +377,7 @@ A single command is selected automatically. With several commands, the first Bui
 
 **Scratch** indicates an unnamed buffer. **Finding…** means a scan is running. **Choose…** means several commands are available. **No command** means the scan found no runnable package. **Missing** means the saved command no longer matches. **Scan failed** and **Scan stopped** distinguish errors from cancellation. To retry or choose another command, press **Ctrl+P, C, T** or choose **Compile → Select Target** to rescan from the file or directory you opened in the active window. The scan includes unsaved package declarations.
 
-Use the arrows, Home, End or Page Up/Down. Enter selects the command and resumes a pending Build or Run. Esc cancels. Opening, switching or closing source windows keeps your selection. New Program selects the new module. Closing all files returns to a blank editor. Turbo Go remembers the selected command when you leave a workspace.
+Use the arrows, Home, End or Page Up/Down. Enter selects the command and resumes a pending Build or Run. Esc cancels. Opening, switching or closing source windows keeps your selection. New Project selects the new module. Closing all files returns to a blank editor. Turbo Go remembers the selected command when you leave a workspace.
 
 For example, launch `tgo .` in this repository. Choose `./cmd/tgo`, open `internal/ide/jobs.go` with Ctrl+T and edit it. **Ctrl+B** builds Turbo Go while you stay in that file. **Ctrl+R** runs the same command from its package directory, under Delve if any open file compiled into the command has breakpoints.
 

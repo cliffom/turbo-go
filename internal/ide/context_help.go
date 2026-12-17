@@ -27,7 +27,7 @@ var effects = map[string]string{
 	"lineEnd":         "Go to Line End",
 	"lineStart":       "Go to Line Start",
 	"new":             "Create a module in a new directory and select it for Build and Run.",
-	"newFile":         "Create an empty file at an unused path and open a new window.",
+	"newFile":         "Open a blank editor. Choose a file name on the first save.",
 	"open":            "Open a file or folder. Ctrl+B browses a typed folder. Browse needs a path. Ctrl+Y or ▼ in Path recalls successful typed paths from this session. Tab to the list and type the start of a name, matching case. Pause for a second to start over. With an empty path, Backspace or [../] goes up. The line below the list shows the selected path and, when space permits, size and modification time. Enter or double-click opens the selection. Return to Path to use the typed value. Ctrl+U clears the path.",
 	"quick":           "Type letters in order to find a file in this module. Enter or double-click opens the selected file.",
 	"recent":          "Enter or double-click opens a recent file or project. Delete removes only its history entry.",

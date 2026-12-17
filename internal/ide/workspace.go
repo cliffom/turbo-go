@@ -1,6 +1,7 @@
 package ide
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -19,11 +20,16 @@ type workspace struct {
 	stack        []*document
 	bookmarks    [10]bookmarkSlot
 	nextBookmark editor.BookmarkID
+	nextDraft    int
 }
 
 func (w *workspace) current() *document { return w.stack[len(w.stack)-1] }
 
 func (w *workspace) add(d *document) {
+	if d.path == "" && w.exactPath("") != nil {
+		w.nextDraft++
+		d.draftName = fmt.Sprintf("NONAME%d.GO", w.nextDraft+1)
+	}
 	w.windows = append(w.windows, d)
 	w.stack = append(w.stack, d)
 }
@@ -128,12 +134,12 @@ func (a *app) fileDir(d *document) string {
 	if d.path != "" {
 		return filepath.Dir(d.path)
 	}
-	return a.workspacePath
+	return cmp.Or(d.draftDir, a.workspacePath)
 }
 
 func (d *document) name() string {
 	if d.path == "" {
-		return "NONAME.GO"
+		return cmp.Or(d.draftName, "NONAME.GO")
 	}
 	return filepath.Base(d.path)
 }
@@ -202,10 +208,11 @@ func (a *app) advanceBatch() {
 	case "saveAll":
 		a.status = "All changes saved"
 	case "close":
+		last := len(a.windows) == 1
 		a.rememberClosed(a.current())
 		a.closeCurrent()
 		a.pruneHistory()
-		if len(a.windows) == 1 && a.current().path == "" {
+		if last {
 			a.setTarget(project.Target{})
 		}
 		a.status = ""

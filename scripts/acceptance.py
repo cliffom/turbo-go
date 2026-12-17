@@ -298,6 +298,29 @@ class Terminal:
         self.exit()
         print("PASS restore, build and resize recovery")
 
+    def drafts(self):
+        self.repo = self.tmp / "drafts"
+        self.repo.mkdir()
+        self.launch(self.tmp / "turbo-go/tgo")
+        self.expect("NONAME.GO", "Ctrl+N New File")
+        self.keys("package first", "C-n")
+        self.expect("NONAME2.GO", " 2/2 ", "1:1 ")
+        self.keys("package second", "C-s")
+        capture("draft-save", self.expect("Save As", "Choose a file name for NONAME2.GO", "File name"))
+        self.keys("wrong.go", "Escape")
+        self.expect("NONAME2.GO *", "package second")
+        check(not list(self.repo.iterdir()), "New File or cancelled Save wrote to disk")
+        self.keys("C-p", "f", "l")
+        self.expect("Save As", "Choose a file name for NONAME.GO")
+        self.keys("one.go", "Enter")
+        self.expect("Save As", "Choose a file name for NONAME2.GO")
+        self.keys("two.go", "Enter")
+        self.expect("two.go", "All changes saved")
+        self.exit()
+        files = {f.name: f.read_text() for f in self.repo.iterdir()}
+        check(files == {"one.go": "package first", "two.go": "package second"}, "Wrong draft saved")
+        print("PASS Ctrl+N drafts, cancel Save As and name each file in Save All", flush=True)
+
     def desktop(self):
         for width, height in [(80, 25), (132, 43), (40, 14)]:
             self.repo = self.tmp / f"launch{width}"
@@ -351,7 +374,7 @@ class Terminal:
             self.keys("C-c")
             self.expect("Stopped")
             self.exit()
-            print(f"PASS New Program, repair and Delve at {width}×{height}", flush=True)
+            print(f"PASS New Project, repair and Delve at {width}×{height}", flush=True)
 
     def literal_directory(self):
         self.repo = self.tmp / "demo[1]"
@@ -1570,6 +1593,7 @@ if __name__ == "__main__":
         try:
             terminal.submenus()
             terminal.workflow()
+            terminal.drafts()
             terminal.desktop()
             terminal.literal_directory()
             terminal.save_recovery()

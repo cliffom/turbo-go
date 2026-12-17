@@ -88,7 +88,7 @@ func TestKeyboard(t *testing.T) {
 				t.Fatal(s)
 			}
 			press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyLeft, tcell.KeyEnter)
-			if s := screenText(a); !strings.Contains(s, "New Program") {
+			if s := screenText(a); !strings.Contains(s, "New Project") {
 				t.Fatal(s)
 			}
 			press(a, tcell.KeyEnter)
@@ -178,7 +178,7 @@ func TestEditorDelve(t *testing.T) {
 	}
 	a := setup(t, 80, 25)
 	dir := filepath.Join(t.TempDir(), "demo")
-	press(a, tcell.KeyCtrlN)
+	press(a, tcell.KeyCtrlP, "fn")
 	typeText(a, dir)
 	press(a, tcell.KeyEnter)
 	for range 6 {

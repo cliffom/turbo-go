@@ -179,7 +179,7 @@ func (a *app) targetHelp() string {
 	if t.Dir == "" {
 		t, heading = a.savedTarget, a.targetStatus(12)+" • Last saved package"
 		if t.Dir == "" {
-			return a.targetStatus(12) + " • Use Select Target from a project file or start a new program."
+			return a.targetStatus(12) + " • Use Select Target from a project file or create a new project."
 		}
 	}
 	root := t.Root
@@ -234,7 +234,7 @@ func (a *app) chooseTarget() {
 // Only a freshly discovered match can satisfy a saved selection. Even a
 // single replacement needs explicit confirmation in the target picker.
 func discoverSelection(ctx context.Context, path string, saved project.Target, sources []project.Source) discovery {
-	// New Program and Select Target can deliberately leave the launch
+	// New Project and Select Target can deliberately leave the launch
 	// module. Rediscover in the command's own scope and compare all fields.
 	if saved.Dir != "" {
 		path = cmp.Or(saved.Work, saved.Mod, saved.Dir)

@@ -138,6 +138,23 @@ func TestLiveScratch(t *testing.T) {
 	if e := query(6, "hover", 14); e.Documentation != "" {
 		t.Fatalf("unexpected documentation at end of line: %+v", e)
 	}
+	// A second unnamed file has its own package, even with identical symbols.
+	other := File{Path: "NONAME2.GO", Text: "package main\nfunc Hello() { missing() }\n", Version: 7}
+	send(State{Files: []File{f, other}})
+	await(func(e Event) bool {
+		if e.Path != other.Path || e.Version != other.Version {
+			return false
+		}
+		for _, d := range e.Problems {
+			if strings.Contains(d.Message, "undefined: missing") {
+				return true
+			}
+		}
+		return false
+	})
+	if e := query(7, "hover", 7); !strings.Contains(e.Documentation, "unsaved function") {
+		t.Fatalf("original draft lost its declaration: %+v", e)
+	}
 	if _, err := os.Stat(filepath.Join(telemetry, "local")); err == nil {
 		t.Fatal("scratch analysis created local telemetry")
 	} else if !os.IsNotExist(err) {

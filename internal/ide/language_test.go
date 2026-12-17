@@ -37,6 +37,41 @@ func TestEmptyScratchDiagnostics(t *testing.T) {
 	check(1)
 }
 
+func TestDraftLanguageIdentity(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.lang.inbox = make(chan lsp.State, 1)
+	press(a, "first", tcell.KeyCtrlN, "second")
+	a.syncLanguage()
+	state := <-a.lang.inbox
+	first, second := a.windows[0], a.windows[1]
+	if len(state.Files) != 2 || state.Files[0].Path == state.Files[1].Path {
+		t.Fatal(state.Files)
+	}
+	a.askLanguage("definition", false)
+	q := a.lang.query
+	if q.Path != state.Files[1].Path {
+		t.Fatal(q)
+	}
+	a.languageEvent(lsp.Event{ID: q.ID, Path: q.Path, Definition: &lsp.Position{Character: 2}})
+	if a.current() != second || second.Col() != 2 {
+		t.Fatal(screenText(a))
+	}
+	a.raise(first)
+	event := lsp.Event{Path: q.Path, Version: second.snapshot.Version, Problems: []lsp.Diagnostic{{Message: "second only"}}}
+	a.languageEvent(event)
+	if len(first.problems) != 0 || len(second.problems) != 1 {
+		t.Fatal(screenText(a))
+	}
+	a.raise(second)
+	submitName(a, tcell.KeyCtrlS, filepath.Join(t.TempDir(), "second.go"))
+	a.syncLanguage()
+	a.languageEvent(event)
+	if len(first.problems)+len(second.problems) != 0 || second.snapshot.Path != second.path || second.path == "" {
+		t.Fatal(screenText(a))
+	}
+}
+
 func TestLanguageSnapshots(t *testing.T) {
 	isolateState(t)
 	a := setupWithProgram(t, 80, 25)

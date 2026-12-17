@@ -51,12 +51,11 @@ type textField struct {
 }
 
 var prompts = map[string]struct{ title, hint string }{
-	"newFile":       {"New File", "Enter a new path for an empty file"},
 	"copy":          {"Save a Copy", "Enter a new path. Keep editing the original."},
 	"openWorkspace": {"Open Workspace", "Enter a project directory or file path"},
 	"reload":        {"Reload from Disk", "Reload and lose unsaved edits?"},
 	"endings":       {"Mixed line endings", "Convert all lines and save?"},
-	"new":           {"New Program", "Use a new directory in an existing folder, e.g. ~/hello"},
+	"new":           {"New Project", "Use a new directory in an existing folder, e.g. ~/hello"},
 	"project":       {"Save Program", "New directory for main.go and go.mod. Parent must exist."},
 	"save":          {"Save As", "Save to a new file and edit it instead."},
 	"findFiles":     {"Find in Files", ""},
@@ -84,7 +83,7 @@ func (a *app) activeForm() (form, bool) {
 		return a.pickerForm(), true
 	}
 	switch a.prompt {
-	case "new", "newFile", "save", "copy", "project", "openWorkspace", "goToLine":
+	case "new", "save", "copy", "project", "openWorkspace", "goToLine":
 		return a.entryForm(), true
 	case "arguments", "buildAs", "replaceExecutable":
 		return a.commandForm(), true
@@ -226,7 +225,7 @@ func (a *app) submit() {
 
 func (a *app) submitPath(path string) error {
 	d := a.dialogDocument()
-	file := a.prompt == "save" || a.prompt == "newFile" || a.prompt == "copy"
+	file := a.prompt == "save" || a.prompt == "copy"
 	if file && !filepath.IsAbs(path) && !strings.HasPrefix(path, "~/") {
 		path = filepath.Join(a.fileDir(d), path)
 	}
@@ -261,8 +260,6 @@ func (a *app) submitPath(path string) error {
 		path, err = project.New(path)
 	case "project":
 		path, err = project.Create(path, d.Text())
-	case "newFile":
-		err = project.SaveNew(path, "", reserved...)
 	case "copy", "save":
 		err = project.SaveNew(path, d.Text(), reserved...)
 	}

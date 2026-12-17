@@ -21,18 +21,19 @@ import (
 type documentPath struct{ root, source string }
 
 type session struct {
-	ctx                 context.Context
-	cancel              context.CancelFunc
-	output              io.Writer
-	events              chan<- Event
-	state               *State
-	sdk, cache, scratch string
-	files               map[string]File
-	folders             map[string]documentPath // keyed by editor path
-	pending             Request
-	references          []location
-	deadline            <-chan time.Time
-	initialized         bool
+	ctx         context.Context
+	cancel      context.CancelFunc
+	output      io.Writer
+	events      chan<- Event
+	state       *State
+	sdk, cache  string
+	scratch     map[string]string // draft key to private module directory
+	files       map[string]File
+	folders     map[string]documentPath // keyed by editor path
+	pending     Request
+	references  []location
+	deadline    <-chan time.Time
+	initialized bool
 }
 
 // Run owns the process and all I/O until cancellation or retry exhaustion.
@@ -60,9 +61,7 @@ func run(ctx context.Context, exe string, updates <-chan State, events chan<- Ev
 			return s.serve(in, updates)
 		})
 		cancel()
-		if s.scratch != "" {
-			_ = os.RemoveAll(s.scratch)
-		}
+		s.removeUnusedScratch(nil)
 		if ctx.Err() != nil {
 			return
 		}
@@ -243,8 +242,11 @@ func (s *session) handle(m message) error {
 		configs := make([]object, len(p.Items))
 		for i, item := range p.Items {
 			config := object{"diagnosticsDelay": "250ms"}
-			if s.scratch != "" && item.ScopeURI == uri(s.scratch) {
-				config["env"] = object{"GOWORK": "off"}
+			for _, dir := range s.scratch {
+				if item.ScopeURI == uri(dir) {
+					config["env"] = object{"GOWORK": "off"}
+					break
+				}
 			}
 			configs[i] = config
 		}
@@ -257,7 +259,15 @@ func (s *session) handle(m message) error {
 	return nil
 }
 
-func (s *session) scratchFile() string      { return filepath.Join(s.scratch, "main.go") }
+func (s *session) removeUnusedScratch(active map[string]documentPath) {
+	for key, dir := range s.scratch {
+		if _, ok := active[key]; !ok {
+			_ = os.RemoveAll(dir)
+			delete(s.scratch, key)
+		}
+	}
+}
+
 func (s *session) library(path string) bool { return project.LibrarySource(path, s.sdk, s.cache) }
 func (s *session) fileURI(path string) string {
 	if doc, ok := s.folders[path]; ok {
@@ -278,14 +288,16 @@ func (s *session) updateFolders(files []File) (added, removed []object, err erro
 		}
 		doc, ok := s.folders[f.Path]
 		if !ok {
-			if f.Path == "" {
-				if s.scratch == "" {
-					s.scratch, err = project.ScratchModule()
-					if err != nil {
-						return nil, nil, err
-					}
+			if !filepath.IsAbs(f.Path) {
+				dir, err := project.ScratchModule()
+				if err != nil {
+					return nil, nil, err
 				}
-				doc = documentPath{s.scratch, s.scratchFile()}
+				if s.scratch == nil {
+					s.scratch = make(map[string]string)
+				}
+				s.scratch[f.Path] = dir
+				doc = documentPath{dir, filepath.Join(dir, "main.go")}
 			} else {
 				doc.root, doc.source, err = project.LanguagePaths(s.ctx, f.Path)
 				if err != nil {
@@ -358,10 +370,7 @@ func (s *session) sync() error {
 			return err
 		}
 	}
-	if _, ok := s.folders[""]; !ok && s.scratch != "" {
-		_ = os.RemoveAll(s.scratch)
-		s.scratch = ""
-	}
+	s.removeUnusedScratch(s.folders)
 	for id, f := range next {
 		old, ok := s.files[id]
 		doc := object{"uri": id, "version": f.Version}

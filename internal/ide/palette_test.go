@@ -80,7 +80,7 @@ func TestLimitedColorCues(t *testing.T) {
 	text = screenText(a)
 	cells, w, _ := a.screen.(tcell.SimulationScreen).GetContents()
 	_, _, attrs := cells[2].Style.Decompose()
-	if attrs&tcell.AttrUnderline == 0 || !strings.Contains(text, "› New Program") || w != 80 {
+	if attrs&tcell.AttrUnderline == 0 || !strings.Contains(text, "› New Project") || w != 80 {
 		t.Fatal("lost non-color cues", text)
 	}
 }

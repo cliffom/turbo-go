@@ -179,7 +179,7 @@ Give checkbox panels a cursor and radio panels one checked choice. Use unique le
 
 ## Language intelligence
 
-Keep one server per IDE workspace. Combine queued updates into the latest complete set of open Go documents. Check document versions for diagnostics and request identity, cursor and focus for replies. Convert between UTF-16 positions and editor runes at the boundary. Keep completion and import edits in one undo record. Keep live Problems separate from build Messages and definition previews separate from paused debugger sources.
+Keep one server per IDE workspace. Use absolute paths for named sources and a distinct key and private module for each unnamed draft. Check diagnostics and navigation with multiple drafts open. Combine queued updates into the latest complete set of open Go documents. Check document versions for diagnostics and request identity, cursor and focus for replies. Convert between UTF-16 positions and editor runes at the boundary. Keep completion and import edits in one undo record. Keep live Problems separate from build Messages and definition previews separate from paused debugger sources.
 
 For Organize Imports, accept only versioned text edits for the active snapshot. Exercise the pinned server with unsaved text and a restart. Check the packaged `dist/acceptance-imports-80.txt` for a kept alias and a newly resolved package. Verify undo, retry and an unchanged file on disk.
 
@@ -308,7 +308,7 @@ if available. Compare the bytes inside tmux with a direct run. If Ctrl+B
 activates the tmux prefix, cancel it before operating the utility again.
 Use `-injected` for PTY or scripted input and keep those reports separate.
 
-With a matching unpacked build, use a disposable New Program and isolated
+With a matching unpacked build, use a disposable New Project and isolated
 state as in [packaged acceptance](#multi-file-acceptance-on-turbo-go-itself).
 Record the build revision and actual result for each chord you try. Verify
 a fallback with Ctrl+P, arrows and Enter. Check Ctrl+K, T for breakpoints,
@@ -403,7 +403,7 @@ make release
 
 `make release` includes the independent offline starter smoke test with
 empty caches. It checks blank startup, pastes `internal/project/starter.txt`
-for unsaved language checks and exercises New Program separately. The second
+for unsaved language checks and exercises New Project separately. The second
 command checks the archive's embedded Git revision
 against HEAD and opens a disposable `git archive` of that commit. It uses the
 packaged SDK to populate a private module cache from the host's Go download
@@ -426,6 +426,8 @@ the session-only breakpoint dots to disappear. It also checks the saved
 metadata, rebuilds and exercises compact layout recovery. Sibling modules named
 `demo[1]` and `demo1` check that the displayed source, Ctrl+S and Run use the
 requested folder. A separate fixture checks the manifest fallback.
+The draft fixture creates a second unnamed window with Ctrl+N, cancels Save As
+and checks the contents of both files after Save All.
 The recovery fixture blocks Run on a read-only file and Build on mixed line
 endings, saves an LF copy, then chooses CRLF with Ctrl+S and retries Run.
 The bookmark fixture jumps between tiled files at both sizes and after compact

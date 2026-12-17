@@ -31,6 +31,43 @@ func checkFile(t *testing.T, path, want string) {
 	}
 }
 
+func TestNewFileDrafts(t *testing.T) {
+	isolateState(t)
+	dir := t.TempDir()
+	t.Chdir(dir)
+	a := setup(t, 80, 25)
+	press(a, "first", tcell.KeyCtrlN)
+	if a.prompt != "" || len(a.windows) != 2 || a.current().path != "" || a.current().dirty() || a.current().Text() != "" {
+		t.Fatal(screenText(a))
+	}
+	first, second := a.windows[0], a.current()
+	if first.Text() != "first" || first.name() == second.name() {
+		t.Fatal(screenText(a))
+	}
+	press(a, "second", tcell.KeyCtrlS, "wrong.go", tcell.KeyEsc)
+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
+		t.Fatal(entries, err)
+	}
+	press(a, tcell.KeyCtrlP, "fl")
+	if a.prompt != "save" || a.dialogDocument() != first {
+		t.Fatal(screenText(a))
+	}
+	press(a, "one.go", tcell.KeyEnter)
+	if a.prompt != "save" || a.dialogDocument() != second || len(a.input) != 0 {
+		t.Fatal(screenText(a))
+	}
+	press(a, "two.go", tcell.KeyEnter)
+	checkFile(t, filepath.Join(dir, "one.go"), "first")
+	checkFile(t, filepath.Join(dir, "two.go"), "second")
+	if first.dirty() || second.dirty() || a.current() != second {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyCtrlP, "fn")
+	if a.prompt != "new" || !strings.Contains(screenText(a), "New Project") {
+		t.Fatal(screenText(a))
+	}
+}
+
 func TestSaveDirectoryDraft(t *testing.T) {
 	isolateState(t)
 	t.Chdir(t.TempDir())
@@ -70,11 +107,16 @@ func TestNewFileAndSaveAs(t *testing.T) {
 	a := launch(t, filepath.Join(root, "main.go"), false, 80, 25)
 	waitDiscovery(t, a)
 	main, target := a.current(), a.target
-	press(a, tcell.KeyCtrlP, "ff", tcell.KeyEsc)
-	if a.current() != main || len(a.windows) != 1 || target.Dir == "" {
+	press(a, tcell.KeyCtrlP, "ff")
+	if a.prompt != "" || a.current().path != "" || len(a.windows) != 2 || target.Dir == "" {
 		t.Fatal(screenText(a))
 	}
-	submitName(a, "ff", "helper.go")
+	press(a, tcell.KeyCtrlS, "wrong.go", tcell.KeyEsc, tcell.KeyCtrlW)
+	if a.current() != main || len(a.windows) != 1 || a.target != target {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyCtrlN)
+	submitName(a, tcell.KeyCtrlS, "helper.go")
 	d := a.current()
 	if d == main || d.Text() != "" || d.dirty() || len(a.windows) != 2 || d.path != filepath.Join(filepath.Dir(main.path), "helper.go") {
 		t.Fatal(screenText(a))
@@ -103,7 +145,7 @@ func TestNewFileAndSaveAs(t *testing.T) {
 	if err := os.Remove(main.path); err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"ff", "fa", "fc"} {
+	for _, key := range []string{"fa", "fc"} {
 		submitName(a, key, "main.go")
 		if !strings.Contains(a.problem, "already open") {
 			t.Fatal(screenText(a))
@@ -538,6 +580,9 @@ func TestLiteralPathSpaces(t *testing.T) {
 					want = ""
 				}
 				press(a, tcell.KeyCtrlP, route)
+				if route == "ff" {
+					press(a, tcell.KeyCtrlS)
+				}
 				a.inputEvent(tcell.NewEventPaste(true))
 				typeText(a, name)
 				a.inputEvent(tcell.NewEventPaste(false))
@@ -550,7 +595,12 @@ func TestLiteralPathSpaces(t *testing.T) {
 					t.Fatal(screenText(a))
 				}
 				checkFile(t, existing, "package main\n")
-				submitName(a, route, name)
+				if route == "ff" {
+					press(a, tcell.KeyCtrlN)
+					submitName(a, tcell.KeyCtrlS, name)
+				} else {
+					submitName(a, route, name)
+				}
 				if a.problem == "" || string(a.input) != name {
 					t.Fatal(screenText(a))
 				}
