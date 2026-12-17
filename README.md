@@ -37,6 +37,19 @@ The Apple Silicon release includes **Go 1.27.5**, **gopls v0.25.0** for
 completion and live diagnostics, and **Delve 1.27.2** for debugging.
 The console and graphics starters run offline, even if you don't have Go installed.
 
+### Install with Homebrew
+
+```sh
+brew install cliffom/tap/turbo-go
+tgo
+```
+
+The [Turbo Go tap](https://github.com/cliffom/homebrew-tap) adds only
+`tgo` to your PATH. Run `brew update` followed by `brew upgrade turbo-go`
+to upgrade, or `brew uninstall turbo-go` to remove the IDE.
+
+### Install from the archive
+
 1. From [GitHub Releases](https://github.com/cliffom/turbo-go/releases),
    download `turbo-go-darwin-arm64.tar.gz` and `SHA256SUMS` for the same version.
 2. Put both files in a new folder. In Terminal, switch to that folder and verify the archive.
@@ -52,8 +65,12 @@ The console and graphics starters run offline, even if you don't have Go install
    ./turbo-go/tgo
    ```
 
-Keep the extracted folder together. Turbo Go uses its SDK only for itself
-and its child processes. **Debugging** requires Apple's `debugserver` from
+Keep the extracted folder together.
+
+### Toolchain and debugging
+
+Both installations use the bundled SDK only for Turbo Go and its child
+processes. **Debugging** requires Apple's `debugserver` from
 Xcode or Command Line Tools. If macOS asks for developer tools access,
 allow the terminal you use for debugging.
 
@@ -128,7 +145,8 @@ Projects created in Turbo Go already include the library and work offline.
 
 ## Using Turbo Go
 
-To reopen the example, run `./turbo-go/tgo ~/turbo-hello/main.go`.
+To reopen the example, run `tgo ~/turbo-hello/main.go` with Homebrew
+or `./turbo-go/tgo ~/turbo-hello/main.go` from the archive's parent folder.
 Passing a directory, including `.`, always opens a blank editor. **Ctrl+O**
 starts in that directory. Press **Ctrl+N** for a new blank file. **Ctrl+S**
 opens Save As so you can name your draft.
