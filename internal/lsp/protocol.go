@@ -96,6 +96,7 @@ type Diagnostic struct {
 // BrowseItem is a symbol or reference in the queried snapshot.
 type BrowseItem struct {
 	Path, Name, Kind, Package, Excerpt string
+	MatchByte                          int // UTF-8 offset of the reference within the untrimmed excerpt.
 	Position                           Position
 	Library, Declaration               bool
 }

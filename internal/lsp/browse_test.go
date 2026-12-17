@@ -207,7 +207,8 @@ func TestInvalidBrowseLocations(t *testing.T) {
 func TestReferenceExcerpt(t *testing.T) {
 	line := strings.Repeat("🌱", 80) + "FindNeedle" + strings.Repeat("東", 100)
 	pos := Position{Line: 3, Character: 160}
-	item := BrowseItem{Position: pos, Excerpt: pos.referenceExcerpt(line)}
+	item := BrowseItem{Position: pos}
+	item.Excerpt, item.MatchByte = pos.referenceExcerpt(line)
 	want := strings.Repeat("🌱", 40) + "FindNeedle" + strings.Repeat("東", 70)
 	if item.Excerpt != want || !item.MatchesLine(line) || item.MatchesLine(strings.Replace(line, "FindNeedle", "Other", 1)) || item.MatchesLine("short") {
 		t.Fatalf("excerpt: %q", item.Excerpt)

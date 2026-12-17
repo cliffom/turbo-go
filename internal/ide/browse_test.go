@@ -111,7 +111,7 @@ func TestBrowseReferences(t *testing.T) {
 	}
 	items := []lsp.BrowseItem{
 		{Path: d.path, Declaration: true, Excerpt: "const Name"},
-		{Path: other.path, Position: lsp.Position{Character: len([]rune(prefix)) + 1}, Excerpt: prefix + "Name"},
+		{Path: other.path, Position: lsp.Position{Character: len([]rune(prefix)) + 1}, MatchByte: len(prefix), Excerpt: prefix + "Name"},
 	}
 	a.languageEvent(lsp.Event{ID: q.ID, Browse: items})
 	for _, want := range []string{"Decl", "Use", "file.go:1", "const Name", prefix + "Name"} {
@@ -198,10 +198,10 @@ func TestBrowseChangedReference(t *testing.T) {
 	a := setup(t, 80, 25)
 	a.lang.inbox = make(chan lsp.State, 1)
 	origin := a.bookmark()
-	file := writeFixture(t, t.TempDir(), "use.go", "package demo\nvar x = Another")
+	file := writeFixture(t, t.TempDir(), "use.go", "package demo\n\tvar x = Value")
 	a.execute("references")
 	a.languageEvent(lsp.Event{ID: a.lang.query.ID, Browse: []lsp.BrowseItem{
-		{Path: file, Position: lsp.Position{Line: 1, Character: 8}, Excerpt: "var x = Value"},
+		{Path: file, Position: lsp.Position{Line: 1, Character: 8}, MatchByte: 8, Excerpt: "var x = Value"},
 	}})
 	press(a, tcell.KeyEnter)
 	waitSource(t, a)
@@ -273,7 +273,7 @@ func TestLiveBrowse(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := a.current()
-	const prefix = "func main() { println(\"🙂\", "
+	prefix := `func main() { println("` + strings.Repeat("🙂", 44) + `", `
 	d.ReplaceText("package main\nconst LocalValue = 42\n" + prefix + "LocalValue) }\n")
 	a.startLanguage(exe)
 	press(a, tcell.KeyCtrlP, "bp", "LocalValue")
@@ -287,6 +287,9 @@ func TestLiveBrowse(t *testing.T) {
 	waitLanguageQuery(t, a)
 	if a.references == nil || len(a.references.items) != 2 || !a.references.items[0].Declaration {
 		t.Fatal(screenText(a))
+	}
+	if row := a.browse.referenceRow(1, 68); !strings.Contains(row, "LocalValue") {
+		t.Fatal("clipped reference name", row)
 	}
 	press(a, tcell.KeyDown, tcell.KeyEnter)
 	if a.active() != d || d.Row() != 2 || d.Col() != len([]rune(prefix)) || !d.dirty() {

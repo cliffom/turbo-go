@@ -189,7 +189,7 @@ func (s *session) excerpts(items []BrowseItem) {
 		}
 		pos := item.Position
 		if pos.Line < len(lines) {
-			item.Excerpt = pos.referenceExcerpt(lines[pos.Line])
+			item.Excerpt, item.MatchByte = pos.referenceExcerpt(lines[pos.Line])
 		}
 	}
 }
@@ -197,20 +197,27 @@ func (s *session) excerpts(items []BrowseItem) {
 // MatchesLine checks whether a reference still has the same surrounding
 // text when a previously closed file is opened. Symbols have no excerpt.
 func (i BrowseItem) MatchesLine(line string) bool {
-	return i.Excerpt == "" || i.Excerpt == i.Position.referenceExcerpt(line)
+	if i.Excerpt == "" {
+		return true
+	}
+	raw, offset := i.Position.referenceExcerpt(line)
+	return raw == i.Excerpt && offset == i.MatchByte
 }
 
-func (p Position) referenceExcerpt(line string) string {
+func (p Position) referenceExcerpt(line string) (string, int) {
 	col, ok := p.Column(line)
 	if !ok {
-		return ""
+		return "", 0
 	}
 	// Avoid retaining the source file or copying a whole generated line
 	// into a rune slice for each reference on that line.
-	start, end, n := 0, len(line), 0
+	start, at, end, n := 0, len(line), len(line), 0
 	for i := range line {
 		if n == col-40 {
 			start = i
+		}
+		if n == col {
+			at = i
 		}
 		if n == col+80 {
 			end = i
@@ -218,5 +225,5 @@ func (p Position) referenceExcerpt(line string) string {
 		}
 		n++
 	}
-	return strings.Clone(strings.TrimSpace(line[start:end]))
+	return strings.Clone(line[start:end]), at - start
 }

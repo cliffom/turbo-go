@@ -138,7 +138,7 @@ func (a *app) browseSelection() string {
 		return ""
 	}
 	item := r.items[r.index]
-	desc := item.Excerpt
+	desc := strings.TrimSpace(item.Excerpt)
 	if a.browsingSymbols() {
 		desc = item.Kind + " " + item.Package + "." + item.Name
 	}
@@ -208,5 +208,7 @@ func (r *browseResults) referenceRow(i, width int) string {
 		kind = "Decl "
 	}
 	path := browseColumn(r.location(i, width/2), width/2)
-	return kind + path + excerpt(item.Excerpt, 0, width-widthOf(path)-len(kind), false)
+	text := strings.TrimLeft(item.Excerpt, " \t")
+	at := max(0, item.MatchByte-(len(item.Excerpt)-len(text)))
+	return kind + path + excerpt(strings.TrimSpace(text), at, width-widthOf(path)-len(kind), false)
 }
