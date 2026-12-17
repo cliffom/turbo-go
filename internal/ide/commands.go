@@ -213,11 +213,7 @@ func (c command) menuKeys() string {
 }
 
 func (a *app) menuShortcut(c command) string {
-	return a.menuShortcutIn(c, a.view)
-}
-
-func (a *app) menuShortcutIn(c command, view string) string {
-	if c.id == "exit" && a.acceptingInputIn(view) {
+	if c.id == "exit" && a.acceptingInput() {
 		return ""
 	}
 	return c.shortcut()
@@ -225,21 +221,33 @@ func (a *app) menuShortcutIn(c command, view string) string {
 
 // Help includes a keyboard route for commands without a direct binding.
 func (a *app) shortcutList(c command, separator string) string {
-	primary := a.menuShortcutIn(c, a.helpView())
-	if primary == "" {
-		return c.menuKeys()
+	return a.commandKeys(c, separator, false)
+}
+
+func (a *app) commandKeys(c command, separator string, lookup bool) string {
+	view := a.helpView()
+	var keys []string
+	if c.key != 0 && (!lookup || a.ownsShortcut(c, view)) {
+		keys = append(keys, c.shortcut())
 	}
-	keys := []string{primary}
 	for _, s := range sequences {
 		if s.id != c.id {
 			continue
 		}
-		if s.name() != primary {
-			keys = append(keys, s.name())
+		if lookup {
+			if bound, reason := a.sequenceBinding(s, view); reason != "" || bound.id != c.id {
+				continue
+			}
+		} else if c.id == "exit" && a.acceptingInputIn(view) {
+			continue
 		}
+		keys = append(keys, s.name())
 		if dir, _ := wordMotion(s.id); dir != 0 {
 			keys = append(keys, "Ctrl+"+s.second)
 		}
+	}
+	if len(keys) == 0 {
+		return c.menuKeys()
 	}
 	return strings.Join(keys, separator)
 }
@@ -255,6 +263,20 @@ func commandByID(id string) command {
 		}
 	}
 	panic("unknown command: " + id)
+}
+
+// Input owns Ctrl+D and Ctrl+U, jobs own Ctrl+C and only paused
+// source owns the plain letters for stepping.
+func (a *app) ownsShortcut(c command, view string) bool {
+	switch {
+	case c.id == "jumpBookmark" || c.id == "problemDetails" || c.bookmarkChoice():
+		return !a.acceptingInputIn(view)
+	case c.id == "clipCopy":
+		return a.job == nil && a.discovery == nil
+	case c.key == tcell.KeyRune:
+		return a.paused != nil && view == ""
+	}
+	return true
 }
 
 func (a *app) shortcut(k *tcell.EventKey) string {
@@ -293,25 +315,19 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 	}
 	for _, m := range menus {
 		for _, c := range m.entries {
-			if c.key == 0 {
+			if c.key == 0 || !a.ownsShortcut(c, a.view) {
 				continue
 			}
 			if c.bookmarkChoice() && a.prompt != "bookmarks" {
 				continue
 			}
 			if c.key == tcell.KeyRune && !c.bookmarkChoice() {
-				if a.paused == nil || !a.sourceFocused() || a.draft != nil || a.lang.popup.visible() {
+				if !a.sourceFocused() || a.draft != nil || a.lang.popup.visible() {
 					continue
 				}
 				mod &^= tcell.ModShift
 			}
 			if key == c.key && mod == 0 && (key != tcell.KeyRune || unicode.ToLower(k.Rune()) == c.mnemonic) {
-				if (c.id == "jumpBookmark" || c.id == "problemDetails") && a.acceptingInput() {
-					return "" // Ctrl+D and Ctrl+U belong to the program input draft.
-				}
-				if c.id == "clipCopy" && (a.job != nil || a.discovery != nil) {
-					continue
-				}
 				return c.id
 			}
 		}

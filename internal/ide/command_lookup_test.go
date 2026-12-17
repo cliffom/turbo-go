@@ -131,6 +131,16 @@ func TestCommandLookupInputAndStop(t *testing.T) {
 	if s := screenText(a); !strings.Contains(s, "Ctrl+P, F, X") || strings.Contains(s, "Ctrl+Q, Q") {
 		t.Fatal(s)
 	}
+	for _, tc := range []struct{ query, route, inactive string }{
+		{"user screen", "Ctrl+P, W, U", "Ctrl+Q, U"},
+		{"live problems", "Ctrl+P, C, P", "Ctrl+K, P"},
+		{"jump to bookmark", "Ctrl+P, S, J", "Ctrl+D"},
+	} {
+		press(a, tcell.KeyCtrlU, tc.query)
+		if s := screenText(a); !strings.Contains(s, tc.route) || strings.Contains(s, tc.inactive) {
+			t.Errorf("inactive binding during input\n%s", s)
+		}
+	}
 	press(a, tcell.KeyEsc, tcell.KeyEsc)
 	if !a.acceptingInput() || string(j.line.input) != "draft" || len(j.input) != 0 {
 		t.Fatal(screenText(a))
@@ -138,5 +148,19 @@ func TestCommandLookupInputAndStop(t *testing.T) {
 	press(a, tcell.KeyCtrlP, "??/stop", tcell.KeyCtrlC)
 	if !j.stopping || a.topic != nil {
 		t.Fatal("Stop lost to lookup", screenText(a))
+	}
+}
+
+func TestCommandLookupFromMessages(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.items, a.view = []string{"Build complete"}, "Messages"
+	press(a, tcell.KeyCtrlP, "hh/toggle breakpoint")
+	if s := screenText(a); !strings.Contains(s, "Ctrl+P, D, B") || strings.Contains(s, "Ctrl+K, T") || !strings.Contains(s, "Available") {
+		t.Fatal(s)
+	}
+	press(a, tcell.KeyCtrlU, "live problems")
+	if s := screenText(a); !strings.Contains(s, "Ctrl+K, P") {
+		t.Fatal("active prefix missing from Messages", s)
 	}
 }

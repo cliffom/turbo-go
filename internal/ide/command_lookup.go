@@ -63,7 +63,7 @@ func (a *app) commandMatches(query string) []commandMatch {
 				path += " → " + opener.label
 			}
 			path += " → " + a.label(c)
-			keys := a.shortcutList(c, " / ")
+			keys := a.commandKeys(c, " / ", true)
 			route := c.menuKeys()
 			full := strings.EqualFold(c.label, query) || compactKeys(route) == strokes
 			for key := range strings.SplitSeq(keys, " / ") {
