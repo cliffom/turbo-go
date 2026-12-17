@@ -108,10 +108,12 @@ crosses package boundaries.
    Record the platform, commands, results and any
    skipped or blocked checks. Distinguish simulated screens, real terminal
    input and live debugger results. Use `Closes #N` only for issues fully resolved.
-3. Open a draft while checks or fixes are pending. The CI workflow in
-   `.github/workflows/check.yml` runs `make check` and
-   `make integration` on pushes and pull requests. Verify both runs for the
-   latest commit on repository branches. Packaging and self-hosting run locally.
+3. Open a draft while checks or fixes are pending. The workflow in
+   `.github/workflows/check.yml` runs `make check` and `make integration`
+   when a pull request opens, reopens or receives new commits. Verify the
+   single pull request run for the latest commit. Pushes to `main`, including
+   merges, trigger a separate run.
+   Packaging and self-hosting run locally.
 4. Review the complete diff and outstanding threads. Fix actionable findings,
    add regression coverage and rerun affected checks. After each push, repeat
    review and verify CI on the new commit. Recheck the diff if the base moves.
