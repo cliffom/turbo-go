@@ -791,6 +791,12 @@ class Terminal:
         source.rename(moved)
         env = dict(self.env, **offline, GOCACHE=str(self.tmp / "cold-cache"))
         sdk = app / "go/bin/go"
+        starter = self.tmp / "repo/graphics/starter"
+        manifest = json.loads(run(sdk, "mod", "edit", "-json", cwd=starter, env=env))
+        pin = next(dep["Version"] for dep in manifest["Require"] if dep["Path"] == GRAPHICS)
+        build = json.loads(run(sdk, "version", "-m", "-json", binary, cwd=moved, env=env))
+        linked = next((dep["Version"] for dep in build["Deps"] if dep["Path"] == GRAPHICS), None)
+        check(linked == pin, f"Expected {GRAPHICS} {pin} in export, got {linked}")
         run(sdk, "list", "-deps", ".", cwd=moved, env=dict(env, GOCACHE=str(self.tmp / "list-cache")))
         start = time.monotonic()
         run(sdk, "build", "-o", self.tmp / "normal", ".", cwd=moved, env=env)
