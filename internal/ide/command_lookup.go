@@ -2,6 +2,7 @@ package ide
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/gdamore/tcell/v2"
@@ -49,14 +50,14 @@ func compactKeys(s string) string {
 	return strings.ReplaceAll(s, ",", "")
 }
 
-func (a *app) commandMatches(query string) []commandMatch {
+func (a *app) commandMatches(query string, palette bool) []commandMatch {
 	query = strings.ToLower(strings.TrimSpace(query))
 	words := strings.Fields(query)
 	strokes := compactKeys(query)
-	var exact, results []commandMatch
+	var exact, prefixes, results, fuzzy, paths []commandMatch
 	for _, m := range menus {
 		for opener, c := range m.entries {
-			if c.child != nil {
+			if c.child != nil || palette && c.id == "palette" {
 				continue
 			}
 			path := m.name
@@ -82,14 +83,21 @@ func (a *app) commandMatches(query string) []commandMatch {
 				}
 			}
 			result := commandMatch{c.id, path, keys}
-			if full {
+			switch {
+			case full:
 				exact = append(exact, result)
-			} else if match || strokes != "" && strings.Contains(compactKeys(keys), strokes) {
+			case palette && strings.HasPrefix(strings.ToLower(c.label), query):
+				prefixes = append(prefixes, result)
+			case match || strokes != "" && strings.Contains(compactKeys(keys), strokes):
 				results = append(results, result)
+			case palette && commandSubsequence(c.label, query):
+				fuzzy = append(fuzzy, result)
+			case palette && commandSubsequence(path, query):
+				paths = append(paths, result)
 			}
 		}
 	}
-	return append(exact, results...)
+	return slices.Concat(exact, prefixes, results, fuzzy, paths)
 }
 
 // Standalone Keyboard Help temporarily replaces a view. Report availability
@@ -103,7 +111,7 @@ func (a *app) helpView() string {
 
 func (a *app) lookupForm(w, height int) form {
 	l := a.topic.lookup
-	results := a.commandMatches(string(l.query.input))
+	results := a.commandMatches(string(l.query.input), false)
 	l.index = max(0, min(l.index, len(results)-1))
 	f := form{
 		formState: &a.topic.formState, width: overlayWidth(w),

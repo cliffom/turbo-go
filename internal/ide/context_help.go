@@ -61,6 +61,7 @@ var effects = map[string]string{
 	"indent":          "Add a tab to each selected line. With no selection Tab inserts a tab.",
 	"toggleComment":   "Add // after indentation on this line or selected lines. If every nonblank line starts with //, remove one layer instead. Skip blank lines and a last line selected only up to column one. Undo once for the whole change.",
 	"unindent":        "Remove one leading tab or up to four spaces from each selected line. With no selection, remove a tab just before the cursor or unindent the current line.",
+	"palette":         "Type a command, menu path or shortcut. Use ↑↓ to select a match. At the end of the query, → fills the name without running it. Enter runs the selection. Ctrl+U clears the query. Esc returns to source.",
 	"find":            "Find literal text. Ctrl+L repeats once. Ctrl+Q then period repeats forward and comma backward in the last valid scope.",
 	"findPrevious":    "Repeat backward in the last scope, wrapping once.",
 	"findFiles":       "Search UTF-8 text in go.work members, the module or folder. Unsaved text wins. Tab to Options for C Case and W Whole words. Ctrl+R resets, Up recalls text, Down opens history. After a search, Tab out of the field and press P for Previous results. Esc cancels. Hidden entries, symlinks, vendor and node_modules are excluded. Limits: 2 MiB per file, 10,000 files, 50,000 entries and 1,000 results.",
@@ -149,6 +150,8 @@ func (a *app) destinations() []accessLabel {
 		labels = []string{"&Filter", "&Symbols"}
 	case "references", "referenceResults":
 		labels = []string{"&Results"}
+	case "palette":
+		labels = []string{"&Search", "&Matches"}
 	case "quick":
 		labels = []string{"&Find", "&Project files"}
 	}

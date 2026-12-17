@@ -400,7 +400,7 @@ func TestBuildSearchEndsWithJob(t *testing.T) {
 // Create the events before the transition, then deliver them after redraw.
 func TestNavigationQueuedInput(t *testing.T) {
 	isolateState(t)
-	for _, key := range []tcell.Key{tcell.KeyCtrlF, tcell.KeyCtrlJ} {
+	for _, key := range []tcell.Key{tcell.KeyCtrlF, tcell.KeyCtrlJ, tcell.KeyUS} {
 		for _, change := range []string{"build", "input", "pause", "stop", "paste", "click"} {
 			t.Run(keyName(key)+"/"+change, func(t *testing.T) {
 				a := setup(t, 80, 25)
