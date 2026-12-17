@@ -77,7 +77,7 @@ func (a *app) showProposal() {
 	a.raise(d)
 	r.restoreCursor = d.PreviewMatch(p.hit)
 	a.formState = formState{}
-	a.prompt = "reviewReplace"
+	a.prompt = promptReviewReplace
 }
 
 // Undo the temporary reveal before skipping, applying or cancelling.
@@ -178,7 +178,7 @@ func (a *app) allRemaining() {
 	}
 	if a.searchOptions.all {
 		a.formState = formState{}
-		a.prompt = "confirmReplace"
+		a.prompt = promptConfirmReplace
 		return
 	}
 	a.applyReplacements()

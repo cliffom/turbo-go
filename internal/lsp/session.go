@@ -18,6 +18,13 @@ import (
 	"github.com/cliffom/turbo-go/internal/runner"
 )
 
+const (
+	initializeID      = -1
+	restartLimit      = 3
+	requestTimeout    = 15 * time.Second
+	initializeTimeout = 30 * time.Second
+)
+
 type documentPath struct{ root, source string }
 
 type session struct {
@@ -71,8 +78,8 @@ func run(ctx context.Context, exe string, updates <-chan State, events chan<- Ev
 		if s.initialized && time.Since(started) > time.Minute {
 			failures = 0
 		}
-		failed := failures >= 3 || errors.Is(err, os.ErrNotExist)
-		status := fmt.Sprintf("gopls restarting (%d/3)", failures+1)
+		failed := failures >= restartLimit || errors.Is(err, os.ErrNotExist)
+		status := fmt.Sprintf("gopls restarting (%d/%d)", failures+1, restartLimit)
 		if failed {
 			status = "gopls unavailable"
 		}
@@ -106,7 +113,7 @@ func (s *session) emit(e Event) {
 
 func (s *session) send(body object) error {
 	// A wedged server may stop reading stdin, even during cancellation.
-	timer := time.AfterFunc(15*time.Second, s.cancel)
+	timer := time.AfterFunc(requestTimeout, s.cancel)
 	defer timer.Stop()
 	return writeMessage(s.output, body)
 }
@@ -189,8 +196,8 @@ func (s *session) initialize() error {
 			},
 		},
 	}
-	s.deadline = time.After(30 * time.Second)
-	return s.send(object{"id": -1, "method": "initialize", "params": params})
+	s.deadline = time.After(initializeTimeout)
+	return s.send(object{"id": initializeID, "method": "initialize", "params": params})
 }
 
 func (s *session) handle(m message) error {
@@ -200,7 +207,7 @@ func (s *session) handle(m message) error {
 			s.draftDiagnostics(m)
 			return nil
 		}
-		if string(m.ID) == "-1" {
+		if string(m.ID) == strconv.Itoa(initializeID) {
 			if m.Error != nil {
 				return errors.New(m.Error.Message)
 			}
@@ -213,7 +220,7 @@ func (s *session) handle(m message) error {
 			return s.sync()
 		}
 		if s.pending.ID != 0 && string(m.ID) == strconv.Itoa(s.wireID()) {
-			if s.pending.Method == "references" && s.references == nil && m.Error == nil {
+			if s.pending.Method == References && s.references == nil && m.Error == nil {
 				var refs []location
 				if err := json.Unmarshal(m.Result, &refs); err == nil && len(refs) != 0 {
 					// LSP locations don't identify declarations. Compare with
@@ -356,8 +363,8 @@ func (s *session) updateFolders(files []File) (added, removed []object, err erro
 
 func (s *session) wireID() int {
 	if s.references != nil {
-		// Reserve -1 for initialize and positive IDs for editor requests.
-		return -1 - s.pending.ID
+		// Keep the second reference lookup below the reserved initialization ID.
+		return initializeID - s.pending.ID
 	}
 	return s.pending.ID
 }
@@ -444,13 +451,13 @@ func (s *session) sync() error {
 		return nil
 	}
 	s.pending = q
-	s.deadline = time.After(15 * time.Second)
+	s.deadline = time.After(requestTimeout)
 	switch q.Method {
-	case "packageSymbols":
+	case PackageSymbols:
 		return s.send(object{"id": q.ID, "method": "workspace/executeCommand", "params": object{
 			"command": "gopls.package_symbols", "arguments": []object{{"URI": s.fileURI(q.Path)}},
 		}})
-	case "workspaceSymbols":
+	case WorkspaceSymbols:
 		filter := strings.TrimSpace(q.Filter)
 		if filter == "" {
 			// An empty query returns nothing. A single quote selects the
@@ -458,9 +465,9 @@ func (s *session) sync() error {
 			filter = "'"
 		}
 		return s.send(object{"id": q.ID, "method": "workspace/symbol", "params": object{"query": filter}})
-	case "references":
+	case References:
 		return s.sendReferences()
-	case "organizeImports":
+	case OrganizeImports:
 		start := object{"line": 0, "character": 0}
 		return s.send(object{"id": q.ID, "method": "textDocument/codeAction", "params": object{
 			"textDocument": object{"uri": s.fileURI(q.Path)},
@@ -468,14 +475,14 @@ func (s *session) sync() error {
 			"context":      object{"diagnostics": []object{}, "only": []string{organizeKind}},
 		}})
 	}
-	if q.Method == "resolve" {
+	if q.Method == Resolve {
 		id := s.fileURI(q.Path)
 		if q.Target.Path != "" {
 			id = s.fileURI(q.Target.Path)
 		} else if q.Target.ImportPath == "" && !strings.Contains(q.Target.Owner, ".") {
 			if pos, ok := completionQualifier(s.files[id], q.Position); ok {
-				s.pending.Method = "importDefinition"
-				return s.sendPosition(q.ID, "definition", id, pos)
+				s.pending.Method = importDefinition
+				return s.sendPosition(q.ID, Definition, id, pos)
 			}
 		}
 		arg := object{"textDocument": object{"uri": id}, "target": q.Target.Owner, "pkgScope": q.Target.ImportPath}
@@ -483,18 +490,31 @@ func (s *session) sync() error {
 			"command": "gopls.resolve_target", "arguments": []object{arg},
 		}})
 	}
-	if q.Method == "typeDefinition" {
+	if q.Method == TypeDefinition {
 		q.Position = receiverPosition(s.files[s.fileURI(q.Path)], q.Position)
 	} else if q.Target.Label != "" {
 		q.Path, q.Position = q.Target.Path, q.Target.Position
-	} else if q.Method == "hover" {
+	} else if q.Method == Hover {
 		q.Position = hoverPosition(s.files[s.fileURI(q.Path)], q.Position)
 	}
 	return s.sendPosition(q.ID, q.Method, s.fileURI(q.Path), q.Position)
 }
 
-func (s *session) sendPosition(id int, method, uri string, pos Position) error {
-	return s.send(object{"id": id, "method": "textDocument/" + method, "params": object{
+func (s *session) sendPosition(id int, method Method, uri string, pos Position) error {
+	var wire string
+	switch method {
+	case Definition:
+		wire = "textDocument/definition"
+	case TypeDefinition:
+		wire = "textDocument/typeDefinition"
+	case Hover:
+		wire = "textDocument/hover"
+	case Completion:
+		wire = "textDocument/completion"
+	default:
+		return fmt.Errorf("unsupported position request %q", method)
+	}
+	return s.send(object{"id": id, "method": wire, "params": object{
 		"textDocument": object{"uri": uri},
 		"position":     object{"line": pos.Line, "character": pos.Character},
 	}})

@@ -37,7 +37,7 @@ func TestModalDecisions(t *testing.T) {
 	typeText(a, "draft")
 	original := d.Text()
 	for _, tc := range []struct {
-		id     string
+		id     promptID
 		letter rune
 	}{{"reload", 'r'}, {"discard", 'd'}, {"endings", 'w'}} {
 		if tc.id == "discard" {
@@ -113,7 +113,7 @@ func TestModalResizeRecovery(t *testing.T) {
 	for _, palette := range []palette{classicPalette(), limitedPalette()} {
 		a := setup(t, 80, 25)
 		a.palette = palette
-		for _, id := range []string{"new", "save", "copy", "project", "openWorkspace", "goToLine", "find", "replace", "findFiles"} {
+		for _, id := range []promptID{promptNew, promptSave, promptCopy, promptProject, promptOpenWorkspace, promptGoToLine, promptFind, promptReplace, promptFindFiles} {
 			a.dialogState = dialogState{prompt: id}
 			typeText(a, "draftcafé")
 			press(a, tcell.KeyTab)
@@ -192,7 +192,7 @@ func modalPosition(t *testing.T, a *app, label string) (int, int) {
 
 func TestDecisionDefaultAndReturn(t *testing.T) {
 	isolateState(t)
-	for _, id := range []string{"reload", "endings"} {
+	for _, id := range []promptID{promptReload, promptEndings} {
 		a := setup(t, 40, 14)
 		a.dialogState = dialogState{prompt: id}
 		press(a, tcell.KeyTab)

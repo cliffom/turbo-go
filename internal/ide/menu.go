@@ -10,12 +10,12 @@ import (
 )
 
 // Groups belong to commands, so rules never participate in navigation.
-var groupStart = map[string]bool{
-	"open": true, "save": true, "openWorkspace": true, "exit": true,
-	"cut": true, "completion": true, "wordLeft": true, "deleteLine": true,
-	"goToLine": true, "definition": true, "jumpBookmark": true,
-	"messages": true, "prevError": true, "stepIn": true, "restart": true,
-	"tile": true, "close": true, "screen": true,
+var groupStart = map[commandID]bool{
+	cmdOpen: true, cmdSave: true, cmdOpenWorkspace: true, cmdExit: true,
+	cmdCut: true, cmdCompletion: true, cmdWordLeft: true, cmdDeleteLine: true,
+	cmdGoToLine: true, cmdDefinition: true, cmdJumpBookmark: true,
+	cmdMessages: true, cmdPrevError: true, cmdStepIn: true, cmdRestart: true,
+	cmdTile: true, cmdClose: true, cmdScreen: true,
 }
 
 const (
@@ -93,7 +93,7 @@ func layoutMenu(m menu, files, budget, item, offset int) menuLayout {
 		full = budget > 10 && rules <= space
 	}
 	for i, c := range m.commands {
-		major := c.id == "completion" || c.id == "wordLeft" || c.id == "close" || c.id == "screen"
+		major := c.id == cmdCompletion || c.id == cmdWordLeft || c.id == cmdClose || c.id == cmdScreen
 		if i > 0 && groupStart[c.id] && (full || major && space > 0 && budget > 10) {
 			l.rows = append(l.rows, menuRule)
 			space--
@@ -330,7 +330,7 @@ func (a *app) menuRow(p menuPanel, y, item int, live bool) {
 			key = "►"
 		}
 		underline := c.underline
-		if c.id == "break" {
+		if c.id == cmdBreak {
 			// Toggle and Clear share the same marked suffix.
 			underline += len(label) - len(c.label)
 		}

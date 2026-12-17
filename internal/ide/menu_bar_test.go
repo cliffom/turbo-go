@@ -61,7 +61,8 @@ func TestMenuBarLevels(t *testing.T) {
 func TestMenuUnderlines(t *testing.T) {
 	a := setup(t, 80, 25)
 	for _, tc := range []struct {
-		id, route, marked string
+		id            commandID
+		route, marked string
 	}{
 		{"saveAs", "F, A", "Save &As"},
 		{"saveAll", "F, L", "Save A&ll"},

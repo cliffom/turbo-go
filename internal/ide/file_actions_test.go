@@ -613,21 +613,22 @@ func TestLiteralPathSpaces(t *testing.T) {
 func TestProgramPathSpaces(t *testing.T) {
 	isolateState(t)
 	dir := t.TempDir()
-	for _, cmd := range []string{"new", "build"} {
+	for _, cmd := range []commandID{cmdNew, cmdBuild} {
 		a := setup(t, 80, 25)
 		a.execute(cmd)
 		press(a, tcell.KeyEnter)
 		if a.problem == "" {
 			t.Fatal("accepted empty path")
 		}
-		path := filepath.Join(dir, cmd+" ")
+		name := string(cmd) + " "
+		path := filepath.Join(dir, name)
 		press(a, path, tcell.KeyEnter)
 		wait(t, a)
 		checkFile(t, filepath.Join(path, "main.go"), a.current().Text())
 		b := setup(t, 80, 25)
 		submitName(b, "fw", path)
 		finishSwitch(t, b)
-		if got := filepath.Base(filepath.Dir(b.current().path)); got != cmd+" " {
+		if got := filepath.Base(filepath.Dir(b.current().path)); got != name {
 			t.Fatal(screenText(b))
 		}
 	}

@@ -336,7 +336,7 @@ func TestInputOwnership(t *testing.T) {
 }
 
 // Exercise the catalog bindings through the actual keyboard and mouse paths.
-func invokeCommand(t *testing.T, a *app, id, route string) {
+func invokeCommand(t *testing.T, a *app, id commandID, route string) {
 	t.Helper()
 	c := commandByID(id)
 	switch route {
@@ -374,7 +374,7 @@ func invokeCommand(t *testing.T, a *app, id, route string) {
 func TestCommandRoutes(t *testing.T) {
 	for _, size := range [][2]int{{80, 25}, {132, 43}} {
 		for _, route := range []string{"shortcut", "menu", "footer"} {
-			for _, id := range []string{"stepIn", "next", "stop", "nextWindow", "help"} {
+			for _, id := range []commandID{cmdStepIn, cmdNext, cmdStop, cmdNextWindow, cmdHelp} {
 				t.Run(fmt.Sprintf("%dx%d/%s/%s", size[0], size[1], route, id), func(t *testing.T) {
 					isolateState(t)
 					checkCommandRoute(t, setupWithProgram(t, size[0], size[1]), id, route)
@@ -384,7 +384,7 @@ func TestCommandRoutes(t *testing.T) {
 	}
 }
 
-func checkCommandRoute(t *testing.T, a *app, id, route string) {
+func checkCommandRoute(t *testing.T, a *app, id commandID, route string) {
 	a.clip.access = func(context.Context, *string) (string, error) { return "", nil }
 	d := a.current()
 	d.path = "main.go"

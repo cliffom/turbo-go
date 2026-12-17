@@ -128,20 +128,20 @@ func TestLiveScratch(t *testing.T) {
 	f.Version++
 	send(State{Files: []File{f}})
 	await(func(e Event) bool { return e.Version == 2 && len(e.Problems) == 0 })
-	query := func(id int, method string, col int) Event {
+	query := func(id int, method Method, col int) Event {
 		send(State{Files: []File{f}, Query: Request{ID: id, Method: method, Position: Position{2, col}}})
 		return await(func(e Event) bool { return e.ID == id })
 	}
-	if e := query(1, "hover", 19); !strings.Contains(e.Documentation, "Println") {
+	if e := query(1, Hover, 19); !strings.Contains(e.Documentation, "Println") {
 		t.Fatalf("hover: %+v", e)
 	}
-	if e := query(2, "definition", 19); e.Definition == nil || !e.Library || filepath.Base(e.Path) != "print.go" {
+	if e := query(2, Definition, 19); e.Definition == nil || !e.Library || filepath.Base(e.Path) != "print.go" {
 		t.Fatalf("definition: %+v", e)
 	}
 	f.Text = "package main\nimport \"fmt\"\nfunc main(){ fmt.Pr }\n"
 	f.Version++
 	printlnDoc := ""
-	for _, item := range query(3, "completion", 19).Suggestions {
+	for _, item := range query(3, Completion, 19).Suggestions {
 		if item.Label == "Println" {
 			printlnDoc = item.Documentation
 		}
@@ -151,7 +151,7 @@ func TestLiveScratch(t *testing.T) {
 	}
 	f.Text = "package main\n\nfunc main(){ strings.ToU }\n"
 	f.Version++
-	e := query(4, "completion", 24)
+	e := query(4, Completion, 24)
 	found := false
 	for _, v := range e.Suggestions {
 		if v.Label == "ToUpper" && len(v.AdditionalTextEdits) > 0 {
@@ -163,10 +163,10 @@ func TestLiveScratch(t *testing.T) {
 	}
 	f.Text = "package main\n// Hello describes an unsaved function.\nfunc Hello() {}\n"
 	f.Version++
-	if e := query(5, "hover", 7); !strings.Contains(e.Documentation, "unsaved function") {
+	if e := query(5, Hover, 7); !strings.Contains(e.Documentation, "unsaved function") {
 		t.Fatalf("unsaved documentation: %+v", e)
 	}
-	if e := query(6, "hover", 14); e.Documentation != "" {
+	if e := query(6, Hover, 14); e.Documentation != "" {
 		t.Fatalf("unexpected documentation at end of line: %+v", e)
 	}
 	// A second unnamed file has its own package, even with identical symbols.
@@ -183,7 +183,7 @@ func TestLiveScratch(t *testing.T) {
 		}
 		return false
 	})
-	if e := query(7, "hover", 7); !strings.Contains(e.Documentation, "unsaved function") {
+	if e := query(7, Hover, 7); !strings.Contains(e.Documentation, "unsaved function") {
 		t.Fatalf("original draft lost its declaration: %+v", e)
 	}
 	if _, err := os.Stat(filepath.Join(telemetry, "local")); err == nil {

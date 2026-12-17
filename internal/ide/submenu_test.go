@@ -41,7 +41,7 @@ func submenuFixture(t *testing.T, heading string) {
 	t.Cleanup(func() { menus = original })
 	menus = slices.Clone(menus)
 	var children []command
-	for _, id := range strings.Fields("find findNext findPrevious replace findFiles goToLine matchBracket definition toggleComment jumpBookmark break colors") {
+	for _, id := range []commandID{cmdFind, cmdFindNext, cmdFindPrevious, cmdReplace, cmdFindFiles, cmdGoToLine, cmdMatchBracket, cmdDefinition, cmdToggleComment, cmdJumpBookmark, cmdBreak, cmdColors} {
 		children = append(children, commandByID(id))
 	}
 	for i, m := range menus {
@@ -126,7 +126,10 @@ func TestSubmenuCatalog(t *testing.T) {
 	isolateState(t)
 	submenuFixture(t, "Edit")
 	a := setup(t, 80, 25)
-	for _, tc := range []struct{ id, key, route string }{
+	for _, tc := range []struct {
+		id         commandID
+		key, route string
+	}{
 		{"find", "Ctrl+F", "F"}, {"break", "Ctrl+K, T", "B"}, {"colors", "", "S"},
 	} {
 		c := commandByID(tc.id)

@@ -19,102 +19,102 @@ Enter confirms without running. Ctrl+U then Enter clears. Esc keeps the previous
 
 // Look up effects by catalog ID. Labels, keys and availability come from
 // the live command so a topic cannot advertise a different binding.
-var effects = map[string]string{
-	"viewBottom":      "Move to the last visible line, keeping the column where possible.",
-	"viewTop":         "Move to the first visible line, keeping the column where possible.",
-	"fileEnd":         "Go to End of File",
-	"fileStart":       "Go to File Start",
-	"lineEnd":         "Go to Line End",
-	"lineStart":       "Go to Line Start",
-	"new":             "Create a module in a new directory and select it for Build and Run.",
-	"newFile":         "Open a blank editor. Choose a file name on the first save.",
-	"open":            "Open a file or folder. Ctrl+B browses a typed folder. Browse needs a path. Ctrl+Y or ▼ in Path recalls successful typed paths from this session. Tab to the list and type the start of a name, matching case. Pause for a second to start over. With an empty path, Backspace or [../] goes up. The line below the list shows the selected path and, when space permits, size and modification time. Enter or double-click opens the selection. Return to Path to use the typed value. Ctrl+U clears the path.",
-	"quick":           "Type letters in order to find a file in this module. Enter or double-click opens the selected file.",
-	"recent":          "Enter or double-click opens a recent file or project. Delete removes only its history entry.",
-	"save":            "Write this file, checking for changes on disk. An unnamed file needs a path.",
-	"saveAs":          "Write to an unused path and continue editing there. The original stays on disk.",
-	"copy":            "Write an LF copy at an unused path. Keep editing the original.",
-	"reload":          "Read the file from disk. In the confirmation dialog, R immediately replaces unsaved text. Enter initially cancels. C saves a copy instead.",
-	"saveAll":         "Save modified files in turn. Completed saves stand if you cancel or a save fails.",
-	"closeAll":        "Review unsaved files before closing all windows. Esc during review keeps the windows open.",
-	"openWorkspace":   "Review unsaved files and switch to the layout for another directory or file.",
-	"closeWorkspace":  "Review edits, save the layout and return to a blank editor.",
-	"reopen":          "Restore the last closed file and position. Discarded edits stay discarded.",
-	"exit":            "Review unsaved files and save this workspace layout before quitting.",
-	"undo":            "Reverse the last edit in this window.",
-	"redo":            "Reapply the last edit undone in this window.",
-	"organizeImports": "Ask gopls to add missing imports and remove unused ones in this Go file. Esc cancels. Undo reverses the whole change. No files are saved or packages installed.",
-	"format":          "Format Go source in one edit. Changed text clears breakpoints.",
-	"cut":             "Copy the selection and remove it in one edit.",
-	"clipCopy":        "Copy the selection without changing the file. During a job Ctrl+C stops it.",
-	"paste":           "Insert clipboard text at the cursor or replace the selection.",
-	"selectAll":       "Select the entire document.",
-	"completion":      "Ask gopls for suggestions. Ctrl+P, ? shows documentation and Enter accepts the selection.",
-	"wordLeft":        "Skip separators and move to the start of the previous word.",
-	"wordRight":       "Skip separators and move to the end of the next word.",
-	"selectWordLeft":  "Extend or shrink the selection toward the previous word.",
-	"selectWordRight": "Extend or shrink the selection toward the next word.",
-	"deleteLeft":      "Delete the selection or delete back to the previous word boundary.",
-	"deleteRight":     "Delete the selection or delete through the next word boundary.",
-	"deleteLine":      "Remove the current line or all lines touched by the selection.",
-	"duplicate":       "Copy selected text after itself or duplicate this line below. The clipboard stays unchanged.",
-	"indent":          "Add a tab to each selected line. With no selection Tab inserts a tab.",
-	"toggleComment":   "Add // after indentation on this line or selected lines. If every nonblank line starts with //, remove one layer instead. Skip blank lines and a last line selected only up to column one. Undo once for the whole change.",
-	"unindent":        "Remove one leading tab or up to four spaces from each selected line. With no selection, remove a tab just before the cursor or unindent the current line.",
-	"palette":         "Type a command, menu path or shortcut. Use ↑↓ to select a match. At the end of the query, → fills the name without running it. Enter runs the selection. Ctrl+U clears the query. Esc returns to source.",
-	"find":            "Find literal text. Ctrl+L repeats once. Ctrl+Q then period repeats forward and comma backward in the last valid scope.",
-	"findPrevious":    "Repeat backward in the last scope, wrapping once.",
-	"findFiles":       "Search UTF-8 text in go.work members, the module or folder. Unsaved text wins. Tab to Options for C Case and W Whole words. Ctrl+R resets, Up recalls text, Down opens history. After a search, Tab out of the field and press P for Previous results. Esc cancels. Hidden entries, symlinks, vendor and node_modules are excluded. Limits: 2 MiB per file, 10,000 files, 50,000 entries and 1,000 results.",
-	"findNext":        "Repeat forward in the last scope, wrapping once.",
-	"replace":         "Tab to New text. OK replaces one match. From New text, press Tab then L for Change All.",
-	"goToLine":        "Enter a line number to jump to its first column, including unsaved lines.",
-	"definition":      "Open the definition or preview library code. Esc cancels a pending lookup.",
-	"back":            "Return to the previous source position and selection.",
-	"forward":         "Revisit a source position after going back.",
-	"jumpBookmark":    "Choose a digit to jump to a marked line in an open window.",
-	"setBookmark":     "Choose a digit for this line. Moving a used digit needs confirmation.",
-	"clearBookmark":   "Choose a digit to clear, then confirm with Enter.",
-	"matchBracket":    "Jump to the partner of the Go delimiter under the cursor or immediately before it.",
-	"run":             "Save relevant edits, build and run the selected command. Breakpoints start Delve. When paused, continue execution.",
-	"stop":            "Cancel discovery, building, running or debugging.",
-	"build":           "Save relevant edits and compile the selected command without running it.",
-	"arguments":       argumentsGuide,
-	"buildAs":         "Save relevant edits and build an executable without launching it. Relative paths start in the selected package directory. Ctrl+U clears the proposed name. Existing files require confirmation. Esc cancels. Ctrl+C stops a build. Run always builds a fresh program.",
-	"messages":        "Show the last messages and use this list for error navigation. Enter jumps to a source location.",
-	"target":          "Choose the command to build and run. Selecting a target resumes a pending build or run.",
-	"problems":        "Show live diagnostics for open files and use them for error navigation. Enter jumps to source. Underlines mark the affected text. The gutter shows ! when the underline cannot be seen.",
-	"problemDetails":  "Read all diagnostics for this line. Scroll with arrows or Page Up and Page Down.",
-	"prevError":       "Jump to the previous usable location in Messages or Live Problems, wrapping at the start.",
-	"nextError":       "Jump to the next usable location in Messages or Live Problems, wrapping at the end.",
-	"diagnostics":     "Keep Messages or Live Problems below the editor. " + diagnosticGuide,
-	"break":           "Set or clear a breakpoint on this line for debugging. The gutter shows ● at a breakpoint and ▶ where execution paused.",
-	"locals":          "Read the values supplied by Delve for this stop. Use ↑↓, PgUp/PgDn or Home and End to select a variable. Scroll a long row with ←→. Esc returns to the pause. Ctrl+C stops the program.",
-	"stepIn":          "Advance execution into a call and show the next stop.",
-	"next":            "Execute this line, stepping over calls, and show the next stop.",
-	"tabWidth":        "Choose 2, 4 or 8 columns with the arrows or digits. The sample shows one tab. Reset selects the default of 4. Apply changes all source windows and previews for this session. Esc cancels. Source text and indentation commands stay unchanged.",
-	"numbers":         "Line numbers start on in every window and preview. Hide them for this session to highlight the divider at the cursor line instead.",
-	"colors":          "Toggle Go syntax colors and highlighting of the partner of the bracket under the cursor.",
-	"restart":         "Ctrl+P, O, G restarts gopls. The server receives the latest open text, including unsaved edits.",
-	"windowSelector":  "Type letters in order to filter window names. Ctrl+U clears the filter. Press 1–9 to focus a matching window by its original number, or use ↑↓ and Enter. Esc cancels.",
-	"nextWindow":      "Focus the next file in opening order. Keep the build target.",
-	"prevWindow":      "Focus the previous file in opening order. Keep the build target.",
-	"tile":            "Arrange windows side by side, replacing manual adjustments.",
-	"cascade":         "Overlap windows in opening order, replacing manual adjustments.",
-	"zoom":            "Expand the active window or restore the previous layout.",
-	"adjust":          "Move with arrows or resize with Shift and arrows. Enter accepts and Esc cancels.",
-	"close":           "Close this window after reviewing any unsaved changes.",
-	"screen":          "Show or hide program output. During a run Enter sends a line of input.",
-	"help":            "Open the shortcut list. Press / there to look up a command. ? in a menu or Ctrl+P, ? in a dialog explains the current action.",
-	"hover":           "Read Go documentation for the symbol or call at the cursor.",
+var effects = map[commandID]string{
+	cmdViewBottom:      "Move to the last visible line, keeping the column where possible.",
+	cmdViewTop:         "Move to the first visible line, keeping the column where possible.",
+	cmdFileEnd:         "Go to End of File",
+	cmdFileStart:       "Go to File Start",
+	cmdLineEnd:         "Go to Line End",
+	cmdLineStart:       "Go to Line Start",
+	cmdNew:             "Create a module in a new directory and select it for Build and Run.",
+	cmdNewFile:         "Open a blank editor. Choose a file name on the first save.",
+	cmdOpen:            "Open a file or folder. Ctrl+B browses a typed folder. Browse needs a path. Ctrl+Y or ▼ in Path recalls successful typed paths from this session. Tab to the list and type the start of a name, matching case. Pause for a second to start over. With an empty path, Backspace or [../] goes up. The line below the list shows the selected path and, when space permits, size and modification time. Enter or double-click opens the selection. Return to Path to use the typed value. Ctrl+U clears the path.",
+	cmdQuick:           "Type letters in order to find a file in this module. Enter or double-click opens the selected file.",
+	cmdRecent:          "Enter or double-click opens a recent file or project. Delete removes only its history entry.",
+	cmdSave:            "Write this file, checking for changes on disk. An unnamed file needs a path.",
+	cmdSaveAs:          "Write to an unused path and continue editing there. The original stays on disk.",
+	cmdCopy:            "Write an LF copy at an unused path. Keep editing the original.",
+	cmdReload:          "Read the file from disk. In the confirmation dialog, R immediately replaces unsaved text. Enter initially cancels. C saves a copy instead.",
+	cmdSaveAll:         "Save modified files in turn. Completed saves stand if you cancel or a save fails.",
+	cmdCloseAll:        "Review unsaved files before closing all windows. Esc during review keeps the windows open.",
+	cmdOpenWorkspace:   "Review unsaved files and switch to the layout for another directory or file.",
+	cmdCloseWorkspace:  "Review edits, save the layout and return to a blank editor.",
+	cmdReopen:          "Restore the last closed file and position. Discarded edits stay discarded.",
+	cmdExit:            "Review unsaved files and save this workspace layout before quitting.",
+	cmdUndo:            "Reverse the last edit in this window.",
+	cmdRedo:            "Reapply the last edit undone in this window.",
+	cmdOrganizeImports: "Ask gopls to add missing imports and remove unused ones in this Go file. Esc cancels. Undo reverses the whole change. No files are saved or packages installed.",
+	cmdFormat:          "Format Go source in one edit. Changed text clears breakpoints.",
+	cmdCut:             "Copy the selection and remove it in one edit.",
+	cmdClipCopy:        "Copy the selection without changing the file. During a job Ctrl+C stops it.",
+	cmdPaste:           "Insert clipboard text at the cursor or replace the selection.",
+	cmdSelectAll:       "Select the entire document.",
+	cmdCompletion:      "Ask gopls for suggestions. Ctrl+P, ? shows documentation and Enter accepts the selection.",
+	cmdWordLeft:        "Skip separators and move to the start of the previous word.",
+	cmdWordRight:       "Skip separators and move to the end of the next word.",
+	cmdSelectWordLeft:  "Extend or shrink the selection toward the previous word.",
+	cmdSelectWordRight: "Extend or shrink the selection toward the next word.",
+	cmdDeleteLeft:      "Delete the selection or delete back to the previous word boundary.",
+	cmdDeleteRight:     "Delete the selection or delete through the next word boundary.",
+	cmdDeleteLine:      "Remove the current line or all lines touched by the selection.",
+	cmdDuplicate:       "Copy selected text after itself or duplicate this line below. The clipboard stays unchanged.",
+	cmdIndent:          "Add a tab to each selected line. With no selection Tab inserts a tab.",
+	cmdToggleComment:   "Add // after indentation on this line or selected lines. If every nonblank line starts with //, remove one layer instead. Skip blank lines and a last line selected only up to column one. Undo once for the whole change.",
+	cmdUnindent:        "Remove one leading tab or up to four spaces from each selected line. With no selection, remove a tab just before the cursor or unindent the current line.",
+	cmdPalette:         "Type a command, menu path or shortcut. Use ↑↓ to select a match. At the end of the query, → fills the name without running it. Enter runs the selection. Ctrl+U clears the query. Esc returns to source.",
+	cmdFind:            "Find literal text. Ctrl+L repeats once. Ctrl+Q then period repeats forward and comma backward in the last valid scope.",
+	cmdFindPrevious:    "Repeat backward in the last scope, wrapping once.",
+	cmdFindFiles:       "Search UTF-8 text in go.work members, the module or folder. Unsaved text wins. Tab to Options for C Case and W Whole words. Ctrl+R resets, Up recalls text, Down opens history. After a search, Tab out of the field and press P for Previous results. Esc cancels. Hidden entries, symlinks, vendor and node_modules are excluded. Limits: 2 MiB per file, 10,000 files, 50,000 entries and 1,000 results.",
+	cmdFindNext:        "Repeat forward in the last scope, wrapping once.",
+	cmdReplace:         "Tab to New text. OK replaces one match. From New text, press Tab then L for Change All.",
+	cmdGoToLine:        "Enter a line number to jump to its first column, including unsaved lines.",
+	cmdDefinition:      "Open the definition or preview library code. Esc cancels a pending lookup.",
+	cmdBack:            "Return to the previous source position and selection.",
+	cmdForward:         "Revisit a source position after going back.",
+	cmdJumpBookmark:    "Choose a digit to jump to a marked line in an open window.",
+	cmdSetBookmark:     "Choose a digit for this line. Moving a used digit needs confirmation.",
+	cmdClearBookmark:   "Choose a digit to clear, then confirm with Enter.",
+	cmdMatchBracket:    "Jump to the partner of the Go delimiter under the cursor or immediately before it.",
+	cmdRun:             "Save relevant edits, build and run the selected command. Breakpoints start Delve. When paused, continue execution.",
+	cmdStop:            "Cancel discovery, building, running or debugging.",
+	cmdBuild:           "Save relevant edits and compile the selected command without running it.",
+	cmdArguments:       argumentsGuide,
+	cmdBuildAs:         "Save relevant edits and build an executable without launching it. Relative paths start in the selected package directory. Ctrl+U clears the proposed name. Existing files require confirmation. Esc cancels. Ctrl+C stops a build. Run always builds a fresh program.",
+	cmdMessages:        "Show the last messages and use this list for error navigation. Enter jumps to a source location.",
+	cmdTarget:          "Choose the command to build and run. Selecting a target resumes a pending build or run.",
+	cmdProblems:        "Show live diagnostics for open files and use them for error navigation. Enter jumps to source. Underlines mark the affected text. The gutter shows ! when the underline cannot be seen.",
+	cmdProblemDetails:  "Read all diagnostics for this line. Scroll with arrows or Page Up and Page Down.",
+	cmdPrevError:       "Jump to the previous usable location in Messages or Live Problems, wrapping at the start.",
+	cmdNextError:       "Jump to the next usable location in Messages or Live Problems, wrapping at the end.",
+	cmdDiagnostics:     "Keep Messages or Live Problems below the editor. " + diagnosticGuide,
+	cmdBreak:           "Set or clear a breakpoint on this line for debugging. The gutter shows ● at a breakpoint and ▶ where execution paused.",
+	cmdLocals:          "Read the values supplied by Delve for this stop. Use ↑↓, PgUp/PgDn or Home and End to select a variable. Scroll a long row with ←→. Esc returns to the pause. Ctrl+C stops the program.",
+	cmdStepIn:          "Advance execution into a call and show the next stop.",
+	cmdNext:            "Execute this line, stepping over calls, and show the next stop.",
+	cmdTabWidth:        "Choose 2, 4 or 8 columns with the arrows or digits. The sample shows one tab. Reset selects the default of 4. Apply changes all source windows and previews for this session. Esc cancels. Source text and indentation commands stay unchanged.",
+	cmdNumbers:         "Line numbers start on in every window and preview. Hide them for this session to highlight the divider at the cursor line instead.",
+	cmdColors:          "Toggle Go syntax colors and highlighting of the partner of the bracket under the cursor.",
+	cmdRestart:         "Ctrl+P, O, G restarts gopls. The server receives the latest open text, including unsaved edits.",
+	cmdWindowSelector:  "Type letters in order to filter window names. Ctrl+U clears the filter. Press 1–9 to focus a matching window by its original number, or use ↑↓ and Enter. Esc cancels.",
+	cmdNextWindow:      "Focus the next file in opening order. Keep the build target.",
+	cmdPrevWindow:      "Focus the previous file in opening order. Keep the build target.",
+	cmdTile:            "Arrange windows side by side, replacing manual adjustments.",
+	cmdCascade:         "Overlap windows in opening order, replacing manual adjustments.",
+	cmdZoom:            "Expand the active window or restore the previous layout.",
+	cmdAdjust:          "Move with arrows or resize with Shift and arrows. Enter accepts and Esc cancels.",
+	cmdClose:           "Close this window after reviewing any unsaved changes.",
+	cmdScreen:          "Show or hide program output. During a run Enter sends a line of input.",
+	cmdHelp:            "Open the shortcut list. Press / there to look up a command. ? in a menu or Ctrl+P, ? in a dialog explains the current action.",
+	cmdHover:           "Read Go documentation for the symbol or call at the cursor.",
 
-	"packageSymbols":   "Filter declarations in the current Go package by name, including unsaved changes.",
-	"workspaceSymbols": "Search Go symbols across the workspace. Type part of a name to narrow the matches.",
-	"references":       "Find uses of the symbol at the cursor. Browse → Reference Results recalls the list after a jump.",
-	"referenceResults": "Return to the last reference list. Run Find References again to refresh stale results.",
+	cmdPackageSymbols:   "Filter declarations in the current Go package by name, including unsaved changes.",
+	cmdWorkspaceSymbols: "Search Go symbols across the workspace. Type part of a name to narrow the matches.",
+	cmdReferences:       "Find uses of the symbol at the cursor. Browse → Reference Results recalls the list after a jump.",
+	cmdReferenceResults: "Return to the last reference list. Run Find References again to refresh stale results.",
 }
 
-func (a *app) commandEffect(id string) string {
-	if id == "run" && a.paused != nil {
+func (a *app) commandEffect(id commandID) string {
+	if id == cmdRun && a.paused != nil {
 		return "Continue execution until the next stop or program exit."
 	}
 	return effects[id]
@@ -122,7 +122,7 @@ func (a *app) commandEffect(id string) string {
 
 // Keep the underlying input owner intact, even across a second ?.
 func (a *app) openContext() {
-	if a.interruptNavigation() && a.prompt == "fileResults" {
+	if a.interruptNavigation() && a.prompt == promptFileResults {
 		a.problem = ""
 	}
 	a.topic = &contextHelp{}
@@ -135,27 +135,27 @@ func (a *app) destinations() []accessLabel {
 	}
 	var labels []string
 	switch a.prompt {
-	case "find", "replace":
+	case promptFind, promptReplace:
 		labels = []string{"&Text"}
-		if a.prompt == "replace" {
+		if a.prompt == promptReplace {
 			labels = append(labels, "&New")
 		}
 		labels = append(labels, "&Options", "&Direction", "&Scope", "O&rigin")
-	case "findFiles":
-		if a.pending != "findFiles" {
+	case promptFindFiles:
+		if a.pending != cmdFindFiles {
 			labels = []string{"&Text", "&Options"}
 		}
-	case "open":
+	case promptOpen:
 		labels = []string{"&Path", "&Files"}
-	case "packageSymbols", "workspaceSymbols":
+	case promptPackageSymbols, promptWorkspaceSymbols:
 		labels = []string{"&Filter", "&Symbols"}
-	case "references", "referenceResults":
+	case promptReferences, promptReferenceResults:
 		labels = []string{"&Results"}
-	case "windowSelector":
+	case promptWindowSelector:
 		labels = []string{"&Filter", "&Windows"}
-	case "palette":
+	case promptPalette:
 		labels = []string{"&Search", "&Matches"}
-	case "quick":
+	case promptQuick:
 		labels = []string{"&Find", "&Project files"}
 	}
 	var out []accessLabel
@@ -206,7 +206,7 @@ func (a *app) helpContent() (string, string) {
 	if l := a.history; l != nil {
 		return "History", "Selected: " + l.row(*l.index, math.MaxInt) + "\n\nUse arrows or PgUp/PgDn to select an entry. Enter or a double-click copies it to the field for editing. Esc returns to your draft."
 	}
-	id := a.prompt
+	id := commandID(a.prompt)
 	menu := a.menu >= 0 && id == "" && a.draft == nil
 	if menu {
 		m := a.activeMenu()
@@ -227,10 +227,10 @@ func (a *app) helpContent() (string, string) {
 		}
 		id = c.id
 	} else {
-		switch id {
+		switch a.prompt {
 		case "":
 			if a.draft != nil {
-				id = "adjust"
+				id = cmdAdjust
 				break
 			}
 			switch {
@@ -238,14 +238,14 @@ func (a *app) helpContent() (string, string) {
 				return "Details", "Esc returns to source. Use arrows to scroll and Tab to select links."
 			case a.acceptingInput():
 				return a.view, "Enter sends a line. Ctrl+D on an empty line ends input. Ctrl+C stops. Esc returns to source. Use File → Exit during input."
-			case a.view == "User Screen":
+			case a.view == viewUserScreen:
 				return a.view, "Use arrows to scroll output. Enter or Esc returns to source."
 			case a.diagnosticList():
 				return a.view, diagnosticGuide
 			case a.view != "":
 				return a.view, "Use arrows to navigate and Esc to return."
 			case a.paused != nil:
-				controls := "I Step Into   O Step Over\nCtrl+R Continue   Ctrl+C Stop\nCtrl+Q, U User Screen\n" + commandByID("locals").menuKeys() + " Locals"
+				controls := "I Step Into   O Step Over\nCtrl+R Continue   Ctrl+C Stop\nCtrl+Q, U User Screen\n" + commandByID(cmdLocals).menuKeys() + " Locals"
 				if a.source == nil {
 					return "Paused", controls + "\n\nNo source for this frame. Navigation is unavailable."
 				}
@@ -257,50 +257,50 @@ func (a *app) helpContent() (string, string) {
 			default:
 				return "Editor", "Ctrl+P Menu   Ctrl+K Actions   Ctrl+Q Navigation\nCtrl+R Run   Ctrl+B Build\n? Keyboard Help   Esc Back"
 			}
-		case "save":
+		case promptSave:
 			if a.parent != nil {
 				return "Save As", "Choose a new file to save this draft and continue closing. Esc returns to the unsaved changes decision."
 			}
-			id = "saveAs"
-		case "bookmarks":
+			id = cmdSaveAs
+		case promptBookmarks:
 			if a.bookmarkConfirm {
 				return a.bookmarkVerb() + " Bookmark", "Enter confirms the change. Esc returns to the same slot without changing the bookmark."
 			}
 			id = a.bookmarkAction
-		case "windowSelector":
+		case promptWindowSelector:
 			text := effects[id]
 			if len(a.windowRows) > 0 {
 				d := a.windows[a.windowRows[a.windowIndex]]
 				text = "Selected: " + cmp.Or(d.path, d.name()) + "\n\n" + text
 			}
 			return commandByID(id).label, text
-		case "replaceExecutable":
+		case promptReplaceExecutable:
 			return "Replace Executable", a.executable.Path + "\n\nR builds and replaces this file only on success. Enter on Cancel or Esc returns to Build As."
-		case "discard":
-			return prompts[id].title, a.decisionHelp("S saves this file. D marks it for discard. Esc cancels the review and keeps pending edits. Earlier saves stand.")
-		case "endings":
-			return prompts[id].title, a.decisionHelp("L saves all lines as LF. W saves as CRLF. C writes a separate copy. Esc keeps the edits unsaved.")
-		case "project":
-			return prompts[id].title, "Choose a new directory under an existing parent to save this program as a module and resume the pending command. Esc keeps the draft."
-		case "find", "replace":
+		case promptDiscard:
+			return prompts[a.prompt].title, a.decisionHelp("S saves this file. D marks it for discard. Esc cancels the review and keeps pending edits. Earlier saves stand.")
+		case promptEndings:
+			return prompts[a.prompt].title, a.decisionHelp("L saves all lines as LF. W saves as CRLF. C writes a separate copy. Esc keeps the edits unsaved.")
+		case promptProject:
+			return prompts[a.prompt].title, "Choose a new directory under an existing parent to save this program as a module and resume the pending command. Esc keeps the draft."
+		case promptFind, promptReplace:
 			scope := "Select text before opening to limit the scope."
 			if a.sourceReadOnly() {
 				scope = "Read only • Current file only. Selected text and All open files are unavailable. Search again after a new pause or preview."
 			}
 			text := scope + "\n\nTab and Shift+Tab move between fields, panels and buttons. In a field, Up recalls text, Down opens history and Esc restores the draft. Only the active panel shows its letter shortcuts. Use those letters or the arrows. Space toggles a checkbox. Enter runs the focused button or OK. Esc cancels. Ctrl+R resets options.\n\nFrom cursor wraps once. Entire scope starts at the first match forward or last backward. Ctrl+L repeats once. Ctrl+Q then period repeats forward and comma backward."
-			if id == "replace" {
+			if a.prompt == promptReplace {
 				text += "\n\nTab to New text. Empty deletes. In history, Delete clears the field and quoted entries insert literal text. OK replaces one. From New text, press Tab then L for Change All. Across files you confirm before applying. Prompt on replace reviews each match."
 			}
-			return prompts[id].title, text
-		case "packageSymbols", "workspaceSymbols", "references", "referenceResults":
+			return prompts[a.prompt].title, text
+		case promptPackageSymbols, promptWorkspaceSymbols, promptReferences, promptReferenceResults:
 			text := effects[id] + "\n\n↑↓ and PgUp/PgDn select a row. Enter opens the location. Esc cancels."
 			if selected := a.browseSelection(); selected != "" {
 				text += "\n\n" + selected
 			}
 			return commandByID(id).label, text
-		case "scanning":
+		case promptScanning:
 			return "Find in Files", "Esc cancels the scan and keeps earlier results."
-		case "fileResults":
+		case promptFileResults:
 			text := "Open needs a match. ↑↓ and PgUp/PgDn select a match. Enter or a double-click opens the current source after checking the line. S starts another search. From source use Ctrl+Q, I then Tab, P to return. Esc closes without saving."
 			if a.files != nil {
 				text = fmt.Sprintf("Find: %q\n\n%s", a.files.query, text)
@@ -310,13 +310,13 @@ func (a *app) helpContent() (string, string) {
 				text = fmt.Sprintf("Selected: %s:%d:%d\n\n%s", hit.path, hit.start.Row+1, hit.start.Col+1, text)
 			}
 			return "Find in Files", text
-		case "reviewReplace":
+		case promptReviewReplace:
 			change := ""
 			if r := a.review; r != nil && len(r.pending) > 0 {
 				change = replacementSummary(r.pending[0].hit.Text, string(a.newText.input), math.MaxInt) + "\n\n"
 			}
 			return "Confirm Replacement", change + "R replaces this match. S skips it. A applies the remaining changes, after confirmation across files. Esc stops now and keeps accepted edits. Undo each R separately and undo All Remaining once per changed window. Nothing is saved."
-		case "confirmReplace":
+		case promptConfirmReplace:
 			change := strings.Join(a.previewChange(math.MaxInt), "\n")
 			if a.previewIndex < len(a.preview) {
 				d := a.preview[a.previewIndex].doc
@@ -334,18 +334,18 @@ func (a *app) helpContent() (string, string) {
 	if tool, ok := toolHints[id]; ok {
 		text += "\n" + tool.invocation + "\n" + tool.scope
 	}
-	if id == "buildAs" && a.lastExport != "" {
+	if id == cmdBuildAs && a.lastExport != "" {
 		text += "\n\nLast executable built in this workspace\n" + a.lastExport
 	}
-	if id == "run" || id == "target" || id == "build" || id == "arguments" || id == "buildAs" {
+	if id == cmdRun || id == cmdTarget || id == cmdBuild || id == cmdArguments || id == cmdBuildAs {
 		text += "\n\n" + a.targetHelp()
 	}
-	if !menu && id == "reload" {
+	if !menu && id == cmdReload {
 		text = a.decisionHelp(text)
 	}
-	if p := a.picker; !menu && p != nil && a.results == nil && len(p.rows) > 0 && (id != "open" || len(a.input) == 0 || p.useRow) {
+	if p := a.picker; !menu && p != nil && a.results == nil && len(p.rows) > 0 && (id != cmdOpen || len(a.input) == 0 || p.useRow) {
 		name := p.rows[p.index].Path
-		if id == "target" {
+		if id == cmdTarget {
 			name = p.targets[p.index].Dir
 		} else if !filepath.IsAbs(name) {
 			name = filepath.Join(p.root, name)
@@ -353,7 +353,7 @@ func (a *app) helpContent() (string, string) {
 		text = "Selected: " + name + "\n\n" + text
 	}
 	if !menu && a.picker != nil && a.results == nil && len(a.picker.rows) == 0 {
-		if id == "open" {
+		if id == cmdOpen {
 			text += "\nThere are no entries to select. Type a path to open it."
 		} else {
 			text += "\nThere are no rows to select."

@@ -106,7 +106,7 @@ func TestBookmarkRoutes(t *testing.T) {
 			a.add(newDocument(dir+"/"+strings.Repeat("x", 70)+".go", ""))
 			a.setBookmark(len(a.windows))
 		}
-		for _, id := range []string{"setBookmark", "jumpBookmark", "clearBookmark"} {
+		for _, id := range []commandID{cmdSetBookmark, cmdJumpBookmark, cmdClearBookmark} {
 			c := commandByID(id)
 			press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyRight, tcell.KeyEnter)
 			typeText(a, string(c.mnemonic))
@@ -144,7 +144,7 @@ func TestBookmarkInput(t *testing.T) {
 	a := setup(t, 80, 25)
 	disabled := func() {
 		t.Helper()
-		for _, id := range []string{"setBookmark", "jumpBookmark", "clearBookmark"} {
+		for _, id := range []commandID{cmdSetBookmark, cmdJumpBookmark, cmdClearBookmark} {
 			if a.disabled(id) == "" {
 				t.Fatal(id)
 			}

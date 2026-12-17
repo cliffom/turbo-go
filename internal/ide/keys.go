@@ -52,7 +52,7 @@ func (a *app) activateMenuItem(when time.Time) {
 	rows := a.activeMenu().commands
 	if a.item >= len(rows) {
 		a.chooseWindow(a.item - len(rows))
-	} else if rows[a.item].id == "clipCopy" && !when.After(a.discoveryEnded) {
+	} else if rows[a.item].id == cmdClipCopy && !when.After(a.discoveryEnded) {
 		return // Copy was unavailable when the gesture began.
 	} else if !a.openChild() {
 		a.execute(rows[a.item].id)
@@ -195,7 +195,7 @@ func (a *app) key(k *tcell.EventKey) {
 			a.paste.WriteRune(k.Rune())
 		case tcell.KeyEnter, tcell.KeyCtrlJ, tcell.KeyTab:
 			switch {
-			case a.prompt == "goToLine" || a.prompt == "arguments":
+			case a.prompt == promptGoToLine || a.prompt == promptArguments:
 				// Keep numbers and arguments separate when the field strips control characters.
 				a.paste.WriteByte(' ')
 			case key == tcell.KeyTab:
@@ -229,7 +229,7 @@ func (a *app) key(k *tcell.EventKey) {
 	if stop {
 		a.topic = nil
 		a.localNav = false
-		a.execute("stop")
+		a.execute(cmdStop)
 		return
 	}
 	if a.browse != nil && a.interruptNavigation() && key == tcell.KeyEsc {
@@ -278,7 +278,7 @@ func (a *app) key(k *tcell.EventKey) {
 	if a.languageKey(k) || popup && a.paused != nil && key == tcell.KeyRune {
 		return
 	}
-	if a.view == "Help" {
+	if a.view == viewHelp {
 		if !a.index.open && lookupKey(k) {
 			a.topic = &contextHelp{lookup: &commandLookup{}}
 			return
@@ -289,7 +289,7 @@ func (a *app) key(k *tcell.EventKey) {
 		}
 	}
 	if id := a.shortcut(k); id != "" {
-		if (id == "indent" || id == "unindent") && !a.editable() {
+		if (id == cmdIndent || id == cmdUnindent) && !a.editable() {
 			return
 		}
 		a.execute(id)
@@ -309,7 +309,7 @@ func (a *app) key(k *tcell.EventKey) {
 }
 
 func (a *app) closeView() {
-	if a.view == "Help" {
+	if a.view == viewHelp {
 		a.view, a.scroll = a.priorView, a.priorScroll
 		return
 	}
@@ -317,7 +317,7 @@ func (a *app) closeView() {
 }
 
 func (a *app) viewKey(key tcell.Key) {
-	if a.view == "Live Problems" {
+	if a.view == viewProblems {
 		a.problemKey(key)
 		return
 	}
@@ -325,13 +325,13 @@ func (a *app) viewKey(key tcell.Key) {
 	case tcell.KeyEsc:
 		a.closeView()
 	case tcell.KeyEnter:
-		if a.view == "Messages" {
+		if a.view == viewMessages {
 			a.gotoMessage()
 		} else {
 			a.closeView()
 		}
 	case tcell.KeyLeft, tcell.KeyRight:
-		if a.view == "Messages" {
+		if a.view == viewMessages {
 			if key == tcell.KeyLeft {
 				a.messageOffset = max(0, a.messageOffset-8)
 			} else {
@@ -347,10 +347,10 @@ func (a *app) viewKey(key tcell.Key) {
 		if key == tcell.KeyUp || key == tcell.KeyPgUp {
 			delta = -delta
 		}
-		if a.view == "Messages" {
+		if a.view == viewMessages {
 			a.selected = max(0, min(a.selected+delta, len(a.items)-1))
 		} else {
-			if a.view == "User Screen" {
+			if a.view == viewUserScreen {
 				delta = -delta
 			}
 			a.scroll = max(0, a.scroll+delta)
@@ -415,7 +415,7 @@ func (a *app) editorKey(k *tcell.EventKey) {
 					b.Insert(string(k.Rune()))
 				}
 				if k.Rune() == '.' {
-					a.askLanguage("completion", true)
+					a.askLanguage(lsp.Completion, true)
 				}
 			}
 		}

@@ -20,7 +20,8 @@ type job struct {
 	cancel                             context.CancelFunc
 	commands                           chan debug.Command
 	finished                           chan struct{}
-	action, priorStatus, dir           string
+	action                             commandID
+	priorStatus, dir                   string
 	preparing, stopping, exitAfterStop bool
 }
 
@@ -65,7 +66,7 @@ func (a *app) buildSources() []project.Source {
 
 // Freeze source text while the worker resolves imports and saves. Even Stop
 // must deliver the list of completed writes before editing can resume.
-func (a *app) start(action string, dest *project.Destination) {
+func (a *app) start(action commandID, dest *project.Destination) {
 	a.stopNavigation()
 	a.stopDiscovery()
 	target, saved, origin := a.target, a.savedTarget, a.targetOrigin
@@ -82,7 +83,7 @@ func (a *app) start(action string, dest *project.Destination) {
 		preparing:   true,
 		priorStatus: a.status,
 	}
-	if action == "run" {
+	if action == cmdRun {
 		j.input = make(chan string, 16)
 		for _, d := range a.windows {
 			j.positions = append(j.positions, cursorState{d, d.Row(), d.Col(), d.top, d.left, d.Anchor()})
@@ -90,7 +91,7 @@ func (a *app) start(action string, dest *project.Destination) {
 	}
 	a.job = j
 	a.status = "Checking target…"
-	req := runner.Request{BuildOnly: action != "run", Commands: j.commands, Input: j.input}
+	req := runner.Request{BuildOnly: action != cmdRun, Commands: j.commands, Input: j.input}
 	// Snapshot on the UI goroutine. The worker matches these copies to the
 	// selected build after resolving unsaved imports and build constraints.
 	var arguments map[project.Target]programArguments
@@ -176,7 +177,7 @@ func (a *app) update(u update) {
 		}
 		if len(p.choices) == 0 && !errors.Is(u.err, context.Canceled) {
 			a.view = ""
-			if a.job.action == "run" {
+			if a.job.action == cmdRun {
 				a.output, a.scroll = "", 0
 			}
 			a.status = "Building…"
@@ -193,7 +194,7 @@ func (a *app) update(u update) {
 	if u.Started && a.paused == nil {
 		a.job.running = true
 		a.status = "Running"
-		a.view = "User Screen"
+		a.view = viewUserScreen
 		a.scroll = 0
 	}
 	if p := u.Paused; p != nil {
@@ -231,7 +232,7 @@ func (a *app) finishJob(u update) {
 	a.source = nil
 	switch {
 	case j.exitAfterStop:
-		a.beginBatch("exit", "")
+		a.beginBatch(cmdExit, "")
 	case errors.Is(u.err, context.Canceled):
 		a.status = "Stopped"
 		a.view = ""
@@ -244,20 +245,20 @@ func (a *app) finishJob(u update) {
 			a.messageDir = j.dir
 		}
 		if u.prepared != nil {
-			a.items = append(a.items, commandByID("target").menuKeys()+" Select Target")
+			a.items = append(a.items, commandByID(cmdTarget).menuKeys()+" Select Target")
 		}
 	case u.prepared != nil:
 		a.targetHint = "Choose…"
 		a.status = j.priorStatus
-		a.dialogState = dialogState{prompt: "target", pending: j.action, picker: &picker{}}
+		a.dialogState = dialogState{prompt: promptTarget, pending: j.action, picker: &picker{}}
 		a.showTargets(u.prepared.choices)
 	case u.builtPath != "":
 		a.lastExport = u.builtPath
 		a.status = "Built " + u.builtPath
-	case j.action == "build":
+	case j.action == cmdBuild:
 		a.status = "Build successful"
 	default:
 		a.status = "Program finished"
-		a.view = "User Screen"
+		a.view = viewUserScreen
 	}
 }

@@ -99,7 +99,7 @@ func TestEntryFeedback(t *testing.T) {
 func TestPendingTargetNotice(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 40, 14)
-	for _, action := range []string{"run", "build"} {
+	for _, action := range []commandID{cmdRun, cmdBuild} {
 		a.dialogState = dialogState{prompt: "target", pending: action, picker: &picker{}}
 		a.showTargets([]project.Target{{Root: "/repo", Dir: "/repo/cmd/serve"}})
 		for _, verb := range []string{"Select", "Select", "Cancel", "Help"} {
@@ -158,7 +158,7 @@ func TestShortcutPageFit(t *testing.T) {
 func TestEntrySpacing(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)
-	for _, id := range []string{"new", "save", "project", "copy", "openWorkspace"} {
+	for _, id := range []promptID{promptNew, promptSave, promptProject, promptCopy, promptOpenWorkspace} {
 		a.dialogState = dialogState{prompt: id}
 		_, base := modalPosition(t, a, "Base: ")
 		_, input := modalPosition(t, a, focusMarker)

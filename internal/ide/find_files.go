@@ -14,6 +14,11 @@ import (
 	"github.com/cliffom/turbo-go/internal/runner"
 )
 
+const (
+	fileResultLimit   = 1_000
+	matchPreviewRunes = 96
+)
+
 type fileHit struct {
 	path, relative       string
 	before, match, after string
@@ -32,7 +37,7 @@ type fileResults struct {
 func (a *app) startFileSearch() {
 	// Mouse buttons can start another search before a result finishes loading.
 	a.interruptNavigation()
-	a.dialogState = dialogState{prompt: "findFiles", searchOptions: a.defaults}
+	a.dialogState = dialogState{prompt: promptFindFiles, searchOptions: a.defaults}
 	a.resolveSearch()
 }
 
@@ -46,7 +51,7 @@ func (a *app) resolveSearch() {
 
 func (a *app) previousResults() {
 	a.stopScan()
-	a.dialogState = dialogState{prompt: "fileResults"}
+	a.dialogState = dialogState{prompt: promptFileResults}
 }
 
 func (a *app) submitFileSearch() {
@@ -56,7 +61,7 @@ func (a *app) submitFileSearch() {
 		return
 	}
 	if a.area.Root == "" || a.results != nil {
-		a.pending = "findFiles"
+		a.pending = cmdFindFiles
 		if a.results == nil {
 			a.resolveSearch()
 		}
@@ -66,7 +71,7 @@ func (a *app) submitFileSearch() {
 }
 
 func (a *app) scanFiles() {
-	a.prompt = "scanning"
+	a.prompt = promptScanning
 	a.pending = ""
 	a.searchOptions.query = string(a.input)
 	area, s := a.area, a.searchOptions
@@ -110,7 +115,7 @@ func searchFiles(ctx context.Context, area project.SearchArea, s search, open []
 				if ctx.Err() != nil {
 					return false
 				}
-				if len(result.hits) >= 1000 {
+				if len(result.hits) >= fileResultLimit {
 					return false
 				}
 				if !found {
@@ -122,8 +127,8 @@ func searchFiles(ctx context.Context, area project.SearchArea, s search, open []
 					digest = sha256.Sum256([]byte(line))
 				}
 				start, end := hit.Start.Col, hit.End.Col
-				match := string(runes[start:min(end, start+96)])
-				if end-start > 96 {
+				match := string(runes[start:min(end, start+matchPreviewRunes)])
+				if end-start > matchPreviewRunes {
 					match += "…"
 				}
 				result.hits = append(result.hits, fileHit{
@@ -145,20 +150,20 @@ func (a *app) fileListing(result listing) {
 	a.progress = nil
 	if result.err != nil {
 		a.pending = ""
-		a.prompt = "findFiles"
+		a.prompt = promptFindFiles
 		a.problem = pathError(result.err)
 		return
 	}
 	if result.files == nil {
 		a.area = result.area
-		if a.pending == "findFiles" {
+		if a.pending == cmdFindFiles {
 			a.scanFiles()
 		}
 		return
 	}
 	a.files = result.files
 	a.rememberSearch(false)
-	a.dialogState = dialogState{prompt: "fileResults", topic: a.topic}
+	a.dialogState = dialogState{prompt: promptFileResults, topic: a.topic}
 }
 
 func (a *app) revealFileHit(n navigation, d *document, existing bool) {

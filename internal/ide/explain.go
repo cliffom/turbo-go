@@ -38,7 +38,7 @@ func diagnosticExplanation(code lsp.DiagnosticCode, message string) string {
 func (a *app) explainDiagnostic() {
 	var body string
 	switch a.view {
-	case "Messages":
+	case viewMessages:
 		if a.selected < 0 || a.selected >= len(a.items) {
 			return
 		}
@@ -46,7 +46,7 @@ func (a *app) explainDiagnostic() {
 		if m := diagnostic.FindStringSubmatch(body); m != nil {
 			body = diagnosticExplanation("", m[4]) + body
 		}
-	case "Live Problems":
+	case viewProblems:
 		rows := a.problems()
 		i, _ := a.lang.problemIndex(rows)
 		if i < 0 || i >= len(rows) {

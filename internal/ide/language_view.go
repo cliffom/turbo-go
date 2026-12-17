@@ -64,7 +64,7 @@ func completionHelp(item lsp.Suggestion) string {
 	return signature + "\n\n" + doc
 }
 
-func (a *app) requestDoc(method string, link lsp.DocLink) {
+func (a *app) requestDoc(method lsp.Method, link lsp.DocLink) {
 	d, l := a.active(), &a.lang
 	l.serial++
 	l.query = lsp.Request{ID: l.serial, Method: method, Path: d.languagePath(), Position: lsp.At(d.Row(), d.Col(), d.Line(d.Row())), Target: link}
@@ -74,16 +74,16 @@ func (a *app) requestDoc(method string, link lsp.DocLink) {
 // first so its hover can provide exact links, including promoted methods.
 func (a *app) followDoc(link lsp.DocLink) {
 	if link.Path != "" {
-		a.requestDoc("hover", link)
+		a.requestDoc(lsp.Hover, link)
 		return
 	}
 	p := &a.lang.popup
 	item := p.items[p.index]
 	link.Owner = item.Label
 	if item.Member() {
-		a.requestDoc("typeDefinition", link)
+		a.requestDoc(lsp.TypeDefinition, link)
 	} else {
-		a.requestDoc("resolve", link)
+		a.requestDoc(lsp.Resolve, link)
 	}
 }
 
@@ -129,7 +129,7 @@ func (a *app) languageKey(k *tcell.EventKey) bool {
 		return false
 	}
 	if k.Key() == tcell.KeyEsc {
-		if l.query.Method == "organizeImports" {
+		if l.query.Method == lsp.OrganizeImports {
 			a.status = "Import update cancelled"
 		}
 		a.docBack()
@@ -181,11 +181,11 @@ func (a *app) languageKey(k *tcell.EventKey) bool {
 			return true
 		}
 	}
-	more := len(p.items) > 0 || p.message != "" || l.query.Method == "completion"
+	more := len(p.items) > 0 || p.message != "" || l.query.Method == lsp.Completion
 	a.dismissLanguage()
 	if more && a.editable() && completionEdit(a.current(), k) {
 		a.editorKey(k)
-		a.askLanguage("completion", true)
+		a.askLanguage(lsp.Completion, true)
 		// Old text edits are invalid as soon as the prefix changes.
 		l.popup.message = "Updating…"
 		return true
@@ -232,7 +232,7 @@ func (a *app) drawPopup(w, h int) {
 	var rows []string
 	signatureRows, linkStart, selected := 0, -1, -1
 	if p.details {
-		title = " " + commandByID("problemDetails").label + " "
+		title = " " + commandByID(cmdProblemDetails).label + " "
 		rows = wrapDoc(p.doc, width-4)
 	} else if p.doc != "" {
 		signature, body, _ := strings.Cut(p.doc, "\n")

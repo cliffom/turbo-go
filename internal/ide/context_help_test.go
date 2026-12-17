@@ -110,7 +110,7 @@ func TestPromptTopics(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)
 	a.bookmarkAction = "setBookmark"
-	check := func(id string) {
+	check := func(id promptID) {
 		a.prompt = id
 		if title, text := a.helpTopic(); title == "" || text == "" {
 			t.Fatal(id)
@@ -119,7 +119,7 @@ func TestPromptTopics(t *testing.T) {
 	for id := range prompts {
 		check(id)
 	}
-	for _, id := range []string{"bookmarks", "target", "confirmReplace", "open", "quick", "recent"} {
+	for _, id := range []promptID{promptBookmarks, promptTarget, promptConfirmReplace, promptOpen, promptQuick, promptRecent} {
 		check(id)
 	}
 }

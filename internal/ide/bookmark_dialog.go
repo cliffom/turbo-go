@@ -11,11 +11,11 @@ import (
 func (a *app) chooseBookmark() {
 	digit := a.bookmarkDigit
 	d, _ := a.bookmarkLocation(digit)
-	if d == nil && a.bookmarkAction != "setBookmark" {
+	if d == nil && a.bookmarkAction != cmdSetBookmark {
 		a.problem = fmt.Sprintf("Bookmark %d is empty", digit)
 		return
 	}
-	if d != nil && a.bookmarkAction != "jumpBookmark" && !a.bookmarkConfirm {
+	if d != nil && a.bookmarkAction != cmdJumpBookmark && !a.bookmarkConfirm {
 		a.problem = ""
 		parent := a.dialogState
 		a.parent = &parent
@@ -24,13 +24,13 @@ func (a *app) chooseBookmark() {
 		return
 	}
 	switch a.bookmarkAction {
-	case "jumpBookmark":
+	case cmdJumpBookmark:
 		a.jumpBookmark(digit)
 		a.status = ""
-	case "setBookmark":
+	case cmdSetBookmark:
 		a.setBookmark(digit)
 		a.status = fmt.Sprintf("Bookmark %d set", digit)
-	case "clearBookmark":
+	case cmdClearBookmark:
 		a.clearBookmark(digit)
 		a.status = fmt.Sprintf("Bookmark %d cleared", digit)
 	}
@@ -38,7 +38,7 @@ func (a *app) chooseBookmark() {
 }
 
 func (a *app) bookmarkVerb() string {
-	if a.bookmarkConfirm && a.bookmarkAction == "setBookmark" {
+	if a.bookmarkConfirm && a.bookmarkAction == cmdSetBookmark {
 		return "Move"
 	}
 	return strings.Fields(commandByID(a.bookmarkAction).label)[0]
@@ -50,7 +50,7 @@ func (a *app) bookmarkForm() form {
 	f.buttons = []formButton{{accessLabel{label: verb}, a.chooseBookmark}, a.cancelButton(), a.helpButton()}
 	f.shortcut = func(key tcell.Key) bool {
 		if key == tcell.KeyCtrlC && a.discovery != nil {
-			a.execute("stop")
+			a.execute(cmdStop)
 			return true
 		}
 		return false
@@ -60,7 +60,7 @@ func (a *app) bookmarkForm() form {
 		width := a.formInner(f.width) - 6
 		d, line := a.bookmarkLocation(a.bookmarkDigit)
 		f.lines = []string{"From  " + a.bookmarkAddress(d, line, width)}
-		if a.bookmarkAction == "setBookmark" {
+		if a.bookmarkAction == cmdSetBookmark {
 			f.lines = append(f.lines, "To    "+a.bookmarkAddress(a.current(), a.current().Row()+1, width))
 		}
 		return f
@@ -80,7 +80,7 @@ func (a *app) bookmarkForm() form {
 			a.problem = ""
 			return true
 		}}
-	for _, id := range []string{"setBookmark", "clearBookmark"} {
+	for _, id := range []commandID{cmdSetBookmark, cmdClearBookmark} {
 		c := commandByID(id)
 		f.extra = append(f.extra, hint{strings.ToUpper(string(c.mnemonic)), strings.Fields(c.label)[0], c})
 	}

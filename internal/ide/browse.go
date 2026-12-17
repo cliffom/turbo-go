@@ -57,13 +57,13 @@ func (a *app) checkBrowse() {
 	}
 }
 
-func (a *app) browseDisabled(id, view string) string {
+func (a *app) browseDisabled(id commandID, view string) string {
 	switch {
 	case a.job != nil:
 		return "Stop the current job first"
 	case view != "":
 		return "Return to source first"
-	case id == "referenceResults":
+	case id == cmdReferenceResults:
 		if a.references == nil {
 			return "Find references first"
 		}
@@ -75,9 +75,9 @@ func (a *app) browseDisabled(id, view string) string {
 	return ""
 }
 
-func (a *app) openBrowse(id string) {
-	a.dialogState = dialogState{prompt: id, navigationOwner: a.inputOwner()}
-	if id == "referenceResults" {
+func (a *app) openBrowse(id commandID) {
+	a.dialogState = dialogState{prompt: promptID(id), navigationOwner: a.inputOwner()}
+	if id == cmdReferenceResults {
 		a.browse = a.references
 		a.checkBrowse()
 		return
@@ -90,7 +90,7 @@ func (a *app) requestBrowse() {
 	a.browse = &browseResults{versions: make(map[*document]browseVersion)}
 	a.browse.check(a.windows)
 	a.listTop = 0
-	a.askLanguage(a.prompt, false)
+	a.askLanguage(languageMethods[commandID(a.prompt)], false)
 	a.problem = ""
 	if a.lang.query.ID == 0 {
 		a.problem = "gopls unavailable"
@@ -104,14 +104,14 @@ func (a *app) browseReply(q lsp.Request, e lsp.Event) {
 	d := a.active()
 	r.check(a.windows)
 	switch {
-	case r.stale() || a.navigationOwner != a.inputOwner() || q.Method != a.prompt ||
+	case r.stale() || a.navigationOwner != a.inputOwner() || q.Method != languageMethods[commandID(a.prompt)] ||
 		q.Path != d.languagePath() || q.Position != lsp.At(d.Row(), d.Col(), d.Line(d.Row())):
 		a.problem = "Lookup expired • Search again"
 	case e.Err != nil:
 		a.problem = "gopls: " + e.Err.Error()
 	default:
 		r.items, r.truncated = e.Browse, e.Truncated
-		if q.Method == "references" && len(r.items) > 0 {
+		if q.Method == lsp.References && len(r.items) > 0 {
 			a.references = r
 		}
 	}
@@ -129,7 +129,7 @@ func (a *app) openBrowseItem() {
 }
 
 func (a *app) browsingSymbols() bool {
-	return a.prompt == "packageSymbols" || a.prompt == "workspaceSymbols"
+	return a.prompt == promptPackageSymbols || a.prompt == promptWorkspaceSymbols
 }
 
 func (a *app) browseSelection() string {
@@ -148,7 +148,7 @@ func (a *app) browseSelection() string {
 func (a *app) browseForm() form {
 	r := a.browse
 	_, h := a.screen.Size()
-	f := form{formState: &a.formState, title: commandByID(a.prompt).label, width: 120, notice: a.problem}
+	f := form{formState: &a.formState, title: commandByID(commandID(a.prompt)).label, width: 120, notice: a.problem}
 	l := &formList{index: &r.index, count: len(r.items), title: "Results", empty: "No references", row: r.referenceRow, distinct: true,
 		selectRow: func(i int) {
 			a.interruptNavigation()
