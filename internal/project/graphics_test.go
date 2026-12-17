@@ -15,10 +15,19 @@ import (
 
 func testBundle(t *testing.T, extra string) string {
 	t.Helper()
+	return bundleWithout(t, extra, "")
+}
+
+func bundleWithout(t *testing.T, extra, missing string) string {
+	t.Helper()
 	var buf bytes.Buffer
 	w := zip.NewWriter(&buf)
-	for _, name := range []string{"go.mod", "main.go", "graphics/window.go", "graphics/canvas.go", "vendor/modules.txt", extra} {
-		if name == "" {
+	for _, name := range []string{
+		"go.mod", "go.sum", "main.go", "vendor/modules.txt", graphicsVendor + "LICENSE",
+		graphicsVendor + "window.go", graphicsVendor + "canvas.go",
+		graphicsVendor + "input.go", graphicsVendor + "shapes.go", extra,
+	} {
+		if name == "" || name == missing {
 			continue
 		}
 		f, err := w.Create(name)
@@ -49,6 +58,16 @@ func TestGraphicsRollback(t *testing.T) {
 	for _, bad := range []string{"../outside", "main.go", "main.go/child"} {
 		if _, err := StageGraphics(t.Context(), testBundle(t, bad), dir, nil, GraphicsStarter); err == nil {
 			t.Fatal("accepted", bad)
+		}
+	}
+	for _, missing := range []string{"go.sum", graphicsVendor + "LICENSE", graphicsVendor + "canvas.go"} {
+		p, err := StageGraphics(t.Context(), bundleWithout(t, "", missing), dir, nil, GraphicsStarter)
+		if err == nil {
+			p.Discard()
+			t.Fatal("accepted incomplete bundle without", missing)
+		}
+		if !strings.Contains(err.Error(), missing) {
+			t.Fatal(err)
 		}
 	}
 	bundle := testBundle(t, "")

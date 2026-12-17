@@ -108,6 +108,11 @@ own Go source and dependencies. Keep the whole directory together.
 Press **Ctrl+P, F, M, G** for [eight offline examples](docs/USER_GUIDE.md#graphics-examples).
 Highlight one and press **Ctrl+P, ?** for controls and an experiment to try.
 
+Turbo Graphics also works as a standalone Go library. In your own Go
+module, run `go get github.com/cliffom/turbo-go/graphics` and
+[draw your first circle](docs/USER_GUIDE.md#use-turbo-graphics-without-the-ide).
+Projects created in Turbo Go already include the library and work offline.
+
 ## Using Turbo Go
 
 To reopen the example, run `./turbo-go/tgo ~/turbo-hello/main.go`.
@@ -169,3 +174,8 @@ Read the [contribution guide](docs/CONTRIBUTING.md) for
 and [packaging](docs/CONTRIBUTING.md#building-the-distribution).
 The [project kickoff](docs/KICKOFF.md#the-first-five-minutes) explains the
 keyboard-first design.
+
+## License
+
+Turbo Go and Turbo Graphics use the [MIT License](LICENSE). Bundled tools
+and third-party dependencies retain their own licenses.

@@ -1,9 +1,10 @@
+// Command drawing displays a yellow circle. Try graphics.LightCyan instead.
 package main
 
 import (
 	"log"
 
-	"@module@/graphics"
+	"github.com/cliffom/turbo-go/graphics"
 )
 
 func main() {
@@ -12,7 +13,6 @@ func main() {
 		log.Fatal(err)
 	}
 
-	// Try graphics.LightCyan instead of graphics.Yellow.
 	screen.Circle(320, 240, 100, graphics.Yellow)
 
 	if err := screen.Show(); err != nil {

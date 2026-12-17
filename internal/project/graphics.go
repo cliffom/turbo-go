@@ -34,6 +34,7 @@ const (
 )
 
 const (
+	graphicsVendor   = "vendor/github.com/cliffom/turbo-go/graphics/"
 	maxBundleBytes   = 16 << 20
 	maxChecksumBytes = 2*sha256.Size + 1 // Hex digest and optional newline.
 	maxProjectBytes  = 64 << 20
@@ -153,8 +154,12 @@ func (p *GraphicsProject) unpack(ctx context.Context, archive *zip.Reader, dir s
 			return err
 		}
 	}
-	for _, name := range []string{mainFile, "graphics/canvas.go", "graphics/window.go", "vendor/modules.txt"} {
-		if _, err := root.Stat(name); err != nil {
+	for _, name := range []string{
+		mainFile, "go.sum", "vendor/modules.txt", graphicsVendor + "LICENSE",
+		graphicsVendor + "canvas.go", graphicsVendor + "input.go",
+		graphicsVendor + "shapes.go", graphicsVendor + "window.go",
+	} {
+		if info, err := root.Stat(name); err != nil || !info.Mode().IsRegular() {
 			return fmt.Errorf("graphics template missing %s", name)
 		}
 	}
