@@ -57,7 +57,7 @@ func run(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 	// Never substitute a global language server for a missing bundled tool.
-	return ide.Run(ctx, s, flags.Arg(0), *clean, *noMouse, filepath.Join(bin, "gopls"))
+	return ide.Run(ctx, s, flags.Arg(0), *clean, *noMouse, bin)
 }
 
 // Use the distribution's SDK and sibling Delve only in this process tree.

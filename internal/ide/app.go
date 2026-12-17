@@ -4,6 +4,7 @@ package ide
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -26,12 +27,13 @@ type app struct {
 	pasteOwner       pasteDestination
 	inputInvalidated time.Time
 	searchSession
-	workspacePath string
-	priorView     string
-	priorScroll   int
-	screen        tcell.Screen
-	palette       palette
-	mouse         pointer
+	graphicsBundle string
+	workspacePath  string
+	priorView      string
+	priorScroll    int
+	screen         tcell.Screen
+	palette        palette
+	mouse          pointer
 	workspace
 	persistence
 	startup              <-chan startup
@@ -190,7 +192,7 @@ func (a *app) validateInput() {
 }
 
 // Run initializes the terminal, processes events and restores the screen on exit.
-func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, server string) error {
+func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, toolsDir string) error {
 	a := create(s)
 	if err := s.Init(); err != nil {
 		return err
@@ -214,7 +216,8 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, 
 	events := make(chan tcell.Event, 32)
 	a.scans.Go(func() { s.ChannelEvents(events, a.quit) })
 	a.beginStartup(ctx, path, clean)
-	a.startLanguage(server)
+	a.graphicsBundle = filepath.Join(toolsDir, project.GraphicsBundle)
+	a.startLanguage(filepath.Join(toolsDir, "gopls"))
 	for !a.exiting {
 		if !a.pasting {
 			a.syncLanguage()

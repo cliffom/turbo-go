@@ -47,6 +47,14 @@ func (a *app) entryForm() form {
 		if a.problem == "" {
 			f.notice = fmt.Sprintf("Valid range 1 to %d", d.Len())
 		}
+	case promptNewGraphics:
+		if a.copyingGraphics() {
+			f.lines = []string{"Copying graphics files…"}
+			f.buttons = []formButton{a.cancelButton()}
+			return f
+		}
+		label, verb = "Directory", "&Create"
+		f.lines = []string{"Creates a yellow circle example with offline dependencies."}
 	case promptNew, promptProject:
 		label = "Directory"
 		if a.prompt == promptNew {

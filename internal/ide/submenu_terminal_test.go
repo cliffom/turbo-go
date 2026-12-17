@@ -24,7 +24,7 @@ func TestSubmenuTerminal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := Run(t.Context(), screen, "", true, false, filepath.Join(filepath.Dir(exe), "gopls")); err != nil {
+	if err := Run(t.Context(), screen, "", true, false, filepath.Dir(exe)); err != nil {
 		t.Fatal(err)
 	}
 }

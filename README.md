@@ -34,7 +34,7 @@ The whole workflow fits in an 80×25 terminal.
 
 The Apple Silicon release includes **Go 1.27.5**, **gopls v0.25.0** for
 completion and live diagnostics, and **Delve 1.27.2** for debugging.
-The example created by New Project runs offline, even if you don't have Go installed.
+The console and graphics starters run offline, even if you don't have Go installed.
 
 1. From [GitHub Releases](https://github.com/cliffom/turbo-go/releases),
    download `turbo-go-darwin-arm64.tar.gz` and `SHA256SUMS` for the same version.
@@ -95,6 +95,17 @@ release Ctrl, then press **F** and **N**.
 Press **Ctrl+C** to stop a running job. From the editor, **Ctrl+Q, U**
 recalls the output and **Ctrl+Q, Q** exits.
 
+## First drawing
+
+Choose **File → New Graphics Project** with **Ctrl+P, F, G** and enter
+a new directory such as `~/first-drawing`. Press **Ctrl+R** to see a yellow
+circle. Close the graphics window with **Esc**, then press **Esc** on
+the User Screen to edit. Change `graphics.Yellow` in the call to
+`screen.Circle` to `graphics.LightCyan` and run again.
+
+The [drawing project](docs/USER_GUIDE.md#turbo-graphics) contains its
+own Go source and dependencies. Keep the whole directory together.
+
 ## Using Turbo Go
 
 To reopen the example, run `./turbo-go/tgo ~/turbo-hello/main.go`.
@@ -146,7 +157,7 @@ make integration
 ./bin/tgo .
 ```
 
-The development build uses Go on your `PATH`. `make integration` installs
+The development build uses Go and Python 3 on your `PATH` to build the IDE and graphics template. `make integration` installs
 the pinned Delve and gopls binaries in `bin/` and runs the integration
 tests. Choose `./cmd/tgo` when prompted to build Turbo Go itself.
 

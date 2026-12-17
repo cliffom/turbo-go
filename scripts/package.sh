@@ -18,6 +18,7 @@ mkdir -p "$app/licenses" "$app/docs/assets"
 tar -xzf .cache/go.tar.gz -C "$app"
 export GOROOT="$app/go" GOTOOLCHAIN=local
 export PATH="$GOROOT/bin:$PATH"
+python3 scripts/graphics.py "$app"
 go build -trimpath -o "$app/tgo" ./cmd/tgo
 GOBIN="$app" go install -trimpath github.com/go-delve/delve/cmd/dlv@v1.27.2
 go version -m "$app/dlv" | grep -F 'h1:dhcjFjiVoQI53uwsG7EqYiMhdvFuywsBZx4KDOK+sYE=' >/dev/null

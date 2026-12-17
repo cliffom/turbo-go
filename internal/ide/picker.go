@@ -88,6 +88,7 @@ func (a *app) applyFileInfo(info fileInfo) {
 }
 
 type listing struct {
+	graphics       *project.GraphicsProject
 	area           project.SearchArea
 	files          *fileResults
 	targets        []project.Target
@@ -181,6 +182,10 @@ func (a *app) applyListing(result listing) {
 			a.mouse.cancelAction()
 		}
 	}()
+	if result.graphics != nil || a.prompt == promptNewGraphics {
+		a.finishGraphics(result)
+		return
+	}
 	if a.prompt == promptFindFiles || a.prompt == promptScanning {
 		a.fileListing(result)
 		return

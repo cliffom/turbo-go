@@ -158,7 +158,7 @@ func TestShortcutPageFit(t *testing.T) {
 func TestEntrySpacing(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)
-	for _, id := range []promptID{promptNew, promptSave, promptProject, promptCopy, promptOpenWorkspace} {
+	for _, id := range []promptID{promptNew, promptNewGraphics, promptSave, promptProject, promptCopy, promptOpenWorkspace} {
 		a.dialogState = dialogState{prompt: id}
 		_, base := modalPosition(t, a, "Base: ")
 		_, input := modalPosition(t, a, focusMarker)

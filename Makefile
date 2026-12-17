@@ -6,10 +6,13 @@ LINT := $(TOOLS)/golangci-lint-$(LINT_VERSION)
 GRAPHICS := cd graphics && export GOWORK=off
 export GOLANGCI_LINT_CACHE := $(CURDIR)/.cache/lint
 
-.PHONY: build fmt lint check test integration release
+.PHONY: build graphics-bundle fmt lint check test integration release
 
-build:
+build: graphics-bundle
 	go build -o bin/tgo ./cmd/tgo
+
+graphics-bundle:
+	python3 scripts/graphics.py bin
 
 $(LINT):
 	@mkdir -p "$(TOOLS)"
@@ -33,21 +36,21 @@ lint: $(LINT)
 	$(GRAPHICS) && go mod tidy -diff && go mod verify && go vet ./...
 	$(GRAPHICS) && "$(LINT)" run ./...
 
-test:
-	go test -race ./...
+test: graphics-bundle
+	TGO_TEST_GRAPHICS_DIR="$(CURDIR)/bin" go test -race ./...
 	$(GRAPHICS) && go test -race ./...
 	$(GRAPHICS) && CGO_ENABLED=0 go build ./...
 
 check: lint test build
 
-integration:
+integration: graphics-bundle
 	@mkdir -p bin
 	@if ! bin/dlv version 2>/dev/null | grep -Fqx 'Version: $(DLV_VERSION)'; then \
 		GOBIN="$(CURDIR)/bin" go install github.com/go-delve/delve/cmd/dlv@v$(DLV_VERSION); \
 	fi
 	bin/dlv version
 	bash scripts/gopls.sh "$(CURDIR)/bin"
-	PATH="$(CURDIR)/bin:$$PATH" go test -race -count=1 ./...
+	TGO_TEST_GRAPHICS_DIR="$(CURDIR)/bin" PATH="$(CURDIR)/bin:$$PATH" go test -race -count=1 ./...
 	$(GRAPHICS) && go test -race -count=1 ./...
 
 release: check integration

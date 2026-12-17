@@ -58,6 +58,7 @@ var prompts = map[promptID]struct{ title, hint string }{
 	promptOpenWorkspace: {"Open Workspace", "Enter a project directory or file path"},
 	promptReload:        {"Reload from Disk", "Reload and lose unsaved edits?"},
 	promptEndings:       {"Mixed line endings", "Convert all lines and save?"},
+	promptNewGraphics:   {"New Graphics Project", "Use a new directory in an existing folder."},
 	promptNew:           {"New Project", "Use a new directory in an existing folder, e.g. ~/hello"},
 	promptProject:       {"Save Program", "New directory for main.go and go.mod. Parent must exist."},
 	promptSave:          {"Save As", "Save to a new file and edit it instead."},
@@ -86,7 +87,7 @@ func (a *app) activeForm() (form, bool) {
 		return a.pickerForm(), true
 	}
 	switch a.prompt {
-	case promptNew, promptSave, promptCopy, promptProject, promptOpenWorkspace, promptGoToLine:
+	case promptNew, promptNewGraphics, promptSave, promptCopy, promptProject, promptOpenWorkspace, promptGoToLine:
 		return a.entryForm(), true
 	case promptArguments, promptBuildAs, promptReplaceExecutable:
 		return a.commandForm(), true
@@ -119,7 +120,7 @@ func (a *app) activeForm() (form, bool) {
 }
 
 func (a *app) dialogKey(k *tcell.EventKey) {
-	if a.prompt == promptTarget && k.Key() == tcell.KeyCtrlC {
+	if (a.prompt == promptTarget || a.copyingGraphics()) && k.Key() == tcell.KeyCtrlC {
 		a.cancelDialog()
 		return
 	}
@@ -222,6 +223,9 @@ func (a *app) submit() {
 		a.problem = pathError(err)
 		return
 	}
+	if a.copyingGraphics() {
+		return
+	}
 	next := a.pending
 	a.dialogState = dialogState{}
 	if a.batch != nil {
@@ -267,6 +271,9 @@ func (a *app) submitPath(path string) error {
 		}
 	}
 	switch a.prompt {
+	case promptNewGraphics:
+		a.startGraphics(path)
+		return nil
 	case promptNew:
 		path, err = project.New(path)
 	case promptProject:

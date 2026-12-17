@@ -1,0 +1,160 @@
+package project
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// GraphicsBundle lives next to the executable in development and release builds.
+const GraphicsBundle = "graphics.zip"
+
+const (
+	maxBundleBytes  = 16 << 20
+	maxProjectBytes = 64 << 20
+)
+
+// GraphicsProject holds a completed private copy until the editor accepts it.
+type GraphicsProject struct {
+	stage  string
+	info   fs.FileInfo
+	Target Target
+	Main   Revision
+}
+
+// StageGraphics snapshots the bundle before unpacking. The caller must either
+// publish or discard a successful result, including on late cancellation.
+func StageGraphics(ctx context.Context, bundle, dir string, open []string) (*GraphicsProject, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if _, err := os.Lstat(dir); !errors.Is(err, fs.ErrNotExist) {
+		if err != nil {
+			return nil, err
+		}
+		return nil, fmt.Errorf("%s already exists", filepath.Base(dir))
+	}
+	for _, name := range open {
+		for parent := filepath.Dir(name); parent != filepath.Dir(parent); parent = filepath.Dir(parent) {
+			if strings.EqualFold(parent, dir) {
+				return nil, fmt.Errorf("file already open • %s", filepath.Base(name))
+			}
+		}
+	}
+	archive, err := graphicsArchive(bundle)
+	if err != nil {
+		return nil, fmt.Errorf("graphics template unavailable • %w", err)
+	}
+	stage, err := os.MkdirTemp(filepath.Dir(dir), ".tgo-graphics-*")
+	if err != nil {
+		return nil, err
+	}
+	info, err := os.Lstat(stage)
+	if err != nil {
+		return nil, err
+	}
+	p := &GraphicsProject{stage: stage, info: info}
+	if err := p.unpack(ctx, archive, dir); err != nil {
+		p.Discard()
+		return nil, err
+	}
+	return p, nil
+}
+
+func graphicsArchive(path string) (*zip.Reader, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	data, err := io.ReadAll(io.LimitReader(f, maxBundleBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	sum, err := os.ReadFile(path + ".sha256")
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxBundleBytes || strings.TrimSpace(string(sum)) != fmt.Sprintf("%x", sha256.Sum256(data)) {
+		return nil, errors.New("damaged bundle")
+	}
+	return zip.NewReader(bytes.NewReader(data), int64(len(data)))
+}
+
+func (p *GraphicsProject) unpack(ctx context.Context, archive *zip.Reader, dir string) error {
+	root, err := os.OpenRoot(p.stage)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	remaining := int64(maxProjectBytes)
+	for _, file := range archive.File {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if !fs.ValidPath(file.Name) || !file.Mode().IsRegular() || file.UncompressedSize64 > uint64(remaining) {
+			return errors.New("invalid graphics template entry")
+		}
+		remaining -= int64(file.UncompressedSize64)
+		if err := copyGraphicsFile(root, file); err != nil {
+			return err
+		}
+	}
+	for _, name := range []string{"graphics/canvas.go", "graphics/window.go", "vendor/modules.txt"} {
+		if _, err := root.Stat(name); err != nil {
+			return fmt.Errorf("graphics template missing %s", name)
+		}
+	}
+	manifest, err := root.ReadFile("go.mod")
+	if err != nil {
+		return err
+	}
+	line, _, _ := strings.Cut(string(manifest), "\n")
+	module, ok := strings.CutPrefix(line, "module ")
+	if !ok || module == "" {
+		return errors.New("invalid graphics module")
+	}
+	p.Target = Target{Dir: dir, Root: dir, Mod: filepath.Join(dir, "go.mod"), ModulePath: module}
+	p.Main, err = readSourceLimit(ctx, filepath.Join(p.stage, "main.go"), maxProjectBytes)
+	return err
+}
+
+func copyGraphicsFile(root *os.Root, file *zip.File) error {
+	src, err := file.Open()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = src.Close() }()
+	if err := root.MkdirAll(filepath.Dir(file.Name), 0755); err != nil {
+		return err
+	}
+	dst, err := root.OpenFile(file.Name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
+	if err != nil {
+		return err
+	}
+	_, writeErr := io.Copy(dst, src)
+	return errors.Join(writeErr, dst.Close())
+}
+
+// Discard only removes our private staging directory, never the destination.
+func (p *GraphicsProject) Discard() {
+	if info, err := os.Lstat(p.stage); err == nil && os.SameFile(info, p.info) {
+		_ = os.RemoveAll(p.stage)
+	}
+}
+
+// Publish installs the entire tree in one rename without replacing an existing project.
+func (p *GraphicsProject) Publish() error {
+	if info, err := os.Lstat(p.stage); err != nil || !os.SameFile(info, p.info) {
+		return errors.New("graphics project staging directory changed")
+	}
+	return publishDirectory(p.stage, p.Target.Dir)
+}
