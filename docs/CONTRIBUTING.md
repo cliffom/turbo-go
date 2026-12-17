@@ -93,6 +93,7 @@ crosses package boundaries.
 | Change | Evidence to collect |
 | --- | --- |
 | Documentation only | Check links, commands and examples against the current tree. Run `git diff --check` and inspect the rendered Markdown. |
+| Graphics canvas or window | Run the [graphics checks](#turbo-graphics) including the native window check for display changes. |
 | Editing, files or workspace state | Exercise undo, dirty buffers, conflicting writes, cancellation and reopen as applicable. See [workspace persistence](#workspace-persistence). |
 | Terminal input or rendering | Follow [terminal review](#terminal-review). Check 80×25, 132×43 and compact recovery. Include a real terminal capture for visual changes. |
 | Build, Run or debugger | Confirm the intended command runs, a failed build starts nothing and Stop cleans up. Check that live Delve tests ran when debugging is affected. |
@@ -137,8 +138,34 @@ the package that should own it. Leave unrelated cleanup for a separate change.
 | `internal/runner` | SDK processes, build artifacts, package execution, input pipes, output, macOS clipboard commands, cancellation and debug launch | Take a request snapshot. Emit events without touching the UI. |
 | `internal/lsp` | gopls protocol, workspace folders, document synchronization, requests and recovery | Exchange immutable snapshots and typed events. Use `internal/runner` to launch the server and `internal/project` for scratch modules and library paths. |
 | `internal/debug` | Delve lifetime, socket, DAP messages and paused state | Keep wire types private. Emit typed stops and accept debugger commands. |
+| `graphics` (separate module) | Pixel drawing and the user's standalone graphics window | Keep drawing independent of the window backend. Confine Ebitengine to the window adapter and its tests. Keep the IDE and console starter independent of this module. |
 
 The linter configuration in `.golangci.yml` checks package imports in production code. Cross-package integration tests may exercise the real collaborators. Keep implementation details private and add a package only when it has a distinct responsibility.
+
+## Turbo Graphics
+
+The root `make fmt`, `make check` and `make integration` targets include the
+nested module. A root `go test ./...` skips it. Keep graphics dependencies
+in `graphics/go.mod`. The bitmap face comes from Go's
+[`basicfont.Face7x13`](https://pkg.go.dev/golang.org/x/image/font/basicfont),
+derived from the public domain X11 misc-fixed font.
+
+On an Apple Silicon Mac with a desktop, run these commands from the repository root.
+
+```sh
+cd graphics
+TGO_TEST_GRAPHICS_WINDOW=1 CGO_ENABLED=0 go test -count=1 .
+CGO_ENABLED=0 go run ./examples/circles
+CGO_ENABLED=0 go run -gcflags='all=-N -l' ./examples/circles
+```
+
+The first command reads back two rendered frames and compares every byte with
+the canvas. Ordinary tests run without opening a window. For the other two
+commands, check that ten rings remain circular after covering the window and
+switching focus. Exit once with Esc and once with the close button. Repeat
+with the unpacked SDK's `go` executable to verify the bundled toolchain.
+For a startup failure, set `EBITENGINE_GRAPHICS_LIBRARY=invalid` on a single
+run and confirm a nonzero exit with a graphics error.
 
 ## Go conventions
 

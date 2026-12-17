@@ -16,6 +16,44 @@ Press **Ctrl+P, ?** for help in the IDE and **Esc** to return.
 | Work with Go | [Live problems](#go-language-tools) · [Completion and imports](#completion-and-imports) · [Symbols and references](#symbols-and-references) · [Documentation and definitions](#documentation-and-definitions) |
 | Build and run | [Targets and automatic saves](#choosing-what-to-build) · [Arguments](#passing-program-arguments) · [Build As](#saving-an-executable) · [Program input](#entering-program-input) |
 | Fix a problem | [Compiler errors](#following-errors-and-execution) · [Breakpoints and Locals](#debugging-with-delve) · [Restart gopls](#restarting-gopls) |
+| Draw a picture | [Turbo Graphics from a source checkout](#turbo-graphics) |
+
+## Turbo Graphics
+
+The source checkout includes a standalone graphics module for Apple Silicon
+Macs. From the repository root with Go installed, run
+
+```sh
+cd graphics
+go run ./examples/circles
+```
+
+The first build may download dependencies. The example opens a window with
+ten yellow rings. Press **Esc** in that window or click its close button.
+In `examples/circles/main.go`, change `graphics.Yellow` to
+`graphics.LightCyan` and run again. The IDE's New Project still creates
+the console starter.
+
+To draw your own picture, replace the example's loop with these calls.
+
+```go
+screen.Clear(graphics.Blue)
+screen.Circle(320, 240, 100, graphics.Yellow)
+screen.FloodFill(320, 240, graphics.RGB(40, 120, 160))
+screen.Text(270, 234, "Hello, Turbo Go!", graphics.White)
+```
+
+`graphics.New(640, 480)` returns a black canvas and an error to check.
+Each dimension must be between 1 and `graphics.MaxDimension` (4096).
+On this canvas, (0, 0) is the top left and (639, 479) is the bottom right.
+Drawing clips at the edges. Rectangle corners and line endpoints are inclusive.
+Negative radii have no effect. Text uses 7×13 cells for printable ASCII
+with a replacement glyph for other characters.
+
+Draw the whole picture before calling `screen.Show()` from `main`. It returns
+nil on close and reports startup failures as errors. Each process gets one
+display attempt, even if it fails. Run `go doc -all .` in `graphics` for
+the palette, drawing methods and coordinate limits.
 
 ## Keyboard guide
 
