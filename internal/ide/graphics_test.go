@@ -80,6 +80,10 @@ func TestNewGraphicsProject(t *testing.T) {
 				t.Fatal(screenText(a), a.target)
 			}
 			if size[0] == 80 {
+				tip, _, _ := strings.Cut(a.current().Text(), "\n")
+				if !strings.Contains(screenText(a), tip) {
+					t.Fatal("starter tip clipped at 80×25", screenText(a))
+				}
 				for _, name := range []string{"main.go", "go.mod", "go.sum"} {
 					want, err := os.ReadFile(filepath.Join("..", "..", "graphics", "starter", name))
 					if err != nil {

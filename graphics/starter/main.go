@@ -1,4 +1,4 @@
-// Command drawing displays a yellow circle. Try graphics.LightCyan instead.
+// Command drawing shows a yellow circle. Try graphics.LightCyan.
 package main
 
 import (
