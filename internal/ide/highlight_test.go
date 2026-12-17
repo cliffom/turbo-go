@@ -31,6 +31,12 @@ func f(v any) { _ = ID(int(v.(float64))); _ = make([]ID, n); _ = new(pkg.Item); 
 switch v.(type) { case *ID, pkg.T, nil: use[ID](v) } }`,
 			"ID uint64 ID any ID int float64 ID Item ID T ID", "f make new new use"},
 		{`func Run[T any](callbacks []func(), i int, b Box) { callbacks[i](); callbacks[0](); use[T](); _ = T(i); _ = new(b.saved) }`, "T any int Box T T", "Run use new"},
+		{`type Box[E any] struct{}
+func (b *Box[T]) Reset() { _ = new(T); reset[T](); _ = new(b) }
+func other(T int, callbacks []func()) { callbacks[T](); _ = new(T) }`,
+			"Box E any Box T T T int", "Reset new reset new other new"},
+		{`func (Pair[K, V]) Copy() { clone[K](); clone[V](); _ = new(V) }`,
+			"Pair K V K V V", "Copy clone clone new"},
 		{"//line other.go:300\ntype 名 struct{ 値 string }\nfunc 読む(値 *名) { 値.呼ぶ(", "名 string 名", "読む 呼ぶ"},
 	} {
 		src := "package p\n" + tc.src

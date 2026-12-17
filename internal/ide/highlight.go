@@ -7,6 +7,7 @@ import (
 	"go/scanner"
 	"go/token"
 	"path"
+	"slices"
 	"strconv"
 
 	"github.com/cliffom/turbo-go/internal/editor"
@@ -182,7 +183,7 @@ func highlightNames(ctx context.Context, src string, spans map[int]span) {
 // The value receiver keeps type parameters local to their declaration.
 func (h nameHighlighter) declaration(ctx context.Context, decl ast.Decl) {
 	if fn, ok := decl.(*ast.FuncDecl); ok {
-		h.parameters = fn.Type.TypeParams
+		h.parameters = typeParameters(fn)
 	}
 	for node := range ast.Preorder(decl) {
 		if ctx.Err() != nil {
@@ -237,7 +238,40 @@ type nameHighlighter struct {
 	file            *token.File
 	spans           map[int]span
 	types, packages map[string]bool
-	parameters      *ast.FieldList
+	parameters      []string
+}
+
+// Methods declare their own type parameter names in the receiver, which
+// can differ from those on the original type declaration.
+func typeParameters(fn *ast.FuncDecl) []string {
+	var names []string
+	if list := fn.Type.TypeParams; list != nil {
+		for _, field := range list.List {
+			for _, id := range field.Names {
+				names = append(names, id.Name)
+			}
+		}
+	}
+	if fn.Recv == nil || len(fn.Recv.List) == 0 {
+		return names
+	}
+	recv := ast.Unparen(fn.Recv.List[0].Type)
+	if ptr, ok := recv.(*ast.StarExpr); ok {
+		recv = ast.Unparen(ptr.X)
+	}
+	var args []ast.Expr
+	switch t := recv.(type) {
+	case *ast.IndexExpr:
+		args = []ast.Expr{t.Index}
+	case *ast.IndexListExpr:
+		args = t.Indices
+	}
+	for _, arg := range args {
+		if id, ok := arg.(*ast.Ident); ok && id.Name != "_" {
+			names = append(names, id.Name)
+		}
+	}
+	return names
 }
 
 func (h nameHighlighter) mark(id *ast.Ident, kind role) {
@@ -369,14 +403,5 @@ func (h nameHighlighter) knownType(name string) bool {
 		"string", "uint", "uint8", "uint16", "uint32", "uint64", "uintptr":
 		return true
 	}
-	if h.parameters != nil {
-		for _, field := range h.parameters.List {
-			for _, id := range field.Names {
-				if id.Name == name {
-					return true
-				}
-			}
-		}
-	}
-	return h.types[name]
+	return h.types[name] || slices.Contains(h.parameters, name)
 }
