@@ -61,14 +61,14 @@ func parseArguments(text string) ([]string, error) {
 	return args, nil
 }
 
-func (a *app) configureCommand(id string) {
+func (a *app) configureCommand(id commandID) {
 	if a.target.Dir == "" {
 		a.selectTarget()
 		a.pending = id
 		return
 	}
-	a.dialogState = dialogState{prompt: id}
-	if id == "arguments" {
+	a.dialogState = dialogState{prompt: promptID(id)}
+	if id == cmdArguments {
 		a.typeInput(a.arguments[a.target].text)
 	} else {
 		a.typeInput(filepath.Base(a.target.Dir))
@@ -78,16 +78,16 @@ func (a *app) configureCommand(id string) {
 func (a *app) commandForm() form {
 	width := a.formInner(64)
 	f := form{formState: &a.formState, lines: []string{"Target: " + a.targetStatus(width-8)}}
-	if a.prompt == "replaceExecutable" {
+	if a.prompt == promptReplaceExecutable {
 		f.title = "Replace Executable"
 		f.lines = append(f.lines, "Replace the existing file?", shortName(a.executable.Path, width), "Ctrl+P, ? shows the full path.")
 		f.buttons = []formButton{a.cancelButton(), {markedLabel("&Replace"), func() { a.buildAs(a.executable) }}}
 		f.extra = buttonHints(f.buttons[1:])
 		return f
 	}
-	f.title = commandByID(a.prompt).label
+	f.title = commandByID(commandID(a.prompt)).label
 	label, short, verb := "Arguments", "Args", "&OK"
-	if a.prompt == "arguments" {
+	if a.prompt == promptArguments {
 		f.lines = append(f.lines, `Example: --name "Ada Lovelace" ""`, "Ctrl+U clears all arguments.")
 	} else {
 		label, short, verb = "Executable", "Path", "&Build"
@@ -101,7 +101,7 @@ func (a *app) commandForm() form {
 func (a *app) submitCommand() {
 	a.focus = 0
 	text := string(a.input)
-	if a.prompt == "arguments" {
+	if a.prompt == promptArguments {
 		values, err := parseArguments(text)
 		if err != nil {
 			a.problem = err.Error()
@@ -132,7 +132,7 @@ func (a *app) submitCommand() {
 	}
 	if dest.Exists() {
 		parent := a.dialogState
-		a.dialogState = dialogState{prompt: "replaceExecutable", parent: &parent, executable: dest}
+		a.dialogState = dialogState{prompt: promptReplaceExecutable, parent: &parent, executable: dest}
 		return
 	}
 	a.buildAs(dest)
@@ -140,5 +140,5 @@ func (a *app) submitCommand() {
 
 func (a *app) buildAs(dest *project.Destination) {
 	a.dialogState = dialogState{}
-	a.start("buildAs", dest)
+	a.start(cmdBuildAs, dest)
 }

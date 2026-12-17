@@ -10,7 +10,7 @@ import (
 const diagnosticGuide = "Use ↑↓ or PgUp/PgDn to select a row, ←→ to scroll and Enter to jump. E explains the diagnostic offline. Space previews source once. P follows the selection or ends preview. Esc closes preview, then returns to source. Ctrl+P, C, L focuses the lower panel. L hides it."
 
 func (a *app) diagnosticList() bool {
-	return a.view == "Messages" || a.view == "Live Problems"
+	return a.view == viewMessages || a.view == viewProblems
 }
 
 func (a *app) focusPanel() {
@@ -91,7 +91,7 @@ func (a *app) diagnosticHints(back hint) []hint {
 	hints := []hint{back, jump}
 	scroll := hint{key: "←→", label: "Scroll"}
 	count := len(a.items)
-	if a.view == "Live Problems" {
+	if a.view == viewProblems {
 		count = 0
 		for _, d := range a.windows {
 			count += len(d.problems)
@@ -109,7 +109,7 @@ func (a *app) diagnosticHints(back hint) []hint {
 	if count > 1 {
 		hints = append(hints, hint{key: "↑↓", label: "Select"})
 	}
-	if a.view == "Messages" {
+	if a.view == viewMessages {
 		hints = append(hints, scroll)
 	}
 	if count > 8 {
@@ -120,9 +120,9 @@ func (a *app) diagnosticHints(back hint) []hint {
 
 func (a *app) diagnosticTitle() string {
 	if a.useProblems {
-		return "Live Problems"
+		return viewProblems
 	}
-	return "Messages"
+	return viewMessages
 }
 
 func (a *app) drawDiagnostics(w, h, height int) {

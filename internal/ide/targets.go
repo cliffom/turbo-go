@@ -93,7 +93,7 @@ func (a *app) setTarget(t project.Target) {
 
 func (a *app) targetStatus(limit int) string {
 	if a.target.Dir == "" {
-		if a.discovery != nil || a.job != nil && a.job.preparing || a.prompt == "target" && a.results != nil {
+		if a.discovery != nil || a.job != nil && a.job.preparing || a.prompt == promptTarget && a.results != nil {
 			return "Finding…"
 		}
 		return cmp.Or(a.targetHint, "Scratch")
@@ -198,7 +198,7 @@ func (a *app) selectTarget() {
 	// Keep the last discovery outcome until a new target is confirmed.
 	path := cmp.Or(a.current().discoveryPath(), a.workspacePath)
 	sources := a.buildSources()
-	a.dialogState = dialogState{prompt: "target", picker: &picker{root: filepath.Dir(path)}}
+	a.dialogState = dialogState{prompt: promptTarget, picker: &picker{root: filepath.Dir(path)}}
 	a.scan(func(ctx context.Context) listing {
 		targets, err := project.Discover(ctx, path, runner.Go, sources...)
 		return listing{targets: targets, err: err}

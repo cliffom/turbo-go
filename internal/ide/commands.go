@@ -13,7 +13,8 @@ import (
 // The menus are the command catalog. Keys, help text and status hints all
 // resolve through these bindings. A mnemonic is an ASCII letter in the label.
 type command struct {
-	id, label string
+	id        commandID
+	label     string
 	mnemonic  rune
 	underline int
 	key       tcell.Key
@@ -36,14 +37,14 @@ func markedLabel(marked string) accessLabel {
 	return accessLabel{before + after, unicode.ToLower(rune(after[0])), len(before)}
 }
 
-func bind(id, marked string, key tcell.Key) command {
+func bind(id commandID, marked string, key tcell.Key) command {
 	m := markedLabel(marked)
 	return command{id: id, label: m.label, mnemonic: m.key,
 		underline: m.underline, key: key}
 }
 
 // Some Ctrl combinations have no distinct ASCII control code.
-func bindCtrlRune(id, marked string, r rune) command {
+func bindCtrlRune(id commandID, marked string, r rune) command {
 	c := bind(id, marked, tcell.KeyRune)
 	c.ctrlRune = r
 	return c
@@ -78,114 +79,114 @@ func (m menu) entries(yield func(opener, row command) bool) {
 
 var menus = []menu{
 	{"File", []command{
-		bind("new", "&New Project", 0),
-		bind("newFile", "New &File", tcell.KeyCtrlN),
-		bind("open", "&Open", tcell.KeyCtrlO),
-		bind("quick", "&Quick Open", tcell.KeyCtrlT),
-		bind("recent", "Open &Recent", tcell.KeyCtrlE),
-		bind("reopen", "R&eopen Closed", 0),
-		bind("save", "&Save", tcell.KeyCtrlS),
-		bind("saveAs", "Save &As", 0),
-		bind("copy", "Save a &Copy", 0),
-		bind("saveAll", "Save A&ll", 0),
-		bind("reload", "Reload from &Disk", 0),
-		bind("openWorkspace", "Open &Workspace", 0),
-		bind("closeWorkspace", "Close Works&pace", 0),
-		bind("exit", "E&xit", 0),
+		bind(cmdNew, "&New Project", 0),
+		bind(cmdNewFile, "New &File", tcell.KeyCtrlN),
+		bind(cmdOpen, "&Open", tcell.KeyCtrlO),
+		bind(cmdQuick, "&Quick Open", tcell.KeyCtrlT),
+		bind(cmdRecent, "Open &Recent", tcell.KeyCtrlE),
+		bind(cmdReopen, "R&eopen Closed", 0),
+		bind(cmdSave, "&Save", tcell.KeyCtrlS),
+		bind(cmdSaveAs, "Save &As", 0),
+		bind(cmdCopy, "Save a &Copy", 0),
+		bind(cmdSaveAll, "Save A&ll", 0),
+		bind(cmdReload, "Reload from &Disk", 0),
+		bind(cmdOpenWorkspace, "Open &Workspace", 0),
+		bind(cmdCloseWorkspace, "Close Works&pace", 0),
+		bind(cmdExit, "E&xit", 0),
 	}},
 	{"Edit", []command{
-		bind("undo", "&Undo", tcell.KeyCtrlZ),
-		bind("redo", "&Redo", tcell.KeyCtrlY),
-		bind("cut", "Cu&t", tcell.KeyCtrlX),
-		bind("clipCopy", "&Copy", tcell.KeyCtrlC),
-		bind("paste", "&Paste", tcell.KeyCtrlV),
-		bind("selectAll", "Select &All", tcell.KeyCtrlA),
-		bind("completion", "Co&mplete", tcell.KeyCtrlSpace),
-		bind("format", "&Format Go", tcell.KeyCtrlG),
-		bind("organizeImports", "Organi&ze Imports", 0),
-		bind("wordLeft", "Pre&vious Word", 0),
-		bind("wordRight", "Next &Word", 0),
-		bind("selectWordLeft", "&Select Prev Word", 0),
-		bind("selectWordRight", "Select Ne&xt Word", 0),
-		bind("deleteLeft", "Delete Word &Left", 0),
-		bind("deleteRight", "Delete Word Ri&ght", 0),
-		bind("deleteLine", "D&elete Line", 0),
-		bind("duplicate", "&Duplicate", 0),
-		bind("indent", "&Indent", tcell.KeyTab),
-		bind("unindent", "U&nindent", tcell.KeyBacktab),
-		bind("toggleComment", "T&oggle Comment", 0),
+		bind(cmdUndo, "&Undo", tcell.KeyCtrlZ),
+		bind(cmdRedo, "&Redo", tcell.KeyCtrlY),
+		bind(cmdCut, "Cu&t", tcell.KeyCtrlX),
+		bind(cmdClipCopy, "&Copy", tcell.KeyCtrlC),
+		bind(cmdPaste, "&Paste", tcell.KeyCtrlV),
+		bind(cmdSelectAll, "Select &All", tcell.KeyCtrlA),
+		bind(cmdCompletion, "Co&mplete", tcell.KeyCtrlSpace),
+		bind(cmdFormat, "&Format Go", tcell.KeyCtrlG),
+		bind(cmdOrganizeImports, "Organi&ze Imports", 0),
+		bind(cmdWordLeft, "Pre&vious Word", 0),
+		bind(cmdWordRight, "Next &Word", 0),
+		bind(cmdSelectWordLeft, "&Select Prev Word", 0),
+		bind(cmdSelectWordRight, "Select Ne&xt Word", 0),
+		bind(cmdDeleteLeft, "Delete Word &Left", 0),
+		bind(cmdDeleteRight, "Delete Word Ri&ght", 0),
+		bind(cmdDeleteLine, "D&elete Line", 0),
+		bind(cmdDuplicate, "&Duplicate", 0),
+		bind(cmdIndent, "&Indent", tcell.KeyTab),
+		bind(cmdUnindent, "U&nindent", tcell.KeyBacktab),
+		bind(cmdToggleComment, "T&oggle Comment", 0),
 	}},
 	{"Search", []command{
-		bind("find", "&Find", tcell.KeyCtrlF),
-		bind("findNext", "Find &Next", tcell.KeyCtrlL),
-		bind("findPrevious", "Find &Previous", 0),
-		bind("replace", "&Replace", 0),
-		bind("findFiles", "Find &in Files", 0),
-		bind("palette", "Command Palette (&K)", tcell.KeyCtrlUnderscore),
-		bind("goToLine", "Go to &Line", tcell.KeyCtrlJ),
-		bind("matchBracket", "&Matching Bracket", tcell.KeyCtrlRightSq),
-		bind("definition", "Go to &Definition", 0),
-		bind("back", "&Back", 0),
-		bind("forward", "F&orward", 0),
-		bind("jumpBookmark", "&Jump to Bookmark", tcell.KeyCtrlD),
-		bind("setBookmark", "&Set Bookmark", tcell.KeyRune),
-		bind("clearBookmark", "&Clear Bookmark", tcell.KeyRune),
-		bind("lineStart", "Line Star&t", 0),
-		bind("lineEnd", "Line &End", 0),
-		bind("fileStart", "File St&art", 0),
-		bind("fileEnd", "End of Te&xt", 0),
-		bind("viewTop", "&Viewport Top", 0),
-		bind("viewBottom", "Lo&west Visible Line", 0),
+		bind(cmdFind, "&Find", tcell.KeyCtrlF),
+		bind(cmdFindNext, "Find &Next", tcell.KeyCtrlL),
+		bind(cmdFindPrevious, "Find &Previous", 0),
+		bind(cmdReplace, "&Replace", 0),
+		bind(cmdFindFiles, "Find &in Files", 0),
+		bind(cmdPalette, "Command Palette (&K)", tcell.KeyCtrlUnderscore),
+		bind(cmdGoToLine, "Go to &Line", tcell.KeyCtrlJ),
+		bind(cmdMatchBracket, "&Matching Bracket", tcell.KeyCtrlRightSq),
+		bind(cmdDefinition, "Go to &Definition", 0),
+		bind(cmdBack, "&Back", 0),
+		bind(cmdForward, "F&orward", 0),
+		bind(cmdJumpBookmark, "&Jump to Bookmark", tcell.KeyCtrlD),
+		bind(cmdSetBookmark, "&Set Bookmark", tcell.KeyRune),
+		bind(cmdClearBookmark, "&Clear Bookmark", tcell.KeyRune),
+		bind(cmdLineStart, "Line Star&t", 0),
+		bind(cmdLineEnd, "Line &End", 0),
+		bind(cmdFileStart, "File St&art", 0),
+		bind(cmdFileEnd, "End of Te&xt", 0),
+		bind(cmdViewTop, "&Viewport Top", 0),
+		bind(cmdViewBottom, "Lo&west Visible Line", 0),
 	}},
 	{"Browse", []command{
-		bind("packageSymbols", "&Package Symbols", 0),
-		bind("workspaceSymbols", "&Workspace Symbols", 0),
-		bind("references", "Find &References", 0),
-		bind("referenceResults", "Reference Resu&lts", 0),
+		bind(cmdPackageSymbols, "&Package Symbols", 0),
+		bind(cmdWorkspaceSymbols, "&Workspace Symbols", 0),
+		bind(cmdReferences, "Find &References", 0),
+		bind(cmdReferenceResults, "Reference Resu&lts", 0),
 	}},
 	{"Run", []command{
-		bind("run", "&Run", tcell.KeyCtrlR),
-		bind("stop", "&Stop", tcell.KeyCtrlC),
-		bind("arguments", "&Arguments", 0),
+		bind(cmdRun, "&Run", tcell.KeyCtrlR),
+		bind(cmdStop, "&Stop", tcell.KeyCtrlC),
+		bind(cmdArguments, "&Arguments", 0),
 	}},
 	{"Compile", []command{
-		bind("build", "&Build", tcell.KeyCtrlB),
-		bind("target", "Select &Target", 0),
-		bind("messages", "&Messages", 0),
-		bind("problems", "Live &Problems", 0),
-		bind("problemDetails", "Problem &Details", tcell.KeyCtrlU),
-		bind("prevError", "Pre&vious Error", 0),
-		bind("nextError", "&Next Error", 0),
-		bind("buildAs", "Build &As", 0),
-		bind("diagnostics", "Diagnostic Pane&l", 0),
+		bind(cmdBuild, "&Build", tcell.KeyCtrlB),
+		bind(cmdTarget, "Select &Target", 0),
+		bind(cmdMessages, "&Messages", 0),
+		bind(cmdProblems, "Live &Problems", 0),
+		bind(cmdProblemDetails, "Problem &Details", tcell.KeyCtrlU),
+		bind(cmdPrevError, "Pre&vious Error", 0),
+		bind(cmdNextError, "&Next Error", 0),
+		bind(cmdBuildAs, "Build &As", 0),
+		bind(cmdDiagnostics, "Diagnostic Pane&l", 0),
 	}},
 	{"Debug", []command{
-		bind("break", "Toggle &Breakpoint", 0),
-		bind("stepIn", "Step &Into", tcell.KeyRune),
-		bind("next", "Step &Over", tcell.KeyRune),
-		bind("locals", "&Locals", 0),
+		bind(cmdBreak, "Toggle &Breakpoint", 0),
+		bind(cmdStepIn, "Step &Into", tcell.KeyRune),
+		bind(cmdNext, "Step &Over", tcell.KeyRune),
+		bind(cmdLocals, "&Locals", 0),
 	}},
 	{"Options", []command{
-		bind("colors", "&Syntax Colors", 0),
-		bind("numbers", "&Line Numbers", 0),
-		bind("tabWidth", "&Tab Width", 0),
-		bind("restart", "Restart &gopls", 0),
+		bind(cmdColors, "&Syntax Colors", 0),
+		bind(cmdNumbers, "&Line Numbers", 0),
+		bind(cmdTabWidth, "&Tab Width", 0),
+		bind(cmdRestart, "Restart &gopls", 0),
 	}},
 	{"Window", []command{
-		bind("nextWindow", "&Next Window", 0),
-		bind("prevWindow", "&Previous Window", 0),
-		bindCtrlRune("windowSelector", "&Window Selector", '.'),
-		bind("tile", "&Tile", 0),
-		bind("cascade", "C&ascade", 0),
-		bind("zoom", "&Maximize / Restore", 0),
-		bind("adjust", "&Size / Move", 0),
-		bind("close", "&Close Window", tcell.KeyCtrlW),
-		bind("closeAll", "Cl&ose All", 0),
-		bind("screen", "&User Screen", 0),
+		bind(cmdNextWindow, "&Next Window", 0),
+		bind(cmdPrevWindow, "&Previous Window", 0),
+		bindCtrlRune(cmdWindowSelector, "&Window Selector", '.'),
+		bind(cmdTile, "&Tile", 0),
+		bind(cmdCascade, "C&ascade", 0),
+		bind(cmdZoom, "&Maximize / Restore", 0),
+		bind(cmdAdjust, "&Size / Move", 0),
+		bind(cmdClose, "&Close Window", tcell.KeyCtrlW),
+		bind(cmdCloseAll, "Cl&ose All", 0),
+		bind(cmdScreen, "&User Screen", 0),
 	}},
 	{"Help", []command{
-		bind("help", "Keyboard &Help", 0),
-		bind("hover", "&Go Documentation", 0),
+		bind(cmdHelp, "Keyboard &Help", 0),
+		bind(cmdHover, "&Go Documentation", 0),
 	}},
 }
 
@@ -193,7 +194,7 @@ func (m menu) mnemonic() rune { return unicode.ToLower(rune(m.name[0])) }
 
 // Plain letters are scoped to the bookmark list opened by Ctrl+D.
 func (c command) bookmarkChoice() bool {
-	return c.id == "setBookmark" || c.id == "clearBookmark"
+	return c.id == cmdSetBookmark || c.id == cmdClearBookmark
 }
 
 func (c command) keyEvent() *tcell.EventKey {
@@ -211,7 +212,7 @@ func (c command) shortcut() string {
 		return "Shift+Tab"
 	}
 	if c.bookmarkChoice() {
-		return commandByID("jumpBookmark").shortcut() + ", " + strings.ToUpper(string(c.mnemonic))
+		return commandByID(cmdJumpBookmark).shortcut() + ", " + strings.ToUpper(string(c.mnemonic))
 	}
 	if c.ctrlRune != 0 {
 		return "Ctrl+" + string(c.ctrlRune)
@@ -239,7 +240,7 @@ func (c command) menuKeys() string {
 }
 
 func (a *app) menuShortcut(c command) string {
-	if c.id == "exit" && a.acceptingInput() {
+	if c.id == cmdExit && a.acceptingInput() {
 		return ""
 	}
 	return c.shortcut()
@@ -264,7 +265,7 @@ func (a *app) commandKeys(c command, separator string, lookup bool) string {
 			if bound, reason := a.sequenceBinding(s, view); reason != "" || bound.id != c.id {
 				continue
 			}
-		} else if c.id == "exit" && a.acceptingInputIn(view) {
+		} else if c.id == cmdExit && a.acceptingInputIn(view) {
 			continue
 		}
 		keys = append(keys, s.name())
@@ -285,7 +286,7 @@ func keyName(k tcell.Key) string {
 	return strings.ReplaceAll(tcell.KeyNames[k], "-", "+")
 }
 
-func commandByID(id string) command {
+func commandByID(id commandID) command {
 	for _, m := range menus {
 		for _, c := range m.entries {
 			if c.id == id {
@@ -293,16 +294,16 @@ func commandByID(id string) command {
 			}
 		}
 	}
-	panic("unknown command: " + id)
+	panic("unknown command: " + string(id))
 }
 
 // Input owns Ctrl+D and Ctrl+U, jobs own Ctrl+C and only paused
 // source owns the plain letters for stepping.
 func (a *app) ownsShortcut(c command, view string) bool {
 	switch {
-	case c.id == "jumpBookmark" || c.id == "problemDetails" || c.bookmarkChoice():
+	case c.id == cmdJumpBookmark || c.id == cmdProblemDetails || c.bookmarkChoice():
 		return !a.acceptingInputIn(view)
-	case c.id == "clipCopy":
+	case c.id == cmdClipCopy:
 		return a.job == nil && a.discovery == nil
 	case c.key == tcell.KeyRune && c.ctrlRune == 0:
 		return a.paused != nil && view == ""
@@ -310,7 +311,7 @@ func (a *app) ownsShortcut(c command, view string) bool {
 	return true
 }
 
-func (a *app) shortcut(k *tcell.EventKey) string {
+func (a *app) shortcut(k *tcell.EventKey) commandID {
 	key, mod := k.Key(), k.Modifiers()
 	switch key {
 	case tcell.KeyLeft, tcell.KeyRight:
@@ -333,7 +334,7 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 	case tcell.KeyNUL:
 		key = tcell.KeyCtrlSpace
 	case tcell.KeyRune:
-		if a.prompt == "bookmarks" {
+		if a.prompt == promptBookmarks {
 			mod &^= tcell.ModShift
 		}
 		if k.Rune() == '/' && mod == tcell.ModCtrl {
@@ -361,7 +362,7 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 				}
 				continue
 			}
-			if c.bookmarkChoice() && a.prompt != "bookmarks" {
+			if c.bookmarkChoice() && a.prompt != promptBookmarks {
 				continue
 			}
 			if c.key == tcell.KeyRune && !c.bookmarkChoice() {
@@ -379,23 +380,23 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 }
 
 // wordMotion returns zero direction for commands unrelated to word movement.
-func wordMotion(id string) (direction int, extend bool) {
+func wordMotion(id commandID) (direction int, extend bool) {
 	switch id {
-	case "wordLeft":
+	case cmdWordLeft:
 		return -1, false
-	case "wordRight":
+	case cmdWordRight:
 		return 1, false
-	case "selectWordLeft":
+	case cmdSelectWordLeft:
 		return -1, true
-	case "selectWordRight":
+	case cmdSelectWordRight:
 		return 1, true
 	}
 	return 0, false
 }
 
-func boundary(id string) bool {
+func boundary(id commandID) bool {
 	switch id {
-	case "lineStart", "lineEnd", "fileStart", "fileEnd", "viewTop", "viewBottom":
+	case cmdLineStart, cmdLineEnd, cmdFileStart, cmdFileEnd, cmdViewTop, cmdViewBottom:
 		return true
 	}
 	return false
@@ -405,47 +406,47 @@ func (d *document) firstVisible(rows int) int {
 	return max(0, min(d.Row(), d.Len()-rows, max(d.top, d.Row()-rows+1)))
 }
 
-func (a *app) moveBoundary(id string) {
+func (a *app) moveBoundary(id commandID) {
 	d := a.active()
 	switch id {
-	case "lineStart":
+	case cmdLineStart:
 		d.Move(d.Row(), 0)
-	case "lineEnd":
+	case cmdLineEnd:
 		d.Move(d.Row(), d.Length())
-	case "fileStart":
+	case cmdFileStart:
 		d.Move(0, 0)
-	case "fileEnd":
+	case cmdFileEnd:
 		d.Move(d.Len()-1, len(d.Line(d.Len()-1)))
-	case "viewTop", "viewBottom":
+	case cmdViewTop, cmdViewBottom:
 		rows := a.pageSize() + 1
 		row := d.firstVisible(rows)
-		if id == "viewBottom" {
+		if id == cmdViewBottom {
 			row += rows - 1
 		}
 		d.Move(row, d.Col())
 	}
 }
 
-func searchNavigation(id string) bool {
+func searchNavigation(id commandID) bool {
 	switch id {
-	case "find", "findNext", "findPrevious", "goToLine", "matchBracket":
+	case cmdFind, cmdFindNext, cmdFindPrevious, cmdGoToLine, cmdMatchBracket:
 		return true
 	}
 	return false
 }
 
 // disabled returns the same explanation for menu and shortcut invocation.
-func (a *app) disabled(id string) string {
+func (a *app) disabled(id commandID) string {
 	return a.disabledIn(id, a.view)
 }
 
-func (a *app) disabledIn(id, view string) string {
+func (a *app) disabledIn(id commandID, view string) string {
 	dir, extend := wordMotion(id)
 	movement := dir != 0 || boundary(id)
-	if id == "windowSelector" && view != "" {
+	if id == cmdWindowSelector && view != "" {
 		return "Return to source first"
 	}
-	if searchNavigation(id) || movement || id == "palette" {
+	if searchNavigation(id) || movement || id == cmdPalette {
 		if view != "" {
 			return "Return to source first"
 		}
@@ -455,7 +456,7 @@ func (a *app) disabledIn(id, view string) string {
 		if a.job != nil && a.job.stopping && !movement {
 			return "Stopping..."
 		}
-		if (id == "findNext" || id == "findPrevious") && a.repeatSearch().query == "" {
+		if (id == cmdFindNext || id == cmdFindPrevious) && a.repeatSearch().query == "" {
 			return "Use Find first"
 		}
 		if extend && a.sourceReadOnly() {
@@ -464,73 +465,73 @@ func (a *app) disabledIn(id, view string) string {
 		return ""
 	}
 	switch id {
-	case "packageSymbols", "workspaceSymbols", "references", "referenceResults":
+	case cmdPackageSymbols, cmdWorkspaceSymbols, cmdReferences, cmdReferenceResults:
 		return a.browseDisabled(id, view)
 	}
 	if a.lang.preview != nil {
 		switch id {
-		case "back", "forward", "definition", "hover", "help", "restart", "exit", "colors", "numbers", "tabWidth", "run", "build", "stop", "problems", "messages", "nextWindow", "prevWindow", "windowSelector":
+		case cmdBack, cmdForward, cmdDefinition, cmdHover, cmdHelp, cmdRestart, cmdExit, cmdColors, cmdNumbers, cmdTabWidth, cmdRun, cmdBuild, cmdStop, cmdProblems, cmdMessages, cmdNextWindow, cmdPrevWindow, cmdWindowSelector:
 		default:
 			return "Read only • return with Esc"
 		}
 	}
 	switch id {
-	case "reopen":
+	case cmdReopen:
 		if len(a.closed) == 0 {
 			return "No closed files in this workspace"
 		}
-	case "restart":
+	case cmdRestart:
 		return ""
-	case "back":
+	case cmdBack:
 		if len(a.lang.back) == 0 {
 			return "No previous location"
 		}
-	case "forward":
+	case cmdForward:
 		if len(a.lang.forward) == 0 {
 			return "No next location"
 		}
-	case "cut", "clipCopy":
+	case cmdCut, cmdClipCopy:
 		if a.job != nil {
 			return "Stop the current job first"
 		}
-		if id == "clipCopy" && a.discovery != nil {
+		if id == cmdClipCopy && a.discovery != nil {
 			return "Copy unavailable during target discovery"
 		}
 		if view != "" || !a.current().Selected() {
 			return "Select source text first"
 		}
-	case "indent", "unindent", "deleteLeft", "deleteRight", "deleteLine", "duplicate", "toggleComment", "prevError", "nextError":
+	case cmdIndent, cmdUnindent, cmdDeleteLeft, cmdDeleteRight, cmdDeleteLine, cmdDuplicate, cmdToggleComment, cmdPrevError, cmdNextError:
 		if view != "" {
 			return "Focus a source window first"
 		}
-	case "paste":
+	case cmdPaste:
 		if a.acceptingInputIn(view) {
 			return ""
 		}
 		if view != "" {
 			return "Return to the editor to paste"
 		}
-	case "jumpBookmark", "setBookmark", "clearBookmark":
+	case cmdJumpBookmark, cmdSetBookmark, cmdClearBookmark:
 		if view != "" {
 			return "Return to the editor to use bookmarks"
 		}
-	case "organizeImports", "completion", "definition", "hover":
-		if (id == "organizeImports" && view != "") || !goSource(a.active()) {
+	case cmdOrganizeImports, cmdCompletion, cmdDefinition, cmdHover:
+		if (id == cmdOrganizeImports && view != "") || !goSource(a.active()) {
 			return "Focus Go source"
 		}
 		if a.lang.inbox == nil {
 			return "gopls unavailable"
 		}
-	case "problemDetails":
+	case cmdProblemDetails:
 		if view != "" {
 			return "Return to the editor for problem details"
 		}
 		if a.active().currentProblem() < 0 {
 			return "No problems on this line"
 		}
-	case "help", "numbers", "colors", "tabWidth", "screen", "exit":
+	case cmdHelp, cmdNumbers, cmdColors, cmdTabWidth, cmdScreen, cmdExit:
 		return ""
-	case "stop":
+	case cmdStop:
 		if a.job != nil && a.job.stopping {
 			return "Stopping..."
 		}
@@ -538,17 +539,17 @@ func (a *app) disabledIn(id, view string) string {
 			return "No program is running"
 		}
 		return ""
-	case "locals":
+	case cmdLocals:
 		if a.paused == nil {
 			return "Pause to inspect"
 		}
 		return ""
-	case "stepIn", "next":
+	case cmdStepIn, cmdNext:
 		if a.paused == nil {
 			return "Pause at a breakpoint to step"
 		}
 		return ""
-	case "run":
+	case cmdRun:
 		if a.paused != nil {
 			return ""
 		}
@@ -556,39 +557,39 @@ func (a *app) disabledIn(id, view string) string {
 	if a.job != nil {
 		return "Stop the current job first"
 	}
-	if id == "messages" && len(a.items) == 0 {
+	if id == cmdMessages && len(a.items) == 0 {
 		return "No messages yet"
 	}
-	if id == "reload" && a.current().path == "" {
+	if id == cmdReload && a.current().path == "" {
 		return "Save the file first"
 	}
-	if (id == "target" || (id == "arguments" || id == "buildAs") && a.target.Dir == "") && a.current().path == "" && a.workspacePath == "" {
+	if (id == cmdTarget || (id == cmdArguments || id == cmdBuildAs) && a.target.Dir == "") && a.current().path == "" && a.workspacePath == "" {
 		return "Open a project file first"
 	}
-	if (id == "nextWindow" || id == "prevWindow") && len(a.windows) < 2 {
+	if (id == cmdNextWindow || id == cmdPrevWindow) && len(a.windows) < 2 {
 		return "Open a second file to switch windows"
 	}
-	if id == "undo" && !a.current().CanUndo() {
+	if id == cmdUndo && !a.current().CanUndo() {
 		return "Nothing to undo"
 	}
-	if id == "redo" && !a.current().CanRedo() {
+	if id == cmdRedo && !a.current().CanRedo() {
 		return "Nothing to redo"
 	}
 	return ""
 }
 
 func (a *app) label(c command) string {
-	if c.id == "run" && a.paused != nil {
+	if c.id == cmdRun && a.paused != nil {
 		return "Run / Continue"
 	}
-	if c.id == "numbers" && a.lineNumbers || c.id == "colors" && a.highlight {
+	if c.id == cmdNumbers && a.lineNumbers || c.id == cmdColors && a.highlight {
 		return c.label + " ✓"
 	}
-	if c.id == "break" && a.current().Marked(a.current().Row()+1) {
+	if c.id == cmdBreak && a.current().Marked(a.current().Row()+1) {
 		return "Clear Breakpoint"
 	}
 	switch c.id {
-	case "new", "open", "quick", "recent", "saveAs", "copy", "openWorkspace", "find", "replace", "findFiles", "packageSymbols", "workspaceSymbols", "references", "referenceResults", "goToLine", "jumpBookmark", "setBookmark", "clearBookmark", "target", "arguments", "buildAs":
+	case cmdNew, cmdOpen, cmdQuick, cmdRecent, cmdSaveAs, cmdCopy, cmdOpenWorkspace, cmdFind, cmdReplace, cmdFindFiles, cmdPackageSymbols, cmdWorkspaceSymbols, cmdReferences, cmdReferenceResults, cmdGoToLine, cmdJumpBookmark, cmdSetBookmark, cmdClearBookmark, cmdTarget, cmdArguments, cmdBuildAs:
 		return c.label + "…"
 	}
 	return c.label
@@ -603,12 +604,12 @@ func (a *app) navigationFeedback(message string) {
 	}
 }
 
-func (a *app) execute(id string) {
+func (a *app) execute(id commandID) {
 	// A footer command can arrive without a preceding keyboard event.
 	a.interruptNavigation()
 	a.prefix = pendingPrefix{}
 	if reason := a.disabled(id); reason != "" {
-		if searchNavigation(id) || id == "palette" || id == "windowSelector" {
+		if searchNavigation(id) || id == cmdPalette || id == cmdWindowSelector {
 			a.navigationFeedback(reason)
 		} else {
 			a.status = reason
@@ -616,7 +617,7 @@ func (a *app) execute(id string) {
 		return
 	}
 	a.closeMenus()
-	if id != "numbers" && id != "colors" && id != "tabWidth" {
+	if id != cmdNumbers && id != cmdColors && id != cmdTabWidth {
 		a.stopPreview()
 	}
 	a.dismissLanguage()
@@ -632,17 +633,17 @@ func (a *app) execute(id string) {
 		return
 	}
 	switch id {
-	case "windowSelector":
-		a.dialogState = dialogState{prompt: id, navigationOwner: a.inputOwner()}
+	case cmdWindowSelector:
+		a.dialogState = dialogState{prompt: promptID(id), navigationOwner: a.inputOwner()}
 		a.filterWindows()
 		return
-	case "locals", "palette":
-		a.dialogState = dialogState{prompt: id, navigationOwner: a.inputOwner()}
+	case cmdLocals, cmdPalette:
+		a.dialogState = dialogState{prompt: promptID(id), navigationOwner: a.inputOwner()}
 		return
-	case "find", "goToLine":
-		a.dialogState = dialogState{prompt: id, navigationOwner: a.inputOwner(), searchOptions: a.defaults}
+	case cmdFind, cmdGoToLine:
+		a.dialogState = dialogState{prompt: promptID(id), navigationOwner: a.inputOwner(), searchOptions: a.defaults}
 		return
-	case "matchBracket":
+	case cmdMatchBracket:
 		origin := a.bookmark()
 		if a.navigationSource().MatchBracket() {
 			a.finishJump(origin)
@@ -650,10 +651,10 @@ func (a *app) execute(id string) {
 			a.navigationFeedback("No matching Go bracket")
 		}
 		return
-	case "findNext", "findPrevious":
+	case cmdFindNext, cmdFindPrevious:
 		s := a.repeatSearch()
 		s.entire = false
-		s.backward = id == "findPrevious"
+		s.backward = id == cmdFindPrevious
 		if err := a.findText(s, false); err != nil {
 			a.showPrefixNotice(err.Error())
 			if a.job == nil {
@@ -661,151 +662,151 @@ func (a *app) execute(id string) {
 			}
 		}
 		return
-	case "tabWidth":
-		a.dialogState = dialogState{prompt: id, tabDraft: a.tabWidth, navigationOwner: a.inputOwner()}
+	case cmdTabWidth:
+		a.dialogState = dialogState{prompt: promptID(id), tabDraft: a.tabWidth, navigationOwner: a.inputOwner()}
 		return
-	case "numbers":
+	case cmdNumbers:
 		a.lineNumbers = !a.lineNumbers
 		return
-	case "restart":
+	case cmdRestart:
 		a.startLanguage(a.lang.exe)
 		a.lang.status = "Restarting gopls…"
 		return
-	case "problemDetails":
+	case cmdProblemDetails:
 		d := a.active()
 		a.status = ""
 		a.lang.version = d.snapshot.Version
 		a.lang.popup = popup{details: true, docPage: docPage{doc: d.problemDetails()}}
 		return
-	case "packageSymbols", "workspaceSymbols", "references", "referenceResults":
+	case cmdPackageSymbols, cmdWorkspaceSymbols, cmdReferences, cmdReferenceResults:
 		a.openBrowse(id)
-	case "hover", "completion", "definition", "organizeImports":
+	case cmdHover, cmdCompletion, cmdDefinition, cmdOrganizeImports:
 		a.view = ""
-		a.askLanguage(id, false)
+		a.askLanguage(languageMethods[id], false)
 		return
-	case "back", "forward":
-		a.retrace(id == "forward")
+	case cmdBack, cmdForward:
+		a.retrace(id == cmdForward)
 		return
-	case "help", "colors", "stop":
+	case cmdHelp, cmdColors, cmdStop:
 	default:
 		a.lang.preview = nil
 	}
-	if id == "help" {
-		if a.view == "Help" {
+	if id == cmdHelp {
+		if a.view == viewHelp {
 			a.closeView()
 			return
 		}
 		a.priorView, a.priorScroll = a.view, a.scroll
 		a.index = helpIndex{}
-		a.view, a.scroll = "Help", 0
+		a.view, a.scroll = viewHelp, 0
 		return
 	}
 	// Keep the underlying view visible until a dialog succeeds. Escape
 	// should return to the exact help page, output or diagnostic selection.
 	switch id {
-	case "arguments", "buildAs":
+	case cmdArguments, cmdBuildAs:
 		a.configureCommand(id)
 		return
-	case "build", "run":
+	case cmdBuild, cmdRun:
 		if a.paused == nil {
 			if a.current().path == "" && a.target.Dir == "" && a.targetOrigin == "" {
 				a.pending = id
-				a.prompt = "project"
+				a.prompt = promptProject
 			} else {
 				a.start(id, nil)
 			}
 			return
 		}
 		a.view = ""
-	case "prevError", "nextError":
+	case cmdPrevError, cmdNextError:
 		step := 1
-		if id == "prevError" {
+		if id == cmdPrevError {
 			step = -1
 		}
 		a.stepDiagnostic(step)
 		return
-	case "diagnostics":
+	case cmdDiagnostics:
 		a.focusPanel()
 		return
-	case "problems":
+	case cmdProblems:
 		a.useProblems = true
-		a.view = "Live Problems"
+		a.view = viewProblems
 		return
-	case "messages":
+	case cmdMessages:
 		a.useProblems = false
-		a.view = "Messages"
+		a.view = viewMessages
 		return
-	case "target":
+	case cmdTarget:
 		a.selectTarget()
 		return
-	case "reopen":
+	case cmdReopen:
 		last := a.closed[len(a.closed)-1]
 		a.navigate(location{path: last.path, line: last.row + 1, reopen: &last})
 		return
-	case "open", "quick", "recent":
+	case cmdOpen, cmdQuick, cmdRecent:
 		a.startPicker(id)
 		return
-	case "reload":
+	case cmdReload:
 		if a.current().dirty() {
-			a.prompt = "reload"
+			a.prompt = promptReload
 		} else {
 			a.reload()
 		}
 		return
-	case "jumpBookmark", "setBookmark", "clearBookmark":
-		a.prompt = "bookmarks"
+	case cmdJumpBookmark, cmdSetBookmark, cmdClearBookmark:
+		a.prompt = promptBookmarks
 		a.bookmarkAction = id
 		return
-	case "saveAs":
-		a.prompt = "save"
+	case cmdSaveAs:
+		a.prompt = promptSave
 		return
-	case "findFiles":
+	case cmdFindFiles:
 		a.startFileSearch()
 		return
-	case "replace":
-		a.dialogState = dialogState{prompt: id, searchOptions: a.defaults}
+	case cmdReplace:
+		a.dialogState = dialogState{prompt: promptID(id), searchOptions: a.defaults}
 		return
-	case "newFile":
+	case cmdNewFile:
 		d := newDocument("", "")
 		d.draftDir = a.fileDir(a.current())
 		a.addOpened(d)
 		a.pruneHistory()
 		a.view, a.status = "", ""
 		return
-	case "new", "copy", "openWorkspace":
-		a.prompt = id
+	case cmdNew, cmdCopy, cmdOpenWorkspace:
+		a.prompt = promptID(id)
 		return
-	case "exit", "saveAll", "closeAll", "close", "closeWorkspace":
-		if id == "exit" && a.job != nil && a.job.preparing {
+	case cmdExit, cmdSaveAll, cmdCloseAll, cmdClose, cmdCloseWorkspace:
+		if id == cmdExit && a.job != nil && a.job.preparing {
 			a.job.exitAfterStop = true
 			a.job.cancel()
 			return
 		}
 		a.beginBatch(id, "")
 		return
-	case "save":
+	case cmdSave:
 		if a.save(a.current()) {
 			a.view = ""
 		}
 		return
-	case "paste":
+	case cmdPaste:
 		a.pasteClipboard()
 		return
-	case "adjust":
+	case cmdAdjust:
 		a.beginAdjustment()
 		return
-	case "screen":
-		if a.view == "User Screen" {
+	case cmdScreen:
+		if a.view == viewUserScreen {
 			a.closeView()
 		} else {
-			a.view = "User Screen"
+			a.view = viewUserScreen
 			a.scroll = 0
 		}
 		return
 	default:
 		a.view = ""
 	}
-	if id == "stop" {
+	if id == cmdStop {
 		if a.job == nil {
 			a.stopDiscovery()
 			a.targetHint = "Scan stopped"
@@ -819,12 +820,12 @@ func (a *app) execute(id string) {
 		a.status = "Stopping..."
 		return
 	}
-	if a.paused != nil && (id == "run" || id == "stepIn" || id == "next") {
+	if a.paused != nil && (id == cmdRun || id == cmdStepIn || id == cmdNext) {
 		command := debug.Continue
 		switch id {
-		case "next":
+		case cmdNext:
 			command = debug.StepOver
-		case "stepIn":
+		case cmdStepIn:
 			command = debug.StepInto
 		}
 		a.stopNavigation()
@@ -837,47 +838,47 @@ func (a *app) execute(id string) {
 		return
 	}
 	switch id {
-	case "indent", "unindent":
+	case cmdIndent, cmdUnindent:
 		a.status = ""
-		a.current().Indent(id == "unindent")
-	case "deleteLeft":
+		a.current().Indent(id == cmdUnindent)
+	case cmdDeleteLeft:
 		a.status = ""
 		a.current().DeleteWord(-1)
-	case "deleteRight":
+	case cmdDeleteRight:
 		a.status = ""
 		a.current().DeleteWord(1)
-	case "deleteLine":
+	case cmdDeleteLine:
 		a.status = ""
 		a.current().DeleteLines()
-	case "toggleComment":
+	case cmdToggleComment:
 		a.status = ""
 		a.current().ToggleComment()
-	case "duplicate":
+	case cmdDuplicate:
 		a.status = ""
 		a.current().Duplicate()
-	case "selectAll":
+	case cmdSelectAll:
 		d := a.current()
 		d.Move(d.Len()-1, len(d.Line(d.Len()-1)))
 		d.SelectFrom(editor.Position{})
-	case "cut", "clipCopy":
-		a.copySelection(id == "cut")
-	case "tile", "cascade":
-		a.layout = layout{tiled: id == "tile"}
+	case cmdCut, cmdClipCopy:
+		a.copySelection(id == cmdCut)
+	case cmdTile, cmdCascade:
+		a.layout = layout{tiled: id == cmdTile}
 		a.status = ""
-	case "zoom":
+	case cmdZoom:
 		a.maximized = !a.maximized
 		a.status = ""
-	case "nextWindow":
+	case cmdNextWindow:
 		a.cycle(1)
 		a.status = ""
-	case "prevWindow":
+	case cmdPrevWindow:
 		a.cycle(-1)
 		a.status = ""
-	case "undo":
+	case cmdUndo:
 		a.current().Undo()
-	case "redo":
+	case cmdRedo:
 		a.current().Redo()
-	case "format":
+	case cmdFormat:
 		d := a.current()
 		digits, points := a.bookmarkDigits(d), len(d.Breakpoints()) > 0
 		if err := d.Format(); err != nil {
@@ -886,14 +887,14 @@ func (a *app) execute(id string) {
 			a.status = "Formatted"
 			a.replacementStatus("Formatted", d, digits, points)
 		}
-	case "break":
+	case cmdBreak:
 		a.current().ToggleBreakpoint()
 		if a.current().Marked(a.current().Row() + 1) {
-			a.status = "Breakpoint set • " + commandByID("run").shortcut() + " to debug"
+			a.status = "Breakpoint set • " + commandByID(cmdRun).shortcut() + " to debug"
 		} else {
 			a.status = "Breakpoint cleared"
 		}
-	case "colors":
+	case cmdColors:
 		a.highlight = !a.highlight
 		if !a.highlight && a.parsing.cancel != nil {
 			a.parsing.cancel()

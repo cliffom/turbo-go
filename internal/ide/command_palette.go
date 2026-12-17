@@ -50,9 +50,9 @@ func (a *app) paletteForm() form {
 		rowKey: func(i int) string {
 			id := matches[i].id
 			if a.disabled(id) != "" {
-				return id + "/disabled"
+				return string(id) + "/disabled"
 			}
-			return id
+			return string(id)
 		},
 		row: func(i, width int) string { return matches[i].row(width) }}
 	f := form{formState: &a.formState, title: "Command Palette", width: 60,

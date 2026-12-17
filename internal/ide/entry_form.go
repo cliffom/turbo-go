@@ -19,7 +19,7 @@ func (a *app) cancelDialog() {
 		a.endReview("Cancelled")
 		return
 	}
-	if a.prompt == "target" && a.results != nil && a.target.Dir == "" && a.targetHint == "" {
+	if a.prompt == promptTarget && a.results != nil && a.target.Dir == "" && a.targetHint == "" {
 		a.targetHint = "Scan stopped"
 	}
 	a.interruptNavigation()
@@ -40,32 +40,32 @@ func (a *app) entryForm() form {
 	label, verb := "File name", "&Save"
 	d := a.dialogDocument()
 	switch a.prompt {
-	case "goToLine":
+	case promptGoToLine:
 		f.width = 44
 		short = "Line"
 		label, verb = "Line number", "&OK"
 		if a.problem == "" {
 			f.notice = fmt.Sprintf("Valid range 1 to %d", d.Len())
 		}
-	case "new", "project":
+	case promptNew, promptProject:
 		label = "Directory"
-		if a.prompt == "new" {
+		if a.prompt == promptNew {
 			verb = "&Create"
 			f.lines = []string{"Creates go.mod and main.go for Build and Run."}
 		} else if a.pending != "" {
 			f.lines = []string{"Saving resumes " + commandByID(a.pending).label + "."}
 		}
-	case "openWorkspace":
+	case promptOpenWorkspace:
 		label, verb = "Path", "&Open"
 		f.lines = []string{"Review unsaved edits before switching workspaces."}
 	default:
-		if a.prompt == "save" && d.path == "" {
+		if a.prompt == promptSave && d.path == "" {
 			spec.hint = "Choose a file name for " + d.name() + "."
 		}
-		if a.prompt == "save" && a.parent != nil {
+		if a.prompt == promptSave && a.parent != nil {
 			spec.hint = "Save to a new file before closing. Esc returns to review."
 		}
-		if a.prompt == "copy" {
+		if a.prompt == promptCopy {
 			verb = "&Copy"
 		}
 		base = a.fileDir(d)
@@ -73,7 +73,7 @@ func (a *app) entryForm() form {
 			f.lines = append(f.lines, "New file will use LF endings")
 		}
 	}
-	if a.prompt != "goToLine" {
+	if a.prompt != promptGoToLine {
 		width := a.formInner(64)
 		if base == "" {
 			base, _ = os.Getwd()
@@ -98,16 +98,16 @@ func (a *app) decisionForm() form {
 	name := a.reviewName(a.dialogDocument(), a.formInner(64)-16)
 	copyButton := formButton{markedLabel("Save a &Copy"), func() {
 		parent := a.dialogState
-		a.dialogState = dialogState{prompt: "copy", parent: &parent}
+		a.dialogState = dialogState{prompt: promptCopy, parent: &parent}
 	}}
 	switch a.prompt {
-	case "discard":
+	case promptDiscard:
 		f.title = "Unsaved • " + name
 		f.buttons = []formButton{{markedLabel("&Save"), func() { a.confirm('s') }}, {markedLabel("&Discard"), func() { a.confirm('d') }}, a.cancelButton()}
-	case "reload":
+	case promptReload:
 		f.title = "Reload • " + name
 		f.buttons = []formButton{a.cancelButton(), {markedLabel("&Reload"), a.reload}, copyButton}
-	case "endings":
+	case promptEndings:
 		f.lines = []string{name, spec.hint, "Save a Copy writes LF."}
 		save := func(e project.LineEnding) func() {
 			return func() {
@@ -119,7 +119,7 @@ func (a *app) decisionForm() form {
 		}
 		f.buttons = []formButton{a.cancelButton(), {markedLabel("&LF"), save(project.LF)}, {markedLabel("&Windows CRLF"), save(project.CRLF)}, copyButton}
 	}
-	if a.prompt == "discard" {
+	if a.prompt == promptDiscard {
 		f.extra = buttonHints(f.buttons[:2])
 	} else {
 		f.extra = buttonHints(f.buttons[1:])

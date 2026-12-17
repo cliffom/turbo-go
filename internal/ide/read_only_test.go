@@ -21,7 +21,7 @@ func TestMissingSourceCommands(t *testing.T) {
 	a.paused = &debug.Stop{Path: "missing.go", Line: 7}
 	const frameError = "Cannot open missing.go"
 	a.status = frameError
-	for _, id := range []string{"find", "findNext", "findPrevious", "goToLine", "matchBracket", "palette"} {
+	for _, id := range []commandID{cmdFind, cmdFindNext, cmdFindPrevious, cmdGoToLine, cmdMatchBracket, cmdPalette} {
 		c := commandByID(id)
 		reason := a.disabled(id)
 		if !strings.Contains(reason, "No source") {
@@ -132,7 +132,7 @@ func TestReadOnlyNavigation(t *testing.T) {
 				a.add(d)
 				d.Insert("// draft\n")
 				d.Move(0, 0)
-				simulatedJob(t, a).action = mode
+				simulatedJob(t, a).action = commandID(mode)
 			case "borrowed", "temporary":
 				if mode == "borrowed" {
 					a.add(d)
@@ -149,7 +149,7 @@ func TestReadOnlyNavigation(t *testing.T) {
 			if a.disabled("findNext") == "" {
 				t.Fatal("inherited editor search")
 			}
-			for _, id := range []string{"replace", "findFiles", "format", "save", "break", "duplicate", "toggleComment", "indent", "deleteLine", "selectWordLeft", "selectAll", "cut", "paste", "undo"} {
+			for _, id := range []commandID{cmdReplace, cmdFindFiles, cmdFormat, cmdSave, cmdBreak, cmdDuplicate, cmdToggleComment, cmdIndent, cmdDeleteLine, cmdSelectWordLeft, cmdSelectAll, cmdCut, cmdPaste, cmdUndo} {
 				if a.disabled(id) == "" {
 					t.Errorf("%s enabled", id)
 				}

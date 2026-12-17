@@ -17,7 +17,7 @@ import (
 type dialogState struct {
 	browse          *browseResults
 	tabDraft        int
-	paletteID       string
+	paletteID       commandID
 	windowRows      []int
 	windowIndex     int
 	localIndex      int
@@ -28,21 +28,22 @@ type dialogState struct {
 	progress        <-chan int
 	scanned         int
 	topic           *contextHelp // Closing or replacing a picker also closes its help.
-	bookmarkAction  string
+	bookmarkAction  commandID
 	bookmarkDigit   int
 	bookmarkConfirm bool
 	area            project.SearchArea
 	searchOptions   search
 	formState
-	newText         textField
-	optionCursor    int
-	preview         []replacement
-	review          *replaceReview
-	promptEach      bool
-	previewIndex    int
-	previewLabels   pathLabels
-	picker          *picker
-	prompt, pending string
+	newText       textField
+	optionCursor  int
+	preview       []replacement
+	review        *replaceReview
+	promptEach    bool
+	previewIndex  int
+	previewLabels pathLabels
+	picker        *picker
+	prompt        promptID
+	pending       commandID
 	textField
 }
 
@@ -52,19 +53,19 @@ type textField struct {
 	problem string
 }
 
-var prompts = map[string]struct{ title, hint string }{
-	"copy":          {"Save a Copy", "Enter a new path. Keep editing the original."},
-	"openWorkspace": {"Open Workspace", "Enter a project directory or file path"},
-	"reload":        {"Reload from Disk", "Reload and lose unsaved edits?"},
-	"endings":       {"Mixed line endings", "Convert all lines and save?"},
-	"new":           {"New Project", "Use a new directory in an existing folder, e.g. ~/hello"},
-	"project":       {"Save Program", "New directory for main.go and go.mod. Parent must exist."},
-	"save":          {"Save As", "Save to a new file and edit it instead."},
-	"findFiles":     {"Find in Files", ""},
-	"find":          {"Find", ""},
-	"goToLine":      {"Go to Line", ""},
-	"replace":       {"Replace", ""},
-	"discard":       {"Unsaved changes", "Save changes before closing?"},
+var prompts = map[promptID]struct{ title, hint string }{
+	promptCopy:          {"Save a Copy", "Enter a new path. Keep editing the original."},
+	promptOpenWorkspace: {"Open Workspace", "Enter a project directory or file path"},
+	promptReload:        {"Reload from Disk", "Reload and lose unsaved edits?"},
+	promptEndings:       {"Mixed line endings", "Convert all lines and save?"},
+	promptNew:           {"New Project", "Use a new directory in an existing folder, e.g. ~/hello"},
+	promptProject:       {"Save Program", "New directory for main.go and go.mod. Parent must exist."},
+	promptSave:          {"Save As", "Save to a new file and edit it instead."},
+	promptFindFiles:     {"Find in Files", ""},
+	promptFind:          {"Find", ""},
+	promptGoToLine:      {"Go to Line", ""},
+	promptReplace:       {"Replace", ""},
+	promptDiscard:       {"Unsaved changes", "Save changes before closing?"},
 }
 
 func (d *textField) typeInput(text string) {
@@ -85,44 +86,44 @@ func (a *app) activeForm() (form, bool) {
 		return a.pickerForm(), true
 	}
 	switch a.prompt {
-	case "new", "save", "copy", "project", "openWorkspace", "goToLine":
+	case promptNew, promptSave, promptCopy, promptProject, promptOpenWorkspace, promptGoToLine:
 		return a.entryForm(), true
-	case "arguments", "buildAs", "replaceExecutable":
+	case promptArguments, promptBuildAs, promptReplaceExecutable:
 		return a.commandForm(), true
-	case "bookmarks":
+	case promptBookmarks:
 		return a.bookmarkForm(), true
-	case "tabWidth":
+	case promptTabWidth:
 		return a.tabWidthForm(), true
-	case "windowSelector":
+	case promptWindowSelector:
 		return a.windowSelectorForm(), true
-	case "palette":
+	case promptPalette:
 		return a.paletteForm(), true
-	case "locals":
+	case promptLocals:
 		return a.localsForm(), true
-	case "discard", "reload", "endings":
+	case promptDiscard, promptReload, promptEndings:
 		return a.decisionForm(), true
-	case "findFiles", "scanning":
+	case promptFindFiles, promptScanning:
 		return a.fileSearchForm(), true
-	case "packageSymbols", "workspaceSymbols", "references", "referenceResults":
+	case promptPackageSymbols, promptWorkspaceSymbols, promptReferences, promptReferenceResults:
 		return a.browseForm(), true
-	case "fileResults":
+	case promptFileResults:
 		return a.resultsForm(), true
-	case "reviewReplace":
+	case promptReviewReplace:
 		return a.proposalForm(), true
-	case "confirmReplace":
+	case promptConfirmReplace:
 		return a.previewForm(), true
-	case "find", "replace":
+	case promptFind, promptReplace:
 		return a.searchForm(), true
 	}
 	return form{}, false
 }
 
 func (a *app) dialogKey(k *tcell.EventKey) {
-	if a.prompt == "target" && k.Key() == tcell.KeyCtrlC {
+	if a.prompt == promptTarget && k.Key() == tcell.KeyCtrlC {
 		a.cancelDialog()
 		return
 	}
-	if a.prompt == "windowSelector" && k.Key() == tcell.KeyRune && k.Modifiers() == 0 && k.Rune() >= '1' && k.Rune() <= '9' {
+	if a.prompt == promptWindowSelector && k.Key() == tcell.KeyRune && k.Modifiers() == 0 && k.Rune() >= '1' && k.Rune() <= '9' {
 		if i := slices.Index(a.windowRows, int(k.Rune()-'1')); i >= 0 {
 			a.focusWindowRow(i)
 		}
@@ -133,7 +134,7 @@ func (a *app) dialogKey(k *tcell.EventKey) {
 		return
 	}
 	// A queued Enter or Run mnemonic cannot activate a newly enabled Copy.
-	if a.prompt == "palette" && a.paletteID == "clipCopy" && !k.When().After(a.discoveryEnded) {
+	if a.prompt == promptPalette && a.paletteID == cmdClipCopy && !k.When().After(a.discoveryEnded) {
 		f.buttons[0].run = nil
 	}
 	if !f.handle(k) {
@@ -176,7 +177,7 @@ func (a *app) confirm(choice rune) {
 		a.dialogState = dialogState{}
 		if a.save(a.dialogDocument()) {
 			a.advanceBatch()
-		} else if a.prompt == "save" {
+		} else if a.prompt == promptSave {
 			a.parent = &parent
 		}
 	case 'd':
@@ -199,7 +200,7 @@ func (a *app) goToLine(input string) {
 
 func (a *app) submit() {
 	input := string(a.input)
-	if a.prompt == "goToLine" {
+	if a.prompt == promptGoToLine {
 		a.goToLine(strings.TrimSpace(input))
 		return
 	}
@@ -207,14 +208,14 @@ func (a *app) submit() {
 		a.problem = "Enter a value or press Esc"
 		return
 	}
-	if a.prompt == "openWorkspace" {
+	if a.prompt == promptOpenWorkspace {
 		path, err := project.Resolve(input)
 		if err != nil {
 			a.problem = pathError(err)
 			return
 		}
 		a.dialogState = dialogState{}
-		a.beginBatch("openWorkspace", path)
+		a.beginBatch(cmdOpenWorkspace, path)
 		return
 	}
 	if err := a.submitPath(input); err != nil {
@@ -235,7 +236,7 @@ func (a *app) submit() {
 
 func (a *app) submitPath(path string) error {
 	d := a.dialogDocument()
-	file := a.prompt == "save" || a.prompt == "copy"
+	file := a.prompt == promptSave || a.prompt == promptCopy
 	if file && !filepath.IsAbs(path) && !strings.HasPrefix(path, "~/") {
 		path = filepath.Join(a.fileDir(d), path)
 	}
@@ -266,25 +267,25 @@ func (a *app) submitPath(path string) error {
 		}
 	}
 	switch a.prompt {
-	case "new":
+	case promptNew:
 		path, err = project.New(path)
-	case "project":
+	case promptProject:
 		path, err = project.Create(path, d.Text())
-	case "copy", "save":
+	case promptCopy, promptSave:
 		err = project.SaveNew(path, d.Text(), reserved...)
 	}
 	if err != nil {
 		return err
 	}
 	a.lang.diskChanged(path)
-	if a.prompt == "copy" {
+	if a.prompt == promptCopy {
 		a.status = "Saved copy • " + filepath.Base(path)
 		return nil
 	}
-	if a.prompt == "project" || a.prompt == "new" {
+	if a.prompt == promptProject || a.prompt == promptNew {
 		a.setTarget(project.NewProgramTarget(path))
 	}
-	if a.prompt == "save" || a.prompt == "project" {
+	if a.prompt == promptSave || a.prompt == promptProject {
 		// Keep the window's cursor, undo history and breakpoints.
 		d.path, d.openedFrom = path, ""
 		d.saved = project.Revision{Text: d.Text()}

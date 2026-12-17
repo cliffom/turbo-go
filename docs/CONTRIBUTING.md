@@ -119,6 +119,12 @@ crosses package boundaries.
    review and verify CI on the new commit. Recheck the diff if the base moves.
    Mark the PR ready when checks pass and findings are resolved.
 
+Reviewers must check [named identifiers and constants](#named-identifiers-and-constants)
+in new and changed code. Request changes if a patch hardcodes an internal ID,
+duplicates a definition for the same purpose or leaves a shared limit or
+sentinel unnamed. Cite the affected use and the definition to reuse or
+the package that should own it. Leave unrelated cleanup for a separate change.
+
 ## Package responsibilities
 
 | Package | Owns | Boundary |
@@ -141,6 +147,36 @@ The linter configuration in `.golangci.yml` checks package imports in production
 - Check errors at the owning boundary. Wrap a cause with `%w` when the caller needs to inspect it. Return failures to the UI without discarding edits. Explicitly ignore only best-effort cleanup errors that cannot change the outcome.
 - Pass context first to blocking operations. Give each worker a cancellation path and join it on shutdown. Never start a previous binary after a failed build.
 - Avoid lint exceptions. A necessary `//nolint:rule` must name the rule and explain the local reason. Update tool pins and corresponding release checks together.
+
+### Named identifiers and constants
+
+Before adding or changing a feature, look for the value in the package that
+owns the behavior. Define each internal identifier once and reuse its named
+constant wherever code sets, compares or looks it up. Use distinct Go types
+when mixing two kinds of identifier would be a mistake.
+
+- In `internal/ide`, define command and dialog IDs in `identifiers.go`. Keep
+  menus as the command catalog. Use the same `commandID` for bindings,
+  dispatch, lookup, hints, help and any pending command. Use `promptID` for
+  dialog state. For example, Find in Files uses `cmdFindFiles` for the action
+  and `promptFindFiles` for the dialog.
+- In `internal/lsp`, use `Method` constants for requests and reply handling.
+  Map IDE commands to those constants with `languageMethods` in
+  `internal/ide/language.go`. Translate to JSON-RPC method names inside
+  `internal/lsp`. Preserve wire and saved values when renaming internal IDs.
+- Name shared limits, sentinel values and numbers whose purpose or units are
+  unclear at the call site. Keep ordinary display text and obvious local
+  arithmetic inline. Give unrelated concepts separate names even when their
+  values happen to match.
+
+Trace changed IDs from registration through dispatch and the resulting state
+or reply. Extend the relevant tests for new routes, including cancellation
+where applicable. `make check` runs `TestCommandCatalog` and `TestMenuDescriptions`
+for bindings and help, and `TestLanguageCommands` and `TestPositionRequests`
+for command routing and protocol behavior. These tests cover specific paths.
+Go still accepts a raw string literal for a named string type, so inspect the
+diff as well. Keep literal expectations in tests when they independently
+verify a shortcut, display label, saved value or wire message.
 
 ## Window and rendering rules
 

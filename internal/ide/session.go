@@ -272,7 +272,7 @@ func (a *app) applyStartup(r startup) error {
 	a.persistence = r.persistence
 	a.recent = r.recent.WithChanges(nil, a.recent)
 	if r.path == "" {
-		if a.prompt == "recent" {
+		if a.prompt == promptRecent {
 			a.picker.rows, a.picker.total = a.recent, len(a.recent)
 		}
 		if a.status == "" {

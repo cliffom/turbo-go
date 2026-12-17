@@ -285,7 +285,7 @@ func TestMouseModalOwnership(t *testing.T) {
 	d := a.current()
 	d.Insert(strings.Repeat("row\n", 50))
 	d.Move(0, 0)
-	for _, id := range []string{"help", "screen", "messages", "recent", "find", "adjust", "exit"} {
+	for _, id := range []commandID{cmdHelp, cmdScreen, cmdMessages, cmdRecent, cmdFind, cmdAdjust, cmdExit} {
 		a.items = []string{"one", "two"}
 		a.execute(id)
 		before := screenText(a)

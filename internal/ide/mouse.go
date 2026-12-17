@@ -192,10 +192,10 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 	if buttons != tcell.WheelUp && buttons != tcell.WheelDown {
 		stale = stale || !e.When().After(m.scrolled)
 	}
-	if (p.Y == m.size.Y-1 || a.prompt == "palette") && !e.When().After(a.discoveryEnded) {
+	if (p.Y == m.size.Y-1 || a.prompt == promptPalette) && !e.When().After(a.discoveryEnded) {
 		// A queued press could hit a different command. For a press we
 		// already tracked, releaseAction checks the target after redraw.
-		tracked := a.prompt == "palette" && m.pressed.name != ""
+		tracked := a.prompt == promptPalette && m.pressed.name != ""
 		stale = stale || !tracked
 	}
 	if m.size != image.Pt(a.screen.Size()) || a.loading || a.pasting || stale {
@@ -479,7 +479,7 @@ func (a *app) dragTo(p image.Point) {
 func (a *app) hintControl(x, y, size int, h hint) {
 	bind := func(x, n int, c command) {
 		run := func() {
-			if c.id == "help" {
+			if c.id == cmdHelp {
 				a.contextualHelp()
 				return
 			}

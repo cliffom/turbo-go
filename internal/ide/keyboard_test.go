@@ -42,7 +42,7 @@ func TestRetiredKeys(t *testing.T) {
 
 func TestLocalNavigation(t *testing.T) {
 	isolateState(t)
-	for prompt, letters := range map[string]string{"find": "todsr", "replace": "tnodsr", "open": "pf", "quick": "fp", "windowSelector": "fw", "findFiles": "to"} {
+	for prompt, letters := range map[promptID]string{promptFind: "todsr", promptReplace: "tnodsr", promptOpen: "pf", promptQuick: "fp", promptWindowSelector: "fw", promptFindFiles: "to"} {
 		a := setup(t, 80, 25)
 		a.dialogState = dialogState{prompt: prompt, picker: &picker{root: "/repo"}}
 		if prompt != "quick" && prompt != "open" {

@@ -15,9 +15,9 @@ func (a *app) pickerPage() int {
 	_, h := a.screen.Size()
 	rows := len(a.picker.rows)
 	switch a.prompt {
-	case "open":
+	case promptOpen:
 		rows = max(8, rows)
-	case "quick":
+	case promptQuick:
 		rows = max(8, len(a.picker.files))
 	}
 	return listPage(h, 2, rows)
@@ -25,11 +25,11 @@ func (a *app) pickerPage() int {
 
 func (a *app) pickerForm() form {
 	p := a.picker
-	f := form{formState: &a.formState, width: 74, title: commandByID(a.prompt).label, changed: a.inputChanged, shortcut: a.pickerShortcut}
+	f := form{formState: &a.formState, width: 74, title: commandByID(commandID(a.prompt)).label, changed: a.inputChanged, shortcut: a.pickerShortcut}
 	f.lines = []string{shortName(p.root, a.formInner(f.width))}
 	l := &formList{index: &p.index, count: len(p.rows), page: a.pickerPage(), row: a.pickerRow, navigate: a.pickerMove}
 	f.list = l
-	if a.prompt != "target" {
+	if a.prompt != promptTarget {
 		l.open = a.pick
 	}
 	l.selectRow = func(i int) {
@@ -40,10 +40,10 @@ func (a *app) pickerForm() form {
 	l.status = fmt.Sprintf("%d / %d", min(p.index+1, len(p.rows)), p.total)
 	f.buttons = []formButton{{markedLabel("&Open"), a.pick}}
 	switch a.prompt {
-	case "target":
+	case promptTarget:
 		l.title, l.empty = "Go commands", "No commands"
 		f.notice = "Use this target in all windows"
-		if a.pending == "arguments" || a.pending == "buildAs" {
+		if a.pending == cmdArguments || a.pending == cmdBuildAs {
 			f.notice = "Select to open " + commandByID(a.pending).label
 		} else if a.pending != "" {
 			f.notice = "Selecting a target starts " + commandByID(a.pending).label
@@ -55,14 +55,14 @@ func (a *app) pickerForm() form {
 			}
 			a.chooseTarget()
 		}}}
-	case "recent":
+	case promptRecent:
 		f.lines = nil
 		l.title, l.empty = "Last opened", "No recent files or projects"
 		if l.count > 0 {
 			f.extra = []hint{keyHint(tcell.KeyDelete, "Del", "Remove")}
 		}
 		f.notice = "Del removes only the history entry"
-	case "quick":
+	case promptQuick:
 		f.fields = []formField{{label: "Find", short: "Find", value: &a.textField}}
 		l.title, l.empty = "Project files", "No matches"
 		switch {
@@ -73,7 +73,7 @@ func (a *app) pickerForm() form {
 		case p.skipped > 0:
 			f.notice = fmt.Sprintf("%d unreadable folders skipped", p.skipped)
 		}
-	case "open":
+	case promptOpen:
 		f.fields = []formField{{label: "Path", short: "Path", value: &a.textField}}
 		if len(a.openHistory) > 0 {
 			f.fields[0].history = &a.openHistory
@@ -112,12 +112,12 @@ func (a *app) pickerForm() form {
 	}
 	if a.results != nil {
 		l.status = "Scanning…"
-		if a.prompt == "quick" && p.files != nil {
+		if a.prompt == promptQuick && p.files != nil {
 			l.status = "Matching…"
 		}
 		l.count = 0
 		l.empty = ""
-	} else if l.count == 0 && (a.prompt != "open" || len(a.input) == 0) {
+	} else if l.count == 0 && (a.prompt != promptOpen || len(a.input) == 0) {
 		f.buttons[0].run = nil
 	}
 	if a.problem != "" {
@@ -158,14 +158,14 @@ func (a *app) pickerRow(i, width int) string {
 	p := a.picker
 	prefix := ""
 	switch a.prompt {
-	case "open":
+	case promptOpen:
 		return p.openName(i, width)
-	case "target":
+	case promptTarget:
 		prefix = "  "
 		if p.targets[i] == a.target {
 			prefix = "✓ "
 		}
-	case "recent":
+	case promptRecent:
 		prefix = "File    "
 		if p.rows[i].Dir {
 			prefix = "Project "
@@ -214,24 +214,24 @@ func (a *app) pickerShortcut(key tcell.Key) bool {
 	p := a.picker
 	switch key {
 	case tcell.KeyCtrlU:
-		if a.prompt == "open" && len(a.input) > 0 {
+		if a.prompt == promptOpen && len(a.input) > 0 {
 			a.focus = 0
 			a.textField = textField{}
 			a.inputChanged()
 			return true
 		}
 	case tcell.KeyBackspace, tcell.KeyBackspace2:
-		if a.prompt == "open" && len(a.input) == 0 && filepath.Dir(p.root) != p.root {
+		if a.prompt == promptOpen && len(a.input) == 0 && filepath.Dir(p.root) != p.root {
 			a.parentDir()
 			return true
 		}
 	case tcell.KeyCtrlB:
-		if a.prompt == "open" {
+		if a.prompt == promptOpen {
 			a.browsePath()
 			return true
 		}
 	case tcell.KeyDelete:
-		if a.prompt == "recent" && len(p.rows) > 0 {
+		if a.prompt == promptRecent && len(p.rows) > 0 {
 			a.recent = slices.Delete(a.recent, p.index, p.index+1)
 			p.rows, p.total = a.recent, len(a.recent)
 			p.index = max(0, min(p.index, len(p.rows)-1))

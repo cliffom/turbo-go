@@ -63,7 +63,7 @@ func (w *workspace) closeCurrent() {
 
 func (a *app) open(path string) error {
 	err := a.workspace.open(path)
-	if errors.Is(err, project.ErrNoSource) && a.prompt != "recent" {
+	if errors.Is(err, project.ErrNoSource) && a.prompt != promptRecent {
 		// Open a workspace root even when all its Go files are nested.
 		if manifest := project.Manifest(path); manifest != "" {
 			err = a.workspace.open(manifest)
@@ -147,10 +147,11 @@ func (d *document) name() string {
 // A batch can pause for confirmation or a scratch filename. Discard choices
 // take effect only after every document passes review. Saves are per file.
 type batch struct {
-	action, destination string
-	review              *document
-	originalStack       []*document
-	remaining           []*document
+	action        commandID
+	destination   string
+	review        *document
+	originalStack []*document
+	remaining     []*document
 }
 
 // A job keeps its source focused even while Exit reviews other documents.
@@ -164,9 +165,9 @@ func (a *app) dialogDocument() *document {
 	return a.current()
 }
 
-func (a *app) beginBatch(action, destination string) {
+func (a *app) beginBatch(action commandID, destination string) {
 	docs := a.windows
-	if action == "close" {
+	if action == cmdClose {
 		docs = []*document{a.current()}
 	}
 	a.batch = &batch{action: action, destination: destination, originalStack: slices.Clone(a.stack), remaining: docs}
@@ -193,8 +194,8 @@ func (a *app) advanceBatch() {
 		if a.job == nil {
 			a.raise(d)
 		}
-		if b.action != "saveAll" {
-			a.prompt = "discard"
+		if b.action != cmdSaveAll {
+			a.prompt = promptDiscard
 			return
 		}
 		if !a.save(d) {
@@ -205,9 +206,9 @@ func (a *app) advanceBatch() {
 	a.stack = b.originalStack
 	a.view = ""
 	switch b.action {
-	case "saveAll":
+	case cmdSaveAll:
 		a.status = "All changes saved"
-	case "close":
+	case cmdClose:
 		last := len(a.windows) == 1
 		a.rememberClosed(a.current())
 		a.closeCurrent()
@@ -216,7 +217,7 @@ func (a *app) advanceBatch() {
 			a.setTarget(project.Target{})
 		}
 		a.status = ""
-	case "closeAll":
+	case cmdCloseAll:
 		for _, d := range a.stack {
 			a.rememberClosed(d)
 		}
@@ -224,9 +225,9 @@ func (a *app) advanceBatch() {
 		a.pruneHistory()
 		a.setTarget(project.Target{})
 		a.status = ""
-	case "openWorkspace", "closeWorkspace":
+	case cmdOpenWorkspace, cmdCloseWorkspace:
 		a.switchWorkspace(b.destination)
-	case "exit":
+	case cmdExit:
 		for digit := range a.bookmarks {
 			a.clearBookmark(digit)
 		}
@@ -237,7 +238,7 @@ func (a *app) advanceBatch() {
 
 func (a *app) save(d *document) bool {
 	if d.path == "" {
-		a.prompt = "save"
+		a.prompt = promptSave
 		return false
 	}
 	return a.saveWithEndings(d, d.saved.Endings)
@@ -247,7 +248,7 @@ func (a *app) saveWithEndings(d *document, endings project.LineEnding) bool {
 	changed := d.dirty()
 	if err := d.save(endings); err != nil {
 		if a.batch == nil && errors.Is(err, project.ErrMixedEndings) {
-			a.prompt = "endings"
+			a.prompt = promptEndings
 			return false
 		}
 		a.saveFailed(d, err)

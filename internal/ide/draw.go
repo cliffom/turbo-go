@@ -10,6 +10,8 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/uniseg"
+
+	"github.com/cliffom/turbo-go/internal/lsp"
 )
 
 func (a *app) fill(x, y, n int, st tcell.Style) {
@@ -245,7 +247,7 @@ func (a *app) editor(b *document, rect image.Rectangle, status string, above []i
 	if a.lastExport != "" && status == "Built "+a.lastExport {
 		status = "Built " + shortName(a.lastExport, w-len(loc)-15)
 	}
-	if a.lang.query.Method == "organizeImports" {
+	if a.lang.query.Method == lsp.OrganizeImports {
 		status = "Organizing… Esc cancels"
 	}
 	status = a.markerNotice.fit(status, w-len(loc)-9)
@@ -273,7 +275,7 @@ func (a *app) editor(b *document, rect image.Rectangle, status string, above []i
 		}
 	}
 	if status == "" && a.target.Dir == "" && a.targetHint != "" {
-		status = commandByID("target").menuKeys() + " Select Target"
+		status = commandByID(cmdTarget).menuKeys() + " Select Target"
 	}
 	if status == "" && b.path == "" {
 		status = scratchHint(w - len(loc) - 9)
@@ -405,7 +407,7 @@ func (a *app) panel(w, h int) {
 		count = "1–4 of " + count
 	}
 	title := " Locals • " + count + " "
-	if route := commandByID("locals").menuKeys(); widthOf(title+route)+3 <= w-4 {
+	if route := commandByID(cmdLocals).menuKeys(); widthOf(title+route)+3 <= w-4 {
 		title += "• " + route + " "
 	}
 	a.box(0, y, w, 6, title, a.palette[activeFrame], doubleFrame)
@@ -439,7 +441,7 @@ func overlayWidth(w int) int { return floatingWidth(w, 74) }
 
 func (a *app) overlay(w, h int) {
 	a.screen.HideCursor()
-	if a.view == "User Screen" {
+	if a.view == viewUserScreen {
 		if a.acceptingInput() {
 			h--
 			a.drawField(0, h-1, w, &a.job.line)
@@ -455,14 +457,14 @@ func (a *app) overlay(w, h int) {
 		}
 		return
 	}
-	if a.view == "Live Problems" {
+	if a.view == viewProblems {
 		a.drawProblems(w, h)
 		return
 	}
 	rows := a.items
-	list := a.view == "Messages"
+	list := a.view == viewMessages
 	selected, offset := a.selected, a.messageOffset
-	if a.view == "Help" {
+	if a.view == viewHelp {
 		a.index.resize(w, &a.scroll, a.helpRows)
 		if a.index.open {
 			a.drawRows(w, h, "Index", a.index.list(h-6), false, 0, 0, 0)

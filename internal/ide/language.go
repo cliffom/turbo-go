@@ -124,7 +124,7 @@ func (a *app) syncLanguage() {
 	// A change elsewhere in the file can leave the cursor in exactly the
 	// same place while invalidating the ranges returned by gopls.
 	if l.version != 0 && l.version != a.active().snapshot.Version {
-		if l.query.Method == "organizeImports" {
+		if l.query.Method == lsp.OrganizeImports {
 			a.status = "Import request expired"
 		}
 		a.dismissLanguage()
@@ -152,7 +152,17 @@ func (a *app) dismissLanguage() {
 	a.lang.popup = popup{}
 }
 
-func (a *app) askLanguage(method string, automatic bool) {
+var languageMethods = map[commandID]lsp.Method{
+	cmdHover:            lsp.Hover,
+	cmdCompletion:       lsp.Completion,
+	cmdDefinition:       lsp.Definition,
+	cmdOrganizeImports:  lsp.OrganizeImports,
+	cmdPackageSymbols:   lsp.PackageSymbols,
+	cmdWorkspaceSymbols: lsp.WorkspaceSymbols,
+	cmdReferences:       lsp.References,
+}
+
+func (a *app) askLanguage(method lsp.Method, automatic bool) {
 	d, l := a.active(), &a.lang
 	if l.inbox == nil || a.job != nil || !goSource(d) {
 		if !automatic {
@@ -210,7 +220,7 @@ func (a *app) languageEvent(e lsp.Event) {
 		l.popup.message = ""
 		d := a.active()
 		if !a.sourceFocused() || a.job != nil || a.pasting || d.languagePath() != q.Path || d.snapshot.Version != l.version || d.snapshot.Text != d.Text() || q.Position != lsp.At(d.Row(), d.Col(), d.Line(d.Row())) {
-			if q.Method == "organizeImports" && a.editable() {
+			if q.Method == lsp.OrganizeImports && a.editable() {
 				a.status = "Import request expired"
 			}
 			return
@@ -222,7 +232,7 @@ func (a *app) languageEvent(e lsp.Event) {
 			if !l.automatic {
 				a.status = "gopls: " + e.Err.Error()
 			}
-		case q.Method == "organizeImports":
+		case q.Method == lsp.OrganizeImports:
 			if a.editable() {
 				a.applyImports(d, e.ImportEdits)
 			}
@@ -235,7 +245,7 @@ func (a *app) languageEvent(e lsp.Event) {
 		case e.Definition != nil:
 			a.definition(e)
 		case !l.automatic:
-			a.status = "No " + q.Method + " available"
+			a.status = "No " + string(q.Method) + " available"
 		}
 	}
 }
@@ -250,21 +260,21 @@ func (a *app) docReply(q lsp.Request, e lsp.Event) {
 		return
 	}
 	switch {
-	case q.Method == "typeDefinition" && e.Receiver != "":
+	case q.Method == lsp.TypeDefinition && e.Receiver != "":
 		link.Path = e.Path
 		link.Owner = e.Receiver + "." + link.Owner
-		a.requestDoc("resolve", link)
-	case q.Method == "resolve" && e.ImportPath != "":
+		a.requestDoc(lsp.Resolve, link)
+	case q.Method == lsp.Resolve && e.ImportPath != "":
 		link.ImportPath = e.ImportPath
-		a.requestDoc("resolve", link)
-	case q.Method == "resolve" && e.Definition != nil:
+		a.requestDoc(lsp.Resolve, link)
+	case q.Method == lsp.Resolve && e.Definition != nil:
 		link.Path, link.Position = e.Path, *e.Definition
-		a.requestDoc("hover", link)
-	case q.Method == "hover" && link.Owner != "":
+		a.requestDoc(lsp.Hover, link)
+	case q.Method == lsp.Hover && link.Owner != "":
 		_, links := lsp.Documentation(e.Documentation, false)
 		for _, target := range links {
 			if target.Label == link.Label {
-				a.requestDoc("hover", target)
+				a.requestDoc(lsp.Hover, target)
 				return
 			}
 		}

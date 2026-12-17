@@ -136,7 +136,7 @@ func TestDecisionHelpDocument(t *testing.T) {
 	review := newDocument("/repo/client/東京/settings.json", "edited")
 	a.add(review)
 	a.add(newDocument("/repo/server/東京/settings.json", "running"))
-	for _, id := range []string{"discard", "reload", "endings"} {
+	for _, id := range []promptID{promptDiscard, promptReload, promptEndings} {
 		a.dialogState = dialogState{prompt: id}
 		a.batch = &batch{review: review}
 		before := screenText(a)

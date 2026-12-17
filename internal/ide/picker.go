@@ -39,7 +39,7 @@ type fileInfo struct {
 
 func (a *app) selectedOpenPath() string {
 	p := a.picker
-	if a.prompt != "open" || p == nil || a.results != nil || len(p.rows) == 0 || len(a.input) > 0 && !p.useRow {
+	if a.prompt != promptOpen || p == nil || a.results != nil || len(p.rows) == 0 || len(a.input) > 0 && !p.useRow {
 		return ""
 	}
 	return filepath.Join(p.root, p.rows[p.index].Path)
@@ -49,7 +49,7 @@ func (a *app) selectedOpenPath() string {
 // intermediate rows. Closing the browser drops its private buffered reply.
 func (a *app) nextFileInfo() <-chan fileInfo {
 	p := a.picker
-	if p == nil || a.prompt != "open" {
+	if p == nil || a.prompt != promptOpen {
 		return nil
 	}
 	if p.pendingInfo != nil {
@@ -99,10 +99,10 @@ type listing struct {
 	err            error
 }
 
-func (a *app) startPicker(id string) {
+func (a *app) startPicker(id commandID) {
 	p := &picker{}
-	a.dialogState = dialogState{prompt: id, picker: p}
-	if id == "recent" {
+	a.dialogState = dialogState{prompt: promptID(id), picker: p}
+	if id == cmdRecent {
 		p.rows = a.recent
 		p.total = len(p.rows)
 		return
@@ -116,7 +116,7 @@ func (a *app) startPicker(id string) {
 			return
 		}
 	}
-	if id == "quick" {
+	if id == cmdQuick {
 		if root := project.ModuleRoot(dir); root != "" {
 			dir = root
 		}
@@ -144,7 +144,7 @@ func (a *app) stopScan() {
 }
 
 func (a *app) listDir(dir string, browse bool) {
-	recursive := a.prompt == "quick"
+	recursive := a.prompt == promptQuick
 	typed := string(a.input)
 	p := a.picker
 	p.info = fileInfo{}
@@ -181,12 +181,12 @@ func (a *app) applyListing(result listing) {
 			a.mouse.cancelAction()
 		}
 	}()
-	if a.prompt == "findFiles" || a.prompt == "scanning" {
+	if a.prompt == promptFindFiles || a.prompt == promptScanning {
 		a.fileListing(result)
 		return
 	}
 	p.navigating = false
-	if a.prompt == "target" {
+	if a.prompt == promptTarget {
 		if result.err != nil {
 			a.dialogState = dialogState{}
 			if a.target.Dir == "" {
@@ -218,7 +218,7 @@ func (a *app) applyListing(result listing) {
 		if result.browse {
 			a.openHistory = rememberText(a.openHistory, result.dir)
 		}
-		if a.prompt == "quick" {
+		if a.prompt == promptQuick {
 			p.files = result.rows
 			a.matchFiles()
 			return
@@ -254,12 +254,12 @@ func pathError(err error) string {
 func (a *app) inputChanged() {
 	a.picker.accept = false
 	a.picker.useRow = false
-	if a.prompt == "open" {
+	if a.prompt == promptOpen {
 		a.picker.index = 0
 		a.picker.prefix = ""
 	}
 	a.picker.queuedMoves = nil
-	if a.prompt == "quick" && a.picker.files != nil {
+	if a.prompt == promptQuick && a.picker.files != nil {
 		a.matchFiles()
 	}
 }
@@ -310,7 +310,7 @@ func (a *app) pickerMove(key tcell.Key) bool {
 	p.prefix = ""
 	p.accept = false
 	a.problem = ""
-	if a.prompt == "open" && len(a.input) > 0 && !p.useRow {
+	if a.prompt == promptOpen && len(a.input) > 0 && !p.useRow {
 		if a.results == nil && len(p.rows) == 0 {
 			return true
 		}
@@ -342,7 +342,7 @@ func (a *app) pick() {
 		return
 	}
 	var path string
-	typed := a.prompt == "open" && len(a.input) > 0 && (!p.useRow || len(p.rows) == 0 && a.results == nil)
+	typed := a.prompt == promptOpen && len(a.input) > 0 && (!p.useRow || len(p.rows) == 0 && a.results == nil)
 	if typed {
 		var err error
 		path, err = a.typedPath()
@@ -360,7 +360,7 @@ func (a *app) pick() {
 		}
 		item := p.rows[p.index]
 		path = item.Path
-		if a.prompt != "recent" {
+		if a.prompt != promptRecent {
 			path = filepath.Join(p.root, path)
 			if item.Dir {
 				a.focus = 0
@@ -371,12 +371,12 @@ func (a *app) pick() {
 	}
 	if err := a.open(path); err != nil {
 		a.focus = 0
-		if a.prompt == "recent" && errors.Is(err, project.ErrNoSource) {
-			a.dialogState = dialogState{prompt: "open", picker: &picker{root: path}}
+		if a.prompt == promptRecent && errors.Is(err, project.ErrNoSource) {
+			a.dialogState = dialogState{prompt: promptOpen, picker: &picker{root: path}}
 			a.listDir(path, false)
 			return
 		}
-		if a.prompt == "recent" && errors.Is(err, os.ErrNotExist) {
+		if a.prompt == promptRecent && errors.Is(err, os.ErrNotExist) {
 			a.problem = "Missing path • Del removes it"
 		} else {
 			a.problem = "Cannot open • " + pathError(err)

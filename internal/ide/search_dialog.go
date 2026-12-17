@@ -44,8 +44,8 @@ func (a *app) fileSearchForm() form {
 	if a.area.Root != "" {
 		root = "Root: " + shortName(a.area.Root, a.formInner(64)-6)
 	}
-	f := form{formState: &a.formState, title: prompts["findFiles"].title, lines: []string{root}}
-	if a.prompt == "scanning" || a.pending == "findFiles" {
+	f := form{formState: &a.formState, title: prompts[promptFindFiles].title, lines: []string{root}}
+	if a.prompt == promptScanning || a.pending == cmdFindFiles {
 		f.title += " • Scanning…"
 		f.lines = append(f.lines, queryLine(string(a.input), a.formInner(64)))
 		if a.scanned > 0 {
@@ -83,7 +83,7 @@ func (a *app) searchForm() form {
 	f.fields = []formField{{label: "Text to find", short: "Find", value: &a.textField, history: &a.queries}}
 	options := a.matchOptions()
 	f.buttons = []formButton{{markedLabel("&OK"), func() { a.submitSearch(false) }}}
-	if a.prompt == "replace" {
+	if a.prompt == promptReplace {
 		f.fields = append(f.fields, formField{label: "New text", short: "New", value: &a.newText, history: &a.replacements, formatHistory: replacementHistory})
 		options.choices = append(options.choices, panelChoice("&Prompt on replace", "&Prompt", a.promptEach, false, func() { a.promptEach = !a.promptEach }))
 		f.buttons = append(f.buttons, formButton{markedLabel("Change A&ll"), func() { a.submitSearch(true) }})

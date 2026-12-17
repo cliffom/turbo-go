@@ -205,7 +205,7 @@ func (a *app) submitSearch(all bool) {
 		return
 	}
 	a.searchOptions.query = string(a.input)
-	if a.prompt == "find" {
+	if a.prompt == promptFind {
 		if err := a.findText(a.searchOptions, true); err != nil {
 			a.problem = err.Error()
 			return
@@ -285,7 +285,7 @@ func (a *app) previewReplacements() {
 	}
 	if s.all {
 		a.formState = formState{}
-		a.prompt = "confirmReplace"
+		a.prompt = promptConfirmReplace
 		return
 	}
 	a.applyReplacements()

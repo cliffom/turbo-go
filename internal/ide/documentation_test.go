@@ -342,7 +342,7 @@ func TestCancelCompletionDocumentation(t *testing.T) {
 	const path = "example.com/widget/v2"
 	for _, tt := range []struct {
 		item   lsp.Suggestion
-		method string
+		method lsp.Method
 		reply  lsp.Event
 		want   lsp.DocLink
 	}{

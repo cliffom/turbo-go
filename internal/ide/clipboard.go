@@ -16,7 +16,7 @@ import (
 type pasteDestination struct {
 	lookup   *commandLookup
 	owner    inputOwner
-	prompt   string
+	prompt   promptID
 	row, col int
 	anchor   editor.Position
 	input    bool
@@ -66,7 +66,7 @@ func (a *app) queueAfterPaste(k *tcell.EventKey) bool {
 	case tcell.KeyRune:
 		// A modified rune can open the window selector. Its next digit
 		// belongs to the dialog even if the clipboard read fails.
-		return k.Modifiers()&tcell.ModAlt == 0 && a.shortcut(k) != "windowSelector"
+		return k.Modifiers()&tcell.ModAlt == 0 && a.shortcut(k) != cmdWindowSelector
 	case tcell.KeyEnter, tcell.KeyCtrlV, tcell.KeyBackspace, tcell.KeyBackspace2, tcell.KeyDelete, tcell.KeyTab, tcell.KeyBacktab:
 		return true
 	case tcell.KeyCtrlD, tcell.KeyCtrlU, tcell.KeyHome, tcell.KeyEnd, tcell.KeyLeft, tcell.KeyRight:

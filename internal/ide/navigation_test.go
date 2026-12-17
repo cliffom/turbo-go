@@ -23,7 +23,7 @@ func TestCommandCatalog(t *testing.T) {
 func checkCommandCatalog(t *testing.T) {
 	t.Helper()
 	a := setup(t, 80, 25)
-	keys, ids, access := map[string]bool{}, map[string]bool{}, map[rune]bool{}
+	keys, ids, access := map[string]bool{}, map[commandID]bool{}, map[rune]bool{}
 	help := strings.Join(a.helpRows(80), "\n")
 	for _, m := range menus {
 		if access[m.mnemonic()] {
@@ -60,7 +60,7 @@ func checkCommandCatalog(t *testing.T) {
 				binding += " (active)"
 				a.job = &job{}
 			}
-			if ids[c.id] || keys[binding] {
+			if c.id == "" || ids[c.id] || keys[binding] {
 				t.Fatalf("conflicting or missing binding: %+v", c)
 			}
 			ids[c.id] = true
@@ -88,7 +88,23 @@ func checkCommandCatalog(t *testing.T) {
 			}
 			a.job = nil
 			a.paused = nil
-
+		}
+	}
+	// Check the reverse direction too. A stale lookup key or secondary
+	// shortcut can survive even when every menu row has help.
+	for _, s := range sequences {
+		if !ids[s.id] {
+			t.Errorf("%s refers to unknown command %q", s.name(), s.id)
+		}
+	}
+	for id := range commandTerms {
+		if !ids[id] {
+			t.Errorf("lookup terms for unknown command %q", id)
+		}
+	}
+	for id := range groupStart {
+		if !ids[id] {
+			t.Errorf("menu group starts at unknown command %q", id)
 		}
 	}
 }
@@ -206,7 +222,7 @@ func TestFooterFitsAndUsesBindings(t *testing.T) {
 		a.screen.(tcell.SimulationScreen).SetSize(w, 25)
 		lines := strings.Split(screenText(a), "\n")
 		strip := lines[24]
-		for _, id := range []string{"help", "run", "save", "open", "build", "exit"} {
+		for _, id := range []commandID{cmdHelp, cmdRun, cmdSave, cmdOpen, cmdBuild, cmdExit} {
 			c := commandByID(id)
 			if w < 80 && id != "run" && id != "build" || w < 132 && (id == "exit" || id == "open") {
 				continue

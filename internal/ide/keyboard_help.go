@@ -21,7 +21,7 @@ func (a *app) indexActive() bool {
 	if a.topic != nil {
 		return a.topic.shortcuts && a.topic.index.open
 	}
-	return a.view == "Help" && a.menu < 0 && a.prompt == "" && a.index.open
+	return a.view == viewHelp && a.menu < 0 && a.prompt == "" && a.index.open
 }
 
 func (i *helpIndex) list(page int) []string {
@@ -145,7 +145,7 @@ func (a *app) helpRows(w int) []string {
 	for n, key := range []tcell.Key{tcell.KeyCtrlQ, tcell.KeyCtrlK} {
 		add(sections[3+n])
 		for _, s := range sequences {
-			if s.first == key && (s.id != "exit" || !a.acceptingInputIn(a.helpView())) {
+			if s.first == key && (s.id != cmdExit || !a.acceptingInputIn(a.helpView())) {
 				c, _ := a.resolveSequence(s)
 				add(fmt.Sprintf("%-9s %s", s.second, c.label))
 			}
@@ -156,7 +156,7 @@ func (a *app) helpRows(w int) []string {
 	}
 	add(sections[5])
 	group("Search")
-	add("Search → Command Palette opens with " + commandByID("palette").menuKeys() + ". Type letters in order, ↑↓ to select, → at the end to fill, Enter to run or Esc to cancel.")
+	add("Search → Command Palette opens with " + commandByID(cmdPalette).menuKeys() + ". Type letters in order, ↑↓ to select, → at the end to fill, Enter to run or Esc to cancel.")
 	group("Browse")
 	add("Bracket matching checks under the cursor, then just before it.",
 		"In previews and during jobs, Find, Go to Line and Matching Bracket use only the displayed source. Start a new Find after changing frames. Replace requires editable source.", sections[6])
@@ -167,7 +167,7 @@ func (a *app) helpRows(w int) []string {
 	group("Debug")
 	add("I and O step only in paused source. Run uses breakpoints across the target. Try line 7 in a new project created with Ctrl+P, F, N.", "● Breakpoint   ▶ Execution", "Navigation leaves ▶ in place. Without source you can still step, continue, stop or use Ctrl+Q, U for the User Screen.", "Enter sends a line. Ctrl+D ends input. During input use File → Exit.", sections[8])
 	group("Window")
-	add("Window Selector also opens with " + commandByID("windowSelector").menuKeys() + ". Type to filter, then use 1–9 or ↑↓ and Enter.")
+	add("Window Selector also opens with " + commandByID(cmdWindowSelector).menuKeys() + ". Type to filter, then use 1–9 or ↑↓ and Enter.")
 	add("Use Ctrl+P, W then 1–9. Size / Move uses arrows and Tab. Shift+arrows resize. Enter accepts. Esc cancels. Drag a title or lower corner.", sections[9])
 	add("Ctrl+P shows destinations. Tab cycles controls. Space toggles an option. Enter uses the focused or default button. Esc goes back.", "Find / Replace: T text, N new text, O options, D direction, S scope, R origin. Ctrl+R resets options.", "Open: P path, F files. Ctrl+B browses, Ctrl+Y recalls paths. Quick Open: F find, P files.", "Find in Files: T text, O options. Tab then P recalls results. S starts a new search in results.", sections[10])
 	group("Options")
@@ -176,11 +176,11 @@ func (a *app) helpRows(w int) []string {
 	notes := []string{
 		"Bookmarks in editable source",
 		fmt.Sprintf("%s jumps, %s sets,\n%s clears. Add a digit (0–9).",
-			commandByID("jumpBookmark").shortcut(), commandByID("setBookmark").shortcut(),
-			commandByID("clearBookmark").shortcut()),
+			commandByID(cmdJumpBookmark).shortcut(), commandByID(cmdSetBookmark).shortcut(),
+			commandByID(cmdClearBookmark).shortcut()),
 		"Enter confirms a move or clear. Esc cancels.",
 		"Ctrl+Q, P goes back after a jump.", "Ctrl+Q, O goes forward.",
-		fmt.Sprintf("%s lists bookmarks by window, file and line.", commandByID("jumpBookmark").shortcut()),
+		fmt.Sprintf("%s lists bookmarks by window, file and line.", commandByID(cmdJumpBookmark).shortcut()),
 		"Several bookmarks can share a line. Clear each by number.",
 		"Marks follow edits and joins. Deleted lines lose marks.",
 		"Save and Save As keep marks. Save a Copy leaves them here.",

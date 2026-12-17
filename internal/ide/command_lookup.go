@@ -9,22 +9,22 @@ import (
 )
 
 // Only synonyms live here. The catalog owns names, paths and bindings.
-var commandTerms = map[string]string{
-	"arguments":       "args argv flags parameters command line",
-	"break":           "break point debug pause",
-	"numbers":         "gutter margin numbering",
-	"findFiles":       "grep project search",
-	"windowSelector":  "switch windows open files",
-	"quick":           "fuzzy file finder",
-	"completion":      "autocomplete suggestions",
-	"references":      "usages uses",
-	"definition":      "jump declaration",
-	"hover":           "documentation docs signature",
-	"organizeImports": "cleanup unused imports",
-	"problems":        "diagnostics errors warnings",
-	"screen":          "output console stdin stdout",
-	"stop":            "cancel terminate",
-	"exit":            "quit",
+var commandTerms = map[commandID]string{
+	cmdArguments:       "args argv flags parameters command line",
+	cmdBreak:           "break point debug pause",
+	cmdNumbers:         "gutter margin numbering",
+	cmdFindFiles:       "grep project search",
+	cmdWindowSelector:  "switch windows open files",
+	cmdQuick:           "fuzzy file finder",
+	cmdCompletion:      "autocomplete suggestions",
+	cmdReferences:      "usages uses",
+	cmdDefinition:      "jump declaration",
+	cmdHover:           "documentation docs signature",
+	cmdOrganizeImports: "cleanup unused imports",
+	cmdProblems:        "diagnostics errors warnings",
+	cmdScreen:          "output console stdin stdout",
+	cmdStop:            "cancel terminate",
+	cmdExit:            "quit",
 }
 
 type commandLookup struct {
@@ -37,7 +37,8 @@ func lookupKey(k *tcell.EventKey) bool {
 }
 
 type commandMatch struct {
-	id, path, keys, name string
+	id               commandID
+	path, keys, name string
 }
 
 // Allow "ctrl k t" as well as "Ctrl+K, T". Keep punctuation that is
@@ -58,7 +59,7 @@ func (a *app) commandMatches(query string, palette bool) []commandMatch {
 	var exact, prefixes, results, fuzzy []commandMatch
 	for _, m := range menus {
 		for opener, c := range m.entries {
-			if c.child != nil || palette && c.id == "palette" {
+			if c.child != nil || palette && c.id == cmdPalette {
 				continue
 			}
 			path := m.name
@@ -104,7 +105,7 @@ func (a *app) commandMatches(query string, palette bool) []commandMatch {
 // Standalone Keyboard Help temporarily replaces a view. Report availability
 // where the reader will return, without changing the active input owner.
 func (a *app) helpView() string {
-	if a.view == "Help" {
+	if a.view == viewHelp {
 		return a.priorView
 	}
 	return a.view

@@ -42,9 +42,64 @@ func TestPositionsAndFraming(t *testing.T) {
 	}
 }
 
+func TestPositionRequests(t *testing.T) {
+	for _, tc := range []struct {
+		method       Method
+		wire, result string
+		matches      func(Event) bool
+	}{
+		{
+			Hover, "textDocument/hover",
+			`{"contents":{"value":"doc"}}`,
+			func(e Event) bool { return e.Documentation == "doc" },
+		},
+		{
+			Completion, "textDocument/completion",
+			`{"items":[{"label":"Name","textEdit":{}},{"label":"Snippet","insertTextFormat":2,"textEdit":{}}]}`,
+			func(e Event) bool { return len(e.Suggestions) == 1 && e.Suggestions[0].Label == "Name" },
+		},
+		{
+			Definition, "textDocument/definition",
+			`[{"uri":"file:///def.go"}]`,
+			func(e Event) bool { return e.Definition != nil && e.Path == "/def.go" },
+		},
+		{
+			TypeDefinition, "textDocument/typeDefinition",
+			`[{"uri":"file:///def.go","range":{"end":{"character":4}}}]`,
+			func(e Event) bool { return e.Receiver == "Name" },
+		},
+	} {
+		t.Run(string(tc.method), func(t *testing.T) {
+			var out bytes.Buffer
+			events := make(chan Event, 1)
+			state := State{Query: Request{ID: 1, Method: tc.method, Path: "/main.go"}}
+			s := session{ctx: t.Context(), cancel: func() {}, state: &state, output: &out, events: events}
+			if err := s.sync(); err != nil {
+				t.Fatal(err)
+			}
+			m, err := readMessage(bufio.NewReader(&out))
+			if err != nil || m.Method != tc.wire || string(m.ID) != "1" {
+				t.Fatalf("sent %+v, %v", m, err)
+			}
+			s.files["file:///def.go"] = File{Path: "/def.go", Text: "Name"}
+			if err := s.handle(message{ID: m.ID, Result: json.RawMessage(tc.result)}); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case e := <-events:
+				if e.Err != nil || e.ID != 1 || !tc.matches(e) {
+					t.Fatalf("unexpected reply: %+v", e)
+				}
+			default:
+				t.Fatal("missing reply")
+			}
+		})
+	}
+}
+
 func TestStaleServerMessages(t *testing.T) {
 	events := make(chan Event, 3)
-	s := session{ctx: t.Context(), events: events, pending: Request{ID: 3, Method: "hover"}, files: map[string]File{"file:///a.go": {Version: 4}}}
+	s := session{ctx: t.Context(), events: events, pending: Request{ID: 3, Method: Hover}, files: map[string]File{"file:///a.go": {Version: 4}}}
 	for _, m := range []message{
 		{ID: json.RawMessage("2"), Result: json.RawMessage("null")},
 		{Method: "textDocument/publishDiagnostics", Params: json.RawMessage("{\"uri\":\"file:///a.go\",\"version\":3}")},

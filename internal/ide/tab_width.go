@@ -25,7 +25,7 @@ func (a *app) tabWidthForm() form {
 		a.focus = 0
 	}
 	return form{
-		formState: &a.formState, title: commandByID("tabWidth").label, width: 56,
+		formState: &a.formState, title: commandByID(cmdTabWidth).label, width: 56,
 		lines:  []string{"All source views • This session", "Preview  |" + strings.Repeat(" ", *draft) + "name := 1"},
 		panels: []formPanel{columns},
 		buttons: []formButton{

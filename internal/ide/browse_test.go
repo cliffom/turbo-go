@@ -24,7 +24,7 @@ func TestBrowseSymbols(t *testing.T) {
 	d.SelectFrom(editor.Position{})
 	origin := a.bookmark()
 	press(a, tcell.KeyCtrlP, "bw")
-	if a.prompt != "workspaceSymbols" || a.lang.query.Method != a.prompt {
+	if a.prompt != promptWorkspaceSymbols || a.lang.query.Method != lsp.WorkspaceSymbols {
 		t.Fatal(screenText(a))
 	}
 	_, y := modalPosition(t, a, "Filter")

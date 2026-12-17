@@ -70,8 +70,15 @@ type Suggestion struct {
 	InsertTextFormat             int
 }
 
-// Member reports whether gopls identified a method or field (LSP kinds 2 and 5).
-func (s Suggestion) Member() bool { return s.Kind == 2 || s.Kind == 5 }
+// LSP CompletionItemKind and InsertTextFormat values.
+const (
+	completionMethod = 2
+	completionField  = 5
+	insertSnippet    = 2
+)
+
+// Member reports whether gopls identified a method or field.
+func (s Suggestion) Member() bool { return s.Kind == completionMethod || s.Kind == completionField }
 
 // DiagnosticCode retains symbolic gopls codes. Numeric codes from other
 // producers have no matching local topics and must not drop the report.
@@ -102,13 +109,31 @@ type BrowseItem struct {
 	Library, Declaration               bool
 }
 
+// Method identifies an editor request, independent of the JSON-RPC method on the wire.
+type Method string
+
+// Editor requests and the internal definition lookup used to resolve imports.
+const (
+	Completion       Method = "completion"
+	Hover            Method = "hover"
+	Definition       Method = "definition"
+	TypeDefinition   Method = "typeDefinition"
+	Resolve          Method = "resolve"
+	importDefinition Method = "importDefinition"
+	PackageSymbols   Method = "packageSymbols"
+	WorkspaceSymbols Method = "workspaceSymbols"
+	References       Method = "references"
+	OrganizeImports  Method = "organizeImports"
+)
+
 // Request identifies a cursor query. ID zero cancels the current query.
 type Request struct {
-	ID           int
-	Method, Path string
-	Filter       string
-	Position     Position
-	Target       DocLink // Optional hover destination. Path and Position remain the editor origin.
+	ID       int
+	Method   Method
+	Path     string
+	Filter   string
+	Position Position
+	Target   DocLink // Optional hover destination. Path and Position remain the editor origin.
 }
 
 // State replaces the previous desired server state in its entirety.
@@ -212,28 +237,28 @@ func (s *session) reply(m message) Event {
 		return e
 	}
 	switch q.Method {
-	case "packageSymbols":
+	case PackageSymbols:
 		e.Err = s.packageSymbols(&e, m.Result)
-	case "workspaceSymbols":
+	case WorkspaceSymbols:
 		e.Err = s.workspaceSymbols(&e, m.Result)
-	case "references":
+	case References:
 		e.Err = s.referenceItems(&e, m.Result)
-	case "organizeImports":
+	case OrganizeImports:
 		id := s.fileURI(q.Path)
 		e.ImportEdits, e.Err = importEdits(m.Result, id, s.files[id].Version)
-	case "completion":
+	case Completion:
 		var result struct{ Items []Suggestion }
 		e.Err = json.Unmarshal(m.Result, &result)
 		for _, item := range result.Items {
-			if item.TextEdit != nil && item.InsertTextFormat != 2 {
+			if item.TextEdit != nil && item.InsertTextFormat != insertSnippet {
 				e.Suggestions = append(e.Suggestions, item)
 			}
 		}
-	case "hover":
+	case Hover:
 		var result struct{ Contents struct{ Value string } }
 		e.Err = json.Unmarshal(m.Result, &result)
 		e.Documentation = strings.TrimSpace(result.Contents.Value)
-	case "resolve":
+	case Resolve:
 		var result struct{ Matches []struct{ Location location } }
 		e.Err = json.Unmarshal(m.Result, &result)
 		if e.Err == nil && len(result.Matches) == 1 {
@@ -241,13 +266,13 @@ func (s *session) reply(m message) Event {
 			e.Path, e.Err = filePath(loc.URI)
 			e.Definition = &loc.Range.Start
 		}
-	case "importDefinition":
+	case importDefinition:
 		var locs []location
 		e.Err = json.Unmarshal(m.Result, &locs)
 		if e.Err == nil && len(locs) == 1 && locs[0].URI == s.fileURI(q.Path) {
 			e.ImportPath = importPathAt(s.files[locs[0].URI], locs[0].Range.Start)
 		}
-	case "typeDefinition":
+	case TypeDefinition:
 		var locs []location
 		e.Err = json.Unmarshal(m.Result, &locs)
 		if e.Err == nil && len(locs) == 1 {
@@ -256,7 +281,7 @@ func (s *session) reply(m message) Event {
 				e.Receiver, e.Err = s.receiverName(locs[0], e.Path)
 			}
 		}
-	case "definition":
+	case Definition:
 		var locs []location
 		e.Err = json.Unmarshal(m.Result, &locs)
 		if len(locs) > 0 && e.Err == nil {

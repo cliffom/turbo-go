@@ -51,7 +51,10 @@ func TestCommandPaletteExecute(t *testing.T) {
 	a := setup(t, 80, 25)
 	press(a, "sample")
 	a.key(tcell.NewEventKey(tcell.KeyHome, 0, tcell.ModShift))
-	for _, tc := range []struct{ query, prompt string }{
+	for _, tc := range []struct {
+		query  string
+		prompt promptID
+	}{
 		{"find", "find"}, {"repl", "replace"}, {"Ctrl+P, F, A", "save"}, {"exit", "discard"},
 	} {
 		press(a, tcell.KeyCtrlQ, "/"+tc.query, tcell.KeyEnter)

@@ -17,7 +17,7 @@ func (a *app) messages(msg string) {
 	a.interruptNavigation()
 	a.useProblems = false
 	a.failedPath = ""
-	a.view = "Messages"
+	a.view = viewMessages
 	a.messageDir = filepath.Dir(a.current().path)
 	a.items = strings.Split(strings.TrimSpace(msg), "\n")
 	a.selected, a.messageOffset = 0, 0
@@ -133,7 +133,7 @@ func (a *app) stepDiagnostic(step int) {
 		if a.landProblem(entry) {
 			a.lang.selectProblem(rows, w.index)
 			a.lang.offset = 0
-			a.status = w.status("Live Problems", len(rows), entry.diagnostic.Message)
+			a.status = w.status(viewProblems, len(rows), entry.diagnostic.Message)
 			return
 		}
 	}
@@ -146,7 +146,7 @@ func (a *app) stepMessage(w diagnosticWalk) {
 		if reason != "" {
 			continue
 		}
-		loc.status = w.status("Messages", len(a.items), loc.status)
+		loc.status = w.status(viewMessages, len(a.items), loc.status)
 		loc.walk = &w
 		if d := a.exactPath(loc.path); d != nil {
 			if !d.Jump(loc.line, loc.byteCol) {

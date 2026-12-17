@@ -12,55 +12,55 @@ import (
 type sequence struct {
 	first  tcell.Key
 	second string
-	id     string
+	id     commandID
 }
 
 var sequences = []sequence{
-	{tcell.KeyCtrlK, "P", "problems"},
-	{tcell.KeyCtrlK, "I", "indent"},
-	{tcell.KeyCtrlK, "T", "break"},
-	{tcell.KeyCtrlK, "M", "completion"},
-	{tcell.KeyCtrlK, "D", "duplicate"},
-	{tcell.KeyCtrlK, "L", "deleteLine"},
-	{tcell.KeyCtrlK, "←", "deleteLeft"},
-	{tcell.KeyCtrlK, "→", "deleteRight"},
-	{tcell.KeyCtrlK, "U", "unindent"},
-	{tcell.KeyCtrlK, "S", "save"},
-	{tcell.KeyCtrlK, "F", "format"},
-	{tcell.KeyCtrlK, "0–9", "setBookmark"},
-	{tcell.KeyCtrlK, "Tab", "indent"},
-	{tcell.KeyCtrlQ, "Q", "exit"},
-	{tcell.KeyCtrlQ, "←", "wordLeft"},
-	{tcell.KeyCtrlQ, "→", "wordRight"},
-	{tcell.KeyCtrlQ, "Shift+←", "selectWordLeft"},
-	{tcell.KeyCtrlQ, "Shift+→", "selectWordRight"},
-	{tcell.KeyCtrlQ, "↑", "prevWindow"},
-	{tcell.KeyCtrlQ, "↓", "nextWindow"},
-	{tcell.KeyCtrlQ, "Z", "zoom"},
-	{tcell.KeyCtrlQ, "U", "screen"},
-	{tcell.KeyCtrlQ, "S", "lineStart"},
-	{tcell.KeyCtrlQ, "D", "lineEnd"},
-	{tcell.KeyCtrlQ, "R", "fileStart"},
-	{tcell.KeyCtrlQ, "C", "fileEnd"},
-	{tcell.KeyCtrlQ, "E", "viewTop"},
-	{tcell.KeyCtrlQ, "X", "viewBottom"},
-	{tcell.KeyCtrlQ, "]", "matchBracket"},
-	{tcell.KeyCtrlQ, "[", "matchBracket"},
-	{tcell.KeyCtrlQ, "L", "goToLine"},
-	{tcell.KeyCtrlQ, "/", "palette"},
-	{tcell.KeyCtrlQ, "F", "find"},
-	{tcell.KeyCtrlQ, "A", "replace"},
-	{tcell.KeyCtrlQ, "I", "findFiles"},
-	{tcell.KeyCtrlQ, "Tab", "findFiles"},
-	{tcell.KeyCtrlQ, ",", "findPrevious"},
-	{tcell.KeyCtrlQ, ".", "findNext"},
-	{tcell.KeyCtrlQ, "G", "definition"},
-	{tcell.KeyCtrlQ, "H", "hover"},
-	{tcell.KeyCtrlQ, "P", "back"},
-	{tcell.KeyCtrlQ, "O", "forward"},
-	{tcell.KeyCtrlQ, "V", "prevError"},
-	{tcell.KeyCtrlQ, "N", "nextError"},
-	{tcell.KeyCtrlQ, "0–9", "jumpBookmark"},
+	{tcell.KeyCtrlK, "P", cmdProblems},
+	{tcell.KeyCtrlK, "I", cmdIndent},
+	{tcell.KeyCtrlK, "T", cmdBreak},
+	{tcell.KeyCtrlK, "M", cmdCompletion},
+	{tcell.KeyCtrlK, "D", cmdDuplicate},
+	{tcell.KeyCtrlK, "L", cmdDeleteLine},
+	{tcell.KeyCtrlK, "←", cmdDeleteLeft},
+	{tcell.KeyCtrlK, "→", cmdDeleteRight},
+	{tcell.KeyCtrlK, "U", cmdUnindent},
+	{tcell.KeyCtrlK, "S", cmdSave},
+	{tcell.KeyCtrlK, "F", cmdFormat},
+	{tcell.KeyCtrlK, "0–9", cmdSetBookmark},
+	{tcell.KeyCtrlK, "Tab", cmdIndent},
+	{tcell.KeyCtrlQ, "Q", cmdExit},
+	{tcell.KeyCtrlQ, "←", cmdWordLeft},
+	{tcell.KeyCtrlQ, "→", cmdWordRight},
+	{tcell.KeyCtrlQ, "Shift+←", cmdSelectWordLeft},
+	{tcell.KeyCtrlQ, "Shift+→", cmdSelectWordRight},
+	{tcell.KeyCtrlQ, "↑", cmdPrevWindow},
+	{tcell.KeyCtrlQ, "↓", cmdNextWindow},
+	{tcell.KeyCtrlQ, "Z", cmdZoom},
+	{tcell.KeyCtrlQ, "U", cmdScreen},
+	{tcell.KeyCtrlQ, "S", cmdLineStart},
+	{tcell.KeyCtrlQ, "D", cmdLineEnd},
+	{tcell.KeyCtrlQ, "R", cmdFileStart},
+	{tcell.KeyCtrlQ, "C", cmdFileEnd},
+	{tcell.KeyCtrlQ, "E", cmdViewTop},
+	{tcell.KeyCtrlQ, "X", cmdViewBottom},
+	{tcell.KeyCtrlQ, "]", cmdMatchBracket},
+	{tcell.KeyCtrlQ, "[", cmdMatchBracket},
+	{tcell.KeyCtrlQ, "L", cmdGoToLine},
+	{tcell.KeyCtrlQ, "/", cmdPalette},
+	{tcell.KeyCtrlQ, "F", cmdFind},
+	{tcell.KeyCtrlQ, "A", cmdReplace},
+	{tcell.KeyCtrlQ, "I", cmdFindFiles},
+	{tcell.KeyCtrlQ, "Tab", cmdFindFiles},
+	{tcell.KeyCtrlQ, ",", cmdFindPrevious},
+	{tcell.KeyCtrlQ, ".", cmdFindNext},
+	{tcell.KeyCtrlQ, "G", cmdDefinition},
+	{tcell.KeyCtrlQ, "H", cmdHover},
+	{tcell.KeyCtrlQ, "P", cmdBack},
+	{tcell.KeyCtrlQ, "O", cmdForward},
+	{tcell.KeyCtrlQ, "V", cmdPrevError},
+	{tcell.KeyCtrlQ, "N", cmdNextError},
+	{tcell.KeyCtrlQ, "0–9", cmdJumpBookmark},
 }
 
 func (s sequence) name() string { return keyName(s.first) + ", " + s.second }
@@ -110,21 +110,21 @@ func (a *app) resolveSequence(s sequence) (command, string) {
 func (a *app) sequenceBinding(s sequence, view string) (command, string) {
 	if a.sourceReadOnly() {
 		switch s.id {
-		case "selectWordLeft":
-			s.id = "wordLeft"
-		case "selectWordRight":
-			s.id = "wordRight"
+		case cmdSelectWordLeft:
+			s.id = cmdWordLeft
+		case cmdSelectWordRight:
+			s.id = cmdWordRight
 		}
 	}
 	c := commandByID(s.id)
 	switch {
 	case a.acceptingInputIn(view):
 		return c, "Program input owns this key"
-	case searchNavigation(c.id), c.id == "exit":
+	case searchNavigation(c.id), c.id == cmdExit:
 		return c, ""
-	case view != "" && (c.id != "problems" || view == "Help"):
+	case view != "" && (c.id != cmdProblems || view == viewHelp):
 		return c, "Return to source first"
-	case a.paused != nil && a.source == nil && c.id != "screen":
+	case a.paused != nil && a.source == nil && c.id != cmdScreen:
 		return c, "No source for this frame"
 	}
 	return c, ""
@@ -235,11 +235,11 @@ func (a *app) invokeSequence(s sequence, k *tcell.EventKey) {
 	}
 	var mode repetition
 	switch c.id {
-	case "wordLeft", "wordRight", "selectWordLeft", "selectWordRight":
+	case cmdWordLeft, cmdWordRight, cmdSelectWordLeft, cmdSelectWordRight:
 		mode = words
-	case "prevWindow", "nextWindow":
+	case cmdPrevWindow, cmdNextWindow:
 		mode = windows
-	case "findNext", "findPrevious":
+	case cmdFindNext, cmdFindPrevious:
 		mode = matches
 	}
 	if mode != single {
@@ -325,7 +325,7 @@ func (a *app) prefixFooter(w, y int) bool {
 		if a.prefix.repeat == words && (a.sourceReadOnly() || a.discovery != nil && w < 48) {
 			label = "←→ Words"
 		}
-		if a.disabled("stop") == "" && w < 45 && a.prefix.repeat == matches {
+		if a.disabled(cmdStop) == "" && w < 45 && a.prefix.repeat == matches {
 			label = "↑↓ Matches"
 		}
 		a.put(0, y, w, label+"  Esc Finish", a.palette[menuText])
@@ -338,16 +338,16 @@ func (a *app) prefixFooter(w, y int) bool {
 			a.hintControl(0, y, widthOf(label), hint{key: "↑↓"})
 		}
 		a.hintControl(widthOf(label)+2, y, 10, keyHint(tcell.KeyEsc, "Esc", "Finish"))
-		if a.disabled("stop") == "" {
+		if a.disabled(cmdStop) == "" {
 			a.put(w-11, y, 11, "Ctrl+C Stop", a.palette[menuText])
-			a.hintControl(w-11, y, 11, commandHint("stop"))
+			a.hintControl(w-11, y, 11, commandHint(cmdStop))
 		}
 		return true
 	}
 	if a.prefix.notice != "" {
-		if a.disabled("stop") == "" {
+		if a.disabled(cmdStop) == "" {
 			a.put(w-11, y, 11, "Ctrl+C Stop", a.palette[menuText])
-			a.hintControl(w-11, y, 11, commandHint("stop"))
+			a.hintControl(w-11, y, 11, commandHint(cmdStop))
 			w -= 12
 		}
 		a.put(0, y, w, shortName(a.prefix.notice, w), a.palette[menuText])
@@ -381,7 +381,7 @@ func (a *app) prefixFooter(w, y int) bool {
 	}
 	// Leave room for help, cancellation and Stop even as families grow.
 	limit := w - len(help) - len(cancel) - 2
-	stop := a.disabled("stop") == ""
+	stop := a.disabled(cmdStop) == ""
 	if stop {
 		limit -= len("Ctrl+C Stop ")
 	}
@@ -394,7 +394,7 @@ func (a *app) prefixFooter(w, y int) bool {
 			continue
 		}
 		label := c.label
-		if c.id == "break" {
+		if c.id == cmdBreak {
 			label = "Breakpoint"
 		}
 		hint := s.second + " " + label

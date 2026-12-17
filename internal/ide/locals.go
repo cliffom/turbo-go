@@ -6,7 +6,7 @@ func (a *app) localsForm() form {
 	_, h := a.screen.Size()
 	lines := a.paused.Locals
 	f := form{
-		formState: &a.formState, title: commandByID("locals").label, width: 82,
+		formState: &a.formState, title: commandByID(cmdLocals).label, width: 82,
 		buttons: []formButton{{markedLabel("&Back"), a.cancelDialog}, a.helpButton()},
 	}
 	f.list = &formList{

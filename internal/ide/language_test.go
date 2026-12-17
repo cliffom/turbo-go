@@ -16,6 +16,29 @@ import (
 	"github.com/cliffom/turbo-go/internal/project"
 )
 
+func TestLanguageCommands(t *testing.T) {
+	isolateState(t)
+	for _, tc := range []struct {
+		id   commandID
+		want lsp.Method
+	}{
+		{cmdCompletion, lsp.Completion},
+		{cmdDefinition, lsp.Definition},
+		{cmdHover, lsp.Hover},
+		{cmdOrganizeImports, lsp.OrganizeImports},
+		{cmdPackageSymbols, lsp.PackageSymbols},
+		{cmdWorkspaceSymbols, lsp.WorkspaceSymbols},
+		{cmdReferences, lsp.References},
+	} {
+		a := setupWithProgram(t, 80, 25)
+		a.lang.inbox = make(chan lsp.State, 1)
+		a.execute(tc.id)
+		if q := a.lang.query; q.ID == 0 || q.Method != tc.want {
+			t.Errorf("%s issued %+v, want %s", tc.id, q, tc.want)
+		}
+	}
+}
+
 func TestEmptyScratchDiagnostics(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)
