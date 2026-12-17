@@ -23,7 +23,7 @@
 | Prompt on replace, Change All across files and All Remaining | Per-match review moves around source. The file preview counts in-memory edits before applying | TestReviewPlacement, TestReviewReplace, TestClippedReplacePreview, TestReplacementIntent, TestFoldedReplacementExample, TestReviewLongMatch, TestPreviewFileIdentity |
 | Ctrl+P, ? in a dialog or Size/Move, ? in menus, then ? again | Contextual help and nested shortcuts scroll independently and restore focus | TestModalOverflowAndShadows, TestContextHelp, TestContextStop, TestContextHelpEndsWithPicker, TestDialogCloseBox, TestHelpOwnsFocus, TestCompactShortcutsFirstPage, TestShortcutPageFit |
 
-See [dialog routes](../README.md#keyboard-reference) for Ctrl+P focus destinations. TestLocalNavigation checks every destination and nested help. Esc returns to navigation before returning to the draft.
+See [dialog routes](USER_GUIDE.md#dialog-routes) for Ctrl+P focus destinations. TestLocalNavigation checks every destination and nested help. Esc returns to navigation before returning to the draft.
 
 TestNavigationQueuedInput covers Find and Go to Line across job transitions. TestNavigationMenuPress covers mouse releases after a build or pause changes. TestReadOnlyFindDestinationStop checks the compact Stop control. TestMissingSourceStatusAcrossViews checks the frame error after returning from User Screen.
 

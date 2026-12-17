@@ -1,6 +1,6 @@
 # Debugger shortcuts and help
 
-Follow the [keyboard reference](../README.md#keyboard-reference) and
+Follow the [keyboard reference](USER_GUIDE.md#keyboard-reference) and
 [#128](https://github.com/cliffom/turbo-go/issues/128). Keep the debugger
 usable with default terminal settings. Do not assign function or Alt keys.
 
@@ -32,7 +32,7 @@ remains available. Esc returns to source without stopping.
 
 ## Inspecting a pause
 
-[Read-only navigation](../README.md#exploring-read-only-source) uses the
+[Read-only navigation](USER_GUIDE.md#exploring-read-only-source) uses the
 displayed document. Find and Go to Line own input until dismissed. In the
 fields I and O are text. Ctrl+R resets Find options. Ctrl+C still stops.
 Moving to another line leaves ▶, Locals and the next step tied to the

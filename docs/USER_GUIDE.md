@@ -1,0 +1,400 @@
+# Turbo Go user guide
+
+[Installation](../README.md#start) · [First program](../README.md#first-program) · [Contributing](CONTRIBUTING.md)
+
+Start with `tgo` for a scratch program or `tgo .` to open a project. This
+guide uses `tgo` as shorthand for the executable in the extracted folder.
+Press **Ctrl+P, ?** for help in the IDE and **Esc** to return.
+
+| I want to… | Start here |
+| --- | --- |
+| Learn the controls | [Keyboard reference](#keyboard-reference) · [Menus](#menu-routes) · [Dialogs](#dialog-routes) · [Mouse](#using-a-mouse) |
+| Open a project | [Workspaces](#opening-and-switching-workspaces) · [Finding files](#finding-files) · [Windows](#working-with-several-files) |
+| Protect my work | [Saving and recovery](#creating-files-and-recovering-edits) · [Line endings](#line-endings) · [Conflicts](#protected-files-and-conflicts) |
+| Edit source | [Line numbers and tabs](#editing-and-searching) · [Words and lines](#editing-words-and-lines) · [Clipboard and navigation](#clipboard-and-navigation) · [Bookmarks](#bookmarks) |
+| Search a project | [Find and replace](#find-and-replace) · [Review changes](#reviewing-replacements) · [Find in Files](#find-in-files) · [Read-only source](#exploring-read-only-source) |
+| Work with Go | [Live problems](#go-language-tools) · [Completion and imports](#completion-and-imports) · [Documentation and definitions](#documentation-and-definitions) |
+| Build and run | [Targets and automatic saves](#choosing-what-to-build) · [Arguments](#passing-program-arguments) · [Build As](#saving-an-executable) · [Program input](#entering-program-input) |
+| Fix a problem | [Compiler errors](#following-errors-and-execution) · [Breakpoints and Locals](#debugging-with-delve) · [Restart gopls](#restarting-gopls) |
+
+## Keyboard guide
+
+Use **Ctrl+P** for menus and help, **Ctrl+K** for editing and actions,
+and **Ctrl+Q** for navigation and search. A comma separates keystrokes.
+For example, **Ctrl+K, T** means press **Ctrl+K**, release Ctrl, then
+press **T** to toggle a breakpoint.
+
+**Ctrl+P, ?** explains the current view, dialog, selection or highlighted completion. After navigating a menu, press **?** for the highlighted action, its full path or target, and any reason it is unavailable. **?** after Ctrl+K or Ctrl+Q shows that family. In contextual help **?** opens Keyboard Help. **Ctrl+P, H, H** opens it directly. Scroll with arrows or Page Up/Down. Tab opens the section index, arrows choose a section, Enter jumps and Esc returns. In text, **?** types normally.
+
+### Keyboard reference
+
+A slash separates alternatives. For example, **Ctrl+S / W** means
+**Ctrl+S** to save or **Ctrl+W** to close the window.
+
+| Direct shortcut | Action |
+| --- | --- |
+| Ctrl+N / O / T / E | New Program / Open / Quick Open / Open Recent |
+| Ctrl+S / W | Save / Close Window |
+| Ctrl+Z / Y / A | Undo / Redo / Select All |
+| Ctrl+X / C / V | Cut / Copy / Paste |
+| Tab / Shift+Tab | Indent / Unindent |
+| Ctrl+← / Ctrl+→ | Move one word where delivered. Add Shift to select once |
+| Ctrl+G / Ctrl+Space | Format Go / Complete |
+| Ctrl+F / L | Find / Find Next once |
+| Ctrl+J / D / ] | Go to Line / Bookmarks / Matching Bracket |
+| Ctrl+B / R / U | Build / Run or Continue / Problem Details |
+| Ctrl+C | Stop during a job or discovery |
+| I / O | Step Into / Step Over in paused source only |
+
+For the next table, press the prefix once, then the second key. Release Ctrl before arrows and before Q for Exit. Either letter case works. You can hold Ctrl for a different letter when the terminal distinguishes it. Release it for H, M and [ if they send Backspace, Enter and Esc. Those keys or repeating the prefix cancel. Unknown and unavailable commands consume one stroke and show feedback. There is no timeout.
+
+| Prefix | Second key | Action |
+| --- | --- | --- |
+| Ctrl+K | D / L | Duplicate selection or line / Delete Line |
+| Ctrl+K | ← / → | Delete one word left / right |
+| Ctrl+K | I or Tab / U | Indent / Unindent |
+| Ctrl+K | S / F / M | Save / Format Go / Complete |
+| Ctrl+K | T / P | Toggle Breakpoint / Live Problems |
+| Ctrl+K | 0–9 | Set bookmark |
+| Ctrl+Q | S / D | Line start / end |
+| Ctrl+Q | R / C | File start / end |
+| Ctrl+Q | E / X | Top / bottom visible line, clipping the column to fit |
+| Ctrl+Q | [ or ] / L | Matching Bracket / Go to Line |
+| Ctrl+Q | F / A / I or Tab | Find / Replace / Find in Files |
+| Ctrl+Q | comma / period | Previous / next match |
+| Ctrl+Q | G / H | Go to Definition / Go Documentation |
+| Ctrl+Q | P / O | Back / Forward |
+| Ctrl+Q | V / N | Previous / next error |
+| Ctrl+Q | 0–9 | Jump to bookmark |
+| Ctrl+Q | ← / → | Previous / next word. Add Shift to select |
+| Ctrl+Q | ↑ / ↓ | Previous / next window |
+| Ctrl+Q | Z / U / plain Q | Maximize or Restore / User Screen / Exit |
+
+**Repeat navigation.** Move immediately, then continue by word with horizontal arrows, adding or releasing Shift as needed. After switching windows or finding a match with comma or period, use ↑ for previous or ↓ for next. Esc finishes in place, preserving selection or match. Every other key ends repetition and works normally, including punctuation. Menu actions, submitting Find, Ctrl+L and editing actions always work once. Switching focus, clicking elsewhere or pasting ends repetition.
+
+### Menu routes
+
+Press **Ctrl+P** for the menu bar. Type a heading letter and then an underlined command letter. For example, **Ctrl+P, F, N** opens New Program. Left and Right wrap. Home and End choose File and Help. Enter or Down opens at the first row, Up at the last. In a dropdown, letters choose only local actions. Up and Down wrap. Home and End select the first and last rows. Esc backs up one level and Ctrl+P closes all menus.
+
+A **►** marks a submenu. Open it with Enter, Right, its underlined letter or a click. On other rows of the first dropdown, Right opens the next heading. Left opens the previous heading. In a submenu, **Left** or **Esc** restores the parent row and scroll position. If there is room for only one panel, look for the path at the top and **← Back** at the bottom.
+
+After Ctrl+P, use these letters. A blank shortcut column in a menu means the menu itself provides the keyboard route.
+
+| Heading | Local letters |
+| --- | --- |
+| F File | N New Program, F New File, O Open, Q Quick Open, R Open Recent, E Reopen Closed, S Save, A Save As, C Save a Copy, L Save All, D Reload, W Open Workspace, P Close Workspace, X Exit |
+| E Edit | U Undo, R Redo, T Cut, C Copy, P Paste, A Select All, M Complete, F Format, Z Organize Imports, V/W previous/next word, S/X select by word, L/G delete word, E Delete Line, D Duplicate, I/N Indent/Unindent, O Toggle Comment |
+| S Search | F Find, N Next, P Previous, R Replace, I Find in Files, L Line, M Bracket, D Definition, B/O Back/Forward, J/S/C jump/set/clear bookmark, T/E line start/end, A/X file start/end, V/W viewport top/bottom |
+| R Run | R Run or Continue, S Stop, A Arguments |
+| C Compile | B Build, T Select Target, M Messages, P Live Problems, D Problem Details, V/N previous/next error, A Build As, L Diagnostic Panel |
+| D Debug | B Breakpoint, I Step Into, O Step Over, L Locals |
+| O Options | S Syntax Colors, L Line Numbers, T Tab Width, G Restart gopls |
+| W Window | N/P Next/Previous, T Tile, A Cascade, M Maximize or Restore, S Size/Move, C Close, O Close All, U User Screen, 1–9 select a window |
+| H Help | H Keyboard Help, G Go Documentation |
+
+### Dialog routes
+
+In dialogs, **▶** marks focus and **« »** marks the action Enter will run. The marks follow button focus and return to the default when you leave the buttons. **Tab** and **Shift+Tab** cycle through enabled controls. **Enter** runs the focused button or the default. Use arrows within a list or option group and **Space** to toggle a checkbox. In a field, letters and pasted text enter the draft. Outside fields, use underlined letters for quick actions. Only the focused option group shows its letter shortcuts. **Esc** or the **[■]** close box backs out one level.
+
+Ctrl+P shows local destinations. In Find and Replace use T for text, N for replacement, O for options, D for direction, S for scope or R for origin. In Open use P for path or F for files. In Quick Open use F for find or P for project files. Find in Files offers T and O. A letter moves focus once. Esc or Ctrl+P cancels. Esc from help returns to the pending destinations. Use Ctrl+U to clear fields.
+
+### Shortcuts during a job
+
+During program input Ctrl+K and Ctrl+Q leave subsequent text alone. Use **Ctrl+P, F, X** to exit. Output and diagnostic lists keep their own navigation. Ctrl+Q offers Exit there and Ctrl+K offers Live Problems when available. In Keyboard Help only Exit is available through these two prefixes. Read-only source supports [Find, Go to Line and Matching Bracket](#exploring-read-only-source). A pause without source still allows Locals, stepping, Continue, Stop, User Screen and Exit.
+
+Build and Run [save changes in the selected command and its dependencies](#choosing-what-to-build). Open only projects you trust.
+
+## Using a mouse
+
+In terminals that report mouse events, click a menu heading and then a command or a file in **Window**. Hover to inspect a row. The wheel moves through the active dropdown. Press and release on the same row to choose it, or drag off to cancel. Click another heading to switch menus or outside to dismiss. You can also click a shortcut or its label along the bottom, including the current dialog’s actions. Click a field to focus it or a dialog row to select it. In long lists, use the wheel, click the scrollbar arrows or track, or drag the thumb. Use Enter or the action button to accept the selection. Double-click a file or folder in Open, Quick Open or Open Recent, or a match in Find in Files, to open it directly.
+
+Pressing a dialog button hides its shadow. Release on the same button to activate it. Drag off and release to cancel the click, including on Discard and Reload. Dialog shortcuts in the footer also wait for release.
+
+- Click visible source to focus that window and place the cursor. Clicking a line number or marker goes to the start of the line. **Ctrl+K, T** still toggles the breakpoint.
+- In editable source, drag from one cursor position to another to select text. Reverse direction to extend past the starting point. The selection stays in the original window. Double-click a word to select its letters, digits and underscores. Press **Esc** to clear the selection.
+- Wheel over a source window to focus it and scroll three lines. Long files have a scrollbar just inside the right edge. Click the track to page or drag the solid block. The cursor stays on its line until it reaches the edge, then moves with the page.
+- Drag the lower right corner to resize, then drag the top border to move within the desktop. Release to accept. **Esc** or a terminal resize cancels a pending move or resize. **Ctrl+Q, Z** still maximizes and restores the window.
+
+For native terminal selection, start with `tgo --no-mouse .` (also works with `--clean`). With capture enabled, some terminals offer a selection override such as Shift-drag. The modifier depends on your terminal and multiplexer settings. All keyboard commands work without mouse support.
+
+## Opening and switching workspaces
+
+- `tgo` starts an editable scratch program. Scratch sessions only update Open Recent. Use **Ctrl+N** for New Program.
+- `tgo .` or `tgo path/to/project` restores named windows in opening order with their focus, cursors, scroll positions, tile or cascade layout, manual sizes and zoom. **Ctrl+C** while opening cancels to scratch. The first visit opens a Go entry file or the workspace or module manifest.
+- `tgo path/to/file.go` restores that workspace and focuses the requested file, opening it if necessary.
+- **`tgo --clean .`** skips the saved layout and command. Exit normally to save the new arrangement. See also `tgo --help`.
+
+**Ctrl+P, F, W** opens another workspace by directory or file path. Relative paths start in the directory where you launched Turbo Go. **Ctrl+P, F, P** saves the current layout and returns to scratch. Stop running jobs first. Both commands review unsaved files before leaving. Press Esc to cancel during review or while loading. A failed load or save keeps the current windows open. Completed file saves still stand.
+
+Opening more files with Ctrl+O, creating a program or using Close All keeps the current workspace association. **Ctrl+Q, Q** saves that workspace’s layout on exit. Go workspace members share a layout. Otherwise Turbo Go uses the enclosing module or the file’s directory. Symlinks and alternate spellings of the same directory on case-insensitive disks share state. Open Recent shows workspace paths first, then fills unused slots from global history.
+
+Turbo Go reads files from disk, skips missing or unreadable windows and adjusts positions to shorter files and smaller screens. It checks the saved target against current Go discovery. If the command or module changed, use **Ctrl+P, C, T** to select a target before running again. Reopening never saves source, builds or runs a program.
+
+On macOS, private versioned JSON files live in `~/Library/Application Support/turbo-go/workspaces/`, named by a hash of the workspace root. They contain paths, layout and command metadata. Source, unnamed drafts, undo history, breakpoints, debugger views and program output stay out. Finish the unsaved-file prompts to save the layout. Cancelling exit leaves the previous layout intact.
+
+A damaged layout is ignored and can be replaced with `--clean`. Newer versions are left alone. If another instance already saved a different layout, Turbo Go reports the conflict on exit and keeps the newer file.
+
+## Finding files
+
+**Ctrl+O** starts in the active file’s folder or the launch directory for an unnamed program. Use ↑/↓ or Page Up/Down to select a row. Enter opens a file or descends into a folder. With an empty path, press Backspace or click **[../]** to go up one level. Esc returns to your previous view.
+
+The line below the list shows which path **Open** will use for the highlighted row. When there is room, it also shows the file size or folder label and the last modification time.
+
+You can also type or paste a path. Relative paths start in the displayed folder. Press **Ctrl+B** or choose **Browse** to list a typed folder’s contents. **Enter** opens its Go entry file. **Tab** moves focus to the list. Selecting a row makes it the Open target. Click Path or tab back to the field to use the typed path again. **Ctrl+U** clears it from anywhere in Open.
+
+With the list focused, type the start of a name to highlight it. Match the spelling and case. Pause for a second to start another name. Your typed path stays available in the field.
+
+After you open a typed path or browse a typed folder, **Ctrl+Y** or **▼** in Path shows up to 20 distinct destinations from this session. **Enter** copies the full path into the field for editing. **Esc** restores your draft. The arrow keys still navigate the folder when history is closed.
+
+In file and project dialogs, **Base** shows where relative paths start. If a path is rejected, **Ctrl+P, ?** shows the full error. When paths share a filename, the lists keep differing folders visible. A row number distinguishes entries that still look alike after shortening. Open keeps the start and distinguishing part of long filenames visible. Press **Ctrl+P, ?** in a file list, search results or Select Target to inspect the full selection. In Unsaved Changes, Reload and Mixed Line Endings, **Ctrl+P, ?** identifies the file under review, even when a running program keeps another window active. When a field scrolls, click **‹** or **›** to reach the start or end of the text.
+
+Turbo Go treats folder names literally, including `[`, `*` and `?`. When choosing an entry file, it looks for `main.go` first, then `main.go` in the first matching subfolder of `cmd`, then the first `.go` file in the folder. Ties follow filename order.
+
+**Ctrl+T** searches the nearest enclosing Go module, falling back to the current folder. Type letters in order, such as `idmgo` for `internal/ide/messages.go`. Quick Open shows up to 100 matches with relative paths. It skips hidden entries, symlinks, `vendor` and `node_modules`. Use Ctrl+O to reach those directly. Esc cancels a search even while scanning.
+
+**Ctrl+E** reopens recent files and Go modules. If a module has no conventional entry file, the browser opens at its root. Delete removes the selected history entry without touching the file. Turbo Go saves up to 24 paths locally on workspace change or exit in `~/Library/Application Support/turbo-go/recent.json` on macOS.
+
+## Working with several files
+
+Press **Ctrl+O** to open another file without losing the current one. **Ctrl+Q, ↓** and **Ctrl+Q, ↑** cycle in opening order. The title shows the window position and an asterisk for unsaved changes. **Ctrl+P, W** lists open windows, with a check mark on the active file. Use arrows and Enter or press a digit from 1 to 9. Duplicate filenames include their parent directories.
+
+Press **Ctrl+P, F, E** to reopen the last closed file at its previous position. Repeat to go further back. After Close All, the last focused file comes back first. Turbo Go keeps up to 20 positions in this workspace until you switch workspaces or exit. Open Recent has its own history.
+
+Reopen uses an existing window, including unsaved edits, or reads the current file from disk. It adjusts the position if the file or terminal is smaller. A missing file gives an error. Repeat to try the next entry. **Esc** cancels a pending read and keeps the entry. Reopen keeps the selected command. It cannot restore discarded text, unnamed drafts or temporary previews.
+
+Each window keeps its cursor, scroll position, undo and redo history, and breakpoints. Opening a path again brings its existing window forward. Closing a window returns to the most recently focused one. Closing the last window leaves an editable starter.
+
+Use **Ctrl+P, W, T** to tile files side by side or **Ctrl+P, W, A** to cascade them. The double frame marks the active window. **Ctrl+Q, Z** maximizes the active window and restores the previous arrangement on the next press. If the terminal becomes too small to tile, Turbo Go temporarily shows the active file. Enlarge the terminal to see the tiles again.
+
+Press **Ctrl+P, W, S** to adjust the active window. Arrow keys move it and **Shift+arrows** resize it. **Tab** switches between moving and resizing with plain arrows. The bottom border shows the size and position. Press **Enter** to accept or **Esc** to cancel. Tile or Cascade resets manual adjustments.
+
+**Ctrl+P, F, L** saves all modified documents. **Ctrl+P, W, O** and Exit ask about each modified file. Press **Enter** or **S** to save, **D** to discard, or **Esc** to cancel. If an unnamed draft needs a filename, **Esc** in Save As returns to its Unsaved Changes question. Press **Esc** again to cancel the review. No windows close until the whole review succeeds. Cancelling preserves pending discards. Files already saved stay saved. A save conflict stops the operation and shows the affected file.
+
+### Creating files and recovering edits
+
+**Ctrl+P, F, F** creates an empty file in a new window. **Ctrl+P, F, A** saves the current text under a new name and continues editing there with the same cursor, undo history and breakpoints. The original stays on disk. **Ctrl+P, F, C** writes a copy and keeps the original window and any unsaved changes. All three commands require an unused name in an existing folder. Leading and trailing spaces in typed or pasted paths are part of the filename, just as in Open. Relative paths start in the active file’s folder, or the launch directory for an unnamed buffer. The selected command stays the same.
+
+When two Turbo Go instances edit the same file, the first save wins. The other instance reports a conflict and keeps your edits. This also applies to Save All and automatic saves before Build or Run. If a save reports that the folder is busy, retry after the other save finishes.
+
+### Line endings
+
+Saving keeps uniform LF or CRLF endings and writes the final newline only if it is in the buffer. Changing just the line endings outside Turbo Go counts as a disk conflict. For edits to a file with mixed endings, press **Ctrl+S** and choose **L** for LF, **W** for Windows CRLF, **C** for Save a Copy or **Esc** to cancel. L and W convert the whole file. The default is Cancel. Save As and Save a Copy write new files with LF endings. Save All, closing a modified file with Save, Build and Run stop at mixed endings until you choose a format with Ctrl+S. Retry the interrupted command after saving.
+
+### Protected files and conflicts
+
+You can read and build unchanged files. To save edits, you must own the file and have owner write permission at save time. Turbo Go keeps the current ordinary permission bits, including execute bits. Opening a symlink edits its resolved target. Turbo Go refuses to replace a substituted symlink, a file with multiple hard links, or a file with special permission bits, file flags, an access control list or extended attributes. macOS manages its own provenance attribute. Saving creates a new inode with new timestamps and requires matching ownership and group.
+
+If a save fails, your edits stay in the window and Build or Run stops before launch. Use **Ctrl+P, F, C** to write the text to an unused name in a writable folder. A copy has its own permissions and metadata. You can also restore write permission if appropriate and retry, or use a tool that preserves the original metadata. In a batch, earlier successful saves stand and pending edits remain unsaved.
+
+Turbo Go briefly locks the containing folder while it rechecks and replaces a file. This advisory lock coordinates Turbo Go instances. Other editors can still write between the final check and replacement.
+
+If another editor changed the file, use **Ctrl+P, F, D** to reload it from disk. With unsaved edits, choose **R** to replace them, **C** to save a copy, or **Esc** to cancel. Cancel is the default. Canceling Save a Copy returns to the Reload or Mixed Line Endings decision that opened it. After saving a copy, reload separately when ready. Replacing text clears line breakpoints. **Ctrl+Z** restores the previous text and breakpoints. Retry the interrupted save, build or run yourself.
+
+## Editing and searching
+
+The lower left of each window shows the line and display column. **‹** and **›** in the bottom frame indicate horizontal scrolling and more text to the right on this line. The bold title and double frame identify the active window. The window number stays at the right.
+
+Line numbers start on in every window and preview. The highlighted number marks the cursor line. **Options → Line Numbers** (**Ctrl+P, O, L**) hides the numbers for this session and highlights the divider at the cursor line instead. Toggle again to restore the numbers. The field reserves at least three digits and grows with the file until the window closes.
+
+Source starts directly after the gutter divider. Any space there is indentation in the file. The gutter keeps the execution arrow **▶**, breakpoint **●** and problem flag **!** in separate columns. A single dot marks a breakpoint, leaving the line number and source colors unchanged. The paused execution line stays highlighted across the window, even when you move the cursor elsewhere.
+
+**Options → Tab Width** (**Ctrl+P, O, T**) changes how source tabs appear in all windows, previews and paused code for this session. Tabs advance to the next multiple of 4 columns by default. Use the arrows or **2**, **4** or **8** to preview a different spacing. Press **Enter** on the choice or **A** to apply. **R** resets the preview to 4. **Esc** cancels. The setting leaves source bytes, selections, undo history and indentation commands unchanged. Live Problems shows display columns. Compiler messages keep the original byte columns.
+
+In source windows, **Ctrl+Q, →** moves to the end of a word and **Ctrl+Q, ←** moves to its start. Words contain Unicode letters, decimal digits and underscores. Movement skips punctuation, spaces, tabs and blank lines. If no word remains it stops at the file boundary. Hold Shift on the arrows to extend from the original anchor, including across it. Try **Ctrl+Q, Shift+→** before π in `pkg.π_2(x)`. In read-only source, shifted word movement moves without selecting.
+
+**Ctrl+← / Ctrl+→** and **Ctrl+Shift+← / Ctrl+Shift+→** work one word at a time when the terminal delivers them. The next plain arrow moves one character. If the system intercepts these keys or you want to repeat, press **Ctrl+Q**, release Ctrl, then use the arrows.
+
+Hold **Shift** with the arrows, Home, End or Page Up/Down to select text. Esc clears a selection. Typing, pasting or deleting replaces the selection in one undoable edit. Use **Ctrl+X**, **Ctrl+C** and **Ctrl+V** across windows and macOS apps. During discovery, Build, Run or debugging, **Ctrl+C** takes priority as Stop. While a job is stopping, pressing **Ctrl+C** again leaves the current view and clipboard unchanged.
+
+### Editing words and lines
+
+Press **Ctrl+P**, then **E** for Edit. Use these local letters.
+
+- **L** or **G** deletes to the previous or next word boundary, following the same rules as word movement. With a selection, either command deletes exactly that text.
+- **E** deletes the current line or every line touched by a selection, including partially selected lines. Deleting the only line leaves an empty editor.
+- **D** duplicates the current line below it, keeping breakpoints and bookmarks on the original. Duplicating a last line without a final newline adds a separator between the lines and leaves the copy unterminated. With a selection, the command inserts an exact copy immediately after it and selects the copy.
+- **I** or **N** shifts the selected lines in or out, just like **Tab** or **Shift+Tab**. Indent adds a tab to each line, including blank lines. Unindent removes one initial tab or up to four leading spaces. The block stays selected for another shift. Without a selection, **Tab** inserts a tab at the cursor. **Shift+Tab** removes a tab immediately before the cursor, even in the middle of a line. Otherwise it unindents the current line by one level. If there’s no indentation to remove, nothing changes.
+- **O** toggles line comments. It adds `// ` after indentation on each nonblank line, including existing comments in a mixed selection. If all nonblank lines start with `//`, it removes one pair of slashes and at most one following space. The affected lines stay selected when you start with a selection.
+
+Toggle Comment, Delete Line, Indent and Unindent leave the last line alone if the selection ends at its first column. These editing commands leave the clipboard untouched. Each change takes one **Ctrl+Z** to undo. **Ctrl+Y** redoes it.
+
+**Enter** copies leading whitespace and adds a tab after a Go opening brace, even with trailing spaces or a comment. Typing a closing brace on a blank line aligns it with the matching opener. Pasted text keeps its indentation. **Ctrl+G** still formats the file explicitly.
+
+In source, **Ctrl+]** jumps between matching Go parentheses, brackets or braces. Turbo Go checks the character under the cursor first, then the one just before it, including at the end of a line. It ignores comments, strings and rune literals and works without gopls. Try **Ctrl+P**, **S**, then **M**. If no pair is found, the cursor and selection stay put. In editable source, **Ctrl+Q, P** returns from a successful jump.
+
+### Clipboard and navigation
+
+If macOS clipboard access fails, Turbo Go reports it and uses its internal copy. After a failed Cut or Copy, Paste keeps using that copy until a successful Cut or Copy updates macOS. Terminal paste still works.
+
+If you type while **Ctrl+V** waits for the clipboard, Turbo Go inserts the paste before your edits. Moving the cursor, clicking or switching windows cancels a pending editor paste. Your edits still apply in order in the original window, including line breaks, tabs and deletions.
+
+**Ctrl+J** opens **Search → Go to Line** for the displayed source, including scratch programs and read-only previews. Type or paste a single line number in the displayed range, which includes unsaved edits. A trailing newline is fine. Tabs or line breaks between digits keep the prompt open for correction.
+
+**Enter** moves to the first column, clears the selection and scrolls the line into view. Correct invalid numbers in the prompt or press **Esc** to leave your position and selection unchanged.
+
+In editable source, **Ctrl+Q, P** restores your previous position and selection. **Ctrl+Q, O** revisits the destination. A jump that moves the cursor or clears a selection replaces the previous Forward history. Repeating a jump without changing either keeps that history.
+
+### Bookmarks
+
+In editable source, press **Ctrl+D** to list bookmarks **0–9** across open windows. Press a digit to jump, **S** then a digit to set it on the current line, or **C** then a digit to clear it. You can also select a row with ↑/↓ and press **Enter**. Moving an occupied number shows the old and new locations. Press **Enter** to confirm a move or clear. **Esc** returns to the same slot, then **Esc** closes the list. From **Ctrl+P**, press **S** for Search, then **J**, **S** or **C**.
+
+The list shows the window number, filename and line. **Jump to Bookmark** uses unsaved text. Press **Ctrl+Q, P** to go back or **Ctrl+Q, O** to go forward. On the User Screen, **Ctrl+D** still ends program input.
+
+Several bookmarks can share a line. For example, if you join lines bookmarked as 2 and 7, **Ctrl+D** lists both numbers at the same location. Clearing 2 leaves 7 available. **Ctrl+K, T** changes only the breakpoint. Bookmark commands leave breakpoints and the selected command alone.
+
+Bookmarks follow their lines as you edit. Deleting a whole line removes its marks. Save and Save As keep them with the open window. Save a Copy leaves them in the original window. Closing a window removes its bookmarks. Switching or closing the workspace or exiting Turbo Go clears all bookmarks.
+
+**Ctrl+G** keeps bookmarks on lines it can identify by their Go tokens, including reordered imports. For repeated lines it also checks the surrounding code. A single blank line keeps its bookmarks between two matched lines. If formatting changes the file, collapsed blank lines and lines without a unique match lose their bookmarks. **Ctrl+P, F, D** clears bookmarks in the reloaded window only when the text changes. The status line lists the cleared numbers. **Ctrl+Z** restores the previous text and bookmarks unless you cleared or reassigned those numbers yourself. **Ctrl+Y** reapplies the change.
+
+### Find and replace
+
+Press **Ctrl+F** for Find or **Ctrl+Q, A** for Replace. You can also press **Ctrl+P**, **S** for Search, then **F** or **R**. Type a single line of literal text in **Text to find**. In Replace, press **Tab** to enter **New text**. An empty replacement deletes the match. In **New text** history, **Delete** recalls an empty field. Quoted entries recall literal text, including `"Delete"` and `"(empty)"`. Dollar signs and backslashes are literal.
+
+The active dialog has a double-line frame. **▶** marks keyboard focus. Opening help hides the underlying focus and default indicators until you return. **Tab** and **Shift+Tab** move between fields, panels and buttons, wrapping without changing any values. **Enter** runs the focused button or the default **« OK »**. **Help** or **Ctrl+P, ?** explains the controls. **Esc** returns from help or cancels the dialog.
+
+| Control | Keyboard |
+| --- | --- |
+| Text fields | Type or paste literally. ↑ recalls the last entry. ↓ from the draft or a click on ▼ opens a history list. Use arrows or Page Up/Down to select an entry. Ctrl+P, ? shows the full value. Enter or a double-click copies it into the field for editing. Esc restores the draft. Ctrl+U clears the field. |
+| Options | ↑ and ↓ move between checkboxes. Space toggles the focused box. **C** toggles Case sensitive, **W** Whole words only and **P** Prompt on replace. |
+| Direction | Select **F**orward or **B**ackward with the arrows or the underlined letter. |
+| Scope | Choose **C**urrent file, **S**elected text or **A**ll open files. Select text before opening the dialog to enable Selected text. |
+| Origin | **F**rom cursor includes the caret and wraps once. **E**ntire scope starts at the first eligible match going forward or the last going backward. |
+| Buttons | Outside text fields, **O** runs OK, **L** Change All, **N** Cancel and **H** Help. |
+| Reset | Ctrl+R restores case-sensitive, forward search from the cursor in the current file, with whole words and prompting off. Both fields keep their text. |
+
+Panel letters work in the focused panel. Case-insensitive search uses Unicode folding. Letters, decimal digits and underscores are word characters.
+
+Try **Ctrl+F**, type `count`, then press **Tab**, **C**, **W**, **Enter** with the initial settings. In `count COUNT counter`, Find highlights the first word without selecting it. Repeat forward to reach `COUNT`. The prefix of `counter` is skipped.
+
+**Ctrl+L** repeats forward once. **Ctrl+Q** then comma repeats backward and period repeats forward. Each wraps once in the last valid scope. All open files includes unsaved edits and follows opening order, reversed for backward search. Selection uses the original bounds, even across lines. Replacements adjust the bounds. After unrelated edits, select the text again and start a new search.
+
+Fresh dialogs start in Current file with From cursor selected. Confirmed matching options and direction carry over. The last 20 distinct queries and 20 replacements, including an empty replacement, stay in memory until you switch workspaces or exit. Cancelling a dialog leaves the defaults alone.
+
+### Exploring read-only source
+
+In a library definition preview, during Build or Run, or when Delve pauses, use the **Search** menu or the usual shortcuts on the source in front of you. Press **Esc** from the User Screen to inspect the source. **Ctrl+Q, U** returns to program input with your draft intact.
+
+- **Ctrl+F** or **Ctrl+Q, F** searches the displayed file only. Selected text and All open files are unavailable, even if an editor has a selection. Case, whole words, direction and origin still work.
+- After a successful Find here, **Ctrl+L** moves forward once. **Ctrl+Q** then **comma** or **period** moves backward or forward. Continue with ↑ or ↓, then press **Esc** to finish in place. A new preview, job or stop needs a new Find. Use ↑ in the field to recall a query. Confirmed queries and matching preferences are shared. Your editable search and its scope stay separate.
+- **Ctrl+J** or **Ctrl+Q, L** jumps to a line. **Ctrl+]** or **Ctrl+Q** then **[** or **]** jumps to the matching bracket. These jumps leave Back and Forward alone. **Esc** cancels the current dialog or repeat before leaving a preview.
+
+At a breakpoint, try finding a different line. **▶** stays on the execution line. **I**, **O** and **Ctrl+R** still step into, step over and continue from there. If the frame changes or the job ends, any open Find or Go to Line closes. Without source, navigation is unavailable. You can still step, continue, stop or open the User Screen. **Ctrl+C** stops the job even from a dialog or help.
+
+At narrow widths, **Ctrl+P** in Find shows **T O D S R** for Text, Options, Direction, Scope and Origin so **Ctrl+C Stop** stays visible during a job.
+
+### Reviewing replacements
+
+Use **OK** to replace one match. From **New text**, press **Tab** then **L** for Change A**l**l across the scope. With All open files, Change All first lists the affected files and actual change counts. For a case-insensitive search, move through the files with ↑ and ↓ to see an example from each file. Replacing `demo` with `demo` can still change `DEMO`. **Delete** indicates removal. Quoted replacement text is literal, including `"(delete)"`. Long previews keep the changed part visible. Press **Ctrl+P, ?** to read the full values and the selected file’s path. Press **Enter** to apply or **Esc** to cancel. Undo once per changed file with **Ctrl+Z**.
+
+OK and individual review use the chosen origin. Change All without prompting considers each line from the left in Forward mode and from the right in Backward mode. When matches overlap, the first one that would change the text wins.
+
+For individual decisions, Tab to Options and press **P** for **Prompt on replace** before starting. The confirmation dialog centers itself and shifts above or below the match when needed. On short screens, look for the match in brackets inside the dialog. An ellipsis inside the brackets marks a shortened match. **Ctrl+P, ?** shows the complete match and proposed change.
+
+The default button stops review. **R** replaces the displayed match, **S** skips it and **A** applies all remaining changes, with the same confirmation across open files. New text is never searched again during review. **Esc** stops immediately. Before any edits it restores the original window, selection and scroll position. Accepted edits stay in memory. Undo each **R** separately and undo **All Remaining** once per affected file. No search command saves files.
+
+### Find in Files
+
+Press **Ctrl+Q, I**, check the displayed root, type text and press **Enter**. Case, whole words, Ctrl+R and history work as in Find. The search covers the modules listed in the active `go.work` (including external members), a standalone module or a plain directory. An omitted module is searched independently. From an unnamed starter without a project, the search starts from the launch directory. Named open files in scope contribute their current text, including unsaved changes, instead of their disk contents.
+
+Use arrows, Home, End or Page Up/Down to select a result. Long scans show a file count. Rows show a relative path, line, rune column and an excerpt with the match in brackets. Press **Ctrl+P, ?** for the full search text and selected location. **Enter** checks that the line still matches and opens or reuses its window. **Ctrl+Q, I**, then **Tab, P** returns to the last results. In Find in Files, you can also press **Tab** out of the field and press **P** for **Previous results**. **S** from the list starts a fresh search. **Esc** cancels a scan or leaves the list. This search is read-only and keeps your build target, Messages and Live Problems.
+
+Opening a result from disk rechecks the path for symlinks and enforces the same file size limit as the scan. The scan excludes hidden entries, symlinks, `vendor` and `node_modules`. It counts unreadable entries, binary or invalid UTF-8 files and files over 2 MiB as skipped. It reports truncation if it reaches more than 1,000 results, 10,000 files or 50,000 directory entries.
+
+If a shortcut is intercepted, press **Ctrl+P**, **S** for Search, then **F** for Find, **N** for Find Next, **P** for Find Previous, **R** for Replace or **I** for Find in Files.
+
+## Go language tools
+
+Turbo Go starts one bundled gopls server for the workspace as soon as a Go file opens. It sees unsaved edits in every open Go file, including files from other modules. The initial **NONAME.GO** program uses a private temporary module. You can try the following before saving or building. The first analysis may take a few seconds.
+
+Live Problems underlines the affected text. On supported terminals, errors use red, warnings yellow, information cyan and hints a muted dotted line. Other terminals may show a plain underline. A **!** in the gutter marks a problem whose range starts on this line but is empty, entirely out of view or otherwise unavailable for underlining.
+
+- Change `fmt` on line 8 to `fmtt`. Look for an underline beneath `fmtt`. Read the message on the current line or press **Ctrl+K, P** for Live Problems across all open files. Use ↑/↓ to select a problem. The selected location and message wrap in place. When a shortened location could refer to several open files, its number matches the Window menu. If more lines remain, scroll with ←/→. Press Enter to jump to the source. **Ctrl+P, C, M** shows the last build messages. Undo with **Ctrl+Z**.
+- An ellipsis in the status line means the problem preview is incomplete. Press **Ctrl+U** or click **Details** in the footer to read the full message. If several problems share a line, the one you jumped to appears first. Scroll with ↑/↓ or Page Up/Down and press **Esc** to return to the same spot.
+
+### Completion and imports
+
+- Type a dot after a package or value, or press **Ctrl+K, M** or **Ctrl+Space**. Keep typing to narrow the list. **Backspace** broadens it again, even after a typo leaves no matches. For example, erase `app` from `fmt.app` to see all of `fmt.` again. Deleting the dot or pressing **Esc** closes the list. Press **Ctrl+Space** or choose **Edit → Complete** to reopen it.
+- Use ↑/↓ to highlight a suggestion and **Enter** to accept it. **Tab** still indents. When gopls supplies a missing import, Turbo Go applies it with the completion. One undo removes both. Accepting a suggestion neither saves the file nor installs a package.
+- **Edit → Organize Imports** (**Ctrl+P, E, Z**) asks gopls to remove unused imports and add missing imports it can resolve in the current Go file, including unsaved changes. **Esc** cancels a pending request. Typing also cancels it. **Ctrl+Z** reverses the whole change. The command leaves files on disk untouched and does not install packages. **Format Go** remains separate.
+
+### Documentation and definitions
+
+- With a suggestion highlighted, press **Ctrl+P, ?** to read its signature and available documentation before inserting it. Links in completion help follow the imports in your editor, including aliases and versioned paths such as `example.com/widget/v2`. Scroll with ↑/↓ or Page Up/Down. **Esc** returns to the same selection. Press **Enter** to accept it or **Esc** again to dismiss the list.
+- In the editor, **Ctrl+Q, H** shows documentation for the symbol under the cursor, such as `Println`. Press it just after the opening parenthesis in a call like `log.Fatal(` to see the function signature and documentation while you type. **Ctrl+P, H, H** opens Keyboard Help.
+- In either documentation popup, **Tab** selects the first **See also** link and **Shift+Tab** selects the last. Use **↑/↓** to move between links or keep pressing **Tab** or **Shift+Tab** to cycle. **↑** on the first link returns focus to the text. **Page Up/Down** always returns to scrolling the text.
+- Press **Enter** to follow a selected link. For example, with `strings` imported, type `strings.NewReader("x").Si` and highlight `Size`. Press **Ctrl+P, ?**, **Tab**, then **Enter** to read about `Reader.ReadAt` without inserting the suggestion. **Esc** cancels a lookup or returns one page at a time, preserving the selection and scroll position. If gopls cannot resolve a link, the current page stays open.
+- Press **Ctrl+Q, G** on a name. Project definitions open in editable windows, reusing unsaved buffers. Standard library and module cache sources open in temporary read-only previews outside the window list and recent files. **Page Up** and **Page Down** use the full preview height even when your editors are tiled. Use **Ctrl+Q, P** and **Ctrl+Q, O** to retrace jumps, or Esc to leave a preview. While a definition is loading, Esc cancels only that jump. Closing an editor removes its locations from both directions of the history. Looking up a definition keeps the selected build target.
+
+### Restarting gopls
+
+When you save changes to `go.mod` or `go.work`, Turbo Go restarts gopls to pick up the new dependencies and resends your open Go files, including unsaved edits. Language tools may take a few seconds to refresh.
+
+After a crash, Turbo Go retries after 1, 2 and 4 seconds and sends the latest open text. If the server stays offline, the source status line shows **Ctrl+P, O, G** for Options → Restart gopls. Editing, saving, building, running and debugging work independently of gopls.
+
+## Choosing what to build
+
+Open a project with `tgo .` or **Ctrl+O**. Running the initial scratch buffer prompts for a new module directory and keeps your edits. If you return to an unnamed draft after selecting a target, Build and Run use that target and leave the draft untouched.
+
+**Ctrl+B** checks compilation using a temporary output file. Source is read-only during jobs.
+
+Turbo Go starts its search where you opened the project, even if you switch windows while it scans. It asks Go for commands in the enclosing module or the modules listed in `go.work`. If the workspace omits your module, Turbo Go uses that module on its own. Outside a module it checks just the current package.
+
+A single command is selected automatically. With several commands, the first Build or Run asks you to choose one. The right end of the desktop footer shows the selected command, even when you switch files. On narrow screens the hints take priority. Highlight Run, Build or Select Target and press **?** for the full package path and module root. A number such as `#2` distinguishes shortened paths in discovery order.
+
+**Scratch** is an unnamed starter. **Finding…** means a scan is running. **Choose…** means several commands are available. **No command** means the scan found no runnable package. **Missing** means the saved command no longer matches. **Scan failed** and **Scan stopped** distinguish errors from cancellation. To retry or choose another command, open a project file. Press **Ctrl+P, C, T** or choose **Compile → Select Target** to rescan from the file or directory you opened in the active window. The scan includes unsaved package declarations.
+
+Use the arrows, Home, End or Page Up/Down. Enter selects the command and resumes a pending Build or Run. Esc cancels. Opening, switching or closing source windows keeps your selection. New Program selects the new module. Closing all files returns to the scratch program. Turbo Go remembers the selected command when you leave a workspace.
+
+For example, launch `tgo .` in this repository. Choose `./cmd/tgo`, open `internal/ide/jobs.go` with Ctrl+T and edit it. **Ctrl+B** builds Turbo Go while you stay in that file. **Ctrl+R** runs the same command from its package directory, under Delve if any open file compiled into the command has breakpoints.
+
+Before a build, Turbo Go checks open Go sources in the command and its dependency packages for external changes, then saves edits in those packages. Unsaved imports count. Automatic saves skip tests, names starting with a dot or underscore and unrelated packages. Use Ctrl+S or Save All for other files, including module and workspace files. A conflict or an unsaved edit to a dependency in the Go module cache stops the build. If a command disappears, select another one explicitly. **Ctrl+C** stops discovery, a build or a running job.
+
+### Passing program arguments
+
+Press **Ctrl+P, R, A** for **Run → Arguments**. If the project has no selected command, choose one first in Select Target. Check the target in the dialog and enter the arguments only. For example, `--name "Ada Lovelace" "" *` passes four arguments, including an empty string and a literal asterisk.
+
+Separate arguments with spaces. Single or double quotes group text. Outside single quotes, a backslash makes the next character literal. For example, `a\"b` passes `a"b` and `'a\b'` passes `a\b`. Pasted tabs and line breaks become spaces. Turbo Go passes arguments directly, so `$HOME` and wildcards stay literal.
+
+**Enter** confirms without running. **Esc** keeps the previous arguments. **Ctrl+U**, then **Enter**, clears them. **Ctrl+R** uses the same arguments for ordinary runs and debugging. Continue resumes the current process. Each command keeps its own arguments until you switch or close the workspace or exit. They stay out of saved layouts and recent history.
+
+### Saving an executable
+
+Press **Ctrl+P, C, A** for **Compile → Build As**. Select a target if prompted. Edit the suggested name or clear it with **Ctrl+U**. Relative paths start in the selected command’s directory. Absolute paths and `~/` work too. Use an existing folder. Type spaces directly, without quotes. **Enter** submits the path and **Esc** cancels.
+
+For an existing file, **R** confirms replacement. **Enter** on Cancel or **Esc** returns to the path field. **Ctrl+P, ?** shows the full path. Choose a destination outside open documents, build inputs and protected files. Symlinks, directories, Go source names, `go.mod`, `go.sum`, `go.work` and `go.work.sum` are unavailable.
+
+Build As saves the same source edits as Build and creates a normal executable even with breakpoints set. It never starts the program. **Ctrl+C** stops the build. A failed build or cancellation before publication leaves any previous executable intact. Turbo Go rechecks the destination under the same advisory folder lock used for source saves, then publishes the complete executable atomically. The status line shows the result. For the full path of the last successful export, highlight Build As and press **?**. **Ctrl+B** still builds to a temporary path and **Ctrl+R** always builds afresh.
+
+## Following errors and execution
+
+On a failed build, select a diagnostic in Messages with ↑/↓ and press **Enter**. Turbo Go opens the file at the reported token or brings its existing window forward. **Ctrl+P, C, M** (Compile → Messages) recalls the last list and selection, even after switching targets. Relative paths still use the original build directory. Use ←/→ to read long messages. If a file or position is unavailable, choose another row or press Esc.
+
+**Keep errors beside your code.** Press **Ctrl+P, C, L** for **Compile → Diagnostic Panel**. It opens the last selected list below the editor, using Live Problems if there are no Messages. **▶** marks the focused list. Press **Esc** to edit with the panel visible or **Enter** to jump to the selected error. Use **Ctrl+P, C, L** again to focus the panel and **L** to hide it. In a full list, **L** moves it to the panel. Messages shows the last build or job report. Live Problems follows unsaved edits and marks modified files with an asterisk. The panel gives way to dialogs, jobs and Locals.
+
+**Preview a diagnostic.** With either list focused, press **Space** for a single preview or **P** to follow the selection as you move. The read-only preview uses open edits first. Previewing another file leaves your windows, cursor and recent paths alone. Press **Enter** to jump, or **Esc** to return to the list. Press **Esc** again for source.
+
+**Understand an error.** In either list, press **E** for an offline explanation of an undefined name, unused import, type mismatch or missing return. Other errors show the original message. **Esc** returns to the list.
+
+From source, press **Ctrl+Q, V** for the previous error or **Ctrl+Q, N** for the next. For the keyboard menu route, press **Ctrl+P**, **C** for Compile, then **V** or **N**. A failed build selects Messages. Open Live Problems with **Ctrl+K, P** or Messages with **Ctrl+P, C, M** to choose a list, then return to source. Each list remembers its own selection.
+
+The status line shows the list, row number and whether the jump wrapped. Turbo Go skips unusable locations and leaves you in place if none are available. Live Problems follows the selected diagnostic as the list changes. If you fix it, Next Error visits the row that took its place and Previous Error visits the row before it. **Esc** cancels a pending file lookup.
+
+### Debugging with Delve
+
+Press **Ctrl+K, T** to toggle breakpoints on executable lines in the command and its imported packages. **Ctrl+R** starts debugging from any source window. Breakpoints in other commands, tests and files excluded by build constraints stay in their windows. If Delve rejects a breakpoint, execution stops before the program runs. Press Enter on the message, clear the breakpoint with Ctrl+K, T, choose an executable line and run again.
+
+The **Locals** panel shows up to four variables and the total count. While paused, press **Ctrl+P, D, L** or choose **Debug → Locals** to inspect all the values Delve supplied for the current frame. Use ↑↓, Page Up/Down, Home or End to select a row and ←→ to scroll a long value. You can also click a row or use the wheel in long lists. Delve may shorten a value before sending it. **Esc** returns to the same pause. **Ctrl+C** stops the program even from Locals help.
+
+A pause expands the source above Locals. **●** marks a breakpoint, **▶** marks the execution line and **▶●** shows both. **I** steps into a call, **O** steps over it and **Ctrl+R** continues. A stop in an open file uses that buffer. Other files, including standard-library code, appear temporarily as read-only source. They leave the window list and recent files unchanged. You can still step, continue or stop if source is unavailable.
+
+**Ctrl+C** stops debugging and returns to the window that started the run. A zero exit leaves the User Screen open. A nonzero exit opens Messages with the exit status, including when you continue from a breakpoint. If Delve ends the session without reporting a status, Messages shows **program exit status unknown**. Press Esc to return to the same workspace and target, then **Ctrl+Q, U** to review the output.
+
+### Entering program input
+
+The User Screen keeps the last 64 KiB of output and submitted lines. Input is line based. Programs that require a raw terminal need a separate terminal.
+
+**Ctrl+R** opens the User Screen when a program starts or continues, even before it prints. Edit the bottom line with arrows, Home, End, Backspace and Delete. Ctrl+U clears it. Paste inserts text without submitting it and drops control characters, including newlines. **Enter** sends a line and echoes it into the output. **Ctrl+D** on an empty line closes input while the program keeps running. **Ctrl+C** stops it.
+
+If a clipboard read fails, is interrupted or yields no usable input, the User Screen keeps your draft and adds only the characters you typed while waiting. Queued Enter and Ctrl+D have no effect. Check the draft before pressing Enter again, especially if Turbo Go used an internal copy.
+
+A breakpoint returns you to source and Locals. When I or O waits for input, press **Ctrl+Q, U** to type. The draft survives a pause in the same run. After Stop, or after leaving the finished User Screen with Esc, you return to the original editor position.
