@@ -192,8 +192,8 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 	if buttons != tcell.WheelUp && buttons != tcell.WheelDown {
 		stale = stale || !e.When().After(m.scrolled)
 	}
-	if p.Y == m.size.Y-1 && !e.When().After(a.discoveryEnded) {
-		stale = true // Stop disappeared and the other hints shifted.
+	if (p.Y == m.size.Y-1 || a.prompt == "palette") && !e.When().After(a.discoveryEnded) {
+		stale = true // Stop and Copy can change the footer and palette rows.
 	}
 	if m.size != image.Pt(a.screen.Size()) || a.loading || a.pasting || stale {
 		m.cancelAction()

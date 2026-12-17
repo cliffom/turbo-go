@@ -1,6 +1,7 @@
 package ide
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/gdamore/tcell/v2"
@@ -41,26 +42,37 @@ func (m commandMatch) row(width int) string {
 func (a *app) paletteForm() form {
 	_, h := a.screen.Size()
 	matches := a.commandMatches(string(a.input), true)
-	a.paletteIndex = min(a.paletteIndex, max(0, len(matches)-1))
-	list := &formList{title: "Matches", index: &a.paletteIndex, count: len(matches), page: listPage(h, 1, 7),
+	// Copy can move ahead of Stop for Ctrl+C when target discovery ends.
+	// Keep the highlighted command even when its position changes.
+	index := max(0, slices.IndexFunc(matches, func(m commandMatch) bool { return m.id == a.paletteID }))
+	list := &formList{title: "Matches", index: &index, count: len(matches), page: listPage(h, 1, 7),
 		empty: "No matching commands", distinct: true,
+		selectRow: func(i int) { index, a.paletteID = i, matches[i].id },
+		rowKey: func(i int) string {
+			id := matches[i].id
+			if a.disabled(id) != "" {
+				return id + "/disabled"
+			}
+			return id
+		},
 		row: func(i, width int) string { return matches[i].row(width) }}
 	f := form{formState: &a.formState, title: "Command Palette", width: 60,
 		fields: []formField{{label: "Search", short: "Search", value: &a.textField}},
-		list:   list, changed: func() { a.paletteIndex, a.listTop = 0, 0 },
+		list:   list, changed: func() { a.paletteID, a.listTop = "", 0 },
 		buttons: []formButton{{markedLabel("&Run"), nil}, {markedLabel("&Fill"), nil}, a.cancelButton()}}
 	if len(matches) == 0 {
 		f.notice = "Ctrl+U clears the search"
 		return f
 	}
-	selected := matches[a.paletteIndex]
+	selected := matches[index]
+	a.paletteID = selected.id
 	f.detail = a.commandHintText(selected.id, true)
 	if widthOf(selected.path)+widthOf(selected.primaryKey())+5 > a.formInner(f.width) {
 		f.detail = selected.path
 	}
 	// A double-click selects its row before invoking open, even if the old row was disabled.
 	list.open = func() {
-		id := matches[a.paletteIndex].id
+		id := matches[index].id
 		if a.disabled(id) == "" {
 			a.dialogState = dialogState{}
 			a.execute(id)

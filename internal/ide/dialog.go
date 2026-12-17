@@ -17,7 +17,7 @@ import (
 type dialogState struct {
 	browse          *browseResults
 	tabDraft        int
-	paletteIndex    int
+	paletteID       string
 	localIndex      int
 	localOffset     int
 	navigationOwner inputOwner
@@ -119,7 +119,15 @@ func (a *app) dialogKey(k *tcell.EventKey) {
 		a.cancelDialog()
 		return
 	}
-	if f, ok := a.activeForm(); ok && !f.handle(k) {
+	f, ok := a.activeForm()
+	if !ok {
+		return
+	}
+	// A queued Enter or Run mnemonic cannot activate a newly enabled Copy.
+	if a.prompt == "palette" && a.paletteID == "clipCopy" && !k.When().After(a.discoveryEnded) {
+		f.buttons[0].run = nil
+	}
+	if !f.handle(k) {
 		a.cancelDialog()
 	}
 }

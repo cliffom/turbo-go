@@ -1,6 +1,7 @@
 package ide
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -161,5 +162,83 @@ func TestCommandPaletteMouse(t *testing.T) {
 	click(a, x, y)
 	if a.prompt != "findFiles" {
 		t.Fatal(screenText(a))
+	}
+}
+
+func TestCommandPaletteDiscovery(t *testing.T) {
+	isolateState(t)
+	for _, tc := range []struct{ query, route string }{
+		{"Ctrl+C", "Enter"}, {"Ctrl+C", "Run button"}, {"Ctrl+C", "double-click"}, {"Ctrl+C", "held click"},
+		{"copy", "Enter"}, {"copy", "Run mnemonic"}, {"copy", "held click"},
+	} {
+		t.Run(tc.query+"/"+tc.route, func(t *testing.T) {
+			a := setup(t, 80, 25)
+			a.clip.access = func(context.Context, *string) (string, error) { return "", nil }
+			a.discovery = make(chan discovery)
+			selected := "Run → Stop"
+			if tc.query == "copy" {
+				selected = "Edit → Copy"
+			}
+			press(a, tcell.KeyCtrlA, tcell.KeyUS, tc.query)
+			x, y := modalPosition(t, a, "› "+selected)
+			var queued []tcell.Event
+			switch tc.route {
+			case "Enter":
+				queued = append(queued, tcell.NewEventKey(tcell.KeyEnter, 0, 0))
+			case "Run mnemonic":
+				press(a, tcell.KeyTab)
+				queued = append(queued, tcell.NewEventKey(tcell.KeyRune, 'r', 0))
+			case "Run button":
+				x, y = modalPosition(t, a, "« Run »")
+				mouse(a, x, y, tcell.Button1)
+			case "double-click":
+				for range 2 {
+					queued = append(queued, tcell.NewEventMouse(x, y, tcell.Button1, 0), tcell.NewEventMouse(x, y, 0, 0))
+				}
+			case "held click":
+				click(a, x, y)
+				mouse(a, x, y, tcell.Button1)
+			}
+			a.discovered(discovery{})
+			for _, event := range queued {
+				a.draw()
+				a.inputEvent(event)
+			}
+			if tc.route == "Run button" || tc.route == "held click" {
+				mouse(a, x, y, 0)
+			}
+			if screen := screenText(a); a.prompt != "palette" || a.clip.writing != nil || a.clip.text != "" ||
+				!strings.Contains(screen, "› "+selected) || string(a.input) != tc.query {
+				t.Fatal("discovery redirected a stale action", screen)
+			}
+			// A new gesture can still choose Copy after discovery.
+			if tc.route == "Enter" || tc.route == "Run mnemonic" {
+				if tc.query == "Ctrl+C" {
+					press(a, tcell.KeyUp)
+				}
+				press(a, tcell.KeyEnter)
+			} else {
+				x, y = modalPosition(t, a, "Edit → Copy")
+				click(a, x, y)
+				click(a, x, y)
+			}
+			if a.prompt != "" || a.clip.text != a.current().Text() {
+				t.Fatal("fresh Copy lost", screenText(a))
+			}
+		})
+	}
+}
+
+func TestCommandPaletteStablePress(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 40, 14)
+	a.discovery = make(chan discovery)
+	press(a, tcell.KeyUS, "find")
+	x, y := modalPosition(t, a, "«Run»")
+	mouse(a, x, y, tcell.Button1)
+	a.discovered(discovery{})
+	mouse(a, x, y, 0)
+	if a.prompt != "find" {
+		t.Fatal("discovery cancelled an unchanged action", screenText(a))
 	}
 }
