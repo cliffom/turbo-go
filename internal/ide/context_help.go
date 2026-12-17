@@ -93,7 +93,7 @@ var effects = map[string]string{
 	"next":            "Execute this line, stepping over calls, and show the next stop.",
 	"tabWidth":        "Choose 2, 4 or 8 columns with the arrows or digits. The sample shows one tab. Reset selects the default of 4. Apply changes all source windows and previews for this session. Esc cancels. Source text and indentation commands stay unchanged.",
 	"numbers":         "Line numbers start on in every window and preview. Hide them for this session to highlight the divider at the cursor line instead.",
-	"colors":          "Toggle syntax highlighting without changing the text.",
+	"colors":          "Toggle Go syntax colors and highlighting of the partner of the bracket under the cursor.",
 	"restart":         "Ctrl+P, O, G restarts gopls. The server receives the latest open text, including unsaved edits.",
 	"nextWindow":      "Focus the next file in opening order. Keep the build target.",
 	"prevWindow":      "Focus the previous file in opening order. Keep the build target.",

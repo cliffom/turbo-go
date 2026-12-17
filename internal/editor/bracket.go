@@ -6,29 +6,46 @@ import (
 	"unicode/utf8"
 )
 
-// Drop incomplete outer pairs at a mismatch. Never jump across it.
-func pairOffset(src string, target int) int {
-	var stack []int
-	for offset, tok := range codeTokens(src) {
-		switch tok {
-		case token.LPAREN, token.LBRACK, token.LBRACE:
-			stack = append(stack, offset)
-		case token.RPAREN, token.RBRACK, token.RBRACE:
-			if len(stack) == 0 {
-				continue
+// BracketStack pairs Go delimiter tokens in source order, even in incomplete code.
+type BracketStack struct {
+	stack []delimiter
+}
+
+type delimiter struct {
+	offset int
+	tok    token.Token
+}
+
+// Add returns the opening byte offset for a matched closer, or -1 otherwise.
+func (s *BracketStack) Add(offset int, tok token.Token) int {
+	switch tok {
+	case token.LPAREN, token.LBRACK, token.LBRACE:
+		s.stack = append(s.stack, delimiter{offset, tok})
+	case token.RPAREN, token.RBRACK, token.RBRACE:
+		if n := len(s.stack); n > 0 {
+			open := s.stack[n-1]
+			s.stack = s.stack[:n-1]
+			if open.tok == token.LPAREN && tok == token.RPAREN ||
+				open.tok == token.LBRACK && tok == token.RBRACK ||
+				open.tok == token.LBRACE && tok == token.RBRACE {
+				return open.offset
 			}
-			open := stack[len(stack)-1]
-			stack = stack[:len(stack)-1]
-			switch string([]byte{src[open], src[offset]}) {
-			case "()", "[]", "{}":
-				if open == target {
-					return offset
-				}
-				if offset == target {
-					return open
-				}
-			default:
-				stack = stack[:0]
+			// Never match across a mismatched delimiter.
+			s.stack = s.stack[:0]
+		}
+	}
+	return -1
+}
+
+func pairOffset(src string, target int) int {
+	var stack BracketStack
+	for offset, tok := range codeTokens(src) {
+		if open := stack.Add(offset, tok); open >= 0 {
+			if open == target {
+				return offset
+			}
+			if offset == target {
+				return open
 			}
 		}
 	}

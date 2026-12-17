@@ -9,6 +9,9 @@ type role uint8
 const (
 	sourceText role = iota
 	keyword
+	typeName
+	callName
+	bracketMatch
 	comment
 	literal
 	numeric
@@ -49,6 +52,9 @@ func classicPalette() palette {
 	return palette{
 		sourceText:          rgb(0xffffff, blue),
 		keyword:             rgb(0xffff55, blue),
+		typeName:            rgb(0x65ffbb, blue),
+		callName:            rgb(0xffaaff, blue),
+		bracketMatch:        rgb(0, 0xffff55),
 		comment:             rgb(0xaaaaaa, blue),
 		literal:             rgb(0x55ffff, blue),
 		numeric:             rgb(0x55ff55, blue),
@@ -91,6 +97,9 @@ func limitedPalette() palette {
 	return palette{
 		sourceText:          source,
 		keyword:             accent.Bold(true),
+		typeName:            pair(tcell.ColorGreen, tcell.ColorNavy).Bold(true),
+		callName:            pair(tcell.ColorPurple, tcell.ColorNavy).Bold(true),
+		bracketMatch:        pair(tcell.ColorBlack, tcell.ColorOlive).Bold(true),
 		comment:             source.Italic(true),
 		literal:             pair(tcell.ColorTeal, tcell.ColorNavy).Bold(true),
 		numeric:             source.Bold(true),

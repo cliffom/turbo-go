@@ -856,5 +856,8 @@ func (a *app) execute(id string) {
 		}
 	case "colors":
 		a.highlight = !a.highlight
+		if !a.highlight && a.parsing.cancel != nil {
+			a.parsing.cancel()
+		}
 	}
 }

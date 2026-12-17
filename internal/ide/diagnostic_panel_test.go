@@ -239,6 +239,9 @@ func TestDiagnosticPreviewOptions(t *testing.T) {
 	if _, style, _ := a.screen.Get(7, 2); style != a.palette[keyword] || !strings.Contains(s, "  1│package main") {
 		t.Fatal("missing syntax color", s)
 	}
+	if _, style, _ := a.screen.Get(7+5, 6); style != a.palette[callName] {
+		t.Fatal("missing function color in preview", s)
+	}
 	press(a, tcell.KeyCtrlP, "os", tcell.KeyCtrlP, "ol")
 	s = screenText(a)
 	if _, style, _ := a.screen.Get(4, 2); style != a.palette[sourceText] || !strings.Contains(s, "│  │package main") {

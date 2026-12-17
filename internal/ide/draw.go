@@ -2,8 +2,6 @@ package ide
 
 import (
 	"fmt"
-	"go/scanner"
-	"go/token"
 	"image"
 	"strconv"
 	"strings"
@@ -74,48 +72,6 @@ func (a *app) box(x, y, w, h int, title string, st tcell.Style, kind frame) {
 	a.put(x, y, w, string(corners[0])+edge+string(corners[2]), st)
 	a.put(x, y+h-1, w, string(corners[4])+edge+string(corners[5]), st)
 	a.put(x+max(2, (w-uniseg.StringWidth(title))/2), y, w-4, title, st)
-}
-
-type span struct {
-	end  int
-	role role
-}
-
-// Scan the complete source so multiline strings and comments survive scrolling.
-func highlight(src string) map[int]span {
-	out := map[int]span{}
-	f := token.NewFileSet().AddFile("", -1, len(src))
-	var scan scanner.Scanner
-	scan.Init(f, []byte(src), func(token.Position, string) {}, scanner.ScanComments)
-	for {
-		p, tok, lit := scan.Scan()
-		if tok == token.EOF {
-			break
-		}
-		var kind role
-		switch {
-		case tok.IsKeyword():
-			kind = keyword
-		case tok == token.COMMENT:
-			kind = comment
-		case tok == token.STRING || tok == token.CHAR:
-			kind = literal
-		case tok == token.INT || tok == token.FLOAT:
-			kind = numeric
-		default:
-			continue
-		}
-		start := f.Offset(p)
-		color := span{start + len(lit), kind}
-		out[start] = color
-		// Mark continuation lines so the renderer can start at any scroll offset.
-		for i, r := range lit {
-			if r == '\n' {
-				out[start+i+1] = color
-			}
-		}
-	}
-	return out
 }
 
 func widthOf(s string) int {
@@ -235,14 +191,7 @@ func (a *app) editor(b *document, rect image.Rectangle, status string, above []i
 	}
 	v := viewport{doc: b, rect: rect, first: first, left: left, start: start, tabWidth: a.tabWidth}
 	a.mouse.windows = append(a.mouse.windows, v)
-	var spans map[int]span
-	if a.highlight {
-		if src := b.Text(); src != b.colorSource {
-			b.colors = highlight(src)
-			b.colorSource = src
-		}
-		spans = b.colors
-	}
+	colors := a.sourceColors(b, active && a.sourceFocused() && a.draft == nil)
 	issues := a.diagnosticLines(b, first, rows)
 	offset := 0
 	rightOverflow := false
@@ -272,7 +221,7 @@ func (a *app) editor(b *document, rect image.Rectangle, status string, above []i
 			a.put(x+2, y, 1, "●", dot)
 		}
 		gutter.draw(a, i, y, bar, active && i == b.Row(), stopped)
-		overflow := a.sourceLine(b, i, line, start, y, cols, left, offset, spans, bar, stopped, issues[i], above)
+		overflow := a.sourceLine(b, i, line, start, y, cols, left, offset, colors, bar, stopped, issues[i], above)
 		if issues[i].fallback() {
 			a.put(x+3, y, 1, "!", a.palette[diagnosticText])
 		}
@@ -385,7 +334,7 @@ func (g sourceGutter) draw(a *app, row, y int, style tcell.Style, current, fullR
 }
 
 // sourceLine reports right overflow and records which diagnostics are visible.
-func (a *app) sourceLine(b *document, row int, line string, start, y, cols, left, offset int, spans map[int]span, bar tcell.Style, marked bool, issues diagnosticLine, above []image.Rectangle) bool {
+func (a *app) sourceLine(b *document, row int, line string, start, y, cols, left, offset int, colors lineColors, bar tcell.Style, marked bool, issues diagnosticLine, above []image.Rectangle) bool {
 	lo, hi, selected := b.Highlight(row)
 	var current span
 	x, col := 0, 0
@@ -396,12 +345,17 @@ func (a *app) sourceLine(b *document, row int, line string, start, y, cols, left
 			return true
 		}
 		pos, _ := g.Positions()
-		if s, ok := spans[offset+pos]; ok {
+		if s, ok := colors.spans[offset+pos]; ok {
+			current = s
+		} else if s, ok := colors.names[offset+pos]; ok {
 			current = s
 		}
 		st := a.palette[sourceText]
 		if current.end > offset+pos {
 			st = a.palette[current.role]
+		}
+		if offset+pos == colors.partner {
+			st = a.palette[bracketMatch]
 		}
 		if marked {
 			st = bar
