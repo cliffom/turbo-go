@@ -100,7 +100,10 @@ func TestGraphicsFailureAndRetry(t *testing.T) {
 	a.graphicsBundle = filepath.Join(root, project.GraphicsBundle)
 	dir := filepath.Join(root, "new")
 	submitName(a, "fg", dir)
+	a.inputEvent(tcell.NewEventPaste(true))
+	typeText(a, "late paste")
 	waitPicker(t, a)
+	a.inputEvent(tcell.NewEventPaste(false))
 	if !strings.Contains(a.problem, "template unavailable") || string(a.input) != dir {
 		t.Fatal(screenText(a))
 	}

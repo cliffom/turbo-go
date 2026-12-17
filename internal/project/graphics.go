@@ -18,8 +18,9 @@ import (
 const GraphicsBundle = "graphics.zip"
 
 const (
-	maxBundleBytes  = 16 << 20
-	maxProjectBytes = 64 << 20
+	maxBundleBytes   = 16 << 20
+	maxChecksumBytes = 2*sha256.Size + 1 // Hex digest and optional newline.
+	maxProjectBytes  = 64 << 20
 )
 
 // GraphicsProject holds a completed private copy until the editor accepts it.
@@ -43,7 +44,7 @@ func StageGraphics(ctx context.Context, bundle, dir string, open []string) (*Gra
 		return nil, fmt.Errorf("%s already exists", filepath.Base(dir))
 	}
 	for _, name := range open {
-		for parent := filepath.Dir(name); parent != filepath.Dir(parent); parent = filepath.Dir(parent) {
+		for parent := name; parent != filepath.Dir(parent); parent = filepath.Dir(parent) {
 			if strings.EqualFold(parent, dir) {
 				return nil, fmt.Errorf("file already open • %s", filepath.Base(name))
 			}
@@ -69,21 +70,37 @@ func StageGraphics(ctx context.Context, bundle, dir string, open []string) (*Gra
 	return p, nil
 }
 
-func graphicsArchive(path string) (*zip.Reader, error) {
+func readBundleFile(path string, limit int64) ([]byte, error) {
+	// Opening a named pipe would block cancellation and IDE shutdown.
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is not a regular file", filepath.Base(path))
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = f.Close() }()
-	data, err := io.ReadAll(io.LimitReader(f, maxBundleBytes+1))
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("%s is too large", filepath.Base(path))
+	}
+	return data, err
+}
+
+func graphicsArchive(path string) (*zip.Reader, error) {
+	data, err := readBundleFile(path, maxBundleBytes)
 	if err != nil {
 		return nil, err
 	}
-	sum, err := os.ReadFile(path + ".sha256")
+	sum, err := readBundleFile(path+".sha256", maxChecksumBytes)
 	if err != nil {
 		return nil, err
 	}
-	if len(data) > maxBundleBytes || strings.TrimSpace(string(sum)) != fmt.Sprintf("%x", sha256.Sum256(data)) {
+	if strings.TrimSuffix(string(sum), "\n") != fmt.Sprintf("%x", sha256.Sum256(data)) {
 		return nil, errors.New("damaged bundle")
 	}
 	return zip.NewReader(bytes.NewReader(data), int64(len(data)))

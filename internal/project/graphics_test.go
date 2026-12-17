@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -89,5 +90,44 @@ func TestGraphicsDestinationRace(t *testing.T) {
 	p.Discard()
 	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
 		t.Fatal(entries, err)
+	}
+}
+
+func TestGraphicsRejectOpenDestination(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "deleted.go")
+	if p, err := StageGraphics(t.Context(), testBundle(t, ""), dir, []string{dir}); err == nil {
+		p.Discard()
+		t.Fatal("reused an open file as a directory")
+	}
+}
+
+func TestGraphicsRejectDamagedInputs(t *testing.T) {
+	bundle := testBundle(t, "")
+	sum := bundle + ".sha256"
+	f, err := os.OpenFile(sum, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteString("\n\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := graphicsArchive(bundle); err == nil {
+		t.Error("accepted oversized checksum")
+	}
+	for _, suffix := range []string{"", ".sha256"} {
+		bundle := testBundle(t, "")
+		path := bundle + suffix
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(os.DevNull, path); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := graphicsArchive(bundle); err == nil || !strings.Contains(err.Error(), "regular file") {
+			t.Error("did not reject device before reading", path, err)
+		}
 	}
 }

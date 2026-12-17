@@ -623,7 +623,7 @@ class Terminal:
         self.expect("New Graphics Project", "Enter Create")
         for width, height in [(40, 14), (132, 43), (80, 25)]:
             run(*self.tmux, "resize-window", "-x", str(width), "-y", str(height))
-            pane = self.expect("Esc Cancel", row=height - 1)
+            pane = self.expect("Enter Create", row=height - 1)
             check("New Graphics Project" in pane, "Graphics dialog did not resize")
             capture(f"graphics-{width}", pane)
         self.keys("Escape", "C-p", "f", "g", str(source), "Enter")
@@ -689,7 +689,7 @@ class Terminal:
         source.rename(moved)
         env = dict(self.env, **offline, GOCACHE=str(self.tmp / "cold-cache"))
         sdk = app / "go/bin/go"
-        run(sdk, "list", "-deps", ".", cwd=moved, env=env)
+        run(sdk, "list", "-deps", ".", cwd=moved, env=dict(env, GOCACHE=str(self.tmp / "list-cache")))
         start = time.monotonic()
         run(sdk, "build", "-o", self.tmp / "normal", ".", cwd=moved, env=env)
         cold = time.monotonic() - start
@@ -701,7 +701,20 @@ class Terminal:
                 drawing.terminate()
             else:
                 raise RuntimeError("Export closed before the window could be used")
-        print(f"PASS offline graphics, move, debug build and export, cold build {cold:.1f}s", flush=True)
+        # Exercise the moved module with the bundled server missing in this private unpack.
+        self.repo = moved
+        hidden = self.tmp / "disabled-gopls"
+        (app / "gopls").rename(hidden)
+        try:
+            self.launch(app / "tgo", "main.go", **offline)
+            self.expect("main.go", "graphics.LightCyan)", "│. (moved drawing)")
+            self.keys("C-b")
+            self.expect("Build successful", timeout=120)
+            run_and_stop()
+            self.exit()
+        finally:
+            hidden.rename(app / "gopls")
+        print(f"PASS offline graphics, move, debug build, export and missing gopls, cold build {cold:.1f}s", flush=True)
 
     def language(self):
         self.repo = self.tmp / "language"
