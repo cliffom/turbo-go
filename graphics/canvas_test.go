@@ -28,7 +28,7 @@ func Example() {
 	// Output: ff8000
 }
 
-func canvas(t *testing.T, width, height int) *graphics.Canvas {
+func canvas(t testing.TB, width, height int) *graphics.Canvas {
 	t.Helper()
 	c, err := graphics.New(width, height)
 	if err != nil {
@@ -129,6 +129,49 @@ func TestShapes(t *testing.T) {
 					}
 					pixel(t, c, x, y, want)
 				}
+			}
+		})
+	}
+}
+
+func TestFillRectangleAllocations(t *testing.T) {
+	c := canvas(t, 24, 24)
+	var ink graphics.Color
+	allocs := testing.AllocsPerRun(1000, func() {
+		ink++
+		c.FillRectangle(0, 0, 23, 23, ink)
+	})
+	pixel(t, c, 23, 23, ink)
+	if allocs != 0 {
+		t.Fatalf("FillRectangle allocated %v objects per call, want zero", allocs)
+	}
+}
+
+func TestFillRectangleIndependentCanvases(t *testing.T) {
+	for _, ink := range []graphics.Color{graphics.LightRed, graphics.LightGreen} {
+		t.Run(fmt.Sprintf("%06x", ink), func(t *testing.T) {
+			t.Parallel()
+			c := canvas(t, 4, 4)
+			c.FillRectangle(5, 5, 1, 1, ink)
+			alias := *c
+			alias.FillRectangle(1, 1, 1, 1, graphics.Blue)
+			pixel(t, c, 0, 1, graphics.Black)
+			pixel(t, c, 1, 1, graphics.Blue)
+			pixel(t, c, 3, 3, ink)
+		})
+	}
+}
+
+func BenchmarkFillRectangle(b *testing.B) {
+	const width, height = 900, 612
+	for _, size := range [][2]int{{24, 24}, {width, height}} {
+		w, h := size[0], size[1]
+		b.Run(fmt.Sprintf("%dx%d", w, h), func(b *testing.B) {
+			c := canvas(b, width, height)
+			var ink graphics.Color
+			for b.Loop() {
+				ink++
+				c.FillRectangle(0, 0, w-1, h-1, ink)
 			}
 		})
 	}

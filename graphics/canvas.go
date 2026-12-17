@@ -52,6 +52,14 @@ const MaxDimension = 4096
 // Canvas retains its pixels until they are overwritten. Create one with New.
 type Canvas struct {
 	pixels *image.RGBA
+	fill   *fillSource
+}
+
+// draw.Draw consumes the source synchronously. Keep the uniform and its
+// backing color together so even a shallow copy of Canvas updates the same ink.
+type fillSource struct {
+	ink     color.RGBA
+	uniform image.Uniform
 }
 
 // New returns a black canvas or an error if either dimension is outside
@@ -60,7 +68,11 @@ func New(width, height int) (*Canvas, error) {
 	if width < 1 || height < 1 || width > MaxDimension || height > MaxDimension {
 		return nil, fmt.Errorf("graphics: dimensions must be 1 to %d, got %d×%d", MaxDimension, width, height)
 	}
-	c := &Canvas{pixels: image.NewRGBA(image.Rect(0, 0, width, height))}
+	c := &Canvas{
+		pixels: image.NewRGBA(image.Rect(0, 0, width, height)),
+		fill:   &fillSource{},
+	}
+	c.fill.uniform.C = &c.fill.ink
 	c.Clear(Black)
 	return c, nil
 }
