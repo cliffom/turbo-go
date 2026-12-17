@@ -19,6 +19,10 @@ to Go. Edit several files side by side, follow a compiler error to the exact
 token, or step through a program with its local variables below the source.
 The whole workflow fits in an 80×25 terminal.
 
+![Turbo Go creates a Hello World module, stops at a breakpoint, steps from 40 to 42 and prints “Hello, Turbo Go! 42”.](docs/assets/hello-world.gif)
+
+*Hello World demo (17 seconds) · [Try it yourself with the built-in starter](#first-program)*
+
 ## Start
 
 The Apple Silicon release includes **Go 1.27.5**, **gopls v0.25.0** for

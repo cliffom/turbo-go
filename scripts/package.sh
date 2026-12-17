@@ -43,7 +43,7 @@ while read -r module; do
 done
 cp README.md "$app/"
 cp docs/*.md "$app/docs/"
-cp docs/assets/*.png "$app/docs/assets/"
+cp docs/assets/*.png docs/assets/hello-world.gif "$app/docs/assets/"
 COPYFILE_DISABLE=1 tar -czf "$stage/turbo-go-darwin-arm64.tar.gz" -C "$stage" turbo-go
 mv "$stage/turbo-go-darwin-arm64.tar.gz" dist/
 (cd dist && shasum -a 256 turbo-go-darwin-arm64.tar.gz > SHA256SUMS)

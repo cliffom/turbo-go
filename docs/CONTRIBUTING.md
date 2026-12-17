@@ -377,7 +377,8 @@ tar -xzf dist/turbo-go-darwin-arm64.tar.gz -C "$demo"
 
 `scripts/package.sh` downloads and verifies the pinned SDK and builds
 the binaries. The archive includes the README, top-level Markdown files in
-`docs/` and PNGs in `docs/assets/`. Keep local links usable in the archive.
+`docs/`, the logo, the billboard and the Hello World demo in `docs/assets/`.
+Keep local links usable in the archive.
 
 `make release` runs `./scripts/smoke.sh` against the unpacked archive in an
 80×25 terminal with empty Go caches, module downloads disabled and no Go
