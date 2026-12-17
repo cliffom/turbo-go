@@ -23,6 +23,7 @@ func (a *app) bookmark() visit {
 }
 
 type jump struct {
+	browse   *browseResults
 	position lsp.Position
 	preview  bool
 	origin   visit
@@ -31,7 +32,7 @@ type jump struct {
 }
 
 func (a *app) definition(e lsp.Event) {
-	j := &jump{origin: a.bookmark(), position: *e.Definition, preview: e.Library}
+	j := &jump{browse: a.browse, origin: a.bookmark(), position: *e.Definition, preview: e.Library}
 	if e.Path == "" || a.active().path == e.Path {
 		d := a.active()
 		if e.Path == "" {
@@ -39,6 +40,8 @@ func (a *app) definition(e lsp.Event) {
 		}
 		if d != nil {
 			a.land(d, j)
+		} else if j.browse != nil {
+			a.problem = "Source window closed"
 		}
 		return
 	}
@@ -117,6 +120,9 @@ func (l *language) recordJump(origin visit) {
 
 func (a *app) land(d *document, j *jump) bool {
 	l := &a.lang
+	if j.browse != nil && (j.browse != a.browse || a.navigationOwner != a.inputOwner() || j.browse.stale()) {
+		return false
+	}
 	if v := j.target; v != nil {
 		d.Move(v.row, v.col)
 		if v.anchor.Row != v.row || v.anchor.Col != v.col {
@@ -128,12 +134,21 @@ func (a *app) land(d *document, j *jump) bool {
 		*to = pushVisit(*to, j.origin)
 	} else {
 		p, ok := bufferPosition(d, j.position)
+		// A closed file can change on disk after a reference lookup.
+		if r := j.browse; r != nil && (!ok || !r.items[r.index].MatchesLine(d.Line(p.Row))) {
+			r.versions = nil
+			a.status = ""
+			return false
+		}
 		if !ok {
 			a.status = "Definition is no longer available"
 			return false
 		}
 		d.Move(p.Row, p.Col)
 		l.recordJump(j.origin)
+	}
+	if j.browse != nil {
+		a.dialogState = dialogState{}
 	}
 	a.view, a.status = "", ""
 	l.preview = nil

@@ -93,10 +93,18 @@ type Diagnostic struct {
 	Message  string
 }
 
+// BrowseItem is a symbol or reference in the queried snapshot.
+type BrowseItem struct {
+	Path, Name, Kind, Package, Excerpt string
+	Position                           Position
+	Library, Declaration               bool
+}
+
 // Request identifies a cursor query. ID zero cancels the current query.
 type Request struct {
 	ID           int
 	Method, Path string
+	Filter       string
 	Position     Position
 	Target       DocLink // Optional hover destination. Path and Position remain the editor origin.
 }
@@ -115,6 +123,8 @@ type Event struct {
 	Version       int
 	Problems      []Diagnostic
 	ID            int
+	Browse        []BrowseItem
+	Truncated     bool
 	Suggestions   []Suggestion
 	ImportEdits   []Edit
 	Documentation string
@@ -200,6 +210,12 @@ func (s *session) reply(m message) Event {
 		return e
 	}
 	switch q.Method {
+	case "packageSymbols":
+		e.Err = s.packageSymbols(&e, m.Result)
+	case "workspaceSymbols":
+		e.Err = s.workspaceSymbols(&e, m.Result)
+	case "references":
+		e.Err = s.referenceItems(&e, m.Result)
 	case "organizeImports":
 		id := s.fileURI(q.Path)
 		e.ImportEdits, e.Err = importEdits(m.Result, id, s.files[id].Version)

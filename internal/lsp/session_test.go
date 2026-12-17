@@ -10,12 +10,23 @@ import (
 	"time"
 )
 
-func TestLiveScratch(t *testing.T) {
+func isolateGopls(t *testing.T) (exe, home, telemetry string) {
+	t.Helper()
 	exe, err := exec.LookPath("gopls")
 	if err != nil {
 		t.Skip("make integration installs gopls")
 	}
-	home := t.TempDir()
+	// Keep the build cache when isolating HOME so the Go tool doesn't
+	// start rebuilding the standard library as a short test shuts down.
+	if os.Getenv("GOCACHE") == "" {
+		cache, err := os.UserCacheDir()
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("GOCACHE", filepath.Join(cache, "go-build"))
+	}
+	home = t.TempDir()
+	t.Setenv("GOWORK", "auto")
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", home)
 	t.Setenv("GOPROXY", "off")
@@ -29,7 +40,7 @@ func TestLiveScratch(t *testing.T) {
 	if rel, err := filepath.Rel(home, config); err != nil || !filepath.IsLocal(rel) {
 		t.Fatal("configuration directory outside scratch home")
 	}
-	telemetry := filepath.Join(config, "go", "telemetry")
+	telemetry = filepath.Join(config, "go", "telemetry")
 	if err := os.MkdirAll(telemetry, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -38,6 +49,11 @@ func TestLiveScratch(t *testing.T) {
 	}
 	t.Setenv("TEST_TELEMETRY_DIR", telemetry)
 
+	return exe, home, telemetry
+}
+
+func TestLiveScratch(t *testing.T) {
+	exe, home, telemetry := isolateGopls(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
 	events := make(chan Event)
 	inbox := make(chan State, 1)

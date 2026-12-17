@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -29,6 +30,7 @@ type session struct {
 	files               map[string]File
 	folders             map[string]documentPath // keyed by editor path
 	pending             Request
+	references          []location
 	deadline            <-chan time.Time
 	initialized         bool
 }
@@ -174,6 +176,7 @@ func (s *session) initialize() error {
 	}
 	params := object{
 		"processId": os.Getpid(), "workspaceFolders": folders,
+		"initializationOptions": object{"symbolStyle": "Package"},
 		"capabilities": object{
 			"workspace": object{"workspaceFolders": true, "configuration": true, "workspaceEdit": object{"documentChanges": true}},
 			"textDocument": object{
@@ -205,8 +208,18 @@ func (s *session) handle(m message) error {
 			s.emit(Event{Ready: true})
 			return s.sync()
 		}
-		if s.pending.ID != 0 && string(m.ID) == strconv.Itoa(s.pending.ID) {
+		if s.pending.ID != 0 && string(m.ID) == strconv.Itoa(s.wireID()) {
+			if s.pending.Method == "references" && s.references == nil && m.Error == nil {
+				var refs []location
+				if err := json.Unmarshal(m.Result, &refs); err == nil && len(refs) != 0 {
+					// LSP locations don't identify declarations. Compare with
+					// uses only, including for symbols with multiple declarations.
+					s.references = slices.Clone(refs[:min(len(refs), referenceLimit+1)])
+					return s.sendReferences()
+				}
+			}
 			s.emit(s.reply(m))
+			s.references = nil
 			s.pending = Request{}
 			s.deadline = nil
 		}
@@ -299,8 +312,17 @@ func (s *session) updateFolders(files []File) (added, removed []object, err erro
 	return added, removed, nil
 }
 
+func (s *session) wireID() int {
+	if s.references != nil {
+		// Reserve -1 for initialize and positive IDs for editor requests.
+		return -1 - s.pending.ID
+	}
+	return s.pending.ID
+}
+
 func (s *session) cancelQuery() error {
-	id := s.pending.ID
+	id := s.wireID()
+	s.references = nil
 	s.deadline = nil
 	s.pending = Request{}
 	if id == 0 {
@@ -365,7 +387,22 @@ func (s *session) sync() error {
 	}
 	s.pending = q
 	s.deadline = time.After(15 * time.Second)
-	if q.Method == "organizeImports" {
+	switch q.Method {
+	case "packageSymbols":
+		return s.send(object{"id": q.ID, "method": "workspace/executeCommand", "params": object{
+			"command": "gopls.package_symbols", "arguments": []object{{"URI": s.fileURI(q.Path)}},
+		}})
+	case "workspaceSymbols":
+		filter := strings.TrimSpace(q.Filter)
+		if filter == "" {
+			// An empty query returns nothing. A single quote selects the
+			// gopls literal matcher with an empty substring, matching all.
+			filter = "'"
+		}
+		return s.send(object{"id": q.ID, "method": "workspace/symbol", "params": object{"query": filter}})
+	case "references":
+		return s.sendReferences()
+	case "organizeImports":
 		start := object{"line": 0, "character": 0}
 		return s.send(object{"id": q.ID, "method": "textDocument/codeAction", "params": object{
 			"textDocument": object{"uri": s.fileURI(q.Path)},

@@ -13,6 +13,7 @@ import (
 // A document pointer is the stable identity of its window, even after Save As.
 // Keep opening order for cycling and a separate back-to-front stack for focus.
 type workspace struct {
+	references *browseResults
 	layout
 	windows      []*document
 	stack        []*document

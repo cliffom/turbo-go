@@ -67,43 +67,49 @@ var effects = map[string]string{
 	"findNext":        "Repeat forward in the last scope, wrapping once.",
 	"replace":         "Tab to New text. OK replaces one match. From New text, press Tab then L for Change All.",
 	"goToLine":        "Enter a line number to jump to its first column, including unsaved lines.",
-	"definition":      "Open the definition or preview library code. Esc cancels a pending lookup.",
-	"back":            "Return to the previous source position and selection.",
-	"forward":         "Revisit a source position after going back.",
-	"jumpBookmark":    "Choose a digit to jump to a marked line in an open window.",
-	"setBookmark":     "Choose a digit for this line. Moving a used digit needs confirmation.",
-	"clearBookmark":   "Choose a digit to clear, then confirm with Enter.",
-	"matchBracket":    "Jump to the partner of the Go delimiter under the cursor or immediately before it.",
-	"run":             "Save relevant edits, build and run the selected command. Breakpoints start Delve. When paused, continue execution.",
-	"stop":            "Cancel discovery, building, running or debugging.",
-	"build":           "Save relevant edits and compile the selected command without running it.",
-	"arguments":       argumentsGuide,
-	"buildAs":         "Save relevant edits and build an executable without launching it. Relative paths start in the selected package directory. Ctrl+U clears the proposed name. Existing files require confirmation. Esc cancels. Ctrl+C stops a build. Run always builds a fresh program.",
-	"messages":        "Show the last messages and use this list for error navigation. Enter jumps to a source location.",
-	"target":          "Choose the command to build and run. Selecting a target resumes a pending build or run.",
-	"problems":        "Show live diagnostics for open files and use them for error navigation. Enter jumps to source. Underlines mark the affected text. The gutter shows ! when the underline cannot be seen.",
-	"problemDetails":  "Read all diagnostics for this line. Scroll with arrows or Page Up and Page Down.",
-	"prevError":       "Jump to the previous usable location in Messages or Live Problems, wrapping at the start.",
-	"nextError":       "Jump to the next usable location in Messages or Live Problems, wrapping at the end.",
-	"diagnostics":     "Keep Messages or Live Problems below the editor. " + diagnosticGuide,
-	"break":           "Set or clear a breakpoint on this line for debugging. The gutter shows ● at a breakpoint and ▶ where execution paused.",
-	"locals":          "Read the values supplied by Delve for this stop. Use ↑↓, PgUp/PgDn or Home and End to select a variable. Scroll a long row with ←→. Esc returns to the pause. Ctrl+C stops the program.",
-	"stepIn":          "Advance execution into a call and show the next stop.",
-	"next":            "Execute this line, stepping over calls, and show the next stop.",
-	"tabWidth":        "Choose 2, 4 or 8 columns with the arrows or digits. The sample shows one tab. Reset selects the default of 4. Apply changes all source windows and previews for this session. Esc cancels. Source text and indentation commands stay unchanged.",
-	"numbers":         "Line numbers start on in every window and preview. Hide them for this session to highlight the divider at the cursor line instead.",
-	"colors":          "Toggle syntax highlighting without changing the text.",
-	"restart":         "Ctrl+P, O, G restarts gopls. The server receives the latest open text, including unsaved edits.",
-	"nextWindow":      "Focus the next file in opening order. Keep the build target.",
-	"prevWindow":      "Focus the previous file in opening order. Keep the build target.",
-	"tile":            "Arrange windows side by side, replacing manual adjustments.",
-	"cascade":         "Overlap windows in opening order, replacing manual adjustments.",
-	"zoom":            "Expand the active window or restore the previous layout.",
-	"adjust":          "Move with arrows or resize with Shift and arrows. Enter accepts and Esc cancels.",
-	"close":           "Close this window after reviewing any unsaved changes.",
-	"screen":          "Show or hide program output. During a run Enter sends a line of input.",
-	"help":            "Open the shortcut list. ? in a menu or Ctrl+P, ? in a dialog explains the current action.",
-	"hover":           "Read Go documentation for the symbol or call at the cursor.",
+
+	"packageSymbols":   "Filter declarations in the current Go package by name, including unsaved changes.",
+	"workspaceSymbols": "Search Go symbols across the workspace. Type part of a name to narrow the matches.",
+	"references":       "Find uses of the symbol at the cursor. Browse → Reference Results recalls the list after a jump.",
+	"referenceResults": "Return to the last reference list. Run Find References again to refresh stale results.",
+
+	"definition":     "Open the definition or preview library code. Esc cancels a pending lookup.",
+	"back":           "Return to the previous source position and selection.",
+	"forward":        "Revisit a source position after going back.",
+	"jumpBookmark":   "Choose a digit to jump to a marked line in an open window.",
+	"setBookmark":    "Choose a digit for this line. Moving a used digit needs confirmation.",
+	"clearBookmark":  "Choose a digit to clear, then confirm with Enter.",
+	"matchBracket":   "Jump to the partner of the Go delimiter under the cursor or immediately before it.",
+	"run":            "Save relevant edits, build and run the selected command. Breakpoints start Delve. When paused, continue execution.",
+	"stop":           "Cancel discovery, building, running or debugging.",
+	"build":          "Save relevant edits and compile the selected command without running it.",
+	"arguments":      argumentsGuide,
+	"buildAs":        "Save relevant edits and build an executable without launching it. Relative paths start in the selected package directory. Ctrl+U clears the proposed name. Existing files require confirmation. Esc cancels. Ctrl+C stops a build. Run always builds a fresh program.",
+	"messages":       "Show the last messages and use this list for error navigation. Enter jumps to a source location.",
+	"target":         "Choose the command to build and run. Selecting a target resumes a pending build or run.",
+	"problems":       "Show live diagnostics for open files and use them for error navigation. Enter jumps to source. Underlines mark the affected text. The gutter shows ! when the underline cannot be seen.",
+	"problemDetails": "Read all diagnostics for this line. Scroll with arrows or Page Up and Page Down.",
+	"prevError":      "Jump to the previous usable location in Messages or Live Problems, wrapping at the start.",
+	"nextError":      "Jump to the next usable location in Messages or Live Problems, wrapping at the end.",
+	"diagnostics":    "Keep Messages or Live Problems below the editor. " + diagnosticGuide,
+	"break":          "Set or clear a breakpoint on this line for debugging. The gutter shows ● at a breakpoint and ▶ where execution paused.",
+	"locals":         "Read the values supplied by Delve for this stop. Use ↑↓, PgUp/PgDn or Home and End to select a variable. Scroll a long row with ←→. Esc returns to the pause. Ctrl+C stops the program.",
+	"stepIn":         "Advance execution into a call and show the next stop.",
+	"next":           "Execute this line, stepping over calls, and show the next stop.",
+	"tabWidth":       "Choose 2, 4 or 8 columns with the arrows or digits. The sample shows one tab. Reset selects the default of 4. Apply changes all source windows and previews for this session. Esc cancels. Source text and indentation commands stay unchanged.",
+	"numbers":        "Line numbers start on in every window and preview. Hide them for this session to highlight the divider at the cursor line instead.",
+	"colors":         "Toggle syntax highlighting without changing the text.",
+	"restart":        "Ctrl+P, O, G restarts gopls. The server receives the latest open text, including unsaved edits.",
+	"nextWindow":     "Focus the next file in opening order. Keep the build target.",
+	"prevWindow":     "Focus the previous file in opening order. Keep the build target.",
+	"tile":           "Arrange windows side by side, replacing manual adjustments.",
+	"cascade":        "Overlap windows in opening order, replacing manual adjustments.",
+	"zoom":           "Expand the active window or restore the previous layout.",
+	"adjust":         "Move with arrows or resize with Shift and arrows. Enter accepts and Esc cancels.",
+	"close":          "Close this window after reviewing any unsaved changes.",
+	"screen":         "Show or hide program output. During a run Enter sends a line of input.",
+	"help":           "Open the shortcut list. ? in a menu or Ctrl+P, ? in a dialog explains the current action.",
+	"hover":          "Read Go documentation for the symbol or call at the cursor.",
 }
 
 // Keep the underlying input owner intact, even across a second ?.
@@ -133,6 +139,10 @@ func (a *app) destinations() []accessLabel {
 		}
 	case "open":
 		labels = []string{"&Path", "&Files"}
+	case "packageSymbols", "workspaceSymbols":
+		labels = []string{"&Filter", "&Symbols"}
+	case "references", "referenceResults":
+		labels = []string{"&Results"}
 	case "quick":
 		labels = []string{"&Find", "&Project files"}
 	}
@@ -262,6 +272,12 @@ func (a *app) helpContent() (string, string) {
 				text += "\n\nTab to New text. Empty deletes. In history, Delete clears the field and quoted entries insert literal text. OK replaces one. From New text, press Tab then L for Change All. Across files you confirm before applying. Prompt on replace reviews each match."
 			}
 			return prompts[id].title, text
+		case "packageSymbols", "workspaceSymbols", "references", "referenceResults":
+			text := effects[id] + "\n\n↑↓ and PgUp/PgDn select a row. Enter opens the location. Esc cancels."
+			if selected := a.browseSelection(); selected != "" {
+				text += "\n\n" + selected
+			}
+			return commandByID(id).label, text
 		case "scanning":
 			return "Find in Files", "Esc cancels the scan and keeps earlier results."
 		case "fileResults":

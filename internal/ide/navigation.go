@@ -91,7 +91,7 @@ func (a *app) showLocation(n navigation) {
 	if n.reopen != nil {
 		a.closed = slices.Delete(a.closed, len(a.closed)-1, len(a.closed))
 	}
-	if n.err != nil && n.hit != nil {
+	if n.err != nil && (n.hit != nil || n.jump != nil && n.jump.browse != nil) {
 		a.problem = "Cannot open • " + pathError(n.err)
 		a.status = ""
 		return

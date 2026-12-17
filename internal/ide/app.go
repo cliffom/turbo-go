@@ -154,6 +154,10 @@ func (a *app) invalidateInput() {
 
 func (a *app) invalidateNavigationDialog() {
 	if a.navigationOwner.doc != nil || a.navigationOwner.frame != nil {
+		if a.browse != nil {
+			a.interruptNavigation()
+			a.dismissLanguage()
+		}
 		a.invalidateInput()
 		a.dialogState = dialogState{}
 	}

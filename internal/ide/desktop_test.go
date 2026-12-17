@@ -192,7 +192,7 @@ func TestMenuBudgets(t *testing.T) {
 	if compactHeadings(future, 80) || !compactHeadings(future, 40) {
 		t.Fatal("heading budget")
 	}
-	m := menus[7]
+	m := menus[8]
 	m.commands = append(slices.Clone(m.commands), command{}, command{})
 	for _, files := range []int{0, 1, 2, 12, 30} {
 		for budget := 10; budget <= 39; budget++ {
@@ -239,14 +239,14 @@ func TestTargetFooterStates(t *testing.T) {
 			t.Fatal(s)
 		}
 	}
-	a.focusMenu(4, 1)
+	a.focusMenu(5, 1)
 	press(a, "?")
 	_, body := a.helpTopic()
 	if !strings.Contains(body, "Unavailable") || !strings.Contains(body, a.target.Dir) || !strings.Contains(body, "Module root\n/p") {
 		t.Fatal(body)
 	}
 	press(a, "?", tcell.KeyEsc, tcell.KeyEsc)
-	if a.item != 1 || a.menu != 4 || a.target != list[4] {
+	if a.item != 1 || a.menu != 5 || a.target != list[4] {
 		t.Fatal(screenText(a))
 	}
 }
@@ -270,7 +270,7 @@ func TestMenuDescriptions(t *testing.T) {
 	if count != len(briefEffects) || count != len(effects) {
 		t.Fatal(count)
 	}
-	a.menu, a.item = 4, 0
+	a.menu, a.item = 5, 0
 	toolHints["build"] = toolHint{"go vet ./pkg", "Module /demo"}
 	defer delete(toolHints, "build")
 	_, body := a.helpTopic()
@@ -322,7 +322,7 @@ func TestWindowIdentityAtMinimumWidth(t *testing.T) {
 		if !strings.Contains(title, "main.go *") || !strings.Contains(title, strings.Split(d.path, "/")[1]) {
 			t.Fatal(title)
 		}
-		a.menu = 7
+		a.menu = 8
 		a.item = len(menus[a.menu].commands) + slices.Index(a.windows, d)
 		_, text := a.helpTopic()
 		if !strings.Contains(text, d.path) {

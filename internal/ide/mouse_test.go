@@ -22,7 +22,7 @@ func TestMouseOverlap(t *testing.T) {
 	a := layoutApp(t, 80, 25, 2)
 	press(a, tcell.KeyCtrlP, "wa")
 	back, front := a.windows[0], a.windows[1]
-	click(a, 54, 0)
+	click(a, 62, 0)
 	if !strings.Contains(screenText(a), "Next Window") {
 		t.Fatal(screenText(a))
 	}
@@ -86,15 +86,15 @@ func TestMouseMenusAndHints(t *testing.T) {
 	if a.menu != 1 || !strings.Contains(screenText(a), "Nothing to undo") {
 		t.Fatal(screenText(a))
 	}
-	click(a, 46, 0)
-	mouse(a, 46, 2, tcell.Button1)
-	mouse(a, 46, 2, tcell.Button1)
+	click(a, 54, 0)
+	mouse(a, 54, 2, tcell.Button1)
+	mouse(a, 54, 2, tcell.Button1)
 	mouse(a, 1, 24, tcell.Button1)
 	mouse(a, 1, 24, 0)
-	if !a.highlight || a.menu != 6 {
+	if !a.highlight || a.menu != 7 {
 		t.Fatal("release outside activated command")
 	}
-	click(a, 46, 2)
+	click(a, 54, 2)
 	if a.highlight || a.menu >= 0 || a.view != "" || a.current().Col() != 0 {
 		t.Fatal("repeated command")
 	}
@@ -123,13 +123,13 @@ func TestMouseMenusAndHints(t *testing.T) {
 	if a.prompt != "" || a.exiting {
 		t.Fatal("invisible hint fired")
 	}
-	click(a, 23, 0)
+	click(a, 26, 0)
 	if !strings.Contains(screenText(a), "Next Window") {
 		t.Fatal(screenText(a))
 	}
 	s.SetSize(20, 7)
 	click(a, 5, 2)
-	if a.menu != 7 || !strings.Contains(screenText(a), "Resize") {
+	if a.menu != 8 || !strings.Contains(screenText(a), "Resize") {
 		t.Fatal(screenText(a))
 	}
 	s.SetSize(132, 43)
@@ -143,7 +143,7 @@ func TestMouseMenusAndHints(t *testing.T) {
 func TestMouseWindowList(t *testing.T) {
 	a := layoutApp(t, 40, 14, 3)
 	a.palette = limitedPalette()
-	click(a, 23, 0)
+	click(a, 26, 0)
 	press(a, tcell.KeyEnd)
 	if !strings.Contains(screenText(a), "file3.go") {
 		t.Fatal(screenText(a))

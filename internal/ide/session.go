@@ -152,7 +152,9 @@ func (a *app) inputEvent(ev tcell.Event) {
 		if e.Start() {
 			a.interruptPaste()
 			a.interruptNavigation()
-			a.dismissLanguage()
+			if a.browse == nil {
+				a.dismissLanguage()
+			}
 			a.pasting = true
 			a.pasteOwner = a.destination()
 		} else {
