@@ -155,6 +155,7 @@ func (a *app) helpRows(w int) []string {
 	}
 	add(sections[5])
 	group("Search")
+	add("Search → Command Palette opens with " + commandByID("palette").menuKeys() + ". Type letters in order, ↑↓ to select, → at the end to fill, Enter to run or Esc to cancel.")
 	group("Browse")
 	add("Bracket matching checks under the cursor, then just before it.",
 		"In previews and during jobs, Find, Go to Line and Matching Bracket use only the displayed source. Start a new Find after changing frames. Replace requires editable source.", sections[6])

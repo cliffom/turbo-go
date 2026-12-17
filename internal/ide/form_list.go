@@ -14,6 +14,7 @@ type formList struct {
 	count, page          int
 	title, status, empty string
 	row                  func(index, width int) string
+	rowKey               func(int) string // Distinguish actions that can change between press and release.
 	distinct             bool
 	selectRow            func(int)
 	navigate             func(tcell.Key) bool
@@ -170,7 +171,11 @@ func (a *app) drawFormList(l *formList, x, y, width int, f form, stop int) {
 		if l.open == nil {
 			a.control(x, row, width, choose)
 		} else {
-			a.actionControl(x, row, width, fmt.Sprintf("row:%d", i), choose, func() { choose(); l.open() })
+			name := fmt.Sprintf("row:%d", i)
+			if l.rowKey != nil {
+				name += "/" + l.rowKey(i)
+			}
+			a.actionControl(x, row, width, name, choose, func() { choose(); l.open() })
 		}
 	}
 }

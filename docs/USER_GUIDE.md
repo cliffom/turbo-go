@@ -26,6 +26,12 @@ press **T** to toggle a breakpoint.
 
 **Ctrl+P, ?** explains the current view, dialog, selection or highlighted completion. After navigating a menu, press **?** for the highlighted action, its full path or target, and any reason it is unavailable. **?** after Ctrl+K or Ctrl+Q shows that family. In contextual help **?** opens Keyboard Help. **Ctrl+P, H, H** opens it directly. Scroll with arrows or Page Up/Down. Tab opens the section index, arrows choose a section, Enter jumps and Esc returns. In text, **?** types normally.
 
+**Run a command** from source with **Ctrl+/** or **Ctrl+Q, /** (release Ctrl before the slash). You can also choose **Search → Command Palette** with **Ctrl+P, S, K**. Type a name, menu path, common term or shortcut. For example, `brkp` finds Toggle Breakpoint, `gutter` finds Line Numbers and `save` puts Save before Save As and Save All.
+
+Use **↑/↓** to select a match. Press **→** at the end of the query or choose **Fill** to complete the name without running it. **Enter** or a double-click runs the command with its usual dialogs and confirmations. If a command is unavailable, the palette explains why. **Ctrl+U** clears the query. **Esc** returns to the same cursor and selection. **Ctrl+C** still stops a running job.
+
+During a run or debugging session, the palette is unavailable on the User Screen and in paused frames without source. **Ctrl+/** shows a brief footer notice and preserves the program status or debugger error.
+
 **Look up a command** with **Ctrl+P, H, H** then **/**. You can also press **/** on the Shortcuts page in contextual help. Type a command, a common term such as `args` or `gutter`, a menu path such as `Debug Breakpoint`, or a shortcut such as `Ctrl+K, T`. Results update as you type, even when gopls is offline.
 
 Use **↑/↓** to browse matches and **Page Up/Down** to read longer descriptions. Each match shows its menu path, keys, purpose and availability when you return. **Ctrl+U** clears the search. **Enter** and **Esc** return to the same help page without running a command. **Ctrl+C** still stops a running job.
@@ -44,6 +50,7 @@ A slash separates alternatives. For example, **Ctrl+S / W** means
 | Tab / Shift+Tab | Indent / Unindent |
 | Ctrl+← / Ctrl+→ | Move one word where delivered. Add Shift to select once |
 | Ctrl+G / Ctrl+Space | Format Go / Complete |
+| Ctrl+/ | Command Palette |
 | Ctrl+F / L | Find / Find Next once |
 | Ctrl+J / D / ] | Go to Line / Bookmarks / Matching Bracket |
 | Ctrl+B / R / U | Build / Run or Continue / Problem Details |
@@ -64,6 +71,7 @@ For the next table, press the prefix once, then the second key. Release Ctrl bef
 | Ctrl+Q | R / C | File start / end |
 | Ctrl+Q | E / X | Top / bottom visible line, clipping the column to fit |
 | Ctrl+Q | [ or ] / L | Matching Bracket / Go to Line |
+| Ctrl+Q | `/` | Command Palette |
 | Ctrl+Q | F / A / I or Tab | Find / Replace / Find in Files |
 | Ctrl+Q | comma / period | Previous / next match |
 | Ctrl+Q | G / H | Go to Definition / Go Documentation |
@@ -88,7 +96,7 @@ After Ctrl+P, use these letters. A blank shortcut column in a menu means the men
 | --- | --- |
 | F File | N New Program, F New File, O Open, Q Quick Open, R Open Recent, E Reopen Closed, S Save, A Save As, C Save a Copy, L Save All, D Reload, W Open Workspace, P Close Workspace, X Exit |
 | E Edit | U Undo, R Redo, T Cut, C Copy, P Paste, A Select All, M Complete, F Format, Z Organize Imports, V/W previous/next word, S/X select by word, L/G delete word, E Delete Line, D Duplicate, I/N Indent/Unindent, O Toggle Comment |
-| S Search | F Find, N Next, P Previous, R Replace, I Find in Files, L Line, M Bracket, D Definition, B/O Back/Forward, J/S/C jump/set/clear bookmark, T/E line start/end, A/X file start/end, V/W viewport top/bottom |
+| S Search | F Find, N Next, P Previous, R Replace, I Find in Files, K Command Palette, L Line, M Bracket, D Definition, B/O Back/Forward, J/S/C jump/set/clear bookmark, T/E line start/end, A/X file start/end, V/W viewport top/bottom |
 | B Browse | P Package Symbols, W Workspace Symbols, R Find References, L Reference Results |
 | R Run | R Run or Continue, S Stop, A Arguments |
 | C Compile | B Build, T Select Target, M Messages, P Live Problems, D Problem Details, V/N previous/next error, A Build As, L Diagnostic Panel |

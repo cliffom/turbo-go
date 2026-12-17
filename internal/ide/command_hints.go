@@ -42,6 +42,7 @@ var briefEffects = map[string]string{
 	"indent":          "Add indentation",
 	"toggleComment":   "Toggle // on lines",
 	"unindent":        "Remove indentation",
+	"palette":         "Find a command",
 	"find":            "Find literal text",
 	"findNext":        "Repeat forward",
 	"findPrevious":    "Repeat backward",
@@ -140,7 +141,10 @@ func (a *app) menuEffect(compact bool) string {
 	if cmds[a.item].child != nil {
 		return "Open submenu"
 	}
-	id := cmds[a.item].id
+	return a.commandHintText(cmds[a.item].id, compact)
+}
+
+func (a *app) commandHintText(id string, compact bool) string {
 	if tool, ok := toolHints[id]; ok {
 		if !compact && widthOf(tool.invocation+" • "+tool.scope) <= 38 {
 			return tool.invocation + " • " + tool.scope

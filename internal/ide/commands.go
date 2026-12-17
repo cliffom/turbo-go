@@ -113,6 +113,7 @@ var menus = []menu{
 		bind("findPrevious", "Find &Previous", 0),
 		bind("replace", "&Replace", 0),
 		bind("findFiles", "Find &in Files", 0),
+		bind("palette", "Command Palette (&K)", tcell.KeyCtrlUnderscore),
 		bind("goToLine", "Go to &Line", tcell.KeyCtrlJ),
 		bind("matchBracket", "&Matching Bracket", tcell.KeyCtrlRightSq),
 		bind("definition", "Go to &Definition", 0),
@@ -258,7 +259,12 @@ func (a *app) commandKeys(c command, separator string, lookup bool) string {
 	return strings.Join(keys, separator)
 }
 
-func keyName(k tcell.Key) string { return strings.ReplaceAll(tcell.KeyNames[k], "-", "+") }
+func keyName(k tcell.Key) string {
+	if k == tcell.KeyCtrlUnderscore || k == tcell.KeyUS {
+		return "Ctrl+/"
+	}
+	return strings.ReplaceAll(tcell.KeyNames[k], "-", "+")
+}
 
 func commandByID(id string) command {
 	for _, m := range menus {
@@ -300,6 +306,9 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 			}
 		}
 		return ""
+	// Legacy terminals send US for Ctrl+/. Extended input can deliver the modified rune.
+	case tcell.KeyUS, tcell.KeyCtrlUnderscore:
+		key, mod = tcell.KeyCtrlUnderscore, mod&^tcell.ModCtrl
 	case tcell.KeyGS, tcell.KeyCtrlRightSq:
 		key, mod = tcell.KeyCtrlRightSq, mod&^tcell.ModCtrl
 	case tcell.KeyNUL:
@@ -307,6 +316,9 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 	case tcell.KeyRune:
 		if a.prompt == "bookmarks" {
 			mod &^= tcell.ModShift
+		}
+		if k.Rune() == '/' && mod == tcell.ModCtrl {
+			key, mod = tcell.KeyCtrlUnderscore, 0
 		}
 		if k.Rune() == ']' && mod == tcell.ModCtrl {
 			key, mod = tcell.KeyCtrlRightSq, 0
@@ -405,7 +417,7 @@ func (a *app) disabled(id string) string {
 func (a *app) disabledIn(id, view string) string {
 	dir, extend := wordMotion(id)
 	movement := dir != 0 || boundary(id)
-	if searchNavigation(id) || movement {
+	if searchNavigation(id) || movement || id == "palette" {
 		if view != "" {
 			return "Return to source first"
 		}
@@ -568,7 +580,7 @@ func (a *app) execute(id string) {
 	a.interruptNavigation()
 	a.prefix = pendingPrefix{}
 	if reason := a.disabled(id); reason != "" {
-		if searchNavigation(id) {
+		if searchNavigation(id) || id == "palette" {
 			a.navigationFeedback(reason)
 		} else {
 			a.status = reason
@@ -592,7 +604,7 @@ func (a *app) execute(id string) {
 		return
 	}
 	switch id {
-	case "locals":
+	case "locals", "palette":
 		a.dialogState = dialogState{prompt: id, navigationOwner: a.inputOwner()}
 		return
 	case "find", "goToLine":

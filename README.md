@@ -104,6 +104,8 @@ Press **Ctrl+P** for menus or **Ctrl+P, ?** for help with the current view.
 [all shortcuts and menu letters](docs/USER_GUIDE.md#keyboard-reference)
 and [mouse controls](docs/USER_GUIDE.md#using-a-mouse).
 
+Press **Ctrl+/** or **Ctrl+Q, /** to open **Search → Command Palette**.
+Type `brkp` and press **Enter** to toggle a breakpoint on the current line.
 Press **Ctrl+P, H, H** then **/** to [look up a command](docs/USER_GUIDE.md#keyboard-guide) by name, menu path or shortcut.
 
 | Task | Keys |

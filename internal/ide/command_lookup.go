@@ -2,6 +2,7 @@ package ide
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/gdamore/tcell/v2"
@@ -35,7 +36,7 @@ func lookupKey(k *tcell.EventKey) bool {
 }
 
 type commandMatch struct {
-	id, path, keys string
+	id, path, keys, name string
 }
 
 // Allow "ctrl k t" as well as "Ctrl+K, T". Keep punctuation that is
@@ -49,21 +50,23 @@ func compactKeys(s string) string {
 	return strings.ReplaceAll(s, ",", "")
 }
 
-func (a *app) commandMatches(query string) []commandMatch {
+func (a *app) commandMatches(query string, palette bool) []commandMatch {
 	query = strings.ToLower(strings.TrimSpace(query))
 	words := strings.Fields(query)
 	strokes := compactKeys(query)
-	var exact, results []commandMatch
+	var exact, prefixes, results, fuzzy []commandMatch
 	for _, m := range menus {
 		for opener, c := range m.entries {
-			if c.child != nil {
+			if c.child != nil || palette && c.id == "palette" {
 				continue
 			}
 			path := m.name
 			if opener.child != nil {
 				path += " → " + opener.label
 			}
-			path += " → " + a.label(c)
+			label := a.label(c)
+			path += " → " + label
+			name := strings.TrimSuffix(strings.TrimSuffix(label, "…"), " ✓")
 			keys := a.commandKeys(c, " / ", true)
 			route := c.menuKeys()
 			full := strings.EqualFold(c.label, query) || compactKeys(route) == strokes
@@ -81,15 +84,20 @@ func (a *app) commandMatches(query string) []commandMatch {
 					break
 				}
 			}
-			result := commandMatch{c.id, path, keys}
-			if full {
+			result := commandMatch{id: c.id, path: path, keys: keys, name: name}
+			switch {
+			case full || palette && strings.EqualFold(name, query):
 				exact = append(exact, result)
-			} else if match || strokes != "" && strings.Contains(compactKeys(keys), strokes) {
+			case palette && strings.HasPrefix(strings.ToLower(name), query):
+				prefixes = append(prefixes, result)
+			case match || strokes != "" && strings.Contains(compactKeys(keys), strokes):
 				results = append(results, result)
+			case palette && (commandSubsequence(name, query) || name != c.label && commandSubsequence(c.label, query)):
+				fuzzy = append(fuzzy, result)
 			}
 		}
 	}
-	return append(exact, results...)
+	return slices.Concat(exact, prefixes, results, fuzzy)
 }
 
 // Standalone Keyboard Help temporarily replaces a view. Report availability
@@ -103,7 +111,7 @@ func (a *app) helpView() string {
 
 func (a *app) lookupForm(w, height int) form {
 	l := a.topic.lookup
-	results := a.commandMatches(string(l.query.input))
+	results := a.commandMatches(string(l.query.input), false)
 	l.index = max(0, min(l.index, len(results)-1))
 	f := form{
 		formState: &a.topic.formState, width: overlayWidth(w),

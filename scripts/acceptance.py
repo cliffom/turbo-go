@@ -603,6 +603,33 @@ class Terminal:
         self.exit()
         print("PASS packaged gopls crash, unsaved edits, undo and build", flush=True)
 
+    def command_palette(self):
+        self.launch(self.tmp / "turbo-go/tgo")
+        self.expect("NONAME.GO", "Ctrl+B Build")
+        # Legacy Ctrl+/ arrives as the ASCII unit separator.
+        self.keys("-H", "1f")
+        self.keys("save")
+        pane = self.expect("Command Palette", "› File → Save ", "Save As", "Ctrl+S")
+        capture("palette-80", pane)
+        self.keys("Down", "Right")
+        self.expect("Search   Save As")
+        self.keys("Escape", "C-q", "/", "brkp")
+        self.expect("› Debug → Toggle Breakpoint", "Ctrl+K, T")
+        run(*self.tmux, "resize-window", "-x", "40", "-y", "14")
+        capture("palette-40", self.expect("F  E  S  B", "Command Palette", "Ctrl+K, T"))
+        self.keys("Enter")
+        self.expect("●", "Ctrl+B Build")
+        self.keys("C-p", "s", "k", "breakpoint")
+        run(*self.tmux, "resize-window", "-x", "132", "-y", "43")
+        pane = self.expect("Window  Help", "› Debug → Clear Breakpoint")
+        capture("palette-132", pane)
+        y, row = next((i, r) for i, r in enumerate(pane.splitlines(), 1) if "› Debug" in r)
+        x = row.index("Debug") + 1
+        self.keys("-l", f"\033[<0;{x};{y}M\033[<0;{x};{y}m" * 2)
+        self.expect("Breakpoint cleared", "Ctrl+B Build")
+        self.exit()
+        print("PASS command palette shortcuts, completion, resize and mouse", flush=True)
+
     def browse(self):
         self.repo = self.tmp / "browse"
         self.repo.mkdir()
@@ -1532,6 +1559,7 @@ if __name__ == "__main__":
             terminal.organize_imports()
             terminal.gutter()
             terminal.language()
+            terminal.command_palette()
             terminal.browse()
             terminal.documentation()
             terminal.tab_width()

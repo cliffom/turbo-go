@@ -192,8 +192,11 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 	if buttons != tcell.WheelUp && buttons != tcell.WheelDown {
 		stale = stale || !e.When().After(m.scrolled)
 	}
-	if p.Y == m.size.Y-1 && !e.When().After(a.discoveryEnded) {
-		stale = true // Stop disappeared and the other hints shifted.
+	if (p.Y == m.size.Y-1 || a.prompt == "palette") && !e.When().After(a.discoveryEnded) {
+		// A queued press could hit a different command. For a press we
+		// already tracked, releaseAction checks the target after redraw.
+		tracked := a.prompt == "palette" && m.pressed.name != ""
+		stale = stale || !tracked
 	}
 	if m.size != image.Pt(a.screen.Size()) || a.loading || a.pasting || stale {
 		m.cancelAction()

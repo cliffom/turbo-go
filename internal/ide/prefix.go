@@ -47,6 +47,7 @@ var sequences = []sequence{
 	{tcell.KeyCtrlQ, "]", "matchBracket"},
 	{tcell.KeyCtrlQ, "[", "matchBracket"},
 	{tcell.KeyCtrlQ, "L", "goToLine"},
+	{tcell.KeyCtrlQ, "/", "palette"},
 	{tcell.KeyCtrlQ, "F", "find"},
 	{tcell.KeyCtrlQ, "A", "replace"},
 	{tcell.KeyCtrlQ, "I", "findFiles"},
