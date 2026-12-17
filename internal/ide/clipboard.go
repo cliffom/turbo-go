@@ -14,6 +14,7 @@ import (
 // A terminal paste can straddle a debugger pause or a job finishing. Never
 // redirect its tail to the source window that happens to be focused later.
 type pasteDestination struct {
+	lookup   *commandLookup
 	owner    inputOwner
 	prompt   string
 	row, col int
@@ -23,6 +24,9 @@ type pasteDestination struct {
 
 func (a *app) destination() pasteDestination {
 	dest := pasteDestination{owner: a.inputOwner(), prompt: a.prompt, input: a.acceptingInput()}
+	if a.topic != nil {
+		dest.lookup = a.topic.lookup
+	}
 	if d := dest.owner.doc; d != nil {
 		dest.row, dest.col, dest.anchor = d.Row(), d.Col(), d.Anchor()
 	}

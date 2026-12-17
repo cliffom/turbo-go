@@ -104,6 +104,8 @@ Press **Ctrl+P** for menus or **Ctrl+P, ?** for help with the current view.
 [all shortcuts and menu letters](docs/USER_GUIDE.md#keyboard-reference)
 and [mouse controls](docs/USER_GUIDE.md#using-a-mouse).
 
+Press **Ctrl+P, H, H** then **/** to [look up a command](docs/USER_GUIDE.md#keyboard-guide) by name, menu path or shortcut.
+
 | Task | Keys |
 | --- | --- |
 | [Open a file or search by name](docs/USER_GUIDE.md#finding-files) | **Ctrl+O** to browse, **Ctrl+T** for Quick Open |

@@ -213,7 +213,11 @@ func (c command) menuKeys() string {
 }
 
 func (a *app) menuShortcut(c command) string {
-	if c.id == "exit" && a.acceptingInput() {
+	return a.menuShortcutIn(c, a.view)
+}
+
+func (a *app) menuShortcutIn(c command, view string) string {
+	if c.id == "exit" && a.acceptingInputIn(view) {
 		return ""
 	}
 	return c.shortcut()
@@ -221,7 +225,7 @@ func (a *app) menuShortcut(c command) string {
 
 // Help includes a keyboard route for commands without a direct binding.
 func (a *app) shortcutList(c command, separator string) string {
-	primary := a.menuShortcut(c)
+	primary := a.menuShortcutIn(c, a.helpView())
 	if primary == "" {
 		return c.menuKeys()
 	}
@@ -373,10 +377,14 @@ func searchNavigation(id string) bool {
 
 // disabled returns the same explanation for menu and shortcut invocation.
 func (a *app) disabled(id string) string {
+	return a.disabledIn(id, a.view)
+}
+
+func (a *app) disabledIn(id, view string) string {
 	dir, extend := wordMotion(id)
 	movement := dir != 0 || boundary(id)
 	if searchNavigation(id) || movement {
-		if a.view != "" {
+		if view != "" {
 			return "Return to source first"
 		}
 		if a.navigationSource() == nil {
@@ -422,33 +430,33 @@ func (a *app) disabled(id string) string {
 		if id == "clipCopy" && a.discovery != nil {
 			return "Copy unavailable during target discovery"
 		}
-		if a.view != "" || !a.current().Selected() {
+		if view != "" || !a.current().Selected() {
 			return "Select source text first"
 		}
 	case "indent", "unindent", "deleteLeft", "deleteRight", "deleteLine", "duplicate", "toggleComment", "prevError", "nextError":
-		if a.view != "" {
+		if view != "" {
 			return "Focus a source window first"
 		}
 	case "paste":
-		if a.acceptingInput() {
+		if a.acceptingInputIn(view) {
 			return ""
 		}
-		if a.view != "" {
+		if view != "" {
 			return "Return to the editor to paste"
 		}
 	case "jumpBookmark", "setBookmark", "clearBookmark":
-		if a.view != "" {
+		if view != "" {
 			return "Return to the editor to use bookmarks"
 		}
 	case "organizeImports":
-		if a.view != "" || !goSource(a.current()) {
+		if view != "" || !goSource(a.current()) {
 			return "Focus Go source"
 		}
 		if a.lang.inbox == nil {
 			return "gopls unavailable"
 		}
 	case "problemDetails":
-		if a.view != "" {
+		if view != "" {
 			return "Return to the editor for problem details"
 		}
 		if a.active().currentProblem() < 0 {

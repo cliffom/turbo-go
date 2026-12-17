@@ -15,8 +15,12 @@ type cursorState struct {
 }
 
 func (a *app) acceptingInput() bool {
+	return a.acceptingInputIn(a.view)
+}
+
+func (a *app) acceptingInputIn(view string) bool {
 	j := a.job
-	return a.view == "User Screen" && j != nil && j.running && !j.stopping && !j.eof && a.paused == nil
+	return view == "User Screen" && j != nil && j.running && !j.stopping && !j.eof && a.paused == nil
 }
 
 func (a *app) appendOutput(chunk string) {

@@ -83,6 +83,10 @@ func starterHint(available int) string {
 func (a *app) hints(available int) []hint {
 	back := keyHint(tcell.KeyEsc, "Esc", "Back")
 	menuKey := keyHint(tcell.KeyCtrlP, "Ctrl+P", "Menu")
+	lookup := hint{"/", "Search", command{key: tcell.KeyRune, mnemonic: '/'}}
+	if a.topic != nil && a.topic.lookup != nil {
+		return []hint{back, {key: "↑↓", label: "Match"}, keyHint(tcell.KeyCtrlU, "Ctrl+U", "Clear"), {key: "PgUp/Dn", label: "More"}}
+	}
 	if a.indexActive() {
 		return []hint{back, keyHint(tcell.KeyEnter, "Enter", "Jump"), {key: "↑↓", label: "Section"}}
 	}
@@ -98,7 +102,7 @@ func (a *app) hints(available int) []hint {
 			h = append(h, all)
 		}
 		if a.topic.shortcuts {
-			h = append(h, keyHint(tcell.KeyTab, "Tab", "Index"))
+			h = append(h, lookup, keyHint(tcell.KeyTab, "Tab", "Index"))
 		}
 		return append(h, hint{key: "↑↓", label: "Scroll"}, hint{key: "PgUp/Dn", label: "Page"})
 	}
@@ -203,7 +207,7 @@ func (a *app) hints(available int) []hint {
 		}
 		return a.diagnosticHints(back)
 	case a.view == "Help":
-		return []hint{back, keyHint(tcell.KeyTab, "Tab", "Index"), {key: "↑↓", label: "Scroll"}, menuKey}
+		return []hint{back, lookup, keyHint(tcell.KeyTab, "Tab", "Index"), {key: "↑↓", label: "Scroll"}, menuKey}
 	case a.lang.preview != nil:
 		return []hint{back, commandHint("find"), menuKey, commandHint("definition"), commandHint("hover")}
 	case a.paused != nil:

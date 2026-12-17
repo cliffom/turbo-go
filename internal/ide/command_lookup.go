@@ -1,0 +1,147 @@
+package ide
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/gdamore/tcell/v2"
+)
+
+// Only synonyms live here. The catalog owns names, paths and bindings.
+var commandTerms = map[string]string{
+	"arguments":       "args argv flags parameters command line",
+	"break":           "break point debug pause",
+	"numbers":         "gutter margin numbering",
+	"findFiles":       "grep project search",
+	"quick":           "fuzzy file finder",
+	"completion":      "autocomplete suggestions",
+	"definition":      "jump declaration",
+	"hover":           "documentation docs signature",
+	"organizeImports": "cleanup unused imports",
+	"problems":        "diagnostics errors warnings",
+	"screen":          "output console stdin stdout",
+	"stop":            "cancel terminate",
+	"exit":            "quit",
+}
+
+type commandLookup struct {
+	query         textField
+	index, scroll int
+}
+
+func lookupKey(k *tcell.EventKey) bool {
+	return k.Key() == tcell.KeyRune && k.Rune() == '/' && k.Modifiers()&^tcell.ModShift == 0
+}
+
+type commandMatch struct {
+	id, path, keys string
+}
+
+// Allow "ctrl k t" as well as "Ctrl+K, T". Keep punctuation that is
+// itself a stroke, including the comma in "Ctrl+Q, ,".
+func compactKeys(s string) string {
+	s = strings.Join(strings.Fields(strings.ToLower(s)), "")
+	s = strings.ReplaceAll(s, "+", "")
+	if before, ok := strings.CutSuffix(s, ",,"); ok {
+		return before + ","
+	}
+	return strings.ReplaceAll(s, ",", "")
+}
+
+func (a *app) commandMatches(query string) []commandMatch {
+	query = strings.ToLower(strings.TrimSpace(query))
+	words := strings.Fields(query)
+	strokes := compactKeys(query)
+	var exact, results []commandMatch
+	for _, m := range menus {
+		for opener, c := range m.entries {
+			if c.child != nil {
+				continue
+			}
+			path := m.name
+			if opener.child != nil {
+				path += " → " + opener.label
+			}
+			path += " → " + a.label(c)
+			keys := a.shortcutList(c, " / ")
+			route := c.menuKeys()
+			full := strings.EqualFold(c.label, query) || compactKeys(route) == strokes
+			for key := range strings.SplitSeq(keys, " / ") {
+				full = full || compactKeys(key) == strokes
+			}
+			if keys != route {
+				keys += "\n" + route
+			}
+			text := strings.ToLower(path + " " + c.label + " " + commandTerms[c.id])
+			match := true
+			for _, word := range words {
+				if !strings.Contains(text, word) {
+					match = false
+					break
+				}
+			}
+			result := commandMatch{c.id, path, keys}
+			if full {
+				exact = append(exact, result)
+			} else if match || strokes != "" && strings.Contains(compactKeys(keys), strokes) {
+				results = append(results, result)
+			}
+		}
+	}
+	return append(exact, results...)
+}
+
+// Standalone Keyboard Help temporarily replaces a view. Report availability
+// where the reader will return, without changing the active input owner.
+func (a *app) helpView() string {
+	if a.view == "Help" {
+		return a.priorView
+	}
+	return a.view
+}
+
+func (a *app) lookupForm(w, height int) form {
+	l := a.topic.lookup
+	results := a.commandMatches(string(l.query.input))
+	l.index = max(0, min(l.index, len(results)-1))
+	f := form{
+		formState: &a.topic.formState, width: overlayWidth(w),
+		title:   "Command Search",
+		fields:  []formField{{label: "Search", short: "Search", value: &l.query}},
+		buttons: []formButton{{markedLabel("&Back"), a.backFromHelp}},
+		changed: func() { l.index, l.scroll = 0, 0 },
+	}
+	text := "No matching commands.\nTry a name, menu or shortcut.\nCtrl+U clears the search."
+	if len(results) > 0 {
+		m := results[l.index]
+		f.title = fmt.Sprintf("Command %d of %d", l.index+1, len(results))
+		state := "Available"
+		if reason := a.disabledIn(m.id, a.helpView()); reason != "" {
+			state = "Unavailable • " + reason
+		}
+		text = m.path + "\n" + m.keys + "\n" + state + "\n\n" + a.commandEffect(m.id)
+	}
+	rows := wrapDoc(text, formContent(f.width))
+	// Keep the field and Back button still as the description changes.
+	page := max(1, min(height-6, 10))
+	last := max(0, len(rows)-page)
+	l.scroll = min(l.scroll, last)
+	f.lines = make([]string, page)
+	copy(f.lines, rows[l.scroll:])
+	if last > 0 {
+		f.title += " • PgUp/Dn"
+	}
+	f.shortcut = func(key tcell.Key) bool {
+		switch key {
+		case tcell.KeyUp, tcell.KeyDown:
+			l.index = listIndex(key, l.index, 1, len(results))
+			l.scroll = 0
+		case tcell.KeyPgUp, tcell.KeyPgDn:
+			l.scroll = listIndex(key, l.scroll, page, last+1)
+		default:
+			return false
+		}
+		return true
+	}
+	return f
+}
