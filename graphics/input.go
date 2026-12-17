@@ -4,6 +4,7 @@ import (
 	"image"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/inpututil"
 )
 
 // Key identifies a physical key, independent of text entry or auto-repeat.
@@ -17,7 +18,8 @@ const (
 	KeyDown
 	KeySpace
 	KeyEnter
-	KeyShift
+	KeyShiftLeft
+	KeyShiftRight
 	KeyBackspace
 	KeyTab
 	KeyA
@@ -71,52 +73,53 @@ const (
 
 // Keep the public key and button numbers independent of the window backend.
 var keyCodes = [...]ebiten.Key{
-	KeyLeft:      ebiten.KeyArrowLeft,
-	KeyRight:     ebiten.KeyArrowRight,
-	KeyUp:        ebiten.KeyArrowUp,
-	KeyDown:      ebiten.KeyArrowDown,
-	KeySpace:     ebiten.KeySpace,
-	KeyEnter:     ebiten.KeyEnter,
-	KeyShift:     ebiten.KeyShift,
-	KeyBackspace: ebiten.KeyBackspace,
-	KeyTab:       ebiten.KeyTab,
-	KeyA:         ebiten.KeyA,
-	KeyB:         ebiten.KeyB,
-	KeyC:         ebiten.KeyC,
-	KeyD:         ebiten.KeyD,
-	KeyE:         ebiten.KeyE,
-	KeyF:         ebiten.KeyF,
-	KeyG:         ebiten.KeyG,
-	KeyH:         ebiten.KeyH,
-	KeyI:         ebiten.KeyI,
-	KeyJ:         ebiten.KeyJ,
-	KeyK:         ebiten.KeyK,
-	KeyL:         ebiten.KeyL,
-	KeyM:         ebiten.KeyM,
-	KeyN:         ebiten.KeyN,
-	KeyO:         ebiten.KeyO,
-	KeyP:         ebiten.KeyP,
-	KeyQ:         ebiten.KeyQ,
-	KeyR:         ebiten.KeyR,
-	KeyS:         ebiten.KeyS,
-	KeyT:         ebiten.KeyT,
-	KeyU:         ebiten.KeyU,
-	KeyV:         ebiten.KeyV,
-	KeyW:         ebiten.KeyW,
-	KeyX:         ebiten.KeyX,
-	KeyY:         ebiten.KeyY,
-	KeyZ:         ebiten.KeyZ,
-	Key0:         ebiten.KeyDigit0,
-	Key1:         ebiten.KeyDigit1,
-	Key2:         ebiten.KeyDigit2,
-	Key3:         ebiten.KeyDigit3,
-	Key4:         ebiten.KeyDigit4,
-	Key5:         ebiten.KeyDigit5,
-	Key6:         ebiten.KeyDigit6,
-	Key7:         ebiten.KeyDigit7,
-	Key8:         ebiten.KeyDigit8,
-	Key9:         ebiten.KeyDigit9,
-	keyEscape:    ebiten.KeyEscape,
+	KeyLeft:       ebiten.KeyArrowLeft,
+	KeyRight:      ebiten.KeyArrowRight,
+	KeyUp:         ebiten.KeyArrowUp,
+	KeyDown:       ebiten.KeyArrowDown,
+	KeySpace:      ebiten.KeySpace,
+	KeyEnter:      ebiten.KeyEnter,
+	KeyShiftLeft:  ebiten.KeyShiftLeft,
+	KeyShiftRight: ebiten.KeyShiftRight,
+	KeyBackspace:  ebiten.KeyBackspace,
+	KeyTab:        ebiten.KeyTab,
+	KeyA:          ebiten.KeyA,
+	KeyB:          ebiten.KeyB,
+	KeyC:          ebiten.KeyC,
+	KeyD:          ebiten.KeyD,
+	KeyE:          ebiten.KeyE,
+	KeyF:          ebiten.KeyF,
+	KeyG:          ebiten.KeyG,
+	KeyH:          ebiten.KeyH,
+	KeyI:          ebiten.KeyI,
+	KeyJ:          ebiten.KeyJ,
+	KeyK:          ebiten.KeyK,
+	KeyL:          ebiten.KeyL,
+	KeyM:          ebiten.KeyM,
+	KeyN:          ebiten.KeyN,
+	KeyO:          ebiten.KeyO,
+	KeyP:          ebiten.KeyP,
+	KeyQ:          ebiten.KeyQ,
+	KeyR:          ebiten.KeyR,
+	KeyS:          ebiten.KeyS,
+	KeyT:          ebiten.KeyT,
+	KeyU:          ebiten.KeyU,
+	KeyV:          ebiten.KeyV,
+	KeyW:          ebiten.KeyW,
+	KeyX:          ebiten.KeyX,
+	KeyY:          ebiten.KeyY,
+	KeyZ:          ebiten.KeyZ,
+	Key0:          ebiten.KeyDigit0,
+	Key1:          ebiten.KeyDigit1,
+	Key2:          ebiten.KeyDigit2,
+	Key3:          ebiten.KeyDigit3,
+	Key4:          ebiten.KeyDigit4,
+	Key5:          ebiten.KeyDigit5,
+	Key6:          ebiten.KeyDigit6,
+	Key7:          ebiten.KeyDigit7,
+	Key8:          ebiten.KeyDigit8,
+	Key9:          ebiten.KeyDigit9,
+	keyEscape:     ebiten.KeyEscape,
 }
 
 var mouseCodes = [...]ebiten.MouseButton{
@@ -142,22 +145,23 @@ func mouseBit(button MouseButton) controls {
 	return 1 << (len(keyCodes) + int(button))
 }
 
-// Input is a snapshot for one Animate callback. A tap entirely between
-// samples may be missed. Keep a copy if you need it after this frame.
+// Input is a snapshot for one Animate callback. Several changes in
+// one frame are combined. Releasing and pressing a held control again in
+// the same frame reports both transitions. Snapshots are safe to keep.
 type Input struct {
-	down, previous controls
-	x, y           int
-	inside         bool
+	down, pressed, released controls
+	x, y                    int
+	inside                  bool
 }
 
 // KeyDown reports whether key is held, including its first frame.
 func (in Input) KeyDown(key Key) bool { return in.down&keyBit(key) != 0 }
 
 // KeyPressed reports only the first frame of a press.
-func (in Input) KeyPressed(key Key) bool { return (in.down&^in.previous)&keyBit(key) != 0 }
+func (in Input) KeyPressed(key Key) bool { return in.pressed&keyBit(key) != 0 }
 
 // KeyReleased reports the first frame after a key is released or loses focus.
-func (in Input) KeyReleased(key Key) bool { return (in.previous&^in.down)&keyBit(key) != 0 }
+func (in Input) KeyReleased(key Key) bool { return in.released&keyBit(key) != 0 }
 
 // MousePosition returns the logical pixel under the pointer, or (0, 0, false)
 // outside the canvas, including the margins of a resized window.
@@ -169,12 +173,12 @@ func (in Input) MouseDown(button MouseButton) bool { return in.down&mouseBit(but
 
 // MousePressed reports only the first frame of a button press.
 func (in Input) MousePressed(button MouseButton) bool {
-	return (in.down&^in.previous)&mouseBit(button) != 0
+	return in.pressed&mouseBit(button) != 0
 }
 
 // MouseReleased reports the first frame after release or loss of focus.
 func (in Input) MouseReleased(button MouseButton) bool {
-	return (in.previous&^in.down)&mouseBit(button) != 0
+	return in.released&mouseBit(button) != 0
 }
 
 type inputState struct {
@@ -182,40 +186,68 @@ type inputState struct {
 	paused        bool
 }
 
-func (s *inputState) sample(raw controls, x, y float64, size image.Point) Input {
+// A control can go up and come back down between consecutive updates.
+// Keep the new press as well as the held state so separate strokes stay separate.
+type sample struct {
+	down, pressed controls
+	x, y          float64
+}
+
+func (s *inputState) filter(raw sample, size image.Point) Input {
+	var in Input
 	// CursorPositionF already accounts for display scaling and letterboxing.
 	// Test before truncating so a fraction just left of zero stays outside.
-	in := Input{previous: s.down}
-	if x >= 0 && x < float64(size.X) && y >= 0 && y < float64(size.Y) {
-		in.x, in.y, in.inside = int(x), int(y), true
-	} else {
-		for button := range mouseCodes {
-			s.blocked |= (raw &^ s.down) & mouseBit(MouseButton(button))
-		}
+	if raw.x >= 0 && raw.x < float64(size.X) && raw.y >= 0 && raw.y < float64(size.Y) {
+		in.x, in.y, in.inside = int(raw.x), int(raw.y), true
 	}
 	if s.paused {
 		// Neither the click that brought us back nor a held key may start
 		// an action. Report the old controls as released exactly once.
-		s.blocked = raw
+		s.blocked = raw.down
 		s.paused = false
+	} else {
+		s.blocked &= raw.down &^ raw.pressed
+		if !in.inside {
+			for button := range mouseCodes {
+				s.blocked |= (raw.down&^s.down | raw.pressed) & mouseBit(MouseButton(button))
+			}
+		}
 	}
-	s.blocked &= raw
-	s.down = raw &^ s.blocked
-	in.down = s.down
+	in.down = raw.down &^ s.blocked
+	in.pressed = in.down & (^s.down | raw.pressed)
+	in.released = s.down & (^in.down | raw.pressed)
+	s.down = in.down
 	return in
 }
 
-func readControls() controls {
-	var raw controls
-	for key, code := range keyCodes {
-		if ebiten.IsKeyPressed(code) {
-			raw |= keyBit(Key(key))
-		}
+func readControls(static bool) sample {
+	var raw sample
+	if static {
+		raw.readKey(keyEscape)
+		return raw
+	}
+	raw.x, raw.y = ebiten.CursorPositionF()
+	for key := range keyCodes {
+		raw.readKey(Key(key))
 	}
 	for button, code := range mouseCodes {
 		if ebiten.IsMouseButtonPressed(code) {
-			raw |= mouseBit(MouseButton(button))
+			bit := mouseBit(MouseButton(button))
+			raw.down |= bit
+			if inpututil.IsMouseButtonJustPressed(code) {
+				raw.pressed |= bit
+			}
 		}
 	}
 	return raw
+}
+
+func (raw *sample) readKey(key Key) {
+	code := keyCodes[key]
+	if ebiten.IsKeyPressed(code) {
+		raw.down |= keyBit(key)
+		if inpututil.IsKeyJustPressed(code) {
+			raw.pressed |= keyBit(key)
+		}
+	}
 }

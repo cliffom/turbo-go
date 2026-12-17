@@ -107,7 +107,9 @@ Run again to start over. Each program calls either `Animate` or `Show` once.
 
 `KeyDown` includes the first frame of a press. `KeyPressed` and `KeyReleased`
 are true for one frame each. Keys include the arrows, A–Z, 0–9, Space,
-Enter, Shift, Tab and Backspace. A tap between frames can be missed.
+Enter, left and right Shift, Tab and Backspace. Several changes in one
+frame are combined. Releasing and immediately pressing again can set both
+`KeyReleased` and `KeyPressed` in the same frame.
 
 For a paintbrush, replace the callback body with these lines.
 

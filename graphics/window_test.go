@@ -89,7 +89,7 @@ func TestAnimate(t *testing.T) {
 	failure := errors.New("backend stopped")
 	run := func(w *window) error {
 		for range 2 {
-			if err := w.advance(true, 0, 0, 0); err != nil || !w.dirty {
+			if err := w.advance(true, sample{}); err != nil || !w.dirty {
 				t.Fatal(err, w.dirty)
 			}
 			w.dirty = false
@@ -97,8 +97,11 @@ func TestAnimate(t *testing.T) {
 		if c.GetPixel(3, 4) != Black || c.GetPixel(6, 4) != Yellow {
 			t.Fatal("ball left a trail")
 		}
-		if err := w.advance(true, 0, 0, 0); !errors.Is(err, ebiten.Termination) || w.dirty {
+		if err := w.advance(true, sample{}); !errors.Is(err, ebiten.Termination) || w.dirty {
 			t.Fatal("unexpected final frame", err)
+		}
+		if err := w.advance(true, sample{}); !errors.Is(err, ebiten.Termination) || frames != 3 {
+			t.Fatal("callback after termination", err, frames)
 		}
 		return failure
 	}
@@ -134,13 +137,15 @@ func checkWindow() error {
 	probe := &renderCheck{window: window{pixels: c.pixels}}
 	probe.next = func(Input) bool {
 		c.Clear(Blue)
-		c.FillCircle(100*probe.draws, 240, 20, Yellow)
+		probe.updates++
+		c.FillCircle(100*probe.updates, 240, 20, Yellow)
 		return true
 	}
+	ebiten.SetTPS(ebiten.SyncWithFPS)
 	if err := ebiten.RunGame(probe); err != nil {
 		return err
 	}
-	if probe.draws < checkDraws {
+	if probe.draws < checkDraws || probe.updates != checkDraws-staticDraws {
 		return errors.New("window closed before all frames were checked")
 	}
 	return nil
@@ -153,8 +158,8 @@ const (
 
 type renderCheck struct {
 	window
-	draws int
-	err   error
+	draws, updates int
+	err            error
 }
 
 func (p *renderCheck) Draw(dst *ebiten.Image) {
@@ -175,7 +180,7 @@ func (p *renderCheck) Update() error {
 		return ebiten.Termination
 	}
 	if p.draws >= staticDraws {
-		return p.advance(true, 0, 0, 0)
+		return p.advance(true, sample{})
 	}
 	return nil
 }

@@ -50,11 +50,12 @@ func show(c *Canvas, next func(Input) bool, started *atomic.Bool, run func(*wind
 }
 
 type window struct {
-	pixels *image.RGBA
-	frame  *ebiten.Image
-	next   func(Input) bool
-	input  inputState
-	dirty  bool
+	pixels  *image.RGBA
+	frame   *ebiten.Image
+	next    func(Input) bool
+	input   inputState
+	dirty   bool
+	stopped bool
 }
 
 func runWindow(w *window) error {
@@ -91,32 +92,28 @@ func (w *window) Layout(_, _ int) (int, int) {
 
 func (w *window) Update() error {
 	focused := ebiten.IsFocused()
-	var raw controls
-	var x, y float64
-	if focused && w.next != nil {
-		raw = readControls()
-		x, y = ebiten.CursorPositionF()
-	} else if focused && ebiten.IsKeyPressed(ebiten.KeyEscape) {
-		raw = keyBit(keyEscape)
+	var raw sample
+	if focused {
+		raw = readControls(w.next == nil)
 	}
-	return w.advance(focused, raw, x, y)
+	return w.advance(focused, raw)
 }
 
-func (w *window) advance(focused bool, raw controls, x, y float64) error {
+func (w *window) advance(focused bool, raw sample) error {
+	// Native resizing can force extra updates before the backend exits.
+	if w.stopped {
+		return ebiten.Termination
+	}
 	if !focused {
 		w.input.paused = true
 		return nil
 	}
-	in := w.input.sample(raw, x, y, w.pixels.Bounds().Size())
-	if in.KeyDown(keyEscape) {
+	in := w.input.filter(raw, w.pixels.Bounds().Size())
+	if in.KeyDown(keyEscape) || (w.next != nil && !w.next(in)) {
+		w.stopped = true
 		return ebiten.Termination
 	}
-	if w.next != nil {
-		if !w.next(in) {
-			return ebiten.Termination
-		}
-		w.dirty = true
-	}
+	w.dirty = w.next != nil
 	return nil
 }
 

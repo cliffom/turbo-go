@@ -47,7 +47,7 @@ func TestLogicalPointer(t *testing.T) {
 		{math.NaN(), 4, 0, 0, false},
 	} {
 		var s inputState
-		x, y, ok := s.sample(0, tt.x, tt.y, size).MousePosition()
+		x, y, ok := s.filter(sample{x: tt.x, y: tt.y}, size).MousePosition()
 		if x != tt.px || y != tt.py || ok != tt.ok {
 			t.Errorf("(%v, %v) mapped to (%d, %d, %t)", tt.x, tt.y, x, y, ok)
 		}
@@ -58,20 +58,23 @@ func TestDrag(t *testing.T) {
 	var s inputState
 	size := image.Pt(10, 10)
 	left := mouseBit(MouseLeft)
+	at := func(buttons controls, x float64) Input {
+		return s.filter(sample{down: buttons, x: x, y: 4}, size)
+	}
 	for _, x := range []float64{-1, 2, 3} {
-		if s.sample(left, x, 4, size).MouseDown(MouseLeft) {
+		if at(left, x).MouseDown(MouseLeft) {
 			t.Fatal("press in the margin started a stroke")
 		}
 	}
-	s.sample(0, 3, 4, size)
-	start := s.sample(left, 3, 4, size)
-	drag := s.sample(left, 7, 4, size)
-	outside := s.sample(left, 10, 4, size)
-	end := s.sample(0, 11, 4, size)
+	at(0, 3)
+	start := at(left, 3)
+	drag := at(left, 7)
+	outside := at(left, 10)
+	end := at(0, 11)
 	if !start.MousePressed(MouseLeft) || !start.MouseDown(MouseLeft) || drag.MousePressed(MouseLeft) || !drag.MouseDown(MouseLeft) || !outside.MouseDown(MouseLeft) || !end.MouseReleased(MouseLeft) || end.MouseDown(MouseLeft) {
 		t.Fatal(start, drag, outside, end)
 	}
-	if _, _, inside := outside.MousePosition(); inside || s.sample(0, 3, 4, size).MouseReleased(MouseLeft) {
+	if _, _, inside := outside.MousePosition(); inside || at(0, 3).MouseReleased(MouseLeft) {
 		t.Fatal("outside drag or repeated release")
 	}
 }
@@ -84,7 +87,7 @@ func TestFocusedFrames(t *testing.T) {
 	}}
 	step := func(focus bool, raw controls) {
 		t.Helper()
-		if err := w.advance(focus, raw, 2, 3); err != nil {
+		if err := w.advance(focus, sample{down: raw, x: 2, y: 3}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -100,7 +103,7 @@ func TestFocusedFrames(t *testing.T) {
 	}
 	step(true, background)
 	step(true, background)
-	if len(frames) != 4 || !frames[2].KeyReleased(KeyRight) || !frames[2].MouseReleased(MouseLeft) || frames[2].down != 0 || frames[3].down != 0 || frames[3].previous != 0 {
+	if len(frames) != 4 || !frames[2].KeyReleased(KeyRight) || !frames[2].MouseReleased(MouseLeft) || frames[2].down != 0 || frames[3].down != 0 || frames[3].released != 0 {
 		t.Fatal("input replayed on resume", frames)
 	}
 	step(true, 0)
@@ -108,13 +111,45 @@ func TestFocusedFrames(t *testing.T) {
 	if !frames[5].KeyPressed(KeyRight) || !frames[5].MousePressed(MouseLeft) {
 		t.Fatal("new press suppressed", frames)
 	}
-	if err := w.advance(true, keyBit(keyEscape), 2, 3); !errors.Is(err, ebiten.Termination) || len(frames) != 6 {
+	if err := w.advance(true, sample{down: keyBit(keyEscape)}); !errors.Is(err, ebiten.Termination) || len(frames) != 6 {
 		t.Fatal("Escape did not stop before callback", err, frames)
 	}
-	w.next = nil
+	if err := w.advance(true, sample{}); !errors.Is(err, ebiten.Termination) || len(frames) != 6 {
+		t.Fatal("callback after Escape", err, frames)
+	}
+	w = window{pixels: w.pixels}
 	step(false, keyBit(keyEscape))
 	step(true, 0)
-	if err := w.advance(true, keyBit(keyEscape), 0, 0); !errors.Is(err, ebiten.Termination) {
+	if err := w.advance(true, sample{down: keyBit(keyEscape)}); !errors.Is(err, ebiten.Termination) {
 		t.Fatal("static Escape", err)
+	}
+}
+
+func TestRapidPress(t *testing.T) {
+	var s inputState
+	size := image.Pt(640, 480)
+	both := keyBit(KeySpace) | mouseBit(MouseLeft)
+	raw := sample{down: both, pressed: both, x: 10, y: 15}
+	s.filter(raw, size)
+	raw.x = 400
+	again := s.filter(raw, size)
+	if !again.KeyPressed(KeySpace) || !again.KeyReleased(KeySpace) || !again.MousePressed(MouseLeft) || !again.MouseReleased(MouseLeft) || again.down != both {
+		t.Fatal("missed re-press", again)
+	}
+	raw.x = -1
+	outside := s.filter(raw, size)
+	if !outside.MouseReleased(MouseLeft) || outside.MouseDown(MouseLeft) || outside.MousePressed(MouseLeft) {
+		t.Fatal("re-press in margin", outside)
+	}
+	raw.x = 10
+	if !s.filter(raw, size).MousePressed(MouseLeft) {
+		t.Fatal("suppressed new stroke")
+	}
+	s.paused = true
+	if in := s.filter(raw, size); in.pressed != 0 || in.down != 0 {
+		t.Fatal("focus click replayed", in)
+	}
+	if in := s.filter(raw, size); in.pressed != both || in.released != 0 {
+		t.Fatal("blocked after fresh press", in)
 	}
 }
