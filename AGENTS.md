@@ -31,6 +31,11 @@ These instructions apply throughout the repository. Start with the
 3. Trace the affected behavior through its callers and tests. For a bug,
    reproduce it and add a regression test that fails before the fix. For a
    feature, cover the normal path and relevant failure or cancellation paths.
+4. Apply [named identifiers and constants](docs/CONTRIBUTING.md#named-identifiers-and-constants)
+   to new and changed code. Reuse the owning package's constants for internal
+   IDs and states. Name shared limits, sentinels and values whose meaning
+   would otherwise be unclear. Keep ordinary display text and obvious local
+   values inline.
 
 ## Deliver a release batch
 
@@ -75,6 +80,10 @@ These instructions apply throughout the repository. Start with the
 
 ## Verify and hand off
 
+- During review, request changes for hardcoded internal IDs, duplicate definitions
+  of the same concept or unnamed shared limits and sentinels. Trace each affected
+  identifier from its definition to its consumers and check the tests.
+  Go accepts untyped string literals even where a named string type is required.
 - Follow the [verification guide](docs/CONTRIBUTING.md#before-opening-a-pull-request).
   For Go changes run `make fmt`, inspect the diff, then run `make check` and
   `make integration`. Check the guide for packaged and terminal tests.
