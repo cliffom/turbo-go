@@ -363,6 +363,98 @@ func TestSessionExclusionsAndRecovery(t *testing.T) {
 	}
 }
 
+func requireBlankEditor(t *testing.T, a *app) {
+	t.Helper()
+	d := a.current()
+	if len(a.windows) != 1 || d.path != "" || d.Text() != "" || d.dirty() || d.CanUndo() || d.CanRedo() ||
+		d.Row() != 0 || d.Col() != 0 || !a.sourceFocused() || !a.editable() {
+		t.Fatal(screenText(a))
+	}
+	a.draw()
+	if _, _, visible := a.screen.(tcell.SimulationScreen).GetCursor(); !visible {
+		t.Fatal("missing insertion cursor")
+	}
+}
+
+func TestBlankEditor(t *testing.T) {
+	isolateState(t)
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(root)
+	writeFixture(t, root, "go.mod", "module example.org/blank\n")
+	main := fixture(t, root, "main.go")
+	other := fixture(t, root, "other.go")
+
+	a := launch(t, "", false, 80, 25)
+	requireBlankEditor(t, a)
+	exitSession(t, a)
+	if entries, err := os.ReadDir(root); err != nil || len(entries) != 3 {
+		t.Fatal(entries, err)
+	}
+	paths := []string{".", root + "/", "main.go"}
+	for _, path := range paths {
+		a = launch(t, path, false, 80, 25)
+		if len(a.windows) != 1 || a.current().path != main {
+			t.Fatal(path, screenText(a))
+		}
+	}
+	openPath(t, a, other)
+	press(a, "draft", tcell.KeyCtrlP, "fp", tcell.KeyEsc)
+	if a.switching || len(a.windows) != 2 || !a.current().dirty() {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyCtrlP, "fpd")
+	finishSwitch(t, a)
+	requireBlankEditor(t, a)
+	for _, path := range paths {
+		a = launch(t, path, false, 80, 25)
+		want := other
+		if path == "main.go" {
+			want = main
+		}
+		if len(a.windows) != 2 || a.current().path != want {
+			t.Fatal(path, screenText(a))
+		}
+	}
+
+	clean := launch(t, ".", true, 80, 25)
+	if len(clean.windows) != 1 || clean.current().path != main {
+		t.Fatal(screenText(clean))
+	}
+	missing := loadStartup(t.Context(), "missing.go", false)
+	if missing.err == nil || !strings.Contains(missing.err.Error(), "missing.go") {
+		t.Fatalf("missing launch path: %v", missing.err)
+	}
+
+	a = launch(t, "", false, 40, 14)
+	requireBlankEditor(t, a)
+	openPath(t, a, main)
+	press(a, tcell.KeyCtrlW)
+	requireBlankEditor(t, a)
+	draft := a.current()
+	press(a, "界")
+	openPath(t, a, other)
+	if len(a.windows) != 2 || a.windows[0] != draft || draft.Text() != "界" || !draft.dirty() {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestCancelLaunchToBlankEditor(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.beginStartup(t.Context(), commandsFixture(t), false)
+	pending := a.startup
+	a.inputEvent(tcell.NewEventKey(tcell.KeyCtrlC, 0, 0))
+	requireBlankEditor(t, a)
+	press(a, "draft")
+	<-pending
+	if a.startup != nil || a.loading || a.current().Text() != "draft" {
+		t.Fatal(screenText(a))
+	}
+}
+
 func TestStartupInput(t *testing.T) {
 	isolateState(t)
 	root := commandsFixture(t)
@@ -387,7 +479,7 @@ func TestStartupInput(t *testing.T) {
 	scratch := setup(t, 80, 25)
 	scratch.beginStartup(t.Context(), "", false)
 	typeText(scratch, "typed early")
-	if err := scratch.applyStartup(<-scratch.startup); err != nil || !strings.HasPrefix(scratch.current().Text(), "typed early") {
+	if err := scratch.applyStartup(<-scratch.startup); err != nil || scratch.current().Text() != "typed early" {
 		t.Fatal(err)
 	}
 	s := tcell.NewSimulationScreen("UTF-8")

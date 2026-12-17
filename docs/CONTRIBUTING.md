@@ -402,7 +402,9 @@ make release
 ```
 
 `make release` includes the independent offline starter smoke test with
-empty caches. The second command checks the archive's embedded Git revision
+empty caches. It checks blank startup, pastes `internal/project/starter.txt`
+for unsaved language checks and exercises New Program separately. The second
+command checks the archive's embedded Git revision
 against HEAD and opens a disposable `git archive` of that commit. It uses the
 packaged SDK to populate a private module cache from the host's Go download
 cache via a file proxy. If dependencies are missing, run `go mod download`

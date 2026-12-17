@@ -249,7 +249,7 @@ func TestMenuHoverAfterResize(t *testing.T) {
 			if tc.route == "eo" {
 				submenuFixture(t, "Edit")
 			}
-			a := setup(t, 80, 25)
+			a := setupWithProgram(t, 80, 25)
 			press(a, tcell.KeyCtrlP, tc.route, tcell.KeyEnd)
 			a.draw()
 			a.screen.SetSize(40, 14)

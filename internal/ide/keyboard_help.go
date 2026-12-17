@@ -134,7 +134,8 @@ func (a *app) helpRows(w int) []string {
 			}
 		}
 	}
-	add("Enter opens a menu. Esc backs up one level. Ctrl+P closes menus.",
+	add("Without a path, Turbo Go opens a blank editor. Type here, open a file with Ctrl+O or create a program with Ctrl+N.",
+		"Enter opens a menu. Esc backs up one level. Ctrl+P closes menus.",
 		"On ► use Enter, Right or the underlined letter. Letters act only in the open menu.",
 		"Left or Esc returns to the parent. Use ↑↓, Home or End to select and ? for help.", "Build and Run save your changes first.", sections[1])
 	group("File")
@@ -164,7 +165,7 @@ func (a *app) helpRows(w int) []string {
 	add("Select Target applies across windows. Error jumps wrap in Messages or Live Problems. A failed build selects Messages. Enter jumps.", sections[7])
 	group("Run")
 	group("Debug")
-	add("I and O step only in paused source. Run uses breakpoints across the target. Try line 7 of the starter.", "● Breakpoint   ▶ Execution", "Navigation leaves ▶ in place. Without source you can still step, continue, stop or use Ctrl+Q, U for the User Screen.", "Enter sends a line. Ctrl+D ends input. During input use File → Exit.", sections[8])
+	add("I and O step only in paused source. Run uses breakpoints across the target. Try line 7 in a new program created with Ctrl+N.", "● Breakpoint   ▶ Execution", "Navigation leaves ▶ in place. Without source you can still step, continue, stop or use Ctrl+Q, U for the User Screen.", "Enter sends a line. Ctrl+D ends input. During input use File → Exit.", sections[8])
 	group("Window")
 	add("Use Ctrl+P, W then 1–9. Size / Move uses arrows and Tab. Shift+arrows resize. Enter accepts. Esc cancels. Drag a title or lower corner.", sections[9])
 	add("Ctrl+P shows destinations. Tab cycles controls. Space toggles an option. Enter uses the focused or default button. Esc goes back.", "Find / Replace: T text, N new text, O options, D direction, S scope, R origin. Ctrl+R resets options.", "Open: P path, F files. Ctrl+B browses, Ctrl+Y recalls paths. Quick Open: F find, P files.", "Find in Files: T text, O options. Tab then P recalls results. S starts a new search in results.", sections[10])

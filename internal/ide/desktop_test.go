@@ -375,7 +375,7 @@ func TestSameNameTargetAcrossWindows(t *testing.T) {
 }
 
 func TestLiveProblemWrapFitsTile(t *testing.T) {
-	a := setup(t, 40, 14)
+	a := setupWithProgram(t, 40, 14)
 	a.current().Move(0, 10)
 	a.status = diagnosticWalk{wrapped: true}.status("Live Problems", 1, "undefined: missing")
 	if s := strings.Split(screenText(a), "\n")[12]; !strings.Contains(s, "Live Problems 1/1 wrapped") {

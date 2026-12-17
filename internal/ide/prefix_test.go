@@ -12,7 +12,7 @@ import (
 )
 
 func TestPrefixCancellation(t *testing.T) {
-	a := setup(t, 40, 14)
+	a := setupWithProgram(t, 40, 14)
 	d := a.current()
 	d.ToggleBreakpoint()
 	a.key(tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModShift))

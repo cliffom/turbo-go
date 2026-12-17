@@ -74,7 +74,7 @@ func TestGoToLine(t *testing.T) {
 
 func TestGoToLineHistory(t *testing.T) {
 	isolateState(t)
-	a := setup(t, 80, 25)
+	a := setupWithProgram(t, 80, 25)
 	d := a.current()
 	jump := func(n string) {
 		openLinePrompt(a)
@@ -145,7 +145,7 @@ func TestGoToLineValidation(t *testing.T) {
 
 func TestGoToLineAvailability(t *testing.T) {
 	isolateState(t)
-	a := setup(t, 80, 25)
+	a := setupWithProgram(t, 80, 25)
 	d := a.current()
 	a.lang.preview = newDocument("preview.go", "first\nlast")
 	openLinePrompt(a)

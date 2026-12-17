@@ -28,13 +28,13 @@ The whole workflow fits in an 80×25 terminal.
 
 ![Turbo Go highlights matching braces, sets a breakpoint through the Command Palette, then steps from 40 to 42 and prints “Hello, Turbo Go! 42”.](docs/assets/hello-world.gif)
 
-*Hello World demo (23 seconds) · [Try it yourself with the built-in starter](#first-program)*
+*Hello World demo (23 seconds) · [Try it with New Program](#first-program)*
 
 ## Start
 
 The Apple Silicon release includes **Go 1.27.5**, **gopls v0.25.0** for
 completion and live diagnostics, and **Delve 1.27.2** for debugging.
-The starter runs offline, even if you don't have Go installed.
+The example created by New Program runs offline, even if you don't have Go installed.
 
 1. From [GitHub Releases](https://github.com/cliffom/turbo-go/releases),
    download `turbo-go-darwin-arm64.tar.gz` and `SHA256SUMS` for the same version.
@@ -69,6 +69,10 @@ modules, cgo or a newer Go version may need additional downloads or tools.
 </details>
 
 ## First program
+
+Running `tgo` without a path opens a blank **NONAME.GO** editor, even inside
+a project. Start typing, press **Ctrl+O** to open a file, or follow the steps
+below to create a runnable example.
 
 A comma separates keystrokes. For **Ctrl+P, F, N**, press **Ctrl+P**,
 release Ctrl, then press **F** and **N**.

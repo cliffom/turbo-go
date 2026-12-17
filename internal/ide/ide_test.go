@@ -29,6 +29,14 @@ func setup(t testing.TB, w, h int) *app {
 	return a
 }
 
+// setupWithProgram supplies a clean, multi-line Go fixture for source interactions.
+func setupWithProgram(t testing.TB, w, h int) *app {
+	t.Helper()
+	a := setup(t, w, h)
+	a.addOpened(newDocument("", project.Starter()))
+	return a
+}
+
 func press(a *app, keys ...any) {
 	for _, event := range keys {
 		if s, ok := event.(string); ok {
@@ -76,7 +84,7 @@ func TestKeyboard(t *testing.T) {
 	for _, size := range [][2]int{{80, 25}, {132, 43}} {
 		t.Run(fmt.Sprint(size), func(t *testing.T) {
 			a := setup(t, size[0], size[1])
-			if s := screenText(a); !strings.Contains(s, "package main") || !strings.Contains(s, "Ctrl+P Menu") {
+			if s := screenText(a); !strings.Contains(s, "NONAME.GO") || !strings.Contains(s, "Ctrl+P Menu") {
 				t.Fatal(s)
 			}
 			press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyLeft, tcell.KeyEnter)
@@ -209,7 +217,7 @@ func TestEditorDelve(t *testing.T) {
 }
 
 func TestFirstDiagnostic(t *testing.T) {
-	a := setup(t, 80, 25)
+	a := setupWithProgram(t, 80, 25)
 	a.current().path = "/tmp/main.go"
 	a.messages("# example.com/hello\n./main.go:3:8: \"fmt\" imported and not used\n./main.go:8:2: undefined: fmtt")
 	press(a, tcell.KeyEnter)
@@ -220,8 +228,7 @@ func TestFirstDiagnostic(t *testing.T) {
 
 func TestScratchRun(t *testing.T) {
 	a := setup(t, 80, 25)
-	typeText(a, "//scratch")
-	press(a, tcell.KeyEnter)
+	a.current().Insert("//scratch\n" + project.Starter())
 	a.execute("run")
 	if a.prompt != "project" {
 		t.Fatal(a.prompt)

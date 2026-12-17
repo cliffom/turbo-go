@@ -36,7 +36,7 @@ func (w *workspace) raise(d *document) {
 
 func (w *workspace) reset() {
 	*w = workspace{layout: layout{maximized: true}}
-	w.add(newDocument("", project.Starter()))
+	w.add(newDocument("", ""))
 }
 
 func (w *workspace) closeCurrent() {
@@ -66,7 +66,7 @@ func (a *app) open(path string) error {
 	if err != nil {
 		return err
 	}
-	a.pruneHistory() // Opening a file can replace the untouched welcome buffer.
+	a.pruneHistory() // Opening a file can replace the untouched scratch buffer.
 	a.recent.Remember(a.current().path)
 	a.current().openedFrom = path
 	a.autoTarget(path)
@@ -91,7 +91,7 @@ func (w *workspace) open(path string) error {
 }
 
 func (w *workspace) addOpened(doc *document) {
-	// Replace only the untouched welcome buffer. Preserve an undone edit's redo history.
+	// Replace only the untouched scratch buffer. Preserve an undone edit's redo history.
 	if len(w.windows) == 1 {
 		d := w.current()
 		if d.path == "" && !d.dirty() && !d.CanUndo() && !d.CanRedo() && len(d.Breakpoints()) == 0 && !w.hasBookmark(d) {

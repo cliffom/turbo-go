@@ -20,7 +20,7 @@ var briefEffects = map[string]string{
 	"saveAll":         "Save changed files",
 	"reload":          "Read file from disk",
 	"openWorkspace":   "Switch workspace",
-	"closeWorkspace":  "Return to scratch",
+	"closeWorkspace":  "Back to blank editor",
 	"exit":            "Review and quit",
 	"undo":            "Reverse last edit",
 	"redo":            "Reapply edit",

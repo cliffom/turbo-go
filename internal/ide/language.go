@@ -174,6 +174,11 @@ func (a *app) languageEvent(e lsp.Event) {
 		}
 	case e.Version != 0:
 		if d := a.exactPath(e.Path); d != nil && d.snapshot.Version == e.Version && d.snapshot.Text == d.Text() {
+			// An empty unnamed buffer is ready for typing. Keep parser errors
+			// from obscuring the startup hints until there is source to check.
+			if d.path == "" && d.snapshot.Text == "" {
+				e.Problems = nil
+			}
 			d.problems = e.Problems
 			if l.popup.details && d == a.active() && l.popup.doc != d.problemDetails() {
 				a.dismissLanguage()

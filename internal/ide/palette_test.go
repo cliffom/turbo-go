@@ -10,7 +10,7 @@ import (
 )
 
 func TestPaletteChangePreservesLayout(t *testing.T) {
-	a := setup(t, 80, 25)
+	a := setupWithProgram(t, 80, 25)
 	s := a.screen.(tcell.SimulationScreen)
 	// Use unique test styles to detect accidentally shared or cached roles.
 	var alternate palette
@@ -60,7 +60,7 @@ func TestPaletteChangePreservesLayout(t *testing.T) {
 }
 
 func TestLimitedColorCues(t *testing.T) {
-	a := setup(t, 80, 25)
+	a := setupWithProgram(t, 80, 25)
 	a.palette = limitedPalette()
 	for i, style := range a.palette {
 		fg, bg, _ := style.Decompose()

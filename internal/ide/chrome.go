@@ -68,11 +68,13 @@ func recoveryHint(available int) string {
 }
 
 // Shorten the action before dropping a binding in narrow or tiled windows.
-func starterHint(available int) string {
+func scratchHint(available int) string {
 	newProgram := commandByID("new")
 	key := newProgram.shortcut()
 	menu := keyName(tcell.KeyCtrlP) + " Menu"
-	for _, text := range []string{key + " " + newProgram.label + "   " + menu, key + " New   " + menu, menu} {
+	open := commandByID("open")
+	actions := key + " " + newProgram.label + "   " + menu
+	for _, text := range []string{open.shortcut() + " " + open.label + "   " + actions, actions, key + " New   " + menu, menu} {
 		if widthOf(text) <= available {
 			return text
 		}

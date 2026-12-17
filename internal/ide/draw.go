@@ -276,7 +276,7 @@ func (a *app) editor(b *document, rect image.Rectangle, status string, above []i
 		status = commandByID("target").menuKeys() + " Select Target"
 	}
 	if status == "" && b.path == "" {
-		status = starterHint(w - len(loc) - 9)
+		status = scratchHint(w - len(loc) - 9)
 	}
 	if status != "" {
 		a.put(x+4+len(loc), bottom-1, w-len(loc)-7, " "+prefixCells(status, w-len(loc)-9)+" ", a.palette[statusText])

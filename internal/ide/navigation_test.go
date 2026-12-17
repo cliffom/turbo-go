@@ -174,7 +174,7 @@ func TestResponsiveScreen(t *testing.T) {
 			}
 			continue
 		}
-		if !strings.Contains(text, "Ctrl+P Menu") || !strings.Contains(text, "package main") {
+		if !strings.Contains(text, "Ctrl+P Menu") || !strings.Contains(text, "NONAME.GO") {
 			t.Fatal(text)
 		}
 		press(a, tcell.KeyCtrlP, "?")

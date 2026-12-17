@@ -16,9 +16,30 @@ import (
 	"github.com/cliffom/turbo-go/internal/project"
 )
 
-func TestLanguageSnapshots(t *testing.T) {
+func TestEmptyScratchDiagnostics(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)
+	d := a.current()
+	check := func(want int) {
+		t.Helper()
+		f := a.lang.snapshotFile(d)
+		a.languageEvent(lsp.Event{Path: f.Path, Version: f.Version, Problems: []lsp.Diagnostic{{Message: "expected package"}}})
+		if len(d.problems) != want {
+			t.Fatal(screenText(a))
+		}
+	}
+	check(0)
+	press(a, "x")
+	check(1)
+	press(a, tcell.KeyCtrlZ)
+	check(0)
+	d.path = filepath.Join(t.TempDir(), "empty.go")
+	check(1)
+}
+
+func TestLanguageSnapshots(t *testing.T) {
+	isolateState(t)
+	a := setupWithProgram(t, 80, 25)
 	a.lang.inbox = make(chan lsp.State, 1)
 	a.syncLanguage()
 	d := a.current()
@@ -90,7 +111,7 @@ func TestLanguageLargeEditAndCancelledJump(t *testing.T) {
 
 func TestLanguagePopup(t *testing.T) {
 	isolateState(t)
-	a := setup(t, 80, 25)
+	a := setupWithProgram(t, 80, 25)
 	a.lang.inbox = make(chan lsp.State, 1)
 	d := a.current()
 	d.Move(7, 6)
@@ -213,7 +234,7 @@ func TestCompletionBackspace(t *testing.T) {
 
 func TestCompletionHelp(t *testing.T) {
 	isolateState(t)
-	a := setup(t, 80, 25)
+	a := setupWithProgram(t, 80, 25)
 	a.lang.inbox = make(chan lsp.State, 1)
 	d := a.current()
 	d.Move(7, 5)
@@ -262,7 +283,7 @@ func TestCompletionHelp(t *testing.T) {
 
 func TestLanguageChangedUnderPopup(t *testing.T) {
 	isolateState(t)
-	a := setup(t, 80, 25)
+	a := setupWithProgram(t, 80, 25)
 	a.lang.inbox = make(chan lsp.State, 1)
 	d := a.current()
 	d.Move(7, 6)
@@ -306,7 +327,7 @@ func TestDefinitionHistory(t *testing.T) {
 	if rootErr != nil {
 		t.Fatal(rootErr)
 	}
-	a := setup(t, 80, 25)
+	a := setupWithProgram(t, 80, 25)
 	start := a.current()
 	start.Move(7, 8)
 	start.SelectFrom(editor.Position{Row: 7, Col: 5})
@@ -634,12 +655,12 @@ func TestDefinitionHistoryAfterServerFailure(t *testing.T) {
 	if len(a.lang.back) != 0 || a.disabled("back") == "" {
 		t.Error("Close All left stale navigation history")
 	}
-	// Opening a file replaces the untouched starter but keeps preview visits.
+	// Opening a file replaces the untouched scratch buffer but keeps preview visits.
 	preview := visit{path: "lib.go"}
 	a.lang.back = []visit{preview, a.bookmark()}
 	openPath(t, a, fixture(t, t.TempDir(), "main.go"))
 	if len(a.lang.back) != 1 || a.lang.back[0] != preview {
-		t.Fatal("replacing the starter should remove only its own visit")
+		t.Fatal("replacing the scratch buffer should remove only its own visit")
 	}
 }
 

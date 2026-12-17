@@ -172,7 +172,7 @@ func TestCommandPaletteDiscovery(t *testing.T) {
 		{"copy", "Enter"}, {"copy", "Run mnemonic"}, {"copy", "held click"}, {"copy", "queued release"},
 	} {
 		t.Run(tc.query+"/"+tc.route, func(t *testing.T) {
-			a := setup(t, 80, 25)
+			a := setupWithProgram(t, 80, 25)
 			a.clip.access = func(context.Context, *string) (string, error) { return "", nil }
 			a.discovery = make(chan discovery)
 			selected := "Run → Stop"

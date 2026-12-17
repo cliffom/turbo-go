@@ -139,7 +139,7 @@ func TestSearchAcrossWindows(t *testing.T) {
 
 func TestInputOwnsPaste(t *testing.T) {
 	isolateState(t)
-	a := setup(t, 80, 25)
+	a := setupWithProgram(t, 80, 25)
 	a.view = "User Screen"
 	stopped := false
 	a.job = &job{input: make(chan string, 1), running: true, cancel: func() { stopped = true }}

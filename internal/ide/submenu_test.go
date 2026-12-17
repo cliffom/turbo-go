@@ -288,7 +288,7 @@ func TestSubmenuMissingSource(t *testing.T) {
 func TestSubmenuQueuedStop(t *testing.T) {
 	isolateState(t)
 	submenuFixture(t, "Edit")
-	a := setup(t, 40, 14)
+	a := setupWithProgram(t, 40, 14)
 	a.clip.access = func(context.Context, *string) (string, error) { return "", nil }
 	a.discovery = make(chan discovery)
 	press(a, tcell.KeyCtrlA, tcell.KeyCtrlP, "eo")
@@ -332,7 +332,7 @@ func TestSubmenuQueuedResize(t *testing.T) {
 func TestHiddenSubmenuKeys(t *testing.T) {
 	isolateState(t)
 	submenuFixture(t, "Edit")
-	a := setup(t, 40, 14)
+	a := setupWithProgram(t, 40, 14)
 	a.clip.access = func(context.Context, *string) (string, error) { return "", nil }
 	press(a, tcell.KeyCtrlA, tcell.KeyCtrlP, "eo")
 	a.screen.SetSize(39, 13)
@@ -358,7 +358,7 @@ func TestMenuDiscoveryInput(t *testing.T) {
 	a.draw()
 	a.inputEvent(dismiss)
 	press(a, "d")
-	if !strings.HasPrefix(a.current().Text(), "dpackage main") {
+	if a.current().Text() != "d" {
 		t.Fatal("discovery swallowed Ctrl+P", a.current().Text())
 	}
 }
@@ -381,7 +381,7 @@ func TestMenuStopBoundary(t *testing.T) {
 	isolateState(t)
 	for _, owner := range []string{"discovery", "build"} {
 		t.Run(owner, func(t *testing.T) {
-			a := setup(t, 80, 25)
+			a := setupWithProgram(t, 80, 25)
 			a.clip.access = func(context.Context, *string) (string, error) { return "", nil }
 			press(a, tcell.KeyCtrlA)
 			if owner == "build" {
@@ -418,7 +418,7 @@ func TestMenuDiscoveryActions(t *testing.T) {
 	isolateState(t)
 	for _, route := range []string{"Enter", "mnemonic", "row", "footer"} {
 		t.Run(route, func(t *testing.T) {
-			a := setup(t, 80, 25)
+			a := setupWithProgram(t, 80, 25)
 			a.clip.access = func(context.Context, *string) (string, error) { return "", nil }
 			a.discovery = make(chan discovery)
 			press(a, tcell.KeyCtrlA, tcell.KeyCtrlP, "e", tcell.KeyDown, tcell.KeyDown, tcell.KeyDown)

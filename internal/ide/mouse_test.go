@@ -380,7 +380,7 @@ func TestMouseInterruptedMotion(t *testing.T) {
 }
 
 func TestMouseEnlargeAtEnd(t *testing.T) {
-	a := setup(t, 40, 14)
+	a := setupWithProgram(t, 40, 14)
 	d := a.current()
 	d.Insert(strings.Repeat("abc\n", 9))
 	mouse(a, 39, 11, tcell.Button1)

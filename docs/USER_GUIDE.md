@@ -2,7 +2,7 @@
 
 [Installation](../README.md#start) · [First program](../README.md#first-program) · [Contributing](CONTRIBUTING.md)
 
-Start with `tgo` for a scratch program or `tgo .` to open a project. This
+Start with `tgo` for a blank editor or `tgo .` to open a project. This
 guide uses `tgo` as shorthand for the executable in the extracted folder.
 Press **Ctrl+P, ?** for help in the IDE and **Esc** to return.
 
@@ -132,12 +132,12 @@ For native terminal selection, start with `tgo --no-mouse .` (also works with `-
 
 ## Opening and switching workspaces
 
-- `tgo` starts an editable scratch program. Scratch sessions only update Open Recent. Use **Ctrl+N** for New Program.
-- `tgo .` or `tgo path/to/project` restores named windows in opening order with their focus, cursors, scroll positions, tile or cascade layout, manual sizes and zoom. **Ctrl+C** while opening cancels to scratch. The first visit opens a Go entry file or the workspace or module manifest.
+- `tgo` opens a blank **NONAME.GO** at line 1, column 1, even inside a project. Type immediately or use **Ctrl+N** for New Program. Opening a file replaces the untouched buffer and keeps an edited draft in its own window. Exiting an untouched buffer creates no source file. Scratch sessions only update Open Recent.
+- `tgo .` or `tgo path/to/project` restores named windows in opening order with their focus, cursors, scroll positions, tile or cascade layout, manual sizes and zoom. **Ctrl+C** during startup cancels the launch and returns to a blank editor. The first visit opens a Go entry file or the workspace or module manifest.
 - `tgo path/to/file.go` restores that workspace and focuses the requested file, opening it if necessary.
 - **`tgo --clean .`** skips the saved layout and command. Exit normally to save the new arrangement. See also `tgo --help`.
 
-**Ctrl+P, F, W** opens another workspace by directory or file path. Relative paths start in the directory where you launched Turbo Go. **Ctrl+P, F, P** saves the current layout and returns to scratch. Stop running jobs first. Both commands review unsaved files before leaving. Press Esc to cancel during review or while loading. A failed load or save keeps the current windows open. Completed file saves still stand.
+**Ctrl+P, F, W** opens another workspace by directory or file path. Relative paths start in the directory where you launched Turbo Go. **Ctrl+P, F, P** saves the current layout and returns to a blank editor. Stop running jobs first. Both commands review unsaved files before leaving. Press Esc to cancel during review or while loading. A failed load or save keeps the current windows open. Completed file saves still stand.
 
 Opening more files with Ctrl+O, creating a program or using Close All keeps the current workspace association. **Ctrl+Q, Q** saves that workspace’s layout on exit. Go workspace members share a layout. Otherwise Turbo Go uses the enclosing module or the file’s directory. Symlinks and alternate spellings of the same directory on case-insensitive disks share state. Open Recent shows workspace paths first, then fills unused slots from global history.
 
@@ -175,7 +175,7 @@ Press **Ctrl+P, F, E** to reopen the last closed file at its previous position. 
 
 Reopen uses an existing window, including unsaved edits, or reads the current file from disk. It adjusts the position if the file or terminal is smaller. A missing file gives an error. Repeat to try the next entry. **Esc** cancels a pending read and keeps the entry. Reopen keeps the selected command. It cannot restore discarded text, unnamed drafts or temporary previews.
 
-Each window keeps its cursor, scroll position, undo and redo history, and breakpoints. Opening a path again brings its existing window forward. Closing a window returns to the most recently focused one. Closing the last window leaves an editable starter.
+Each window keeps its cursor, scroll position, undo and redo history, and breakpoints. Opening a path again brings its existing window forward. Closing a window returns to the most recently focused one. Closing the last window leaves a blank editor.
 
 Use **Ctrl+P, W, T** to tile files side by side or **Ctrl+P, W, A** to cascade them. The double frame marks the active window. **Ctrl+Q, Z** maximizes the active window and restores the previous arrangement on the next press. If the terminal becomes too small to tile, Turbo Go temporarily shows the active file. Enlarge the terminal to see the tiles again.
 
@@ -311,7 +311,7 @@ The default button stops review. **R** replaces the displayed match, **S** skips
 
 ### Find in Files
 
-Press **Ctrl+Q, I**, check the displayed root, type text and press **Enter**. Case, whole words, Ctrl+R and history work as in Find. The search covers the modules listed in the active `go.work` (including external members), a standalone module or a plain directory. An omitted module is searched independently. From an unnamed starter without a project, the search starts from the launch directory. Named open files in scope contribute their current text, including unsaved changes, instead of their disk contents.
+Press **Ctrl+Q, I**, check the displayed root, type text and press **Enter**. Case, whole words, Ctrl+R and history work as in Find. The search covers the modules listed in the active `go.work` (including external members), a standalone module or a plain directory. An omitted module is searched independently. From an unnamed buffer without a project, the search starts from the launch directory. Named open files in scope contribute their current text, including unsaved changes, instead of their disk contents.
 
 Use arrows, Home, End or Page Up/Down to select a result. Long scans show a file count. Rows show a relative path, line, rune column and an excerpt with the match in brackets. Press **Ctrl+P, ?** for the full search text and selected location. **Enter** checks that the line still matches and opens or reuses its window. **Ctrl+Q, I**, then **Tab, P** returns to the last results. In Find in Files, you can also press **Tab** out of the field and press **P** for **Previous results**. **S** from the list starts a fresh search. **Esc** cancels a scan or leaves the list. This search is read-only and keeps your build target, Messages and Live Problems.
 
@@ -321,7 +321,7 @@ If a shortcut is intercepted, press **Ctrl+P**, **S** for Search, then **F** for
 
 ## Go language tools
 
-Turbo Go starts one bundled gopls server for the workspace as soon as a Go file opens. It sees unsaved edits in every open Go file, including files from other modules. The initial **NONAME.GO** program uses a private temporary module. You can try the following before saving or building. The first analysis may take a few seconds.
+Turbo Go starts one bundled gopls server for the workspace as soon as a Go file opens. It sees unsaved edits in every open Go file, including files from other modules. Turbo Go analyzes **NONAME.GO** in a private temporary module and shows diagnostics once you start typing. The first analysis may take a few seconds. For the examples below, use **Ctrl+N** to create the [first program](../README.md#first-program).
 
 Live Problems underlines the affected text. On supported terminals, errors use red, warnings yellow, information cyan and hints a muted dotted line. Other terminals may show a plain underline. A **!** in the gutter marks a problem whose range starts on this line but is empty, entirely out of view or otherwise unavailable for underlining.
 
@@ -340,7 +340,7 @@ From a Go source window, open **Browse** with **Ctrl+P, B**. These commands use 
 
 - **P** opens **Package Symbols**. Type part of a name to filter declarations in the current package, ignoring case.
 - **W** opens **Workspace Symbols**. Type a name or abbreviation to search across packages. Compare the kind, package and path to tell similar names apart. Both browsers show up to 100 matches. Narrow the filter to see more.
-- **R** runs **Find References** on the name at the cursor. Try it on `answer` in the starter. **Decl** marks the declaration and **Use** marks a reference. Each row includes the file, line and a source excerpt when available. The list holds up to 500 locations. To find matching text in comments or strings, use [Find in Files](#find-in-files).
+- **R** runs **Find References** on the name at the cursor. Try it on `answer` in the program created with **Ctrl+N**. **Decl** marks the declaration and **Use** marks a reference. Each row includes the file, line and a source excerpt when available. The list holds up to 500 locations. To find matching text in comments or strings, use [Find in Files](#find-in-files).
 - **L** reopens **Reference Results** at the last selection. After an edit, the list is marked stale. Return to the symbol and run **Find References** again before jumping.
 
 Choose a row with ↑/↓ or Page Up/Down. **Ctrl+P, ?** shows the full location. **Enter** or a double-click opens it, reusing unsaved windows and previewing library source read-only. Use **Ctrl+Q, P** for Back and **Ctrl+Q, O** for Forward. **Esc** cancels a pending file load and keeps the selection. Press **Esc** in the list to return to the editor. Browsing preserves your build target.
@@ -369,9 +369,9 @@ Turbo Go starts its search where you opened the project, even if you switch wind
 
 A single command is selected automatically. With several commands, the first Build or Run asks you to choose one. The right end of the desktop footer shows the selected command, even when you switch files. On narrow screens the hints take priority. Highlight Run, Build or Select Target and press **?** for the full package path and module root. A number such as `#2` distinguishes shortened paths in discovery order.
 
-**Scratch** is an unnamed starter. **Finding…** means a scan is running. **Choose…** means several commands are available. **No command** means the scan found no runnable package. **Missing** means the saved command no longer matches. **Scan failed** and **Scan stopped** distinguish errors from cancellation. To retry or choose another command, open a project file. Press **Ctrl+P, C, T** or choose **Compile → Select Target** to rescan from the file or directory you opened in the active window. The scan includes unsaved package declarations.
+**Scratch** indicates an unnamed buffer. **Finding…** means a scan is running. **Choose…** means several commands are available. **No command** means the scan found no runnable package. **Missing** means the saved command no longer matches. **Scan failed** and **Scan stopped** distinguish errors from cancellation. To retry or choose another command, open a project file. Press **Ctrl+P, C, T** or choose **Compile → Select Target** to rescan from the file or directory you opened in the active window. The scan includes unsaved package declarations.
 
-Use the arrows, Home, End or Page Up/Down. Enter selects the command and resumes a pending Build or Run. Esc cancels. Opening, switching or closing source windows keeps your selection. New Program selects the new module. Closing all files returns to the scratch program. Turbo Go remembers the selected command when you leave a workspace.
+Use the arrows, Home, End or Page Up/Down. Enter selects the command and resumes a pending Build or Run. Esc cancels. Opening, switching or closing source windows keeps your selection. New Program selects the new module. Closing all files returns to a blank editor. Turbo Go remembers the selected command when you leave a workspace.
 
 For example, launch `tgo .` in this repository. Choose `./cmd/tgo`, open `internal/ide/jobs.go` with Ctrl+T and edit it. **Ctrl+B** builds Turbo Go while you stay in that file. **Ctrl+R** runs the same command from its package directory, under Delve if any open file compiled into the command has breakpoints.
 

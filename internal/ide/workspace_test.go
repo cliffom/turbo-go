@@ -91,9 +91,7 @@ func TestBatchReview(t *testing.T) {
 
 	a.execute("closeAll")
 	typeText(a, "sd")
-	if len(a.windows) != 1 || a.current().path != "" || !a.editable() {
-		t.Fatal("no usable scratch after close")
-	}
+	requireBlankEditor(t, a)
 	for d, want := range map[*document]string{first: first.Text(), second: "package main\n"} {
 		data, err := os.ReadFile(d.path)
 		if err != nil || string(data) != want {

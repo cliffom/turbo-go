@@ -127,7 +127,7 @@ func TestRepeatedPasteEdits(t *testing.T) {
 	for _, mode := range []string{"success", "fallback"} {
 		t.Run(mode, func(t *testing.T) {
 			isolateState(t)
-			a := setup(t, 80, 25)
+			a := setupWithProgram(t, 80, 25)
 			if mode == "fallback" {
 				a.clip.text = "東京"
 			}

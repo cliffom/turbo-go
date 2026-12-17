@@ -38,7 +38,7 @@ var effects = map[string]string{
 	"saveAll":         "Save modified files in turn. Completed saves stand if you cancel or a save fails.",
 	"closeAll":        "Review unsaved files before closing all windows. Esc during review keeps the windows open.",
 	"openWorkspace":   "Review unsaved files and switch to the layout for another directory or file.",
-	"closeWorkspace":  "Save the current layout and return to scratch after reviewing edits.",
+	"closeWorkspace":  "Review edits, save the layout and return to a blank editor.",
 	"reopen":          "Restore the last closed file and position. Discarded edits stay discarded.",
 	"exit":            "Review unsaved files and save this workspace layout before quitting.",
 	"undo":            "Reverse the last edit in this window.",
