@@ -1,12 +1,13 @@
 # Working on Turbo Go
 
 These instructions apply throughout the repository. Start with the
-[README](README.md) for current behavior. Keep only `README.md` and
+[README](README.md) for setup and the first program. Keep only `README.md` and
 `AGENTS.md` at the root for documentation. Put other Markdown files in
 `docs/` and update the links here when adding or moving a guide.
 
 | Document | When to use it |
 | --- | --- |
+| [User guide](docs/USER_GUIDE.md) | Check current behavior, keyboard and mouse controls, and workflows from editing through debugging. |
 | [Contribution guide](docs/CONTRIBUTING.md) | Read before editing. Humans and agents share the same package boundaries, conventions, tests and review process. |
 | [Dialog inventory](docs/DIALOGS.md) | Check dialog entry points, ownership and regression coverage. |
 | [Project kickoff](docs/KICKOFF.md) | Check the design goals and first five minutes. The initial setup steps are historical. |

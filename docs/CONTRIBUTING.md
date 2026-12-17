@@ -1,7 +1,8 @@
 # Contributing to Turbo Go
 
-Start with the [user guide](../README.md) for current behavior and the
-[first five minutes](KICKOFF.md#the-first-five-minutes) for the design goal.
+Start with the [first program](../README.md#first-program) and the
+[user guide](USER_GUIDE.md) for current behavior. The
+[first five minutes](KICKOFF.md#the-first-five-minutes) explain the design goal.
 A user must be able to go from a new program to a real breakpoint with the
 keyboard alone. This guide applies to human and agent contributions alike.
 Coding agents should also read `AGENTS.md` at the repository root.
@@ -15,8 +16,28 @@ and revert independently.
 
 Add tests alongside the affected package. For fixes, show that the test
 reproduces the original failure. For features, include relevant failure,
-cancellation and recovery cases. Update the README when commands or behavior
-change. Update this guide and the agent instructions when the workflow changes.
+cancellation and recovery cases. Update the user guide when commands or behavior
+change and keep the README examples in sync. Update this guide and the agent
+instructions when the workflow changes.
+
+## Development setup
+
+On an Apple Silicon Mac, install the Go version in `go.mod` and Xcode or
+Command Line Tools for debugging. From the repository root, run
+
+```sh
+make build
+make integration
+./bin/tgo
+```
+
+The development binary uses Go on your `PATH`. The integration target
+installs Delve and gopls alongside `tgo` in `bin/`. To open the repository,
+run `./bin/tgo .` or `./bin/tgo cmd/tgo/main.go`.
+
+See [verification](#before-opening-a-pull-request) for the checks to run
+and [package responsibilities](#package-responsibilities) for where to
+make a change.
 
 ## Release workflow
 
@@ -172,7 +193,7 @@ Use disposable projects with isolated `HOME` and `XDG_CONFIG_HOME` for restorati
 
 ## Terminal review
 
-Follow the [keyboard reference](../README.md#keyboard-reference) and
+Follow the [keyboard reference](USER_GUIDE.md#keyboard-reference) and
 [#128](https://github.com/cliffom/turbo-go/issues/128) for every change.
 Use one model with default terminal settings. Never bind function keys, Alt,
 Option or encoded variants. Do not add profiles or compatibility shortcuts.
@@ -342,6 +363,26 @@ go tool pprof -top -cum -nodecount=15 "$profile/ide.test" "$profile/cpu.out"
 
 Read the cumulative column as CPU time in a function and its callees.
 Compare with `EditPlain` to separate highlighting from shared work.
+
+## Building the distribution
+
+Install tmux and run the following from the repository root on Apple Silicon.
+
+```sh
+make release
+demo=$(mktemp -d)
+tar -xzf dist/turbo-go-darwin-arm64.tar.gz -C "$demo"
+"$demo/turbo-go/tgo"
+```
+
+`scripts/package.sh` downloads and verifies the pinned SDK and builds
+the binaries. The archive includes the README, top-level Markdown files in
+`docs/`, the logo, the billboard and the Hello World demo in `docs/assets/`.
+Keep local links usable in the archive.
+
+`make release` runs `./scripts/smoke.sh` against the unpacked archive in an
+80×25 terminal with empty Go caches, module downloads disabled and no Go
+tools on the initial PATH.
 
 ## Multi-file acceptance on Turbo Go itself
 

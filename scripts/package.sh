@@ -14,7 +14,7 @@ echo "$sha  .cache/go.tar.gz" | shasum -a 256 -c -
 stage=$(mktemp -d "$PWD/dist/.build.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
 app="$stage/turbo-go"
-mkdir -p "$app/licenses" "$app/docs"
+mkdir -p "$app/licenses" "$app/docs/assets"
 tar -xzf .cache/go.tar.gz -C "$app"
 export GOROOT="$app/go" GOTOOLCHAIN=local
 export PATH="$GOROOT/bin:$PATH"
@@ -43,6 +43,7 @@ while read -r module; do
 done
 cp README.md "$app/"
 cp docs/*.md "$app/docs/"
+cp docs/assets/*.png docs/assets/hello-world.gif "$app/docs/assets/"
 COPYFILE_DISABLE=1 tar -czf "$stage/turbo-go-darwin-arm64.tar.gz" -C "$stage" turbo-go
 mv "$stage/turbo-go-darwin-arm64.tar.gz" dist/
 (cd dist && shasum -a 256 turbo-go-darwin-arm64.tar.gz > SHA256SUMS)

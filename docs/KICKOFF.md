@@ -12,7 +12,7 @@ Make that sequence the acceptance test for the first release. If scope gets tigh
 
 - Open directly into a usable editor. Keep the source code dominant even at 80×25. Use a deep blue workspace, bright source text, cyan accents, light gray menus, highlighted mnemonic letters, crisp box-drawing borders, and restrained dialog shadows. Give the active window a distinctive frame and show the filename, modified state, line, and column.
 - Put File, Edit, Search, Run, Compile, Debug, Options, Window, and Help across the top. Show relevant shortcuts along the bottom. Use the same command definitions for menus, shortcuts, and help. Only expose commands that work.
-- Follow the [keyboard reference](../README.md#keyboard-reference). Keep all commands usable with default terminal settings and Esc restoration.
+- Follow the [keyboard reference](USER_GUIDE.md#keyboard-reference). Keep all commands usable with default terminal settings and Esc restoration.
 - Let the user flip between source and the last program screen without losing their place. Open Messages on a failed build and show Locals when execution pauses. Keep these views out of the way while typing. Use both a marker and color to distinguish breakpoints from the current execution line.
 - Bring modern conveniences where they remove friction. Prioritize undo/redo, paste, Unicode, Go syntax highlighting, formatting, and useful diagnostics. Avoid a dashboard, a permanent wall of side panels, or a setup wizard.
 
