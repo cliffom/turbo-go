@@ -802,15 +802,17 @@ class Terminal:
                 drawing.terminate()
             else:
                 raise RuntimeError("Export closed before the window could be used")
-        # Exercise the moved module with the bundled server missing in this private unpack.
         self.repo = moved
         self.launch(app / "tgo", "main.go", EBITENGINE_GRAPHICS_LIBRARY="invalid", **offline)
         self.expect("graphics.LightCyan)", "│. (moved drawing)")
         self.keys("C-r")
         self.expect(" Messages ", "exit status", timeout=120)
         self.idle()
+        self.keys("Escape", "C-q", "u")
+        self.expect("unsupported graphics")
         self.keys("Escape")
         self.exit()
+        # Exercise the moved module with the bundled server missing in this private unpack.
         hidden = self.tmp / "disabled-gopls"
         (app / "gopls").rename(hidden)
         try:

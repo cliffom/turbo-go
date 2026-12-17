@@ -45,7 +45,8 @@ including `graphics/` and `vendor/`. With a compatible Go SDK you can run
 `GOWORK=off go build .` there offline. Adding new dependencies may require
 downloads and refreshing the vendored source.
 
-If the window fails to open, read **Messages** and the output on **Ctrl+Q, U**.
+If the window fails to open, read **Messages**, press **Esc** to return to
+source, then press **Ctrl+Q, U** to read the error on the User Screen.
 Check that you're running on a Mac with an active desktop, then start a
 fresh run. A normal close shows **Program finished**. **Ctrl+C** in the
 terminal returns to the editor with **Stopped**.
