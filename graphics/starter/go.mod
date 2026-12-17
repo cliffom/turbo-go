@@ -2,7 +2,7 @@ module drawing
 
 go 1.27.5
 
-require github.com/cliffom/turbo-go/graphics v0.0.0-20261217193117-e94f01d87aea
+require github.com/cliffom/turbo-go/graphics v0.1.0
 
 require (
 	github.com/ebitengine/gomobile v0.0.0-20260820040257-d11f821a26a6 // indirect

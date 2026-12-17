@@ -43,7 +43,7 @@ graphics package too. [Build As](#saving-an-executable) produces a
 standalone Mac executable. To move the source, copy the entire project,
 including `go.mod`, `go.sum` and `vendor/`. With a compatible Go SDK you
 can run `GOWORK=off go build .` there offline. New projects import
-`github.com/cliffom/turbo-go/graphics`. Go reads the pinned copy from
+`github.com/cliffom/turbo-go/graphics`. Go reads Turbo Graphics v0.1.0 from
 `vendor/` even when disconnected. Older projects with a local `graphics/`
 folder still work. Keep that folder and their original imports together.
 
@@ -77,12 +77,12 @@ drawing methods and coordinate limits.
 
 ### Use Turbo Graphics without the IDE
 
-With a compatible Go SDK on an Apple Silicon Mac, start in an empty
+With Go 1.27.5 or later on an Apple Silicon Mac, start in an empty
 directory. The initial download needs a network connection.
 
 ```sh
 go mod init drawing
-go get github.com/cliffom/turbo-go/graphics
+go get github.com/cliffom/turbo-go/graphics@v0.1.0
 ```
 
 Save this as `main.go`.

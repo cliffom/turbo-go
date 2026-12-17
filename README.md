@@ -16,6 +16,7 @@
 
 <p align="center">
   <a href="#start">Get started</a> ·
+  <a href="#first-drawing">Turbo Graphics</a> ·
   <a href="docs/USER_GUIDE.md">User guide</a> ·
   <a href="docs/USER_GUIDE.md#keyboard-reference">Shortcuts</a> ·
   <a href="#contributing">Contribute</a>
@@ -103,13 +104,25 @@ circle. Close the graphics window with **Esc**, then press **Esc** on
 the User Screen to edit. Change `graphics.Yellow` in the call to
 `screen.Circle` to `graphics.LightCyan` and run again.
 
+To turn one circle into two sets of overlapping rings, replace the
+`screen.Circle` line with this loop. Try changing the step from 10 to 20.
+
+```go
+for r := 10; r <= 200; r += 10 {
+    screen.Circle(220, 240, r, graphics.LightCyan)
+    screen.Circle(420, 240, r, graphics.LightMagenta)
+}
+```
+
+![Overlapping cyan and magenta rings drawn by the loop above.](docs/assets/turbo-graphics.png)
+
 The [drawing project](docs/USER_GUIDE.md#turbo-graphics) contains its
 own Go source and dependencies. Keep the whole directory together.
 Press **Ctrl+P, F, M, G** for [eight offline examples](docs/USER_GUIDE.md#graphics-examples).
 Highlight one and press **Ctrl+P, ?** for controls and an experiment to try.
 
-Turbo Graphics also works as a standalone Go library. In your own Go
-module, run `go get github.com/cliffom/turbo-go/graphics` and
+Turbo Graphics also works as a standalone Go library. To use the same
+version in your own module, run `go get github.com/cliffom/turbo-go/graphics@v0.1.0` and
 [draw your first circle](docs/USER_GUIDE.md#use-turbo-graphics-without-the-ide).
 Projects created in Turbo Go already include the library and work offline.
 

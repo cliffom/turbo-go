@@ -163,10 +163,11 @@ consumer. A clean packaging machine needs network access or a populated
 module cache. The unpacked IDE needs neither to build a drawing.
 
 Turbo Graphics has its own version history. For an authorized library
-release, use a subdirectory tag such as `graphics/v0.1.0`. An IDE tag
-alone does not release the library. Until the first library tag, the
-starter pins a specific commit using Go's pseudo-version. To update it,
-run these commands with the published library version or commit.
+release, use a subdirectory tag such as `graphics/v0.1.0` on the tested
+merge commit. An IDE tag alone does not release the library. Verify that
+the public Go proxy serves the tag before updating the starter. In the
+commands below replace `VERSION` with the module version (for example,
+`v0.1.0`) without the directory prefix.
 
 ```sh
 cd graphics/starter
@@ -176,7 +177,8 @@ go mod tidy
 go mod verify
 ```
 
-Review and commit the starter's `go.mod` and `go.sum`. Exercise changes
+Review and commit the starter's `go.mod` and `go.sum`. Update the standalone
+install commands in the README and user guide to match. Exercise changes
 to local library code with `go test ./...` in `graphics` before pinning
 them. Keep the repository and module MIT notices in sync. Check the
 vendored notices, rebuild twice and compare the SHA-256 files. Keep
@@ -200,7 +202,8 @@ checksum detects damage. Verify the distribution checksum before use.
 offline completion, documentation, navigation, restart and dependency
 conflicts with the pinned gopls. Run [packaged acceptance](#multi-file-acceptance-on-turbo-go-itself)
 on a Mac with a desktop. The graphics scenario opens temporary windows,
-checks Build As and builds the moved project with empty caches. Inspect
+checks the library version in the Build As executable against the starter
+pin and builds the moved project with empty caches. Inspect
 `dist/acceptance-graphics-{40,80,132}.txt` and the corresponding
 `acceptance-examples` captures. The gallery check uses real Delve on
 Hello Graphics and Bouncing Ball. Keep the desktop available for the
@@ -533,7 +536,8 @@ tar -xzf dist/turbo-go-darwin-arm64.tar.gz -C "$demo"
 
 `scripts/package.sh` downloads and verifies the pinned SDK and builds
 the binaries. The archive includes the README, top-level Markdown files in
-`docs/`, the logo, the billboard and the Hello World demo in `docs/assets/`.
+`docs/`, the logo, the billboard, the Hello World demo and the Turbo
+Graphics drawing in `docs/assets/`.
 Keep local links usable in the archive.
 
 `make release` runs `./scripts/smoke.sh` against the unpacked archive in an
