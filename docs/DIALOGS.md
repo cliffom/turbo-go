@@ -29,7 +29,7 @@
 
 See [dialog routes](USER_GUIDE.md#dialog-routes) for Ctrl+P focus destinations. TestLocalNavigation checks every destination and nested help. Esc returns to navigation before returning to the draft.
 
-TestNavigationQueuedInput covers Find and Go to Line across job transitions. TestNavigationMenuPress covers mouse releases after a build or pause changes. TestReadOnlyFindDestinationStop checks the compact Stop control. TestMissingSourceStatusAcrossViews checks the frame error after returning from User Screen.
+TestNavigationQueuedInput covers Find, Go to Line and Command Palette across job transitions. TestNavigationMenuPress covers mouse releases after a build or pause changes. TestReadOnlyFindDestinationStop checks the compact Stop control. TestMissingSourceCommands and TestMissingSourceStatusAcrossViews check that unavailable commands, including Command Palette, preserve the frame error, running status and pending program input.
 
 ## Other input layers
 

@@ -30,6 +30,8 @@ press **T** to toggle a breakpoint.
 
 Use **↑/↓** to select a match. Press **→** at the end of the query or choose **Fill** to complete the name without running it. **Enter** or a double-click runs the command with its usual dialogs and confirmations. If a command is unavailable, the palette explains why. **Ctrl+U** clears the query. **Esc** returns to the same cursor and selection. **Ctrl+C** still stops a running job.
 
+During a run or debugging session, the palette is unavailable on the User Screen and in paused frames without source. **Ctrl+/** shows a brief footer notice and preserves the program status or debugger error.
+
 **Look up a command** with **Ctrl+P, H, H** then **/**. You can also press **/** on the Shortcuts page in contextual help. Type a command, a common term such as `args` or `gutter`, a menu path such as `Debug Breakpoint`, or a shortcut such as `Ctrl+K, T`. Results update as you type, even when gopls is offline.
 
 Use **↑/↓** to browse matches and **Page Up/Down** to read longer descriptions. Each match shows its menu path, keys, purpose and availability when you return. **Ctrl+U** clears the search. **Enter** and **Esc** return to the same help page without running a command. **Ctrl+C** still stops a running job.

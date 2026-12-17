@@ -19,8 +19,9 @@ func TestMissingSourceCommands(t *testing.T) {
 	a.lastFind = search{query: "main", all: true}
 	simulatedJob(t, a)
 	a.paused = &debug.Stop{Path: "missing.go", Line: 7}
-	a.status = "Cannot open missing.go"
-	for _, id := range []string{"find", "findNext", "findPrevious", "goToLine", "matchBracket"} {
+	const frameError = "Cannot open missing.go"
+	a.status = frameError
+	for _, id := range []string{"find", "findNext", "findPrevious", "goToLine", "matchBracket", "palette"} {
 		c := commandByID(id)
 		reason := a.disabled(id)
 		if !strings.Contains(reason, "No source") {
@@ -32,14 +33,14 @@ func TestMissingSourceCommands(t *testing.T) {
 					t.Errorf("%s: %q vs %q", id, why, reason)
 				}
 				press(a, seq.first, seq.second)
-				if a.prefix.notice != reason || a.prefix.repeat != single {
-					t.Errorf("%s: %q", seq.name(), a.prefix.notice)
+				if a.prefix.notice != reason || a.prefix.repeat != single || a.status != frameError {
+					t.Errorf("%s: %q, %q", seq.name(), a.prefix.notice, a.status)
 				}
 			}
 		}
 		if c.key != 0 {
 			press(a, c.key)
-			if a.prefix.notice != reason || a.status != "Cannot open missing.go" {
+			if a.prefix.notice != reason || a.status != frameError {
 				t.Errorf("%s: %q, %q", id, a.prefix.notice, a.status)
 			}
 		}
@@ -48,6 +49,9 @@ func TestMissingSourceCommands(t *testing.T) {
 			t.Fatal(id, help)
 		}
 		press(a, tcell.KeyEsc, tcell.KeyCtrlP)
+		if a.status != frameError {
+			t.Errorf("%s menu lost frame error: %q", id, a.status)
+		}
 		if a.prompt != "" || a.bookmark() != origin {
 			t.Fatal("navigated launch document")
 		}
@@ -532,23 +536,27 @@ func TestMissingSourceStatusAcrossViews(t *testing.T) {
 	a.paused = &debug.Stop{Path: "missing.go", Line: 7}
 	const reason = "Cannot open missing.go"
 	a.status = reason
-	press(a, tcell.KeyCtrlQ, "u", tcell.KeyCtrlF)
-	if !strings.Contains(footerText(a), "Return to source first") {
-		t.Error("missing feedback", screenText(a))
-	}
-	press(a, tcell.KeyEsc)
-	if a.status != reason || !strings.Contains(screenText(a), reason) {
-		t.Fatal("lost frame error", screenText(a))
+	for _, key := range []tcell.Key{tcell.KeyCtrlF, tcell.KeyUS} {
+		press(a, tcell.KeyCtrlQ, "u", key)
+		if !strings.Contains(footerText(a), "Return to source first") {
+			t.Error(keyName(key), "missing feedback", screenText(a))
+		}
+		press(a, tcell.KeyEsc)
+		if a.status != reason || !strings.Contains(screenText(a), reason) {
+			t.Error(keyName(key), "lost frame error", screenText(a))
+		}
 	}
 	press(a, tcell.KeyCtrlR)
 	a.update(update{Event: runner.Event{Started: true}})
-	press(a, "draft", tcell.KeyCtrlJ)
-	if a.status != "Running" || !strings.Contains(footerText(a), "Return to source first") {
-		t.Fatal(screenText(a))
-	}
-	press(a, "?")
-	if string(a.job.line.input) != "draft?" || a.prefix.notice != "" {
-		t.Fatal("feedback interrupted typing")
+	for _, key := range []tcell.Key{tcell.KeyCtrlJ, tcell.KeyUS} {
+		press(a, tcell.KeyCtrlU, "draft", key)
+		if a.status != "Running" || !strings.Contains(footerText(a), "Return to source first") {
+			t.Fatal(keyName(key), "lost running status or feedback", screenText(a))
+		}
+		press(a, "?")
+		if string(a.job.line.input) != "draft?" || a.prefix.notice != "" {
+			t.Fatal(keyName(key), "feedback interrupted typing")
+		}
 	}
 }
 

@@ -580,7 +580,7 @@ func (a *app) execute(id string) {
 	a.interruptNavigation()
 	a.prefix = pendingPrefix{}
 	if reason := a.disabled(id); reason != "" {
-		if searchNavigation(id) {
+		if searchNavigation(id) || id == "palette" {
 			a.navigationFeedback(reason)
 		} else {
 			a.status = reason
