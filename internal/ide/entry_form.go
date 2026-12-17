@@ -12,6 +12,9 @@ func (a *app) cancelDialog() {
 		a.dismissLanguage()
 	}
 	if a.parent != nil {
+		if a.copyingGraphics() {
+			a.stopScan()
+		}
 		a.dialogState = *a.parent
 		return
 	}
@@ -54,7 +57,11 @@ func (a *app) entryForm() form {
 			return f
 		}
 		label, verb = "Directory", "&Create"
-		f.lines = []string{"Creates a yellow circle example with offline dependencies."}
+		if a.parent != nil {
+			f.lines = []string{"Example • " + graphicsExamples[a.parent.exampleIndex].name}
+		} else {
+			f.lines = []string{"Creates a yellow circle example with offline dependencies."}
+		}
 	case promptNew, promptProject:
 		label = "Directory"
 		if a.prompt == promptNew {

@@ -17,6 +17,22 @@ import (
 // GraphicsBundle lives next to the executable in development and release builds.
 const GraphicsBundle = "graphics.zip"
 
+// GraphicsExample selects a single entry point in the shared graphics bundle.
+type GraphicsExample string
+
+// Example names match the directories under graphics/examples.
+const (
+	GraphicsStarter GraphicsExample = ""
+	HelloGraphics   GraphicsExample = "circles"
+	ColorPalette    GraphicsExample = "palette"
+	RandomLines     GraphicsExample = "lines"
+	Mandelbrot      GraphicsExample = "mandelbrot"
+	BouncingBall    GraphicsExample = "bounce"
+	Starfield       GraphicsExample = "starfield"
+	Paint           GraphicsExample = "paint"
+	BrickBreaker    GraphicsExample = "bricks"
+)
+
 const (
 	maxBundleBytes   = 16 << 20
 	maxChecksumBytes = 2*sha256.Size + 1 // Hex digest and optional newline.
@@ -33,7 +49,7 @@ type GraphicsProject struct {
 
 // StageGraphics snapshots the bundle before unpacking. The caller must either
 // publish or discard a successful result, including on late cancellation.
-func StageGraphics(ctx context.Context, bundle, dir string, open []string) (*GraphicsProject, error) {
+func StageGraphics(ctx context.Context, bundle, dir string, open []string, example GraphicsExample) (*GraphicsProject, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -63,7 +79,7 @@ func StageGraphics(ctx context.Context, bundle, dir string, open []string) (*Gra
 		return nil, err
 	}
 	p := &GraphicsProject{stage: stage, info: info}
-	if err := p.unpack(ctx, archive, dir); err != nil {
+	if err := p.unpack(ctx, archive, dir, example); err != nil {
 		p.Discard()
 		return nil, err
 	}
@@ -106,13 +122,19 @@ func graphicsArchive(path string) (*zip.Reader, error) {
 	return zip.NewReader(bytes.NewReader(data), int64(len(data)))
 }
 
-func (p *GraphicsProject) unpack(ctx context.Context, archive *zip.Reader, dir string) error {
+func (p *GraphicsProject) unpack(ctx context.Context, archive *zip.Reader, dir string, example GraphicsExample) error {
 	root, err := os.OpenRoot(p.stage)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = root.Close() }()
 	remaining := int64(maxProjectBytes)
+	const mainFile = "main.go"
+	const examples = "examples/"
+	source := mainFile
+	if example != GraphicsStarter {
+		source = examples + string(example) + "/" + mainFile
+	}
 	for _, file := range archive.File {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -121,11 +143,17 @@ func (p *GraphicsProject) unpack(ctx context.Context, archive *zip.Reader, dir s
 			return errors.New("invalid graphics template entry")
 		}
 		remaining -= int64(file.UncompressedSize64)
-		if err := copyGraphicsFile(root, file); err != nil {
+		name := file.Name
+		if name == source {
+			name = mainFile
+		} else if name == mainFile || strings.HasPrefix(name, examples) {
+			continue
+		}
+		if err := copyGraphicsFile(root, file, name); err != nil {
 			return err
 		}
 	}
-	for _, name := range []string{"graphics/canvas.go", "graphics/window.go", "vendor/modules.txt"} {
+	for _, name := range []string{mainFile, "graphics/canvas.go", "graphics/window.go", "vendor/modules.txt"} {
 		if _, err := root.Stat(name); err != nil {
 			return fmt.Errorf("graphics template missing %s", name)
 		}
@@ -140,20 +168,20 @@ func (p *GraphicsProject) unpack(ctx context.Context, archive *zip.Reader, dir s
 		return errors.New("invalid graphics module")
 	}
 	p.Target = Target{Dir: dir, Root: dir, Mod: filepath.Join(dir, "go.mod"), ModulePath: module}
-	p.Main, err = readSourceLimit(ctx, filepath.Join(p.stage, "main.go"), maxProjectBytes)
+	p.Main, err = readSourceLimit(ctx, filepath.Join(p.stage, mainFile), maxProjectBytes)
 	return err
 }
 
-func copyGraphicsFile(root *os.Root, file *zip.File) error {
+func copyGraphicsFile(root *os.Root, file *zip.File, name string) error {
 	src, err := file.Open()
 	if err != nil {
 		return err
 	}
 	defer func() { _ = src.Close() }()
-	if err := root.MkdirAll(filepath.Dir(file.Name), 0755); err != nil {
+	if err := root.MkdirAll(filepath.Dir(name), 0755); err != nil {
 		return err
 	}
-	dst, err := root.OpenFile(file.Name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
+	dst, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
 	if err != nil {
 		return err
 	}

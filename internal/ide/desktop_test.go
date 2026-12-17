@@ -255,12 +255,26 @@ func TestMenuDescriptions(t *testing.T) {
 	a := setup(t, 40, 14)
 	count := 0
 	for i, m := range menus {
-		for j, c := range m.commands {
+		for opener, c := range m.entries {
+			if opener.child != nil {
+				a.focusMenu(i, slices.Index(m.commands, opener))
+				if !a.openChild() {
+					t.Fatal(opener.label)
+				}
+				a.item = slices.Index(opener.child.commands, c)
+			} else {
+				a.focusMenu(i, slices.Index(m.commands, c))
+			}
+			if c.child != nil {
+				if !strings.Contains(footerText(a), "Open submenu") {
+					t.Fatal(footerText(a))
+				}
+				continue
+			}
 			count++
 			if briefEffects[c.id] == "" || widthOf(briefEffects[c.id]) > 20 {
 				t.Error(c.id)
 			}
-			a.menu, a.item = i, j
 			line := footerText(a)
 			if !strings.Contains(line, a.menuEffect(true)) || a.disabled(c.id) != "" && strings.Contains(line, "Enter") {
 				t.Fatal(c.id, line)

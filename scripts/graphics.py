@@ -35,6 +35,13 @@ def build(output):
         ))
         (root / "go.sum").write_bytes((SOURCE / "go.sum").read_bytes())
         (root / "main.go").write_text((SOURCE / "starter.txt").read_text().replace("@module@", MODULE))
+        # Only the entry point varies. All examples share the same library and vendor tree.
+        for source in (SOURCE / "examples").glob("*/main.go"):
+            target = root / source.relative_to(SOURCE)
+            target.parent.mkdir(parents=True)
+            target.write_text(source.read_text().replace(
+                '"' + package["ImportPath"] + '"', '"' + MODULE + '/graphics"'
+            ))
         library = root / "graphics"
         library.mkdir()
         for name in package["GoFiles"]:

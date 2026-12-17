@@ -9,6 +9,7 @@ var briefEffects = map[commandID]string{
 	cmdLineEnd:         "Go to Line End",
 	cmdLineStart:       "Go to Line Start",
 	cmdNew:             "Create a Go module",
+	cmdDrawExamples:    "Choose a drawing",
 	cmdNewGraphics:     "Create a drawing",
 	cmdNewFile:         "Start a blank file",
 	cmdOpen:            "Open file or folder",

@@ -5,6 +5,7 @@ type commandID string
 
 const (
 	cmdNew            commandID = "new"
+	cmdDrawExamples   commandID = "graphicsExamples"
 	cmdNewGraphics    commandID = "newGraphics"
 	cmdNewFile        commandID = "newFile"
 	cmdOpen           commandID = "open"
@@ -112,6 +113,7 @@ type promptID string
 
 const (
 	promptNew              = promptID(cmdNew)
+	promptDrawExamples     = promptID(cmdDrawExamples)
 	promptNewGraphics      = promptID(cmdNewGraphics)
 	promptOpen             = promptID(cmdOpen)
 	promptQuick            = promptID(cmdQuick)
