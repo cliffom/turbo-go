@@ -1,18 +1,19 @@
 """Build the self-contained New Graphics Project template beside tgo."""
 
+import argparse
 import hashlib
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
-import sys
 import tempfile
 import zipfile
 
 
 SOURCE = Path(__file__).resolve().parents[1] / "graphics"
 STARTER = SOURCE / "starter"
+NOTICE_PREFIXES = ("LICENSE", "COPYING", "NOTICE", "PATENTS")
 
 
 def go(folder, *args):
@@ -21,7 +22,26 @@ def go(folder, *args):
     )
 
 
-def build(output):
+def module_notices(module, source, vendor, licenses):
+    # Check against the original module so a file skipped by vendoring is visible.
+    notices = [
+        path for path in source.iterdir()
+        if path.name.startswith(NOTICE_PREFIXES) and path.is_file()
+    ]
+    if not any(p.name.startswith("LICENSE") for p in notices):
+        raise RuntimeError(f"Missing LICENSE for {module}")
+    for original in notices:
+        vendored = vendor / original.name
+        data = vendored.read_bytes() if vendored.is_file() else None
+        if not data or data != original.read_bytes():
+            raise RuntimeError(f"Missing or changed {original.name} for {module} in vendor")
+        if licenses is not None:
+            target = licenses / module
+            target.mkdir(parents=True, exist_ok=True)
+            (target / original.name).write_bytes(data)
+
+
+def build(output, licenses=None):
     output.mkdir(parents=True, exist_ok=True)
     manifest = json.loads(go(STARTER, "mod", "edit", "-json"))
     if manifest.get("Replace"):
@@ -45,10 +65,16 @@ def build(output):
         for folder in (SOURCE, root / "vendor" / module):
             if (folder / "LICENSE").read_bytes() != notice:
                 raise RuntimeError("Turbo Go and Turbo Graphics MIT notices differ")
+        paths = [dep["Path"] for dep in manifest["Require"]]
+        modules = go(
+            STARTER, "list", "-mod=readonly", "-m", "-f", "{{.Path}}@{{.Version}} {{.Dir}}", *paths
+        )
+        sources = dict(line.split(" ", 1) for line in modules.splitlines())
         for dep in manifest["Require"]:
-            folder = root / "vendor" / dep["Path"]
-            if not any(folder.glob("LICENSE*")):
-                raise RuntimeError(f"Missing license for {dep['Path']}")
+            key = f"{dep['Path']}@{dep['Version']}"
+            if not sources.get(key):
+                raise RuntimeError(f"Missing module source for {key}")
+            module_notices(key, Path(sources[key]), root / "vendor" / dep["Path"], licenses)
         # Use fixed timestamps, permissions and order. Do not archive host paths.
         archive = Path(tmp) / "graphics.zip"
         with zipfile.ZipFile(archive, "w") as bundle:
@@ -64,4 +90,8 @@ def build(output):
 
 
 if __name__ == "__main__":
-    build(Path(sys.argv[1]).resolve())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--licenses", type=Path, help="Also copy notices into the distribution")
+    args = parser.parse_args()
+    build(args.output.resolve(), args.licenses)

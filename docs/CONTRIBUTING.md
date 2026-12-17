@@ -162,6 +162,12 @@ modules, copies the starter unchanged and runs `go mod vendor` for that
 consumer. A clean packaging machine needs network access or a populated
 module cache. The unpacked IDE needs neither to build a drawing.
 
+The generator checks each vendored module against its pinned source.
+It requires a license and compares all top-level `LICENSE*`, `COPYING*`,
+`NOTICE*` and `PATENTS*` files byte for byte. Missing, empty or changed
+files fail the build. Run `python3 -B -m unittest discover -s scripts` for
+the notice tests alone. They also run in `make check`.
+
 Turbo Graphics has its own version history. For an authorized library
 release, use a subdirectory tag such as `graphics/v0.1.0` on the tested
 merge commit. An IDE tag alone does not release the library. Verify that
@@ -538,6 +544,9 @@ tar -xzf dist/turbo-go-darwin-arm64.tar.gz -C "$demo"
 the binaries. The archive includes the README, top-level Markdown files in
 `docs/`, the logo, the billboard, the Hello World demo and the Turbo
 Graphics drawing in `docs/assets/`.
+The archive's `licenses/<module>@<version>/` directories cover the bundled
+executables, Turbo Graphics and the starter's dependencies. The graphics
+notices also stay in `graphics.zip` so each new project keeps its own copies.
 Keep local links usable in the archive.
 
 `make release` runs `./scripts/smoke.sh` against the unpacked archive in an
