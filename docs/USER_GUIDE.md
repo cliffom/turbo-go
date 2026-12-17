@@ -3,7 +3,8 @@
 [Installation](../README.md#start) · [First program](../README.md#first-program) · [Contributing](CONTRIBUTING.md)
 
 Start with `tgo` for a blank editor or `tgo .` for a blank editor in the current project. This
-guide uses `tgo` as shorthand for the executable in the extracted folder.
+guide uses the Homebrew command `tgo`. For the manual download, use the
+path to the extracted executable, such as `./turbo-go/tgo`.
 Press **Ctrl+P, ?** for help in the IDE and **Esc** to return.
 
 | I want to… | Start here |
@@ -25,7 +26,8 @@ directory in an existing folder. The IDE copies a complete Go module and
 opens `main.go`. Your other edits stay open. **Esc** cancels copying.
 An existing directory, an open file at the destination or a copy error
 keeps the previous target and lets you correct the path. If the graphics
-template is missing or damaged, unpack the full distribution again.
+template is missing or damaged, run `brew reinstall cliffom/tap/turbo-go`
+or unpack the full distribution again.
 **Ctrl+P, F, N** still creates a console project.
 
 Press **Ctrl+R** to open a 640×480 drawing with a yellow circle.

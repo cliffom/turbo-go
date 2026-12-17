@@ -653,3 +653,25 @@ license notices and documentation links in the unpacked directory. Keep
 private build paths out of `versions.txt` and any shared terminal captures.
 If the archive changes, regenerate its checksum and repeat the packaged tests.
 Verify the uploaded files against the tested artifacts before publishing.
+
+### Homebrew updates
+
+After publishing a stable IDE release, start the
+[tap workflow](https://github.com/cliffom/homebrew-tap/actions/workflows/update.yml)
+for an immediate update. It also checks hourly.
+
+```sh
+gh workflow run update.yml --repo cliffom/homebrew-tap
+```
+
+The tap selects the highest published stable `vMAJOR.MINOR.PATCH` IDE release.
+It skips drafts, prereleases and `graphics/` tags. It compares the archive
+digest with `SHA256SUMS`, then tests the install and upgrade on Apple Silicon
+before committing a change. Only the tap needs write access to its own repository.
+
+Check the workflow result and confirm the [formula](https://github.com/cliffom/homebrew-tap/blob/main/Formula/turbo-go.rb)
+has the tested version and checksum. An unchanged version still gets an
+installation test on manual runs. On failure, inspect the logs and retry the
+command after correcting the problem. Publish a new patch version for changes
+to a distributed archive. If GitHub disabled the schedule after inactivity,
+re-enable the workflow in the tap's Actions tab.

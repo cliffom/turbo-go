@@ -53,6 +53,8 @@ These instructions apply throughout the repository. Start with the
 - Verify the combined candidate. Give the maintainer one physical walkthrough
   with focused retests for subsequent changes. Report untested physical steps
   separately and respect the authorization boundaries below.
+- After an authorized stable IDE release, follow the
+  [Homebrew update checks](docs/CONTRIBUTING.md#homebrew-updates).
 
 ## Protect the working IDE
 
