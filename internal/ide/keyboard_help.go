@@ -144,7 +144,7 @@ func (a *app) helpRows(w int) []string {
 	for n, key := range []tcell.Key{tcell.KeyCtrlQ, tcell.KeyCtrlK} {
 		add(sections[3+n])
 		for _, s := range sequences {
-			if s.first == key && (s.id != "exit" || !a.acceptingInput()) {
+			if s.first == key && (s.id != "exit" || !a.acceptingInputIn(a.helpView())) {
 				c, _ := a.resolveSequence(s)
 				add(fmt.Sprintf("%-9s %s", s.second, c.label))
 			}

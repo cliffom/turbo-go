@@ -96,9 +96,17 @@ func (a *app) showPrefixNotice(message string) {
 	a.prefix = pendingPrefix{owner: a.inputOwner(), notice: message, expires: time.After(2 * time.Second)}
 }
 
-// Shift extends a word selection only in editable source. Resolve the
-// effective command before presenting its label or checking availability.
 func (a *app) resolveSequence(s sequence) (command, string) {
+	c, reason := a.sequenceBinding(s, a.view)
+	if reason != "" {
+		return c, reason
+	}
+	return c, a.disabled(c.id)
+}
+
+// Resolve the binding separately from command availability. A menu can
+// still offer a command when the current view owns its second stroke.
+func (a *app) sequenceBinding(s sequence, view string) (command, string) {
 	if a.sourceReadOnly() {
 		switch s.id {
 		case "selectWordLeft":
@@ -109,16 +117,16 @@ func (a *app) resolveSequence(s sequence) (command, string) {
 	}
 	c := commandByID(s.id)
 	switch {
-	case searchNavigation(c.id):
-		return c, a.disabled(c.id)
-	case c.id == "exit":
+	case a.acceptingInputIn(view):
+		return c, "Program input owns this key"
+	case searchNavigation(c.id), c.id == "exit":
 		return c, ""
-	case a.view != "" && (c.id != "problems" || a.view == "Help"):
+	case view != "" && (c.id != "problems" || view == "Help"):
 		return c, "Return to source first"
 	case a.paused != nil && a.source == nil && c.id != "screen":
 		return c, "No source for this frame"
 	}
-	return c, a.disabled(c.id)
+	return c, ""
 }
 
 func lookupSequence(first tcell.Key, second string) (sequence, bool) {

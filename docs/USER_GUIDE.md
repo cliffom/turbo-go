@@ -26,6 +26,10 @@ press **T** to toggle a breakpoint.
 
 **Ctrl+P, ?** explains the current view, dialog, selection or highlighted completion. After navigating a menu, press **?** for the highlighted action, its full path or target, and any reason it is unavailable. **?** after Ctrl+K or Ctrl+Q shows that family. In contextual help **?** opens Keyboard Help. **Ctrl+P, H, H** opens it directly. Scroll with arrows or Page Up/Down. Tab opens the section index, arrows choose a section, Enter jumps and Esc returns. In text, **?** types normally.
 
+**Look up a command** with **Ctrl+P, H, H** then **/**. You can also press **/** on the Shortcuts page in contextual help. Type a command, a common term such as `args` or `gutter`, a menu path such as `Debug Breakpoint`, or a shortcut such as `Ctrl+K, T`. Results update as you type, even when gopls is offline.
+
+Use **↑/↓** to browse matches and **Page Up/Down** to read longer descriptions. Each match shows its menu path, keys, purpose and availability when you return. **Ctrl+U** clears the search. **Enter** and **Esc** return to the same help page without running a command. **Ctrl+C** still stops a running job.
+
 ### Keyboard reference
 
 A slash separates alternatives. For example, **Ctrl+S / W** means

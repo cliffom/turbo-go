@@ -104,12 +104,14 @@ func (a *app) inputEvent(ev tcell.Event) {
 			a.skippingPaste = true
 			return
 		}
-		a.prefix = pendingPrefix{}
-		a.localNav = false
+		if a.topic == nil || a.topic.lookup == nil {
+			a.prefix = pendingPrefix{}
+			a.localNav = false
+		}
 	}
 	// Ignore a paste that began during a switch or contextual help, including
 	// any keys still in flight when the new workspace becomes active.
-	if a.skippingPaste || a.switching || a.topic != nil {
+	if a.skippingPaste || a.switching || a.topic != nil && a.topic.lookup == nil && !a.pasting {
 		if paste, ok := ev.(*tcell.EventPaste); ok {
 			a.skippingPaste = paste.Start()
 			return
@@ -162,6 +164,13 @@ func (a *app) inputEvent(ev tcell.Event) {
 			defer func() { a.pasteOwner = pasteDestination{} }()
 		}
 		if e.End() {
+			if a.pasteOwner.lookup != nil {
+				if a.pasteOwner == a.destination() && !a.hiddenModal() {
+					a.contextForm().paste(a.paste.String())
+				}
+				a.paste.Reset()
+				return
+			}
 			if a.pasteOwner != a.destination() || a.menu >= 0 || a.topic != nil || a.hiddenModal() {
 				a.paste.Reset()
 				return

@@ -102,13 +102,20 @@ var effects = map[string]string{
 	"adjust":          "Move with arrows or resize with Shift and arrows. Enter accepts and Esc cancels.",
 	"close":           "Close this window after reviewing any unsaved changes.",
 	"screen":          "Show or hide program output. During a run Enter sends a line of input.",
-	"help":            "Open the shortcut list. ? in a menu or Ctrl+P, ? in a dialog explains the current action.",
+	"help":            "Open the shortcut list. Press / there to look up a command. ? in a menu or Ctrl+P, ? in a dialog explains the current action.",
 	"hover":           "Read Go documentation for the symbol or call at the cursor.",
 
 	"packageSymbols":   "Filter declarations in the current Go package by name, including unsaved changes.",
 	"workspaceSymbols": "Search Go symbols across the workspace. Type part of a name to narrow the matches.",
 	"references":       "Find uses of the symbol at the cursor. Browse → Reference Results recalls the list after a jump.",
 	"referenceResults": "Return to the last reference list. Run Find References again to refresh stale results.",
+}
+
+func (a *app) commandEffect(id string) string {
+	if id == "run" && a.paused != nil {
+		return "Continue execution until the next stop or program exit."
+	}
+	return effects[id]
 }
 
 // Keep the underlying input owner intact, even across a second ?.
@@ -153,6 +160,7 @@ func (a *app) destinations() []accessLabel {
 }
 
 type contextHelp struct {
+	lookup      *commandLookup
 	explanation string
 	index       helpIndex
 	family      tcell.Key
@@ -306,15 +314,12 @@ func (a *app) helpContent() (string, string) {
 	}
 	c := commandByID(id)
 	keys := a.shortcutList(c, " / ")
-	text := keys + "\n\n" + effects[id]
+	text := keys + "\n\n" + a.commandEffect(id)
 	if searchNavigation(id) && a.sourceReadOnly() && a.navigationSource() != nil && a.view == "" {
 		text += "\n\nRead only • Current file only. Navigation leaves execution and editor jump history unchanged."
 	}
 	if tool, ok := toolHints[id]; ok {
 		text += "\n" + tool.invocation + "\n" + tool.scope
-	}
-	if id == "run" && a.paused != nil {
-		text = keys + "\n\nContinue execution until the next stop or program exit."
 	}
 	if id == "buildAs" && a.lastExport != "" {
 		text += "\n\nLast executable built in this workspace\n" + a.lastExport
@@ -410,13 +415,17 @@ func (a *app) contextKey(k *tcell.EventKey) bool {
 		}
 		return false
 	}
-	if h.shortcuts {
+	if h.shortcuts && h.lookup == nil {
+		if !h.index.open && lookupKey(k) {
+			h.lookup = &commandLookup{}
+			return true
+		}
 		w, _ := a.screen.Size()
 		if h.index.handle(k.Key(), &h.scroll, a.shortcutRows(max(40, w))) {
 			return true
 		}
 	}
-	if question {
+	if question && h.lookup == nil {
 		h.openShortcuts()
 		return true
 	}
@@ -438,6 +447,10 @@ func (h *contextHelp) openShortcuts() {
 func (a *app) backFromHelp() {
 	h := a.topic
 	if h.shortcuts {
+		if h.lookup != nil {
+			h.lookup, h.focus = nil, 0
+			return
+		}
 		h.shortcuts = false
 		h.scroll, h.focus = h.prior, h.priorFocus
 		return
@@ -466,6 +479,9 @@ func (a *app) contextForm() form {
 	w, height := a.screen.Size()
 	w = max(40, w)
 	h := a.topic
+	if h.lookup != nil {
+		return a.lookupForm(w, height)
+	}
 	page := max(1, height-6)
 	title, body := a.helpTopic()
 	var rows []string

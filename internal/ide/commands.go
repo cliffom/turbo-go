@@ -227,21 +227,33 @@ func (a *app) menuShortcut(c command) string {
 
 // Help includes a keyboard route for commands without a direct binding.
 func (a *app) shortcutList(c command, separator string) string {
-	primary := a.menuShortcut(c)
-	if primary == "" {
-		return c.menuKeys()
+	return a.commandKeys(c, separator, false)
+}
+
+func (a *app) commandKeys(c command, separator string, lookup bool) string {
+	view := a.helpView()
+	var keys []string
+	if c.key != 0 && (!lookup || a.ownsShortcut(c, view)) {
+		keys = append(keys, c.shortcut())
 	}
-	keys := []string{primary}
 	for _, s := range sequences {
 		if s.id != c.id {
 			continue
 		}
-		if s.name() != primary {
-			keys = append(keys, s.name())
+		if lookup {
+			if bound, reason := a.sequenceBinding(s, view); reason != "" || bound.id != c.id {
+				continue
+			}
+		} else if c.id == "exit" && a.acceptingInputIn(view) {
+			continue
 		}
+		keys = append(keys, s.name())
 		if dir, _ := wordMotion(s.id); dir != 0 {
 			keys = append(keys, "Ctrl+"+s.second)
 		}
+	}
+	if len(keys) == 0 {
+		return c.menuKeys()
 	}
 	return strings.Join(keys, separator)
 }
@@ -257,6 +269,20 @@ func commandByID(id string) command {
 		}
 	}
 	panic("unknown command: " + id)
+}
+
+// Input owns Ctrl+D and Ctrl+U, jobs own Ctrl+C and only paused
+// source owns the plain letters for stepping.
+func (a *app) ownsShortcut(c command, view string) bool {
+	switch {
+	case c.id == "jumpBookmark" || c.id == "problemDetails" || c.bookmarkChoice():
+		return !a.acceptingInputIn(view)
+	case c.id == "clipCopy":
+		return a.job == nil && a.discovery == nil
+	case c.key == tcell.KeyRune:
+		return a.paused != nil && view == ""
+	}
+	return true
 }
 
 func (a *app) shortcut(k *tcell.EventKey) string {
@@ -295,25 +321,19 @@ func (a *app) shortcut(k *tcell.EventKey) string {
 	}
 	for _, m := range menus {
 		for _, c := range m.entries {
-			if c.key == 0 {
+			if c.key == 0 || !a.ownsShortcut(c, a.view) {
 				continue
 			}
 			if c.bookmarkChoice() && a.prompt != "bookmarks" {
 				continue
 			}
 			if c.key == tcell.KeyRune && !c.bookmarkChoice() {
-				if a.paused == nil || !a.sourceFocused() || a.draft != nil || a.lang.popup.visible() {
+				if !a.sourceFocused() || a.draft != nil || a.lang.popup.visible() {
 					continue
 				}
 				mod &^= tcell.ModShift
 			}
 			if key == c.key && mod == 0 && (key != tcell.KeyRune || unicode.ToLower(k.Rune()) == c.mnemonic) {
-				if (c.id == "jumpBookmark" || c.id == "problemDetails") && a.acceptingInput() {
-					return "" // Ctrl+D and Ctrl+U belong to the program input draft.
-				}
-				if c.id == "clipCopy" && (a.job != nil || a.discovery != nil) {
-					continue
-				}
 				return c.id
 			}
 		}
@@ -379,10 +399,14 @@ func searchNavigation(id string) bool {
 
 // disabled returns the same explanation for menu and shortcut invocation.
 func (a *app) disabled(id string) string {
+	return a.disabledIn(id, a.view)
+}
+
+func (a *app) disabledIn(id, view string) string {
 	dir, extend := wordMotion(id)
 	movement := dir != 0 || boundary(id)
 	if searchNavigation(id) || movement {
-		if a.view != "" {
+		if view != "" {
 			return "Return to source first"
 		}
 		if a.navigationSource() == nil {
@@ -401,7 +425,7 @@ func (a *app) disabled(id string) string {
 	}
 	switch id {
 	case "packageSymbols", "workspaceSymbols", "references", "referenceResults":
-		return a.browseDisabled(id, a.view)
+		return a.browseDisabled(id, view)
 	}
 	if a.lang.preview != nil {
 		switch id {
@@ -432,33 +456,33 @@ func (a *app) disabled(id string) string {
 		if id == "clipCopy" && a.discovery != nil {
 			return "Copy unavailable during target discovery"
 		}
-		if a.view != "" || !a.current().Selected() {
+		if view != "" || !a.current().Selected() {
 			return "Select source text first"
 		}
 	case "indent", "unindent", "deleteLeft", "deleteRight", "deleteLine", "duplicate", "toggleComment", "prevError", "nextError":
-		if a.view != "" {
+		if view != "" {
 			return "Focus a source window first"
 		}
 	case "paste":
-		if a.acceptingInput() {
+		if a.acceptingInputIn(view) {
 			return ""
 		}
-		if a.view != "" {
+		if view != "" {
 			return "Return to the editor to paste"
 		}
 	case "jumpBookmark", "setBookmark", "clearBookmark":
-		if a.view != "" {
+		if view != "" {
 			return "Return to the editor to use bookmarks"
 		}
-	case "organizeImports":
-		if a.view != "" || !goSource(a.current()) {
+	case "organizeImports", "completion", "definition", "hover":
+		if (id == "organizeImports" && view != "") || !goSource(a.active()) {
 			return "Focus Go source"
 		}
 		if a.lang.inbox == nil {
 			return "gopls unavailable"
 		}
 	case "problemDetails":
-		if a.view != "" {
+		if view != "" {
 			return "Return to the editor for problem details"
 		}
 		if a.active().currentProblem() < 0 {

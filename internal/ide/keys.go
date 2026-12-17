@@ -279,6 +279,10 @@ func (a *app) key(k *tcell.EventKey) {
 		return
 	}
 	if a.view == "Help" {
+		if !a.index.open && lookupKey(k) {
+			a.topic = &contextHelp{lookup: &commandLookup{}}
+			return
+		}
 		w, _ := a.screen.Size()
 		if a.index.handle(key, &a.scroll, a.helpRows(max(w, 40))) {
 			return
