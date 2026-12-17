@@ -85,7 +85,8 @@ These instructions apply throughout the repository. Start with the
   `git diff --check` before handoff.
 - Report changes, commands, outcomes, unverified cases and remaining risks.
   When handling a PR, follow the [review loop](docs/CONTRIBUTING.md#pull-request-review)
-  on its latest commit. Use the available review skill when requested.
+  on its latest commit. Expect one Go checks run per PR update and a separate
+  run on pushes to `main`. Use the available review skill when requested.
 - Stay within the requested Git and GitHub scope. A request to open a PR
   leaves the merge decision with the maintainer. Merge, close tracking items,
   tag or publish only when authorized.
