@@ -3,7 +3,6 @@ package ide
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 
 	"github.com/cliffom/turbo-go/internal/project"
 )
@@ -60,6 +59,9 @@ func (a *app) entryForm() form {
 		label, verb = "Path", "&Open"
 		f.lines = []string{"Review unsaved edits before switching workspaces."}
 	default:
+		if a.prompt == "save" && d.path == "" {
+			spec.hint = "Choose a file name for this draft."
+		}
 		if a.prompt == "save" && a.parent != nil {
 			spec.hint = "Save to a new file before closing. Esc returns to review."
 		}
@@ -69,9 +71,7 @@ func (a *app) entryForm() form {
 		if a.prompt == "copy" {
 			verb = "&Copy"
 		}
-		if d.path != "" {
-			base = filepath.Dir(d.path)
-		}
+		base = a.fileDir(d)
 		if a.prompt != "newFile" && d.saved.Endings == project.Mixed {
 			f.lines = append(f.lines, "New file will use LF endings")
 		}

@@ -196,7 +196,7 @@ func (d *document) discoveryPath() string {
 func (a *app) selectTarget() {
 	a.stopDiscovery()
 	// Keep the last discovery outcome until a new target is confirmed.
-	path := a.current().discoveryPath()
+	path := cmp.Or(a.current().discoveryPath(), a.workspacePath)
 	sources := a.buildSources()
 	a.dialogState = dialogState{prompt: "target", picker: &picker{root: filepath.Dir(path)}}
 	a.scan(func(ctx context.Context) listing {

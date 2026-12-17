@@ -134,7 +134,7 @@ func (a *app) helpRows(w int) []string {
 			}
 		}
 	}
-	add("Without a path, Turbo Go opens a blank editor. Type here, open a file with Ctrl+O or create a program with Ctrl+N.",
+	add("Start with tgo or tgo . for a blank editor. Ctrl+O opens a file, Ctrl+S lets you name a draft and Ctrl+N creates a program.",
 		"Enter opens a menu. Esc backs up one level. Ctrl+P closes menus.",
 		"On ► use Enter, Right or the underlined letter. Letters act only in the open menu.",
 		"Left or Esc returns to the parent. Use ↑↓, Home or End to select and ? for help.", "Build and Run save your changes first.", sections[1])

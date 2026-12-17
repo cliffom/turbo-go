@@ -97,9 +97,12 @@ recalls the output and **Ctrl+Q, Q** exits.
 
 ## Using Turbo Go
 
-To reopen the example, run `./turbo-go/tgo ~/turbo-hello`. You can pass
-a project directory or a Go file. If a project has several commands, the
-first Build or Run asks which one to use. Switching files keeps that choice.
+To reopen the example, run `./turbo-go/tgo ~/turbo-hello/main.go`.
+Passing a directory, including `.`, always opens a blank editor. **Ctrl+O**
+starts in that directory. **Ctrl+S** opens Save As so you can name your draft.
+
+If a project has several commands, the first Build or Run asks which one to
+use. Switching files keeps that choice.
 
 Open only projects you trust. Build and Run [automatically save edits](docs/USER_GUIDE.md#choosing-what-to-build)
 in the selected command and its dependencies.

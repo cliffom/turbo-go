@@ -369,7 +369,7 @@ if terminal has-session 2>/dev/null; then echo 'Exit failed'; exit 1; fi
 # Exercise the eight-color fallback without the optional language server.
 mv "$tmp/turbo-go/gopls" "$tmp/turbo-go/gopls.disabled"
 terminal new-session -d -x 80 -y 25 -c "$tmp" \
-  "exec /usr/bin/env -i TERM=xterm LANG=en_US.UTF-8 PATH=/usr/bin:/bin HOME=$tmp XDG_CONFIG_HOME=$tmp/config ./turbo-go/tgo hello"
+  "exec /usr/bin/env -i TERM=xterm LANG=en_US.UTF-8 PATH=/usr/bin:/bin HOME=$tmp XDG_CONFIG_HOME=$tmp/config ./turbo-go/tgo hello/main.go"
 expect 'main.go'
 expect 'gopls offline • Ctrl+P, O, G Restart'
 terminal resize-window -x 40 -y 14

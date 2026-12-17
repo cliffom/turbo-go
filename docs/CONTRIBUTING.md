@@ -191,7 +191,7 @@ Keep the exact saved source revision separate from the editor's LF text. Carry i
 
 Keep the versioned metadata in `internal/project` separate from loaded source. Resolve the launch scope using the same rules as target discovery. The UI owns the document stack and snapshots it only after unsaved-file review succeeds on switch or exit. Stage the incoming workspace before saving the outgoing layout. Keep the original windows until both steps succeed. Save requested bounds, keeping automatic geometry responsive. Revalidate a saved target on both startup and the early Build or Run path.
 
-Use disposable projects with isolated `HOME` and `XDG_CONFIG_HOME` for restoration tests. Exercise fresh app instances, cancellation, two writers, malformed state and a smaller terminal. For a packaged check, launch `tgo .` from a disposable checkout, select a command, tile multiple packages and exit with Ctrl+Q, Q. Compare the reopened screen and check `tgo --clean .` separately. Keep the offline scratch smoke test independent.
+Use disposable projects with isolated `HOME` and `XDG_CONFIG_HOME` for restoration tests. Exercise fresh app instances, cancellation, two writers, malformed state and a smaller terminal. For a packaged check, launch `tgo .` from a disposable checkout, verify the blank editor and open files with Ctrl+O. Select a command, tile multiple packages and exit with Ctrl+Q, Q. Verify that `tgo .` still starts blank. Restore the layout with Open Workspace from `tgo`, compare the reopened screen and check `tgo --clean .` separately. Keep the offline scratch smoke test independent.
 
 ## Terminal review
 
@@ -414,11 +414,14 @@ Keep the file at the temporary `$XDG_CONFIG_HOME/dlv` in the test setup.
 It prevents Delve 1.27.2 from migrating the real account's `~/.dlv` into
 temporary storage even when HOME points elsewhere.
 
-The script selects `./cmd/tgo` in the two-command workspace, then sends keys and SGR mouse reports through a PTY. It stops the
+The script sends keys and SGR mouse reports through a PTY. It checks that
+`tgo .` starts blank and Ctrl+O lists the repository root, then selects
+`./cmd/tgo` in the two-command workspace. It stops the
 inner command during flag setup, steps once and stops debugging before
 terminal initialization. It then edits two packages, builds from `app.go`,
 follows a failed Run to `main.go`, undoes the typo and repeats the debugger
-check. It compares the reopened screens at 80×25 and 132×43, allowing only
+check. It verifies that a blank directory launch preserves the saved layout,
+restores it through Open Workspace and compares the reopened screens at 80×25 and 132×43, allowing only
 the session-only breakpoint dots to disappear. It also checks the saved
 metadata, rebuilds and exercises compact layout recovery. Sibling modules named
 `demo[1]` and `demo1` check that the displayed source, Ctrl+S and Run use the

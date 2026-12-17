@@ -31,12 +31,43 @@ func checkFile(t *testing.T, path, want string) {
 	}
 }
 
+func TestSaveDirectoryDraft(t *testing.T) {
+	isolateState(t)
+	t.Chdir(t.TempDir())
+	dir := filepath.Join(t.TempDir(), "empty")
+	if err := os.Mkdir(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	a := launch(t, dir, false, 132, 43)
+	requireBlankEditor(t, a)
+	const draft = "package greeting"
+	press(a, draft)
+	clickHint(t, a, "Ctrl+S Save")
+	if a.prompt != "save" || len(a.input) != 0 || !strings.Contains(screenText(a), "Choose a file name") {
+		t.Fatal(screenText(a))
+	}
+	press(a, "wrong.go", tcell.KeyEsc)
+	if !a.current().dirty() || a.current().Text() != draft {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyCtrlS, "greeting.go", tcell.KeyEnter)
+	if a.prompt != "" || a.current().name() != "greeting.go" || a.current().dirty() {
+		t.Fatal(screenText(a))
+	}
+	checkFile(t, filepath.Join(dir, "greeting.go"), draft)
+	press(a, "s", tcell.KeyCtrlS)
+	checkFile(t, filepath.Join(dir, "greeting.go"), draft+"s")
+	if files, err := os.ReadDir(dir); err != nil || len(files) != 1 {
+		t.Fatal(files, err)
+	}
+}
+
 func TestNewFileAndSaveAs(t *testing.T) {
 	isolateState(t)
 	root := t.TempDir()
 	writeFixture(t, root, "go.mod", "module example.org/sibling\n")
 	writeFixture(t, root, "main.go", "package main\nfunc main(){ println(value) }\n")
-	a := launch(t, root, false, 80, 25)
+	a := launch(t, filepath.Join(root, "main.go"), false, 80, 25)
 	waitDiscovery(t, a)
 	main, target := a.current(), a.target
 	press(a, tcell.KeyCtrlP, "ff", tcell.KeyEsc)
@@ -105,7 +136,7 @@ func TestRecoverConflict(t *testing.T) {
 			root := t.TempDir()
 			writeFixture(t, root, "go.mod", "module example.org/conflict\n")
 			path := writeFixture(t, root, "main.go", "package main\nfunc main(){}\n")
-			a := launch(t, root, false, 80, 25)
+			a := launch(t, path, false, 80, 25)
 			waitDiscovery(t, a)
 			d, target := a.current(), a.target
 			other := openPath(t, a, fixture(t, root, "other.go"))
@@ -215,6 +246,7 @@ func TestSwitchWorkspaces(t *testing.T) {
 	writeFixture(t, other, "go.mod", "module example.org/other\n")
 	writeFixture(t, other, "main.go", "package main\nfunc main(){ println(123) }\n")
 	a := launch(t, root, false, 80, 25)
+	openPath(t, a, "go.mod")
 	press(a, tcell.KeyCtrlP, "ct", tcell.KeyEnd, tcell.KeyEnter)
 	waitPicker(t, a)
 	d := openPath(t, a, filepath.Join(root, "shared/value.go"))
@@ -255,7 +287,7 @@ func TestSwitchWorkspaces(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 	exitSession(t, a)
-	b := launch(t, other, false, 40, 14)
+	b := restoreWorkspace(t, other, 40, 14)
 	if b.current().Col() != col || b.tiled || len(b.windows) != 1 {
 		t.Fatal(screenText(b))
 	}
@@ -277,6 +309,7 @@ func TestSwitchKeepsDraftsOnFailure(t *testing.T) {
 	isolateState(t)
 	root, other := commandsFixture(t), commandsFixture(t)
 	a := launch(t, root, false, 80, 25)
+	openPath(t, a, "go.mod")
 	first := a.current()
 	first.Insert("draft")
 	last := openPath(t, a, filepath.Join(root, "shared/value.go"))
@@ -322,6 +355,7 @@ func TestSwitchCancelAfterSave(t *testing.T) {
 	isolateState(t)
 	root, other := commandsFixture(t), commandsFixture(t)
 	a := launch(t, root, false, 80, 25)
+	openPath(t, a, "go.mod")
 	d := a.current()
 	typeText(a, "draft")
 	submitName(a, "fw", other)

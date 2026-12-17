@@ -339,6 +339,7 @@ func TestMouseRestore(t *testing.T) {
 	root := commandsFixture(t)
 	path := writeFixture(t, root, "shared/long.go", "package shared\n"+strings.Repeat("// text\n", 90))
 	a := launch(t, root, false, 80, 25)
+	openPath(t, a, "go.mod")
 	press(a, tcell.KeyCtrlP, "ct", tcell.KeyEnd, tcell.KeyEnter)
 	waitPicker(t, a)
 	d := openPath(t, a, path)
@@ -354,7 +355,7 @@ func TestMouseRestore(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 	exitSession(t, a)
-	b := launch(t, root, false, 80, 25)
+	b := restoreWorkspace(t, root, 80, 25)
 	waitDiscovery(t, b)
 	doc := b.current()
 	if b.custom[doc] != bounds || doc.top != 3 || doc.Row() != d.Row() || doc.path != d.path || b.target != a.target {

@@ -122,6 +122,15 @@ func (w *workspace) lookup(path string) *document {
 	return nil
 }
 
+// fileDir is shared by the Open dialog, Save As and relative file creation.
+// An empty base falls back to the process working directory.
+func (a *app) fileDir(d *document) string {
+	if d.path != "" {
+		return filepath.Dir(d.path)
+	}
+	return a.workspacePath
+}
+
 func (d *document) name() string {
 	if d.path == "" {
 		return "NONAME.GO"

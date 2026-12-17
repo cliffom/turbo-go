@@ -54,6 +54,17 @@ func launch(t *testing.T, path string, clean bool, w, h int) *app {
 	return a
 }
 
+func restoreWorkspace(t *testing.T, path string, w, h int) *app {
+	t.Helper()
+	a := setup(t, w, h)
+	submitName(a, "fw", path)
+	finishSwitch(t, a)
+	if a.workspacePath == "" {
+		t.Fatal(screenText(a))
+	}
+	return a
+}
+
 func exitSession(t *testing.T, a *app) {
 	t.Helper()
 	press(a, tcell.KeyCtrlQ)
@@ -87,13 +98,16 @@ func TestLiteralProjectDirectory(t *testing.T) {
 	t.Run("startup and reopen", func(t *testing.T) {
 		isolateState(t)
 		a := launch(t, dir, false, 80, 25)
+		requireBlankEditor(t, a)
+		openPath(t, a, "main.go")
 		checkProject(t, a)
 		exitSession(t, a)
-		checkProject(t, launch(t, dir, false, 80, 25))
+		checkProject(t, restoreWorkspace(t, dir, 80, 25))
 	})
 	t.Run("open, recent and switch", func(t *testing.T) {
 		isolateState(t)
 		a := launch(t, commandsFixture(t), false, 80, 25)
+		openPath(t, a, "go.mod")
 		press(a, tcell.KeyCtrlP, "ct", tcell.KeyEnd, tcell.KeyEnter)
 		waitPicker(t, a)
 		target := a.target
@@ -135,7 +149,7 @@ func TestSessionRoundTrip(t *testing.T) {
 	if a.target.Label() != "./cmd/two" {
 		t.Fatal(screenText(a))
 	}
-	first := a.current()
+	first := openPath(t, a, "go.mod")
 	first.Move(0, 3)
 	d := openPath(t, a, shared)
 	openPath(t, a, filepath.Join(root, "cmd/one/app.go"))
@@ -153,7 +167,7 @@ func TestSessionRoundTrip(t *testing.T) {
 	if err != nil || len(files) != 1 {
 		t.Fatal(files, err)
 	}
-	b := launch(t, root, false, 132, 43)
+	b := restoreWorkspace(t, root, 132, 43)
 	waitDiscovery(t, b)
 	doc := b.current()
 	if !b.maximized || !b.tiled || b.custom[doc] != rect || b.windows[1] != doc || doc.path != d.path || doc.Row() != 70 || doc.Col() != 110 || doc.top != d.top || doc.left != d.left || b.windows[0].Col() != 3 || screenText(b) != before {
@@ -169,7 +183,7 @@ func TestSessionRoundTrip(t *testing.T) {
 	if b.output != "two 42\n" || b.current() != doc {
 		t.Fatal(screenText(b), b.items)
 	}
-	c := launch(t, root, false, 80, 25)
+	c := restoreWorkspace(t, root, 80, 25)
 	press(c, tcell.KeyCtrlQ, "z")
 	for _, size := range [][2]int{{80, 25}, {40, 14}, {132, 43}} {
 		s := c.screen.(tcell.SimulationScreen)
@@ -199,6 +213,7 @@ func TestSessionIdentity(t *testing.T) {
 	}
 	t.Chdir(root)
 	a := launch(t, ".", false, 80, 25)
+	openPath(t, a, "go.work")
 	one := openPath(t, a, "one/main.go")
 	two := openPath(t, a, "../two/main.go")
 	press(a, tcell.KeyCtrlP, "ct", tcell.KeyEnd, tcell.KeyEnter)
@@ -208,6 +223,7 @@ func TestSessionIdentity(t *testing.T) {
 	exitSession(t, a)
 	other := commandsFixture(t)
 	b := launch(t, other, false, 80, 25)
+	openPath(t, b, "go.mod")
 	if len(b.windows) != 1 || b.current().path == one.path {
 		t.Fatal(screenText(b))
 	}
@@ -223,7 +239,7 @@ func TestSessionIdentity(t *testing.T) {
 		paths = append(paths, alias)
 	}
 	for _, path := range paths {
-		c := launch(t, path, false, 80, 25)
+		c := restoreWorkspace(t, path, 80, 25)
 		waitDiscovery(t, c)
 		if len(c.windows) != 3 || c.current().path != one.path || c.current().Col() != 5 || c.tiled || c.maximized || c.target.Label() != "./two" || c.recent[0].Path != two.path || !strings.Contains(screenText(c), "one/main.go") {
 			t.Fatal(path, c.target, c.recent, screenText(c))
@@ -243,7 +259,7 @@ func TestSessionIdentity(t *testing.T) {
 	if scratch.current().path != "" || !scratch.current().dirty() || scratch.discovery != nil {
 		t.Fatal(screenText(scratch))
 	}
-	again := launch(t, other, false, 80, 25)
+	again := restoreWorkspace(t, other, 80, 25)
 	if len(again.windows) != 2 || again.current().name() != "value.go" {
 		t.Fatal(screenText(again))
 	}
@@ -294,6 +310,7 @@ func TestSessionExclusionsAndRecovery(t *testing.T) {
 	dir := isolateState(t)
 	root := commandsFixture(t)
 	a := launch(t, root, false, 80, 25)
+	openPath(t, a, "go.mod")
 	waitDiscovery(t, a)
 	file := writeFixture(t, root, "kept.txt", "private source\nsecond line\nlong last line")
 	d := openPath(t, a, file)
@@ -345,7 +362,7 @@ func TestSessionExclusionsAndRecovery(t *testing.T) {
 	}
 	writeFixture(t, root, "kept.txt", "x")
 	writeFixture(t, root, filepath.Base(bad), "\x00")
-	b := launch(t, root, false, 80, 25)
+	b := restoreWorkspace(t, root, 80, 25)
 	got := b.current()
 	if len(b.windows) != 2 || got.path != d.path || got.Row() != 0 || got.Col() != 1 || got.top != 0 || got.left != 1 || got.CanUndo() || len(got.Breakpoints()) != 0 || b.source != nil || b.job != nil || b.output != "" {
 		t.Fatal(screenText(b))
@@ -393,12 +410,9 @@ func TestBlankEditor(t *testing.T) {
 	if entries, err := os.ReadDir(root); err != nil || len(entries) != 3 {
 		t.Fatal(entries, err)
 	}
-	paths := []string{".", root + "/", "main.go"}
-	for _, path := range paths {
-		a = launch(t, path, false, 80, 25)
-		if len(a.windows) != 1 || a.current().path != main {
-			t.Fatal(path, screenText(a))
-		}
+	a = launch(t, "main.go", false, 80, 25)
+	if len(a.windows) != 1 || a.current().path != main {
+		t.Fatal(screenText(a))
 	}
 	openPath(t, a, other)
 	press(a, "draft", tcell.KeyCtrlP, "fp", tcell.KeyEsc)
@@ -408,21 +422,16 @@ func TestBlankEditor(t *testing.T) {
 	press(a, tcell.KeyCtrlP, "fpd")
 	finishSwitch(t, a)
 	requireBlankEditor(t, a)
-	for _, path := range paths {
+	for _, path := range []string{".", root + "/"} {
 		a = launch(t, path, false, 80, 25)
-		want := other
-		if path == "main.go" {
-			want = main
-		}
-		if len(a.windows) != 2 || a.current().path != want {
-			t.Fatal(path, screenText(a))
-		}
+		requireBlankEditor(t, a)
+		exitSession(t, a)
 	}
-
-	clean := launch(t, ".", true, 80, 25)
-	if len(clean.windows) != 1 || clean.current().path != main {
-		t.Fatal(screenText(clean))
+	a = launch(t, "main.go", false, 80, 25)
+	if len(a.windows) != 2 || a.current().path != main || a.windows[1].path != other {
+		t.Fatal(screenText(a))
 	}
+	requireBlankEditor(t, launch(t, ".", true, 80, 25))
 	missing := loadStartup(t.Context(), "missing.go", false)
 	if missing.err == nil || !strings.Contains(missing.err.Error(), "missing.go") {
 		t.Fatalf("missing launch path: %v", missing.err)
@@ -438,6 +447,40 @@ func TestBlankEditor(t *testing.T) {
 	openPath(t, a, other)
 	if len(a.windows) != 2 || a.windows[0] != draft || draft.Text() != "界" || !draft.dirty() {
 		t.Fatal(screenText(a))
+	}
+}
+
+func TestDirectoryLaunch(t *testing.T) {
+	isolateState(t)
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(root, "repo")
+	writeFixture(t, dir, "go.mod", "module example.org/repo\n")
+	writeFixture(t, dir, "cmd/keydiag/main.go", "package main\nfunc main() {}\n")
+	main := writeFixture(t, dir, "cmd/tgo/main.go", "package main\nfunc main() {}\n")
+	for _, path := range []string{".", "repo/", dir} {
+		if path == "." {
+			t.Chdir(dir)
+		} else {
+			t.Chdir(root)
+		}
+		a := launch(t, path, false, 80, 25)
+		requireBlankEditor(t, a)
+		press(a, tcell.KeyCtrlO)
+		waitPicker(t, a)
+		if a.picker.root != dir || !strings.Contains(screenText(a), "cmd/") {
+			t.Fatal(path, a.picker.root, screenText(a))
+		}
+		press(a, "cmd/tgo/main.go", tcell.KeyEnter)
+		if len(a.windows) != 1 || a.current().path != main {
+			t.Fatal(path, screenText(a))
+		}
+		press(a, tcell.KeyCtrlW, tcell.KeyCtrlO)
+		if a.picker.root != dir {
+			t.Fatal(a.picker.root)
+		}
 	}
 }
 
@@ -460,7 +503,7 @@ func TestStartupInput(t *testing.T) {
 	root := commandsFixture(t)
 	for _, cancel := range []bool{true, false} {
 		a := setup(t, 80, 25)
-		a.beginStartup(t.Context(), root, false)
+		a.beginStartup(t.Context(), filepath.Join(root, "go.mod"), false)
 		old := a.startup
 		a.inputEvent(tcell.NewEventPaste(true))
 		a.inputEvent(tcell.NewEventKey(tcell.KeyRune, 'x', 0))
@@ -487,7 +530,7 @@ func TestStartupInput(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := create(s)
-	a.beginStartup(t.Context(), root, false)
+	a.beginStartup(t.Context(), filepath.Join(root, "go.mod"), false)
 	a.shutdown()
 	s.Fini()
 }
@@ -496,7 +539,7 @@ func TestUnavailableEntryRecovery(t *testing.T) {
 	isolateState(t)
 	root := t.TempDir()
 	writeFixture(t, root, "main.go", "package main\nfunc main(){}\n")
-	a := launch(t, root, false, 80, 25)
+	a := launch(t, filepath.Join(root, "main.go"), false, 80, 25)
 	a.current().Move(1, 3)
 	waitDiscovery(t, a)
 	exitSession(t, a)
@@ -507,7 +550,7 @@ func TestUnavailableEntryRecovery(t *testing.T) {
 	}
 	exitSession(t, b)
 	writeFixture(t, root, "main.go", "package main\nfunc main(){}\n")
-	c := launch(t, root, false, 80, 25)
+	c := launch(t, filepath.Join(root, "main.go"), false, 80, 25)
 	if c.current().Col() != 3 || c.savedTarget.Dir == "" {
 		t.Fatal(screenText(c))
 	}
@@ -517,6 +560,7 @@ func TestSessionSaveConflict(t *testing.T) {
 	isolateState(t)
 	root := commandsFixture(t)
 	a := launch(t, root, false, 80, 25)
+	openPath(t, a, "go.mod")
 	d := a.current()
 	d.Insert("// unsaved draft\n")
 	writeFixture(t, root, "go.mod", "module example.org/change\n")
@@ -532,6 +576,7 @@ func TestRestoreNewProgramTarget(t *testing.T) {
 	isolateState(t)
 	root := commandsFixture(t)
 	a := launch(t, root, false, 80, 25)
+	openPath(t, a, "go.mod")
 	press(a, tcell.KeyCtrlN)
 	typeText(a, filepath.Join(t.TempDir(), "another module"))
 	press(a, tcell.KeyEnter)
@@ -541,7 +586,7 @@ func TestRestoreNewProgramTarget(t *testing.T) {
 	}
 	press(a, tcell.KeyCtrlQ, tcell.KeyDown)
 	exitSession(t, a)
-	b := launch(t, root, false, 80, 25)
+	b := restoreWorkspace(t, root, 80, 25)
 	waitDiscovery(t, b)
 	if b.target != want || b.current().path != a.current().path {
 		t.Fatal(screenText(b))
@@ -561,7 +606,7 @@ func TestRestoreKeepsRecentDeletion(t *testing.T) {
 	file := openPath(t, a, filepath.Join(root, "shared/value.go"))
 	press(a, tcell.KeyCtrlE, tcell.KeyDelete, tcell.KeyEsc)
 	exitSession(t, a)
-	b := launch(t, root, false, 80, 25)
+	b := restoreWorkspace(t, root, 80, 25)
 	if b.current().path != file.path {
 		t.Fatal(screenText(b))
 	}

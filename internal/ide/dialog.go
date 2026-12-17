@@ -227,8 +227,8 @@ func (a *app) submit() {
 func (a *app) submitPath(path string) error {
 	d := a.dialogDocument()
 	file := a.prompt == "save" || a.prompt == "newFile" || a.prompt == "copy"
-	if file && d.path != "" && !filepath.IsAbs(path) && !strings.HasPrefix(path, "~/") {
-		path = filepath.Join(filepath.Dir(d.path), path)
+	if file && !filepath.IsAbs(path) && !strings.HasPrefix(path, "~/") {
+		path = filepath.Join(a.fileDir(d), path)
 	}
 	path, err := project.Resolve(path)
 	if err != nil {

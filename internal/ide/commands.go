@@ -534,7 +534,7 @@ func (a *app) disabledIn(id, view string) string {
 	if id == "reload" && a.current().path == "" {
 		return "Save the file first"
 	}
-	if (id == "target" || (id == "arguments" || id == "buildAs") && a.target.Dir == "") && a.current().path == "" {
+	if (id == "target" || (id == "arguments" || id == "buildAs") && a.target.Dir == "") && a.current().path == "" && a.workspacePath == "" {
 		return "Open a project file first"
 	}
 	if (id == "nextWindow" || id == "prevWindow") && len(a.windows) < 2 {

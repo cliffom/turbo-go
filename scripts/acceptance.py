@@ -94,9 +94,15 @@ class Terminal:
             "on",
         )
 
-    def start(self, target=TARGET):
-        self.launch(self.tmp / "turbo-go/tgo", ".")
+    def start(self, target):
+        self.launch(self.tmp / "turbo-go/tgo", "main.go")
         return self.expect(target, "main.go")
+
+    def restore(self):
+        self.launch(self.tmp / "turbo-go/tgo")
+        self.expect("NONAME.GO")
+        self.keys("C-p", "f", "w", ".", "Enter")
+        self.expect(TARGET, "app.go", "main.go")
 
     def keys(self, *args):
         # Separate Esc from the next stroke so the terminal cannot encode Alt.
@@ -259,7 +265,11 @@ class Terminal:
             and right["Top"] > 0,
             f"Unexpected workspace: {saved}",
         )
-        self.start()
+        self.launch(self.tmp / "turbo-go/tgo", ".")
+        self.expect(TARGET, "NONAME.GO", "1:1 ")
+        self.exit()
+        check(json.loads(state.read_text()) == saved, "Blank launch erased the saved layout")
+        self.restore()
         for width, height, original in [(80, 25, before), (132, 43, wide)]:
             self.resize(width, height)
             actual = self.expect(*parts)
@@ -279,7 +289,7 @@ class Terminal:
         self.expect("Build successful", timeout=120)
         self.exit()
         check(json.loads(state.read_text()) == saved, "Workspace changed on round trip")
-        self.start()
+        self.restore()
         self.resize(40, 14)
         self.resize(132, 43)
         self.expect(TARGET, " 1/2 ", "main.go", " 2/2 ", "app.go")
@@ -356,7 +366,9 @@ class Terminal:
         original = (sibling / "main.go").read_bytes()
         edited = main.read_text().replace("package main", "package main // edited")
         target = "│. (demo[1])"
-        self.start(target)
+        self.launch(self.tmp / "turbo-go/tgo", ".")
+        self.expect(target, "NONAME.GO")
+        self.keys("C-o", "main.go", "Enter")
         capture("literal-directory", self.expect(target, 'println("HELLO demo[1]")'))
         self.keys("End", " // edited", "C-s")
         self.expect("Saved main.go", "package main // edited")
@@ -1356,9 +1368,13 @@ func main() {
             and "tcell.NewScreen()" in "\n".join(lines[line + 1 :]),
             "Review pre-terminal breakpoint",
         )
-        # The repository also builds cmd/keydiag. Start at the workspace
-        # root so subsequent launches still exercise full session restore.
-        self.start("│Choose…")
+        # A directory launch must not pick the first command's main.go.
+        self.launch(self.tmp / "turbo-go/tgo", ".")
+        self.expect("│Choose…", "NONAME.GO", "1:1 ")
+        self.keys("C-o")
+        capture("directory-open", self.expect("Folders and files", "cmd/"))
+        self.keys("cmd/keydiag/main.go", "Enter")
+        self.expect("// Command keydiag", "│Choose…")
         self.keys("C-p", "c", "t")
         self.expect("Select Target", "./cmd/keydiag", "./cmd/tgo")
         self.keys("Down", "Enter")
@@ -1451,12 +1467,15 @@ func main() {
             'package helper\nimport ("fmt"; "os")\nfunc Show(name string) {\n'
             '  version := 1\n  version++\n  fmt.Printf("%s v%d %q\\n", name, version, os.Args[1:])\n}\n'
         )
-        self.start("│Choose…")
+        self.launch(self.tmp / "turbo-go/tgo", ".")
+        self.expect("│Choose…", "NONAME.GO")
         self.resize(width, height)
         self.keys("C-p", "c", "t")
         self.expect("Select Target", "./cmd/one", "./cmd/two")
-        self.keys("Home", "Enter", "C-k", "1", "C-o", str(helper), "Enter")
+        self.keys("Home", "Enter", "C-o", "cmd/one/main.go", "Enter")
         target = "│./cmd/one"
+        self.expect(target, "main.go")
+        self.keys("C-k", "1", "C-o", str(helper), "Enter")
         self.expect(target, "show.go")
         self.keys("C-j", "5", "Enter", "C-k", "2", "C-q", "1")
         self.expect('helper.Show("one")', target)
