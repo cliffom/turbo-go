@@ -104,6 +104,11 @@ var effects = map[string]string{
 	"screen":          "Show or hide program output. During a run Enter sends a line of input.",
 	"help":            "Open the shortcut list. ? in a menu or Ctrl+P, ? in a dialog explains the current action.",
 	"hover":           "Read Go documentation for the symbol or call at the cursor.",
+
+	"packageSymbols":   "Filter declarations in the current Go package by name, including unsaved changes.",
+	"workspaceSymbols": "Search Go symbols across the workspace. Type part of a name to narrow the matches.",
+	"references":       "Find uses of the symbol at the cursor. Browse → Reference Results recalls the list after a jump.",
+	"referenceResults": "Return to the last reference list. Run Find References again to refresh stale results.",
 }
 
 // Keep the underlying input owner intact, even across a second ?.
@@ -133,6 +138,10 @@ func (a *app) destinations() []accessLabel {
 		}
 	case "open":
 		labels = []string{"&Path", "&Files"}
+	case "packageSymbols", "workspaceSymbols":
+		labels = []string{"&Filter", "&Symbols"}
+	case "references", "referenceResults":
+		labels = []string{"&Results"}
 	case "quick":
 		labels = []string{"&Find", "&Project files"}
 	}
@@ -262,6 +271,12 @@ func (a *app) helpContent() (string, string) {
 				text += "\n\nTab to New text. Empty deletes. In history, Delete clears the field and quoted entries insert literal text. OK replaces one. From New text, press Tab then L for Change All. Across files you confirm before applying. Prompt on replace reviews each match."
 			}
 			return prompts[id].title, text
+		case "packageSymbols", "workspaceSymbols", "references", "referenceResults":
+			text := effects[id] + "\n\n↑↓ and PgUp/PgDn select a row. Enter opens the location. Esc cancels."
+			if selected := a.browseSelection(); selected != "" {
+				text += "\n\n" + selected
+			}
+			return commandByID(id).label, text
 		case "scanning":
 			return "Find in Files", "Esc cancels the scan and keeps earlier results."
 		case "fileResults":

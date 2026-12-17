@@ -86,6 +86,11 @@ var briefEffects = map[string]string{
 	"screen":          "Show program output",
 	"help":            "List shortcuts",
 	"hover":           "Read symbol docs",
+
+	"packageSymbols":   "Browse this package",
+	"workspaceSymbols": "Search Go symbols",
+	"references":       "Find uses of symbol",
+	"referenceResults": "Recall references",
 }
 
 // Tool entries can provide the actual invocation and its scope in both views.

@@ -70,7 +70,7 @@ func TestProblemDetailsJump(t *testing.T) {
 	if screen := screenText(a); !strings.Contains(screen, "second message…") {
 		t.Fatal(screen)
 	}
-	press(a, tcell.KeyCtrlP, tcell.KeyRight, tcell.KeyRight, tcell.KeyRight, tcell.KeyRight, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlP, "c")
 	typeText(a, "d")
 	screen := screenText(a)
 	if !strings.Contains(screen, " Problem Details ") || !strings.Contains(screen, "next line") {

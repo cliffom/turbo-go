@@ -109,6 +109,8 @@ and [mouse controls](docs/USER_GUIDE.md#using-a-mouse).
 | [Open a file or search by name](docs/USER_GUIDE.md#finding-files) | **Ctrl+O** to browse, **Ctrl+T** for Quick Open |
 | [Work across windows](docs/USER_GUIDE.md#working-with-several-files) | **Ctrl+Q, ↓** for the next window, **Ctrl+P, W, T** to tile |
 | [Find and replace](docs/USER_GUIDE.md#find-and-replace) | **Ctrl+F** to find, **Ctrl+Q, A** to replace |
+| [Browse Go symbols](docs/USER_GUIDE.md#symbols-and-references) | **Ctrl+P, B, P** for the package, **Ctrl+P, B, W** for the workspace |
+| [Trace a symbol](docs/USER_GUIDE.md#symbols-and-references) | **Ctrl+P, B, R** to find references, **Ctrl+P, B, L** to reopen the list |
 | [Use Go language tools](docs/USER_GUIDE.md#go-language-tools) | **Ctrl+K, M** to complete, **Ctrl+Q, G** for a definition |
 | [Inspect diagnostics](docs/USER_GUIDE.md#following-errors-and-execution) | **Ctrl+K, P** for live problems, **Ctrl+P, C, M** for build messages |
 | [Debug a program](docs/USER_GUIDE.md#debugging-with-delve) | **I** to step into a call, **O** to step over it while paused |

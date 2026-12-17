@@ -9,6 +9,9 @@ import (
 )
 
 func (a *app) cancelDialog() {
+	if a.browse != nil {
+		a.dismissLanguage()
+	}
 	if a.parent != nil {
 		a.dialogState = *a.parent
 		return

@@ -72,6 +72,10 @@ func TestMenuUnderlines(t *testing.T) {
 		{"toggleComment", "E, O", "T&oggle Comment"},
 		{"wordRight", "E, W", "Next &Word"},
 		{"findNext", "S, N", "Find &Next"},
+		{"packageSymbols", "B, P", "&Package Symbols"},
+		{"workspaceSymbols", "B, W", "&Workspace Symbols"},
+		{"references", "B, R", "Find &References"},
+		{"referenceResults", "B, L", "Reference Resu&lts"},
 		{"target", "C, T", "Select &Target"},
 		{"arguments", "R, A", "&Arguments"},
 		{"buildAs", "C, A", "Build &As"},
@@ -254,6 +258,37 @@ func TestKeyboardHelpShortcutWidths(t *testing.T) {
 					t.Errorf("%d columns: %s missing %q", w, tc.label, want)
 				}
 			}
+		}
+	}
+}
+
+func TestMenuHeadingAccess(t *testing.T) {
+	isolateState(t)
+	original := menus
+	defer func() { menus = original }()
+	// Reserve space for Tools without shipping an empty menu.
+	menus = slices.Insert(slices.Clone(menus), 7, menu{"Tools", []command{bind("build", "&Build", 0)}})
+	for _, size := range [][2]int{{40, 14}, {80, 25}, {132, 43}} {
+		a := setup(t, size[0], size[1])
+		for i, m := range menus {
+			line := strings.Split(screenText(a), "\n")[0]
+			label := m.name
+			if size[0] == 40 {
+				label = label[:1]
+			}
+			x := strings.Index(line, " "+label+" ")
+			if x < 0 {
+				t.Fatalf("missing %s in %q", label, line)
+			}
+			click(a, x+1, 0)
+			if a.menu != i || a.item < 0 {
+				t.Fatal(m.name, screenText(a))
+			}
+			press(a, tcell.KeyCtrlP, tcell.KeyCtrlP, string(m.mnemonic()))
+			if a.menu != i || a.item < 0 {
+				t.Fatal(m.name, screenText(a))
+			}
+			press(a, tcell.KeyCtrlP)
 		}
 	}
 }
