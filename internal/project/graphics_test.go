@@ -47,17 +47,17 @@ func TestGraphicsRollback(t *testing.T) {
 	dir := filepath.Join(root, "drawing")
 	// The last entry must fail after files and subdirectories were written.
 	for _, bad := range []string{"../outside", "main.go", "main.go/child"} {
-		if _, err := StageGraphics(t.Context(), testBundle(t, bad), dir, nil); err == nil {
+		if _, err := StageGraphics(t.Context(), testBundle(t, bad), dir, nil, GraphicsStarter); err == nil {
 			t.Fatal("accepted", bad)
 		}
 	}
 	bundle := testBundle(t, "")
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := StageGraphics(ctx, bundle, dir, nil); !errors.Is(err, context.Canceled) {
+	if _, err := StageGraphics(ctx, bundle, dir, nil, GraphicsStarter); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
-	p, err := StageGraphics(t.Context(), bundle, dir, nil)
+	p, err := StageGraphics(t.Context(), bundle, dir, nil, GraphicsStarter)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestGraphicsRollback(t *testing.T) {
 	if err := os.WriteFile(bundle, []byte("damaged"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := StageGraphics(t.Context(), bundle, dir, nil); err == nil {
+	if _, err := StageGraphics(t.Context(), bundle, dir, nil, GraphicsStarter); err == nil {
 		t.Fatal("accepted damaged bundle")
 	}
 	if entries, err := os.ReadDir(root); err != nil || len(entries) > 0 {
@@ -77,7 +77,7 @@ func TestGraphicsDestinationRace(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "drawing")
 	bundle := testBundle(t, "")
-	p, err := StageGraphics(t.Context(), bundle, dir, nil)
+	p, err := StageGraphics(t.Context(), bundle, dir, nil, GraphicsStarter)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestGraphicsDestinationRace(t *testing.T) {
 
 func TestGraphicsRejectOpenDestination(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "deleted.go")
-	if p, err := StageGraphics(t.Context(), testBundle(t, ""), dir, []string{dir}); err == nil {
+	if p, err := StageGraphics(t.Context(), testBundle(t, ""), dir, []string{dir}, GraphicsStarter); err == nil {
 		p.Discard()
 		t.Fatal("reused an open file as a directory")
 	}
@@ -129,5 +129,16 @@ func TestGraphicsRejectDamagedInputs(t *testing.T) {
 		if _, err := graphicsArchive(bundle); err == nil || !strings.Contains(err.Error(), "regular file") {
 			t.Error("did not reject device before reading", path, err)
 		}
+	}
+}
+
+func TestMissingGraphicsExample(t *testing.T) {
+	root := t.TempDir()
+	if p, err := StageGraphics(t.Context(), testBundle(t, ""), filepath.Join(root, "paint"), nil, Paint); err == nil {
+		p.Discard()
+		t.Fatal("missing example fell back to the starter")
+	}
+	if entries, err := os.ReadDir(root); err != nil || len(entries) > 0 {
+		t.Fatal(entries, err)
 	}
 }

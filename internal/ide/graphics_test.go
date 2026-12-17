@@ -65,7 +65,7 @@ func TestNewGraphicsProject(t *testing.T) {
 				typeText(a, dir)
 				clickModalText(t, a, "Create »")
 			case 40:
-				press(a, tcell.KeyCtrlQ, "/", "graphics", tcell.KeyEnter)
+				press(a, tcell.KeyCtrlQ, "/", "new graphics", tcell.KeyEnter)
 				a.screen.(tcell.SimulationScreen).SetSize(80, 25)
 				press(a, dir, tcell.KeyEnter)
 			default:
@@ -195,4 +195,80 @@ func TestLiveGraphicsTools(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 	checkFile(t, shape.path, "// external\n")
+}
+
+func TestGraphicsExamples(t *testing.T) {
+	a := graphicsApp(t, 80, 25)
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft := a.current()
+	press(a, "// unsaved", tcell.KeyCtrlP, "fmg")
+	if a.prompt != promptDrawExamples {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEnd, tcell.KeyCtrlP, "?")
+	if _, text := a.helpTopic(); !strings.Contains(text, "paddle") || !strings.Contains(text, "Ctrl+K, M") {
+		t.Fatal(text)
+	}
+	press(a, tcell.KeyEsc, tcell.KeyEnter, root, tcell.KeyEnter)
+	waitPicker(t, a)
+	if a.problem == "" || a.current() != draft || a.target.Dir != "" {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc)
+	if a.prompt != promptDrawExamples || a.exampleIndex != len(graphicsExamples)-1 {
+		t.Fatal(screenText(a))
+	}
+	screen := a.screen.(tcell.SimulationScreen)
+	screen.SetSize(40, 14)
+	if !strings.Contains(screenText(a), "Brick Breaker") {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEnter, filepath.Join(root, "cancel"), tcell.KeyEnter, tcell.KeyEsc)
+	if a.results != nil || a.prompt != promptDrawExamples {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc)
+	screen.SetSize(132, 43)
+	for i, e := range graphicsExamples {
+		if i == 0 {
+			clickModalText(t, a, "File")
+			clickModalText(t, a, "Examples")
+			clickModalText(t, a, "Graphics…")
+			clickModalText(t, a, e.name)
+			clickModalText(t, a, "Choose »")
+		} else {
+			press(a, tcell.KeyCtrlP, "fmg")
+			for range i {
+				press(a, tcell.KeyDown)
+			}
+			press(a, tcell.KeyEnter)
+		}
+		dir := filepath.Join(root, e.name)
+		if a.prompt != promptNewGraphics || !strings.Contains(screenText(a), e.name) {
+			t.Fatal(screenText(a))
+		}
+		press(a, dir, tcell.KeyEnter)
+		waitPicker(t, a)
+		if a.prompt != "" || a.job != nil || a.target.Dir != dir || draft.Text() != "// unsaved" || !draft.dirty() {
+			t.Fatal(screenText(a))
+		}
+		src, err := os.ReadFile(filepath.Join("..", "..", "graphics", "examples", string(e.source), "main.go"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		expected := strings.Replace(string(src), "github.com/cliffom/turbo-go/graphics", a.target.ModulePath+"/graphics", 1)
+		if a.current().Text() != expected {
+			t.Fatal(e.name, "wrong source")
+		}
+		if _, err := os.Stat(filepath.Join(dir, "examples")); !os.IsNotExist(err) {
+			t.Fatal("copied unrelated examples", err)
+		}
+	}
+	a.scans.Wait()
+	if files, err := os.ReadDir(root); err != nil || len(files) != len(graphicsExamples) {
+		t.Fatal(files, err)
+	}
 }

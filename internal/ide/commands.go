@@ -82,6 +82,7 @@ var menus = []menu{
 		bind(cmdNew, "&New Project", 0),
 		bind(cmdNewFile, "New &File", tcell.KeyCtrlN),
 		bind(cmdNewGraphics, "New &Graphics Project", 0),
+		submenu("Exa&mples", bind(cmdDrawExamples, "&Graphics", 0)),
 		bind(cmdOpen, "&Open", tcell.KeyCtrlO),
 		bind(cmdQuick, "&Quick Open", tcell.KeyCtrlT),
 		bind(cmdRecent, "Open &Recent", tcell.KeyCtrlE),
@@ -590,7 +591,7 @@ func (a *app) label(c command) string {
 		return "Clear Breakpoint"
 	}
 	switch c.id {
-	case cmdNew, cmdNewGraphics, cmdOpen, cmdQuick, cmdRecent, cmdSaveAs, cmdCopy, cmdOpenWorkspace, cmdFind, cmdReplace, cmdFindFiles, cmdPackageSymbols, cmdWorkspaceSymbols, cmdReferences, cmdReferenceResults, cmdGoToLine, cmdJumpBookmark, cmdSetBookmark, cmdClearBookmark, cmdTarget, cmdArguments, cmdBuildAs:
+	case cmdNew, cmdNewGraphics, cmdDrawExamples, cmdOpen, cmdQuick, cmdRecent, cmdSaveAs, cmdCopy, cmdOpenWorkspace, cmdFind, cmdReplace, cmdFindFiles, cmdPackageSymbols, cmdWorkspaceSymbols, cmdReferences, cmdReferenceResults, cmdGoToLine, cmdJumpBookmark, cmdSetBookmark, cmdClearBookmark, cmdTarget, cmdArguments, cmdBuildAs:
 		return c.label + "…"
 	}
 	return c.label
@@ -774,7 +775,7 @@ func (a *app) execute(id commandID) {
 		a.pruneHistory()
 		a.view, a.status = "", ""
 		return
-	case cmdNew, cmdNewGraphics, cmdCopy, cmdOpenWorkspace:
+	case cmdNew, cmdNewGraphics, cmdDrawExamples, cmdCopy, cmdOpenWorkspace:
 		a.prompt = promptID(id)
 		return
 	case cmdExit, cmdSaveAll, cmdCloseAll, cmdClose, cmdCloseWorkspace:

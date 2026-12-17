@@ -34,6 +34,8 @@ or the window's close button, then press **Esc** on the User Screen.
 Change `graphics.Yellow` in `screen.Circle` to `graphics.LightCyan` and
 run again. With the terminal focused, **Ctrl+C** stops the running program.
 
+Type `screen.` on a new line before `Show` to explore the drawing methods.
+**Ctrl+K, M** reopens completion. Undo your experiment before running.
 Place the cursor on `Circle` and use **Ctrl+Q, H** to read its documentation
 or **Ctrl+Q, G** to open the definition. **Ctrl+Q, P** returns to the caller.
 The [usual build and save rules](#choosing-what-to-build) apply to the
@@ -43,11 +45,13 @@ including `graphics/` and `vendor/`. With a compatible Go SDK you can run
 `GOWORK=off go build .` there offline. Adding new dependencies may require
 downloads and refreshing the vendored source.
 
-From a Turbo Go source checkout, try ten rings with
-`cd graphics` then `GOWORK=off go run ./examples/circles`.
-This development example may download dependencies on first use.
+If the window fails to open, read **Messages**, press **Esc** to return to
+source, then press **Ctrl+Q, U** to read the error on the User Screen.
+Check that you're running on a Mac with an active desktop, then start a
+fresh run. A normal close shows **Program finished**. **Ctrl+C** in the
+terminal returns to the editor with **Stopped**.
 
-To draw your own picture, replace the example's loop with these calls.
+To draw your own picture, replace the starter's `screen.Circle` line with these calls.
 
 ```go
 screen.Clear(graphics.Blue)
@@ -133,10 +137,52 @@ catching up. Held controls report a release on return. Release and press
 again to use them. **Esc** closes the focused graphics window. Terminal
 input stays with Turbo Go, where **Ctrl+C** stops the program.
 
-From the source checkout, run `cd graphics` and try
-`GOWORK=off go run ./examples/bounce` or `GOWORK=off go run ./examples/paint`.
 Projects created with an earlier template keep their original library.
 Create a fresh project to use these methods.
+
+### Graphics examples
+
+Choose **File → Examples → Graphics** with **Ctrl+P, F, M, G**. Use ↑/↓
+and **Ctrl+P, ?** to see what to try. **Esc** closes help. Press **Enter**
+or double-click an example and give it a new directory. **Esc** at the
+path or during copying returns to the list with your choice highlighted.
+Press **Esc** again to return to your work. A successful copy opens
+`main.go` and selects the new project. Press **Ctrl+R** when ready.
+In each example **Esc** closes the focused drawing.
+
+| Example | What to try |
+| --- | --- |
+| Hello Graphics | Draw ten rings. Swap `Yellow` for `LightCyan`. |
+| Color Palette | Compare the 16 VGA colors. Change `gap` between swatches. |
+| Random Lines | Run twice to see a new pattern. Double `count`. |
+| Mandelbrot | Increase `limit` to see more detail along the fractal boundary. |
+| Bouncing Ball | Increase `dx` to move faster between the side walls. |
+| Starfield | Increase `speed` to fly faster through the stars. |
+| Paint | Drag with the left button or hold arrows. Space changes color and C clears. Increase the radius in `FillCircle`. |
+| Brick Breaker | Move with ←/→. Space serves or restarts after a miss or win. Increase `paddleWidth` to make catches easier. |
+
+### Step through a drawing
+
+Ordinary drawing works offline with the package alone. For breakpoints,
+install Xcode or Command Line Tools for Apple's debugserver and allow
+developer tools access for your terminal if prompted.
+
+1. In **Hello Graphics**, put the cursor on `radius += 20`. Press
+   **Ctrl+K, T** then **Ctrl+R**. The program pauses before it opens a
+   window. **Locals** shows `radius = 20`. Press **O** to step over the
+   addition and see `40`. Press **Ctrl+R** at each remaining stop until
+   the ten rings appear.
+2. In **Bouncing Ball**, mark `x, dx = step(x, dx, width)` and run.
+   Give the drawing focus to start the animation. While Delve is paused,
+   the window can stop repainting or appear blank. Switch back to the
+   terminal using the macOS app switcher. Open **Ctrl+P, D, L** for the
+   full Locals list. Find `x = 320`, press **Esc**, step with **O**, then
+   reopen Locals to see `x = 323`.
+3. Press **Esc**, then **Ctrl+R** to continue. Focus the drawing to
+   advance to the next frame. In the terminal **Ctrl+C** stops even at
+   a breakpoint. Locals closes and the editor keeps your breakpoint.
+   Toggle it off with **Ctrl+K, T** on the marked line and rerun to watch
+   the ball move freely.
 
 ## Keyboard guide
 
@@ -216,7 +262,7 @@ After Ctrl+P, use these letters. A blank shortcut column in a menu means the men
 
 | Heading | Local letters |
 | --- | --- |
-| F File | N New Project, F New File, G New Graphics Project, O Open, Q Quick Open, R Open Recent, E Reopen Closed, S Save, A Save As, C Save a Copy, L Save All, D Reload, W Open Workspace, P Close Workspace, X Exit |
+| F File | N New Project, F New File, G New Graphics Project, M Examples → G Graphics, O Open, Q Quick Open, R Open Recent, E Reopen Closed, S Save, A Save As, C Save a Copy, L Save All, D Reload, W Open Workspace, P Close Workspace, X Exit |
 | E Edit | U Undo, R Redo, T Cut, C Copy, P Paste, A Select All, M Complete, F Format, Z Organize Imports, V/W previous/next word, S/X select by word, L/G delete word, E Delete Line, D Duplicate, I/N Indent/Unindent, O Toggle Comment |
 | S Search | F Find, N Next, P Previous, R Replace, I Find in Files, K Command Palette, L Line, M Bracket, D Definition, B/O Back/Forward, J/S/C jump/set/clear bookmark, T/E line start/end, A/X file start/end, V/W viewport top/bottom |
 | B Browse | P Package Symbols, W Workspace Symbols, R Find References, L Reference Results |

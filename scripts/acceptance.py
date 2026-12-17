@@ -606,6 +606,107 @@ class Terminal:
         check(main.read_text() == src, "Gutter navigation changed the source")
         print("PASS numbered gutter, inline diagnostics, compact fallback and Problem Details", flush=True)
 
+    def graphics_examples(self):
+        app = self.tmp / "turbo-go"
+        self.repo = self.tmp / "example projects"
+        self.repo.mkdir()
+        offline = dict(CGO_ENABLED="0", GOMODCACHE=str(self.tmp / "example-modules"))
+        env = dict(self.env, **offline)
+        self.launch(app / "tgo", **offline)
+        self.expect("NONAME.GO")
+        self.keys("// keep draft", "C-p", "f", "m", "g")
+        self.expect("Graphics Examples", "Hello Graphics", "Brick Breaker")
+        for width, height in [(132, 43), (40, 14), (80, 25)]:
+            run(*self.tmux, "resize-window", "-x", str(width), "-y", str(height))
+            self.expect("Choose", row=height - 1)
+            pane = self.expect("› Hello Graphics", "Graphics Examples")
+            capture(f"examples-{width}", pane)
+        self.keys("End", "C-p", "?")
+        self.expect("paddle", "Space")
+        self.keys("Escape", "Enter", str(self.repo), "Enter")
+        self.expect("already exists")
+        self.keys("Escape", "Escape")
+        self.expect("// keep draft", "NONAME.GO *")
+
+        names = ["Hello Graphics", "Color Palette", "Random Lines", "Mandelbrot",
+                 "Bouncing Ball", "Starfield", "Paint", "Brick Breaker"]
+        for index, name in enumerate(names):
+            self.keys("C-p", "f", "m", "g", *(["Down"] * index), "Enter")
+            self.expect("Example • " + name)
+            self.keys(name, "Enter")
+            target = f"│. ({name})"
+            self.expect("main.go", target, "Ctrl+B Build", timeout=30)
+            project = self.repo / name
+            run(app / "go/bin/go", "build", "-o", self.tmp / name, ".", cwd=project, env=env)
+            print("PASS offline example", name, flush=True)
+            if name in ("Hello Graphics", "Bouncing Ball"):
+                self.debug_graphics(project, target, name == "Bouncing Ball")
+        self.keys("C-p", "w", "1")
+        self.expect("NONAME.GO *", "// keep draft", target)
+        self.keys("C-a", "BSpace")
+        self.expect("NONAME.GO", "Ctrl+B Build")
+        self.exit()
+
+    def debug_graphics(self, project, target, moving):
+        source = (project / "main.go").read_text().splitlines()
+        statement = "x, dx = step" if moving else "radius += 20"
+        line = next(i for i, row in enumerate(source, 1) if statement in row)
+        before, after = ("x = 320", "x = 323") if moving else ("radius = 20", "radius = 40")
+
+        def locals_value(value):
+            self.keys("C-p", "d", "l")
+            pane = self.expect(" Locals ", " " + value, "Enter Back")
+            self.keys("Escape")
+            self.expect("O Step Over")
+            return pane
+
+        def stop():
+            self.keys("C-c")
+            pane = self.expect("Stopped", "Ctrl+B Build", target, "●", f"{line}:1 ")
+            check(" Locals " not in pane, "Stale graphics Locals")
+            self.idle()
+
+        def toggle(row, status):
+            self.keys("C-j", str(row), "Enter", "C-k", "t")
+            self.expect("Breakpoint " + status, f"{row}:1 ")
+
+        if moving:
+            # Continue to the end of this frame. The next needs window focus.
+            end = next(i for i, row in enumerate(source, 1) if "return true" in row)
+            toggle(end, "set")
+        toggle(line, "set")
+        self.keys("C-r")
+        self.expect("▶●", " Locals ", timeout=120)
+        locals_value(before)
+        check(any("dlv dap --client-addr=unix:" in p for p in self.processes()), "No Delve")
+        self.keys("o")
+        self.expect("step  main.go:", " Locals ")
+        stepped = locals_value(after)
+        capture("moving-step" if moving else "drawing-step", stepped)
+        self.keys("C-r")
+        if moving:
+            self.expect(f"▶● {end:3}│", " Locals ")
+            locals_value("y = 242")
+        else:
+            for radius in range(40, 201, 20):
+                self.expect("▶●", f"radius = {radius}")
+                self.keys("C-r")
+            self.expect("Enter Send", "Ctrl+D EOF")
+        stop()
+        toggle(line, "cleared")
+        if moving:
+            toggle(end, "cleared")
+        color = next(i for i, row in enumerate(source, 1) if "graphics.Yellow)" in row)
+        self.keys("C-j", str(color), "Enter", "End", "Left", *(["BSpace"] * len("Yellow")), "LightCyan")
+        self.expect("graphics.LightCyan)", "main.go *")
+        self.keys("C-r")
+        self.expect("Enter Send", "Ctrl+D EOF", timeout=120)
+        check("graphics.LightCyan)" in (project / "main.go").read_text(), "Old example source")
+        self.keys("C-c")
+        self.expect("Stopped", target)
+        self.idle()
+        print(f"PASS live graphics Delve {before} to {after}, resume, Stop and rerun", flush=True)
+
     def graphics(self):
         app = self.tmp / "turbo-go"
         self.repo = self.tmp / "graphics projects"
@@ -701,8 +802,17 @@ class Terminal:
                 drawing.terminate()
             else:
                 raise RuntimeError("Export closed before the window could be used")
-        # Exercise the moved module with the bundled server missing in this private unpack.
         self.repo = moved
+        self.launch(app / "tgo", "main.go", EBITENGINE_GRAPHICS_LIBRARY="invalid", **offline)
+        self.expect("graphics.LightCyan)", "│. (moved drawing)")
+        self.keys("C-r")
+        self.expect(" Messages ", "exit status", timeout=120)
+        self.idle()
+        self.keys("Escape", "C-q", "u")
+        self.expect("unsupported graphics")
+        self.keys("Escape")
+        self.exit()
+        # Exercise the moved module with the bundled server missing in this private unpack.
         hidden = self.tmp / "disabled-gopls"
         (app / "gopls").rename(hidden)
         try:
@@ -716,15 +826,7 @@ class Terminal:
             hidden.rename(app / "gopls")
         print(f"PASS offline graphics, move, debug build, export and missing gopls, cold build {cold:.1f}s", flush=True)
 
-        # Compile the examples against the copy in the project, offline.
-        examples = self.tmp / "repo/graphics"
-        package = (examples / "go.mod").read_text().splitlines()[0].split()[1]
         module = run(sdk, "list", "-m", cwd=moved, env=env)
-        for name in ("bounce", "paint"):
-            code = (examples / "examples" / name / "main.go").read_text()
-            (moved / "main.go").write_text(code.replace(package, module + "/graphics"))
-            run(sdk, "build", "-o", self.tmp / name, ".", cwd=moved, env=env)
-
         # A running graphics program still owns its ordinary stdin/stdout.
         (moved / "main.go").write_text(f'''package main
 import (
@@ -1807,5 +1909,6 @@ if __name__ == "__main__":
             terminal.commands(80, 25)
             terminal.commands(132, 43)
             terminal.graphics()
+            terminal.graphics_examples()
         finally:
             terminal.cleanup()

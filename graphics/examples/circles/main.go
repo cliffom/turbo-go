@@ -12,8 +12,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	for radius := 20; radius <= 200; radius += 20 {
+	radius := 20
+	for radius <= 200 {
 		screen.Circle(320, 240, radius, graphics.Yellow)
+		radius += 20
 	}
 	if err := screen.Show(); err != nil {
 		log.Fatal(err)

@@ -15,6 +15,7 @@ import (
 )
 
 type dialogState struct {
+	exampleIndex    int
 	browse          *browseResults
 	tabDraft        int
 	paletteID       commandID
@@ -95,6 +96,8 @@ func (a *app) activeForm() (form, bool) {
 		return a.bookmarkForm(), true
 	case promptTabWidth:
 		return a.tabWidthForm(), true
+	case promptDrawExamples:
+		return a.graphicsExamplesForm(), true
 	case promptWindowSelector:
 		return a.windowSelectorForm(), true
 	case promptPalette:
