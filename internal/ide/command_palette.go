@@ -6,7 +6,8 @@ import (
 	"github.com/gdamore/tcell/v2"
 )
 
-// Fuzzy matches keep the query letters in order within one name or menu path.
+// Keep fuzzy matches inside a command name. Crossing menu boundaries
+// would match "save" against "Search → Viewport Top".
 func commandSubsequence(text, query string) bool {
 	rest := strings.ToLower(text)
 	for _, r := range query {
@@ -27,7 +28,13 @@ func (m commandMatch) primaryKey() string {
 
 func (m commandMatch) row(width int) string {
 	key := m.primaryKey()
-	path := excerpt(m.path, 0, width-widthOf(key)-1, true)
+	room := width - widthOf(key) - 1
+	path := m.path
+	if widthOf(path) > room {
+		// Keep the menu mnemonic and the action visible on compact screens.
+		_, label, _ := strings.Cut(path, " → ")
+		path = excerpt(path[:1]+"→"+label, 0, room, true)
+	}
 	return path + strings.Repeat(" ", max(1, width-widthOf(path)-widthOf(key))) + key
 }
 
@@ -65,7 +72,7 @@ func (a *app) paletteForm() form {
 		f.buttons[0].run = list.open
 	}
 	fill := func() {
-		a.input = []rune(commandByID(selected.id).label)
+		a.input = []rune(selected.name)
 		a.caret = len(a.input)
 		f.changed()
 		f.move(0)

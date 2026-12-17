@@ -24,9 +24,9 @@ func TestCommandPalette(t *testing.T) {
 			if a.prompt != "palette" || a.focus != 0 || !strings.Contains(screenText(a), "Command Palette") {
 				t.Fatal(screenText(a))
 			}
-			press(a, "SaV")
+			press(a, "SaVe")
 			s := screenText(a)
-			if !strings.Contains(s, "› File → Save ") || !strings.Contains(s, "Ctrl+S") || !strings.Contains(s, "Save As") {
+			if !strings.Contains(s, "› File → Save ") || !strings.Contains(s, "Ctrl+S") || !strings.Contains(s, "Save As") || strings.Contains(s, "Viewport") {
 				t.Fatal(s)
 			}
 			press(a, tcell.KeyDown, tcell.KeyRight)
@@ -63,7 +63,11 @@ func TestCommandPaletteExecute(t *testing.T) {
 	if !a.current().Marked(1) || a.prompt != "" {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyCtrlQ, "/debug breakpoint", tcell.KeyEnter)
+	press(a, tcell.KeyCtrlQ, "/brkp", tcell.KeyRight)
+	if string(a.input) != "Clear Breakpoint" {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyCtrlU, "debug breakpoint", tcell.KeyEnter)
 	if a.current().Marked(1) {
 		t.Fatal(screenText(a))
 	}

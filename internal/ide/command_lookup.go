@@ -36,7 +36,7 @@ func lookupKey(k *tcell.EventKey) bool {
 }
 
 type commandMatch struct {
-	id, path, keys string
+	id, path, keys, name string
 }
 
 // Allow "ctrl k t" as well as "Ctrl+K, T". Keep punctuation that is
@@ -54,7 +54,7 @@ func (a *app) commandMatches(query string, palette bool) []commandMatch {
 	query = strings.ToLower(strings.TrimSpace(query))
 	words := strings.Fields(query)
 	strokes := compactKeys(query)
-	var exact, prefixes, results, fuzzy, paths []commandMatch
+	var exact, prefixes, results, fuzzy []commandMatch
 	for _, m := range menus {
 		for opener, c := range m.entries {
 			if c.child != nil || palette && c.id == "palette" {
@@ -64,7 +64,9 @@ func (a *app) commandMatches(query string, palette bool) []commandMatch {
 			if opener.child != nil {
 				path += " → " + opener.label
 			}
-			path += " → " + a.label(c)
+			label := a.label(c)
+			path += " → " + label
+			name := strings.TrimSuffix(strings.TrimSuffix(label, "…"), " ✓")
 			keys := a.commandKeys(c, " / ", true)
 			route := c.menuKeys()
 			full := strings.EqualFold(c.label, query) || compactKeys(route) == strokes
@@ -82,22 +84,20 @@ func (a *app) commandMatches(query string, palette bool) []commandMatch {
 					break
 				}
 			}
-			result := commandMatch{c.id, path, keys}
+			result := commandMatch{id: c.id, path: path, keys: keys, name: name}
 			switch {
-			case full:
+			case full || palette && strings.EqualFold(name, query):
 				exact = append(exact, result)
-			case palette && strings.HasPrefix(strings.ToLower(c.label), query):
+			case palette && strings.HasPrefix(strings.ToLower(name), query):
 				prefixes = append(prefixes, result)
 			case match || strokes != "" && strings.Contains(compactKeys(keys), strokes):
 				results = append(results, result)
-			case palette && commandSubsequence(c.label, query):
+			case palette && (commandSubsequence(name, query) || name != c.label && commandSubsequence(c.label, query)):
 				fuzzy = append(fuzzy, result)
-			case palette && commandSubsequence(path, query):
-				paths = append(paths, result)
 			}
 		}
 	}
-	return slices.Concat(exact, prefixes, results, fuzzy, paths)
+	return slices.Concat(exact, prefixes, results, fuzzy)
 }
 
 // Standalone Keyboard Help temporarily replaces a view. Report availability
