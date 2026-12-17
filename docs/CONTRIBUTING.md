@@ -154,6 +154,7 @@ On an Apple Silicon Mac with a desktop, run these commands from the repository r
 
 ```sh
 cd graphics
+export GOWORK=off
 TGO_TEST_GRAPHICS_WINDOW=1 CGO_ENABLED=0 go test -count=1 .
 CGO_ENABLED=0 go run ./examples/circles
 CGO_ENABLED=0 go run -gcflags='all=-N -l' ./examples/circles

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"math"
 	"sync/atomic"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -37,10 +38,26 @@ type window struct {
 }
 
 func runWindow(w *window) error {
-	size := w.pixels.Bounds().Max
+	monitor := ebiten.Monitor()
+	if monitor == nil {
+		return errors.New("no monitor available")
+	}
+	width, height := monitor.Size()
+	size := initialSize(w.pixels.Bounds().Size(), width, height)
 	ebiten.SetWindowTitle("Turbo Graphics")
+	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
 	ebiten.SetWindowSize(size.X, size.Y)
 	return ebiten.RunGame(w)
+}
+
+// Leave room for the title bar, menu and Dock. Layout keeps the original
+// pixel grid even when the window needs to shrink to fit the display.
+func initialSize(canvas image.Point, width, height int) image.Point {
+	const displayFraction = 0.8
+	scale := min(1.0, displayFraction*float64(width)/float64(canvas.X),
+		displayFraction*float64(height)/float64(canvas.Y))
+	return image.Pt(max(1, int(math.Round(float64(canvas.X)*scale))),
+		max(1, int(math.Round(float64(canvas.Y)*scale))))
 }
 
 func (w *window) Layout(_, _ int) (int, int) {

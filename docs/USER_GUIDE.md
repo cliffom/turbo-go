@@ -25,11 +25,13 @@ Macs. From the repository root with Go installed, run
 
 ```sh
 cd graphics
-go run ./examples/circles
+GOWORK=off go run ./examples/circles
 ```
 
-The first build may download dependencies. The example opens a window with
-ten yellow rings. Press **Esc** in that window or click its close button.
+The first build may download dependencies. `GOWORK=off` lets this module run
+even if a surrounding workspace includes only the IDE. The example opens a
+window with ten yellow rings. Resize it to scale the picture while preserving
+its proportions. Press **Esc** in that window or click its close button.
 In `examples/circles/main.go`, change `graphics.Yellow` to
 `graphics.LightCyan` and run again. The IDE's New Project still creates
 the console starter.
