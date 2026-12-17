@@ -61,11 +61,25 @@ func BenchmarkScreen(b *testing.B) {
 	}
 }
 
+// Drain a completed parse as the event loop would, without making typing
+// wait for the worker. Cached draws always start with fully colored text.
+func drainSyntax(a *app) {
+	select {
+	case names := <-a.parsing.done:
+		a.finishParse(names)
+	default:
+	}
+}
+
 func drawAtEnd(a *app) {
 	d := a.current()
 	d.Move(d.Len()-1, 0)
 	d.Move(d.Row(), d.Length())
 	a.draw()
+	if a.parsing.done != nil {
+		a.finishParse(<-a.parsing.done)
+		a.draw()
+	}
 }
 
 func benchmarkScreenEdit(b *testing.B, a *app) {
@@ -74,6 +88,7 @@ func benchmarkScreenEdit(b *testing.B, a *app) {
 	a.draw()
 	version := a.current().snapshot.Version
 	for b.Loop() {
+		drainSyntax(a)
 		a.key(next)
 		a.syncLanguage()
 		a.draw()
@@ -93,5 +108,15 @@ func BenchmarkHiddenSuffix(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		a.draw()
+	}
+}
+
+// Measure the full scanner and AST cost independently of the event loop.
+func BenchmarkSyntax(b *testing.B) {
+	src := "package p\n" + strings.Repeat("func Apply[T any](x map[int][]T) T { return pick[T](x[0]) }\n", 10000)
+	b.ReportAllocs()
+	for b.Loop() {
+		cache := scanSyntax(src)
+		highlightNames(b.Context(), src, cache.spans)
 	}
 }

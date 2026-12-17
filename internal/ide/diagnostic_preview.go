@@ -126,13 +126,7 @@ func (a *app) drawPreview() {
 		a.put(2, area.Min.Y+1, w-4, p.notice, base)
 		return
 	}
-	var spans map[int]span
-	if a.highlight {
-		if d.colors == nil {
-			d.colors = highlight(d.Text())
-		}
-		spans = d.colors
-	}
+	colors := a.sourceColors(d, false)
 	rows := h - 2
 	first := max(0, min(d.Len()-rows, d.Row()-rows/2))
 	// Keep the preview pointer visible even for a zero-width problem.
@@ -156,7 +150,7 @@ func (a *app) drawPreview() {
 				a.put(1, y, 1, "›", style)
 			}
 			gutter.draw(a, i, y, style, false, target)
-			a.sourceLine(d, i, line, start, y, cols, left, offset, spans, style, target, issues[i], nil)
+			a.sourceLine(d, i, line, start, y, cols, left, offset, colors, style, target, issues[i], nil)
 			if issues[i].fallback() {
 				a.put(2, y, 1, "!", a.palette[diagnosticText])
 			}

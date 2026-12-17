@@ -16,8 +16,7 @@ type document struct {
 	saved             project.Revision
 	openedFrom        string // May be a directory containing a nested module.
 	top, left, digits int
-	colorSource       string
-	colors            map[int]span
+	syntax            syntaxCache
 }
 
 func newDocument(path, src string) *document {

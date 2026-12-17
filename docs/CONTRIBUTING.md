@@ -344,7 +344,11 @@ with an 80 KiB string. Setup and initial draws precede `b.Loop`.
   and draws with highlighting on or off. Cached draws reuse highlighting at
   the end. Scroll moves the cursor back and forth across a viewport boundary
   near the bottom (horizontally on the long line) and draws. These simulations
-  exclude live gopls, terminal transport and the system clipboard.
+  exclude live gopls, terminal transport and the system clipboard. Edits
+  collect completed background parses without waiting for them. Cached
+  draws and scrolling start after the initial parse completes.
+- `BenchmarkSyntax` measures a complete scan and parse of 10,000 generic
+  functions with nested calls and brackets, independent of drawing.
 
 Compare medians and ranges of the five run averages. `ns/op` measures mean
 time per operation within a run. It cannot establish per-keystroke p95.

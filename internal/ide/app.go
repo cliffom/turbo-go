@@ -21,6 +21,7 @@ type app struct {
 	menuOrigin       bool
 	index            helpIndex
 	lang             language
+	parsing          syntaxJob
 	clip             clipboard
 	pasteOwner       pasteDestination
 	inputInvalidated time.Time
@@ -232,6 +233,8 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, 
 			a.copied(err)
 		case result := <-a.clip.reading:
 			a.pasted(result)
+		case names := <-a.parsing.done:
+			a.finishParse(names)
 		case event := <-a.lang.events:
 			a.languageEvent(event)
 		case u := <-a.updates:
@@ -281,6 +284,9 @@ func (a *app) editable() bool {
 // shutdown joins the worker before the terminal is restored.
 func (a *app) shutdown() {
 	close(a.quit)
+	if a.parsing.cancel != nil {
+		a.parsing.cancel()
+	}
 	if a.lang.cancel != nil {
 		a.lang.cancel()
 	}
