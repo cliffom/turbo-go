@@ -29,6 +29,9 @@ func TestCommandLookup(t *testing.T) {
 			{"Options → Line", "Options → Line Numbers", "Ctrl+P, O, L", "Available"},
 			{"Ctrl+Q, ,", "Search → Find Previous", "Ctrl+Q, ,", "Use Find first"},
 			{"ctrl+f", "Search → Find", "Ctrl+Q, F", "Available"},
+			{"Go to Definition", "Search → Go to Definition", "Ctrl+Q, G", "gopls unavailable"},
+			{"Go Documentation", "Help → Go Documentation", "Ctrl+Q, H", "gopls unavailable"},
+			{"Complete", "Edit → Complete", "Ctrl+K, M", "gopls unavailable"},
 			{"Organize Imports", "Edit → Organize Imports", "Ctrl+P, E, Z", "gopls unavailable"},
 		} {
 			press(a, tcell.KeyCtrlU, tc.query)
@@ -162,5 +165,18 @@ func TestCommandLookupFromMessages(t *testing.T) {
 	press(a, tcell.KeyCtrlU, "live problems")
 	if s := screenText(a); !strings.Contains(s, "Ctrl+K, P") {
 		t.Fatal("active prefix missing from Messages", s)
+	}
+}
+
+func TestCommandLookupNonGo(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.add(newDocument("notes.txt", "plain text"))
+	press(a, tcell.KeyCtrlP, "hh/")
+	for _, name := range []string{"Go to Definition", "Go Documentation", "Complete"} {
+		press(a, tcell.KeyCtrlU, name)
+		if s := screenText(a); !strings.Contains(s, "Focus Go source") {
+			t.Fatal(name, s)
+		}
 	}
 }

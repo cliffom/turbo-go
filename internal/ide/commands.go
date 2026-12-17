@@ -464,8 +464,8 @@ func (a *app) disabledIn(id, view string) string {
 		if view != "" {
 			return "Return to the editor to use bookmarks"
 		}
-	case "organizeImports":
-		if view != "" || !goSource(a.current()) {
+	case "organizeImports", "completion", "definition", "hover":
+		if (id == "organizeImports" && view != "") || !goSource(a.active()) {
 			return "Focus Go source"
 		}
 		if a.lang.inbox == nil {

@@ -306,11 +306,11 @@ func TestTerminalEditingPrefixes(t *testing.T) {
 		t.Fatal("held Ctrl opened Quick Open or failed to clear")
 	}
 	press(a, tcell.KeyCtrlK, tcell.KeyEnter)
-	if d.Text() != before || a.lang.query.ID != 0 || a.status == "Go language tools unavailable" {
+	if d.Text() != before || a.lang.query.ID != 0 || a.prefix.notice != "" || a.status == "Go language tools unavailable" {
 		t.Fatal("Enter escaped the prefix")
 	}
 	press(a, tcell.KeyCtrlK, tcell.KeyCtrlM)
-	if a.status != "Go language tools unavailable" {
+	if a.prefix.notice != "gopls unavailable" {
 		t.Fatal("missing language server check")
 	}
 	press(a, tcell.KeyCtrlT)
@@ -452,6 +452,7 @@ func TestEditingPrefixAvailability(t *testing.T) {
 func TestTerminalShortcutHelp(t *testing.T) {
 	for _, size := range [][2]int{{40, 14}, {80, 25}} {
 		a := setup(t, size[0], size[1])
+		a.lang.inbox = make(chan lsp.State, 1)
 		help := strings.Join(a.helpRows(size[0]), "\n")
 		for _, key := range []string{"Ctrl+K, T", "Ctrl+K, M", "Ctrl+L", "Ctrl+P, C, M", "Ctrl+P, O, G"} {
 			if !strings.Contains(help, key) {
