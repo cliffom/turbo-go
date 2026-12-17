@@ -41,10 +41,10 @@ def build(output):
             target = root / source.relative_to(SOURCE)
             target.parent.mkdir(parents=True)
             shutil.copyfile(source, target)
-        # The initial pin predates the MIT notice. Include it with the library.
-        license_file = root / "vendor" / module / "LICENSE"
-        if not license_file.exists():
-            shutil.copyfile(SOURCE / "LICENSE", license_file)
+        notice = (SOURCE.parent / "LICENSE").read_bytes()
+        for folder in (SOURCE, root / "vendor" / module):
+            if (folder / "LICENSE").read_bytes() != notice:
+                raise RuntimeError("Turbo Go and Turbo Graphics MIT notices differ")
         for dep in manifest["Require"]:
             folder = root / "vendor" / dep["Path"]
             if not any(folder.glob("LICENSE*")):

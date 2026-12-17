@@ -165,7 +165,7 @@ module cache. The unpacked IDE needs neither to build a drawing.
 Turbo Graphics has its own version history. For an authorized library
 release, use a subdirectory tag such as `graphics/v0.1.0`. An IDE tag
 alone does not release the library. Until the first library tag, the
-starter pins a merged revision using Go's pseudo-version. To update it,
+starter pins a specific commit using Go's pseudo-version. To update it,
 run these commands with the published library version or commit.
 
 ```sh
