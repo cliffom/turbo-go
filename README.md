@@ -139,7 +139,7 @@ Press **Ctrl+P, F, M, G** for [eight offline examples](docs/USER_GUIDE.md#graphi
 Highlight one and press **Ctrl+P, ?** for controls and an experiment to try.
 
 Turbo Graphics also works as a standalone Go library. To use the same
-version in your own module, run `go get github.com/cliffom/turbo-go/graphics@v0.1.0` and
+version in your own module, run `go get github.com/cliffom/turbo-go/graphics@v0.1.1` and
 [draw your first circle](docs/USER_GUIDE.md#use-turbo-graphics-without-the-ide).
 Projects created in Turbo Go already include the library and work offline.
 
