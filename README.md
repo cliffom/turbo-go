@@ -8,6 +8,13 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/cliffom/turbo-go/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/cliffom/turbo-go?label=latest%20release&amp;logo=github&amp;color=2563eb"></a>
+  <a href="https://github.com/cliffom/turbo-go/actions/workflows/check.yml"><img alt="CI status on main" src="https://img.shields.io/github/actions/workflow/status/cliffom/turbo-go/check.yml?branch=main&amp;event=push&amp;label=CI&amp;logo=githubactions&amp;logoColor=white"></a>
+  <a href="#start"><img alt="macOS on Apple Silicon" src="https://img.shields.io/badge/macOS-Apple%20Silicon-334155?logo=apple"></a>
+  <a href="https://github.com/cliffom/turbo-go/blob/main/go.mod"><img alt="Go version from go.mod" src="https://img.shields.io/github/go-mod/go-version/cliffom/turbo-go?label=Go&amp;logo=go&amp;logoColor=white&amp;color=007d9c"></a>
+</p>
+
+<p align="center">
   <a href="#start">Get started</a> ·
   <a href="docs/USER_GUIDE.md">User guide</a> ·
   <a href="docs/USER_GUIDE.md#keyboard-reference">Shortcuts</a> ·
