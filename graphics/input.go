@@ -1,0 +1,221 @@
+package graphics
+
+import (
+	"image"
+
+	"github.com/hajimehoshi/ebiten/v2"
+)
+
+// Key identifies a physical key, independent of text entry or auto-repeat.
+type Key uint8
+
+// Keys available during animation. Escape is reserved for closing the window.
+const (
+	KeyLeft Key = iota
+	KeyRight
+	KeyUp
+	KeyDown
+	KeySpace
+	KeyEnter
+	KeyShift
+	KeyBackspace
+	KeyTab
+	KeyA
+	KeyB
+	KeyC
+	KeyD
+	KeyE
+	KeyF
+	KeyG
+	KeyH
+	KeyI
+	KeyJ
+	KeyK
+	KeyL
+	KeyM
+	KeyN
+	KeyO
+	KeyP
+	KeyQ
+	KeyR
+	KeyS
+	KeyT
+	KeyU
+	KeyV
+	KeyW
+	KeyX
+	KeyY
+	KeyZ
+	Key0
+	Key1
+	Key2
+	Key3
+	Key4
+	Key5
+	Key6
+	Key7
+	Key8
+	Key9
+	keyEscape
+)
+
+// MouseButton identifies a button on the pointing device.
+type MouseButton uint8
+
+// Mouse buttons available during animation.
+const (
+	MouseLeft MouseButton = iota
+	MouseRight
+	MouseMiddle
+)
+
+// Keep the public key and button numbers independent of the window backend.
+var keyCodes = [...]ebiten.Key{
+	KeyLeft:      ebiten.KeyArrowLeft,
+	KeyRight:     ebiten.KeyArrowRight,
+	KeyUp:        ebiten.KeyArrowUp,
+	KeyDown:      ebiten.KeyArrowDown,
+	KeySpace:     ebiten.KeySpace,
+	KeyEnter:     ebiten.KeyEnter,
+	KeyShift:     ebiten.KeyShift,
+	KeyBackspace: ebiten.KeyBackspace,
+	KeyTab:       ebiten.KeyTab,
+	KeyA:         ebiten.KeyA,
+	KeyB:         ebiten.KeyB,
+	KeyC:         ebiten.KeyC,
+	KeyD:         ebiten.KeyD,
+	KeyE:         ebiten.KeyE,
+	KeyF:         ebiten.KeyF,
+	KeyG:         ebiten.KeyG,
+	KeyH:         ebiten.KeyH,
+	KeyI:         ebiten.KeyI,
+	KeyJ:         ebiten.KeyJ,
+	KeyK:         ebiten.KeyK,
+	KeyL:         ebiten.KeyL,
+	KeyM:         ebiten.KeyM,
+	KeyN:         ebiten.KeyN,
+	KeyO:         ebiten.KeyO,
+	KeyP:         ebiten.KeyP,
+	KeyQ:         ebiten.KeyQ,
+	KeyR:         ebiten.KeyR,
+	KeyS:         ebiten.KeyS,
+	KeyT:         ebiten.KeyT,
+	KeyU:         ebiten.KeyU,
+	KeyV:         ebiten.KeyV,
+	KeyW:         ebiten.KeyW,
+	KeyX:         ebiten.KeyX,
+	KeyY:         ebiten.KeyY,
+	KeyZ:         ebiten.KeyZ,
+	Key0:         ebiten.KeyDigit0,
+	Key1:         ebiten.KeyDigit1,
+	Key2:         ebiten.KeyDigit2,
+	Key3:         ebiten.KeyDigit3,
+	Key4:         ebiten.KeyDigit4,
+	Key5:         ebiten.KeyDigit5,
+	Key6:         ebiten.KeyDigit6,
+	Key7:         ebiten.KeyDigit7,
+	Key8:         ebiten.KeyDigit8,
+	Key9:         ebiten.KeyDigit9,
+	keyEscape:    ebiten.KeyEscape,
+}
+
+var mouseCodes = [...]ebiten.MouseButton{
+	MouseLeft:   ebiten.MouseButtonLeft,
+	MouseRight:  ebiten.MouseButtonRight,
+	MouseMiddle: ebiten.MouseButtonMiddle,
+}
+
+// A snapshot fits in one word, with the mouse buttons after the keys.
+type controls uint64
+
+func keyBit(key Key) controls {
+	if int(key) >= len(keyCodes) {
+		return 0
+	}
+	return 1 << key
+}
+
+func mouseBit(button MouseButton) controls {
+	if int(button) >= len(mouseCodes) {
+		return 0
+	}
+	return 1 << (len(keyCodes) + int(button))
+}
+
+// Input is a snapshot for one Animate callback. A tap entirely between
+// samples may be missed. Keep a copy if you need it after this frame.
+type Input struct {
+	down, previous controls
+	x, y           int
+	inside         bool
+}
+
+// KeyDown reports whether key is held, including its first frame.
+func (in Input) KeyDown(key Key) bool { return in.down&keyBit(key) != 0 }
+
+// KeyPressed reports only the first frame of a press.
+func (in Input) KeyPressed(key Key) bool { return (in.down&^in.previous)&keyBit(key) != 0 }
+
+// KeyReleased reports the first frame after a key is released or loses focus.
+func (in Input) KeyReleased(key Key) bool { return (in.previous&^in.down)&keyBit(key) != 0 }
+
+// MousePosition returns the logical pixel under the pointer, or (0, 0, false)
+// outside the canvas, including the margins of a resized window.
+func (in Input) MousePosition() (x, y int, inside bool) { return in.x, in.y, in.inside }
+
+// MouseDown reports a held button, including during a drag outside the canvas.
+// A press that starts outside the canvas is ignored until release.
+func (in Input) MouseDown(button MouseButton) bool { return in.down&mouseBit(button) != 0 }
+
+// MousePressed reports only the first frame of a button press.
+func (in Input) MousePressed(button MouseButton) bool {
+	return (in.down&^in.previous)&mouseBit(button) != 0
+}
+
+// MouseReleased reports the first frame after release or loss of focus.
+func (in Input) MouseReleased(button MouseButton) bool {
+	return (in.previous&^in.down)&mouseBit(button) != 0
+}
+
+type inputState struct {
+	down, blocked controls
+	paused        bool
+}
+
+func (s *inputState) sample(raw controls, x, y float64, size image.Point) Input {
+	// CursorPositionF already accounts for display scaling and letterboxing.
+	// Test before truncating so a fraction just left of zero stays outside.
+	in := Input{previous: s.down}
+	if x >= 0 && x < float64(size.X) && y >= 0 && y < float64(size.Y) {
+		in.x, in.y, in.inside = int(x), int(y), true
+	} else {
+		for button := range mouseCodes {
+			s.blocked |= (raw &^ s.down) & mouseBit(MouseButton(button))
+		}
+	}
+	if s.paused {
+		// Neither the click that brought us back nor a held key may start
+		// an action. Report the old controls as released exactly once.
+		s.blocked = raw
+		s.paused = false
+	}
+	s.blocked &= raw
+	s.down = raw &^ s.blocked
+	in.down = s.down
+	return in
+}
+
+func readControls() controls {
+	var raw controls
+	for key, code := range keyCodes {
+		if ebiten.IsKeyPressed(code) {
+			raw |= keyBit(Key(key))
+		}
+	}
+	for button, code := range mouseCodes {
+		if ebiten.IsMouseButtonPressed(code) {
+			raw |= mouseBit(MouseButton(button))
+		}
+	}
+	return raw
+}

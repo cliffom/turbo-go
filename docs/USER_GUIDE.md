@@ -68,6 +68,74 @@ nil on close and reports startup failures as errors. Each process gets one
 display attempt, even if it fails. Run `go doc -all .` in `graphics` for
 the palette, drawing methods and coordinate limits.
 
+### Animate a drawing
+
+In a new graphics project, keep the call to `graphics.New(640, 480)` and
+its error check. Replace the circle and the call to `Show` with this code.
+Hold an arrow to move the ball. Press Space to change its color.
+
+```go
+x, y := 320, 240
+ink := graphics.Yellow
+err = screen.Animate(func(in graphics.Input) bool {
+    if in.KeyDown(graphics.KeyLeft)  { x = max(16, x-3) }
+    if in.KeyDown(graphics.KeyRight) { x = min(623, x+3) }
+    if in.KeyDown(graphics.KeyUp)    { y = max(16, y-3) }
+    if in.KeyDown(graphics.KeyDown)  { y = min(463, y+3) }
+    if in.KeyPressed(graphics.KeySpace) {
+        if ink == graphics.Yellow {
+            ink = graphics.LightCyan
+        } else {
+            ink = graphics.Yellow
+        }
+    }
+    screen.Clear(graphics.Black)
+    screen.FillCircle(x, y, 16, ink)
+    return true
+})
+if err != nil {
+    log.Fatal(err)
+}
+```
+
+Each focused display frame calls your function once. The rate depends on
+the display and the time you spend drawing. Keep the function short and
+draw only there. Returning `true` shows the complete frame. Remove `Clear`
+to leave a trail. Return `false` to close without showing another frame.
+For example, replace `return true` with `return !in.KeyPressed(graphics.KeyEnter)`.
+Run again to start over. Each program calls either `Animate` or `Show` once.
+
+`KeyDown` includes the first frame of a press. `KeyPressed` and `KeyReleased`
+are true for one frame each. Keys include the arrows, A–Z, 0–9, Space,
+Enter, Shift, Tab and Backspace. A tap between frames can be missed.
+
+For a paintbrush, replace the callback body with these lines.
+
+```go
+mx, my, inside := in.MousePosition()
+if inside && in.MouseDown(graphics.MouseLeft) {
+    screen.FillCircle(mx, my, 3, graphics.LightCyan)
+}
+return true
+```
+
+Remove the now unused `x, y` and `ink` declarations too. The mouse uses
+canvas pixels even on Retina displays. The four corner pixels count as
+inside. Outside the drawing, including any margins, `MousePosition` returns
+`0, 0, false`. A drag can continue outside until release. A press starting
+outside is ignored. Use `MousePressed` and `MouseReleased` for transitions
+with `MouseLeft`, `MouseMiddle` or `MouseRight`.
+
+Switching to the terminal pauses animation. Returning resumes without
+catching up. Held controls report a release on return. Release and press
+again to use them. **Esc** closes the focused graphics window. Terminal
+input stays with Turbo Go, where **Ctrl+C** stops the program.
+
+From the source checkout, run `cd graphics` and try
+`GOWORK=off go run ./examples/bounce` or `GOWORK=off go run ./examples/paint`.
+Projects created with an earlier template keep their original library.
+Create a fresh project to use these methods.
+
 ## Keyboard guide
 
 Use **Ctrl+P** for menus and help, **Ctrl+K** for editing and actions,

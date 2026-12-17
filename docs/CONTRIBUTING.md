@@ -185,15 +185,28 @@ export GOWORK=off
 TGO_TEST_GRAPHICS_WINDOW=1 CGO_ENABLED=0 go test -count=1 .
 CGO_ENABLED=0 go run ./examples/circles
 CGO_ENABLED=0 go run -gcflags='all=-N -l' ./examples/circles
+CGO_ENABLED=0 go run ./examples/bounce
+CGO_ENABLED=0 go run ./examples/paint
 ```
 
-The first command reads back two rendered frames and compares every byte with
-the canvas. Ordinary tests run without opening a window. For the other two
-commands, check that ten rings remain circular after covering the window and
+The first command reads back two static and two moving frames and compares
+every byte with the canvas. Repeat with `TGO_TEST_GRAPHICS_WINDOW=1 go test -race -count=1 .`.
+Ordinary tests run without opening a window. For the two circles commands,
+check that ten rings remain circular after covering the window and
 switching focus. Exit once with Esc and once with the close button. Repeat
 with the unpacked SDK's `go` executable to verify the bundled toolchain.
 For a startup failure, set `EBITENGINE_GRAPHICS_LIBRARY=invalid` on a single
 run and confirm a nonzero exit with a graphics error.
+
+Check that the ball bounces without trails, pauses in the background and
+resumes without a burst. In Paint, hold an arrow, tap Space to change ink,
+drag with the left button and clear with C. Resize to add margins. Check
+the corners and margins at normal and Retina scale. Switch to the terminal
+mid-drag, type, press Esc and return. Check for stray strokes or stuck
+keys. Test Esc and window close in the drawing. From Turbo Go, stop with
+Ctrl+C while moving, rerun and check the initial state. Repeat the console
+input check separately. Keep physical observations separate from injected
+input and deterministic tests.
 
 ## Go conventions
 

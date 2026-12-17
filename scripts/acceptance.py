@@ -716,6 +716,51 @@ class Terminal:
             hidden.rename(app / "gopls")
         print(f"PASS offline graphics, move, debug build, export and missing gopls, cold build {cold:.1f}s", flush=True)
 
+        # Compile the examples against the copy in the project, offline.
+        examples = self.tmp / "repo/graphics"
+        package = (examples / "go.mod").read_text().splitlines()[0].split()[1]
+        module = run(sdk, "list", "-m", cwd=moved, env=env)
+        for name in ("bounce", "paint"):
+            code = (examples / "examples" / name / "main.go").read_text()
+            (moved / "main.go").write_text(code.replace(package, module + "/graphics"))
+            run(sdk, "build", "-o", self.tmp / name, ".", cwd=moved, env=env)
+
+        # A running graphics program still owns its ordinary stdin/stdout.
+        (moved / "main.go").write_text(f'''package main
+import (
+    "fmt"
+    "log"
+    "{module}/graphics"
+)
+func main() {{
+    screen, err := graphics.New(640, 480)
+    if err != nil {{ log.Fatal(err) }}
+    go func() {{
+        var word string
+        if _, err := fmt.Scanln(&word); err == nil {{ fmt.Println("received", word) }}
+    }}()
+    err = screen.Animate(func(in graphics.Input) bool {{
+        screen.FillCircle(320, 240, 16, graphics.Yellow)
+        return true
+    }})
+    if err != nil {{ log.Fatal(err) }}
+}}
+''')
+        self.launch(app / "tgo", "main.go", **offline)
+        self.expect("screen.Animate", "│. (moved drawing)")
+        for word in ("first", "again"):
+            self.keys("C-r")
+            self.expect("Enter Send", timeout=120)
+            self.keys(word, "Enter")
+            self.expect("received " + word)
+            self.keys("Escape")
+            self.expect("main.go [read only]", "Ctrl+C Stop")
+            self.keys("C-c")
+            self.expect("Stopped", "Ctrl+B Build")
+            self.idle()
+        self.exit()
+        print("PASS offline animation examples, terminal input, Stop and rerun", flush=True)
+
     def language(self):
         self.repo = self.tmp / "language"
         self.repo.mkdir()
