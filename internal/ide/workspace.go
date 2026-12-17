@@ -1,6 +1,7 @@
 package ide
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -19,11 +20,16 @@ type workspace struct {
 	stack        []*document
 	bookmarks    [10]bookmarkSlot
 	nextBookmark editor.BookmarkID
+	nextDraft    int
 }
 
 func (w *workspace) current() *document { return w.stack[len(w.stack)-1] }
 
 func (w *workspace) add(d *document) {
+	if d.path == "" && w.exactPath("") != nil {
+		w.nextDraft++
+		d.draftName = fmt.Sprintf("NONAME%d.GO", w.nextDraft+1)
+	}
 	w.windows = append(w.windows, d)
 	w.stack = append(w.stack, d)
 }
@@ -36,7 +42,7 @@ func (w *workspace) raise(d *document) {
 
 func (w *workspace) reset() {
 	*w = workspace{layout: layout{maximized: true}}
-	w.add(newDocument("", project.Starter()))
+	w.add(newDocument("", ""))
 }
 
 func (w *workspace) closeCurrent() {
@@ -66,7 +72,7 @@ func (a *app) open(path string) error {
 	if err != nil {
 		return err
 	}
-	a.pruneHistory() // Opening a file can replace the untouched welcome buffer.
+	a.pruneHistory() // Opening a file can replace the untouched scratch buffer.
 	a.recent.Remember(a.current().path)
 	a.current().openedFrom = path
 	a.autoTarget(path)
@@ -91,7 +97,7 @@ func (w *workspace) open(path string) error {
 }
 
 func (w *workspace) addOpened(doc *document) {
-	// Replace only the untouched welcome buffer. Preserve an undone edit's redo history.
+	// Replace only the untouched scratch buffer. Preserve an undone edit's redo history.
 	if len(w.windows) == 1 {
 		d := w.current()
 		if d.path == "" && !d.dirty() && !d.CanUndo() && !d.CanRedo() && len(d.Breakpoints()) == 0 && !w.hasBookmark(d) {
@@ -122,9 +128,18 @@ func (w *workspace) lookup(path string) *document {
 	return nil
 }
 
+// fileDir is shared by the Open dialog, Save As and relative file creation.
+// An empty base falls back to the process working directory.
+func (a *app) fileDir(d *document) string {
+	if d.path != "" {
+		return filepath.Dir(d.path)
+	}
+	return cmp.Or(d.draftDir, a.workspacePath)
+}
+
 func (d *document) name() string {
 	if d.path == "" {
-		return "NONAME.GO"
+		return cmp.Or(d.draftName, "NONAME.GO")
 	}
 	return filepath.Base(d.path)
 }
@@ -193,10 +208,11 @@ func (a *app) advanceBatch() {
 	case "saveAll":
 		a.status = "All changes saved"
 	case "close":
+		last := len(a.windows) == 1
 		a.rememberClosed(a.current())
 		a.closeCurrent()
 		a.pruneHistory()
-		if len(a.windows) == 1 && a.current().path == "" {
+		if last {
 			a.setTarget(project.Target{})
 		}
 		a.status = ""

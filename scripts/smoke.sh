@@ -102,6 +102,9 @@ start_ide() {
 }
 start_ide
 expect 'NONAME.GO'
+expect 'Ctrl+O Open' 50 23
+expect '1│    ' 50 2
+terminal capture-pane -p
 # Feedback must yield to the normal controls without another keystroke.
 keys F1 F10 F9 C-F8 M-d M-x
 keys C-q '?'
@@ -135,28 +138,32 @@ for encoding in legacy extended; do
   keys -l "$p"
   expect 'Enter Open' 50 24
   keys f
-  expect '› New Program'
+  expect '› New Project'
   keys h
-  expect '› New Program'
+  expect '› New Project'
   keys Escape
   expect 'Enter Open' 50 24
   keys Escape
   expect 'Ctrl+B Build'
   keys -l 'ß©'
-  expect 'ß©package'
+  expect '1│ß© ' 50 2
   keys C-z
-  expect 'ßpackage'
+  expect '1│ß ' 50 2
   keys C-z
-  expect 'package main'
+  expect '1│    ' 50 2
   keys -l 'x'
   keys -l "${q}q"
   expect 'Unsaved'
   keys Escape
   expect 'Ctrl+P Menu' 50 24
-  expect 'xpackage'
+  expect '1│x ' 50 2
   keys C-z
   expect '1:1' 50 23
 done
+# Supply real unsaved source for line navigation and offline gopls checks.
+terminal load-buffer "$PWD/internal/project/starter.txt"
+terminal paste-buffer -p
+expect 'answer += 2'
 keys C-j
 expect 'Go to Line'
 keys 8 Enter
@@ -167,6 +174,8 @@ keys 1 Enter
 expect '1:1' 50 23
 check_language
 keys C-q q
+expect 'Unsaved'
+keys d
 sleep 0.3
 if terminal has-session 2>/dev/null; then echo 'Scratch exit failed'; exit 1; fi
 start_ide
@@ -179,7 +188,7 @@ sleep 0.15
 keys C-p
 expect 'Enter Open' 50 24
 keys Enter
-expect '› New Program'
+expect '› New Project'
 keys Right
 expect 'Nothing to undo'
 keys Left Enter
@@ -218,7 +227,7 @@ expect 'Program finished'
 expect 'Hello, Turbo Go! 42' 450
 keys Escape
 sleep 0.15
-keys C-n world Enter
+keys C-p f n world Enter
 expect 'world/main.go'
 expect ' 2/2 '
 keys C-q Down Escape
@@ -291,7 +300,7 @@ keys C-p f l
 expect 'All changes saved'
 grep -qx '//x' "$tmp/world/main.go"
 grep -qx '//y' "$tmp/hello/main.go"
-keys C-n third Enter
+keys C-p f n third Enter
 expect 'third/main.go'
 expect ' 3/3 '
 keys C-p w t
@@ -315,6 +324,7 @@ terminal resize-window -x 80 -y 25
 expect 'Ctrl+P Menu' 50 24
 keys C-p w o
 expect 'NONAME.GO'
+expect '1│    ' 50 2
 mkdir "$tmp/third/alpha 你好" "$tmp/third/beta"
 cp "$tmp/third/main.go" "$tmp/third/alpha 你好/main.go"
 cp "$tmp/third/main.go" "$tmp/third/beta/main.go"
@@ -359,7 +369,7 @@ if terminal has-session 2>/dev/null; then echo 'Exit failed'; exit 1; fi
 # Exercise the eight-color fallback without the optional language server.
 mv "$tmp/turbo-go/gopls" "$tmp/turbo-go/gopls.disabled"
 terminal new-session -d -x 80 -y 25 -c "$tmp" \
-  "exec /usr/bin/env -i TERM=xterm LANG=en_US.UTF-8 PATH=/usr/bin:/bin HOME=$tmp XDG_CONFIG_HOME=$tmp/config ./turbo-go/tgo hello"
+  "exec /usr/bin/env -i TERM=xterm LANG=en_US.UTF-8 PATH=/usr/bin:/bin HOME=$tmp XDG_CONFIG_HOME=$tmp/config ./turbo-go/tgo hello/main.go"
 expect 'main.go'
 expect 'gopls offline • Ctrl+P, O, G Restart'
 terminal resize-window -x 40 -y 14

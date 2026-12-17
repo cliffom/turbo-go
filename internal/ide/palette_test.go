@@ -10,7 +10,7 @@ import (
 )
 
 func TestPaletteChangePreservesLayout(t *testing.T) {
-	a := setup(t, 80, 25)
+	a := setupWithProgram(t, 80, 25)
 	s := a.screen.(tcell.SimulationScreen)
 	// Use unique test styles to detect accidentally shared or cached roles.
 	var alternate palette
@@ -60,7 +60,7 @@ func TestPaletteChangePreservesLayout(t *testing.T) {
 }
 
 func TestLimitedColorCues(t *testing.T) {
-	a := setup(t, 80, 25)
+	a := setupWithProgram(t, 80, 25)
 	a.palette = limitedPalette()
 	for i, style := range a.palette {
 		fg, bg, _ := style.Decompose()
@@ -80,7 +80,7 @@ func TestLimitedColorCues(t *testing.T) {
 	text = screenText(a)
 	cells, w, _ := a.screen.(tcell.SimulationScreen).GetContents()
 	_, _, attrs := cells[2].Style.Decompose()
-	if attrs&tcell.AttrUnderline == 0 || !strings.Contains(text, "› New Program") || w != 80 {
+	if attrs&tcell.AttrUnderline == 0 || !strings.Contains(text, "› New Project") || w != 80 {
 		t.Fatal("lost non-color cues", text)
 	}
 }

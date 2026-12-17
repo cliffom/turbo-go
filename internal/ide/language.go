@@ -1,6 +1,7 @@
 package ide
 
 import (
+	"cmp"
 	"context"
 	"path/filepath"
 	"slices"
@@ -59,11 +60,24 @@ func (a *app) startLanguage(exe string) {
 	})
 }
 
+// On-disk paths are absolute. Drafts use distinct editor names so each
+// one gets its own temporary module, diagnostics and navigation targets.
+func (d *document) languagePath() string { return cmp.Or(d.path, d.draftName) }
+
+func (w *workspace) languageDocument(path string) *document {
+	for _, d := range w.windows {
+		if d.languagePath() == path {
+			return d
+		}
+	}
+	return nil
+}
+
 func (l *language) snapshotFile(d *document) lsp.File {
 	text := d.Text()
-	if d.snapshot.Version == 0 || d.snapshot.Path != d.path || d.snapshot.Text != text {
+	if d.snapshot.Version == 0 || d.snapshot.Path != d.languagePath() || d.snapshot.Text != text {
 		l.serial++
-		d.snapshot = lsp.File{Path: d.path, Version: l.serial, Text: text, Preview: d == l.preview}
+		d.snapshot = lsp.File{Path: d.languagePath(), Version: l.serial, Text: text, Preview: d == l.preview}
 		d.problems = nil
 	}
 	d.snapshot.Saved = d.path != "" && !d.dirty()
@@ -149,7 +163,7 @@ func (a *app) askLanguage(method string, automatic bool) {
 	a.dismissLanguage()
 	l.version = l.snapshotFile(d).Version
 	l.serial++
-	l.query = lsp.Request{ID: l.serial, Method: method, Path: d.path, Position: lsp.At(d.Row(), d.Col(), d.Line(d.Row()))}
+	l.query = lsp.Request{ID: l.serial, Method: method, Path: d.languagePath(), Position: lsp.At(d.Row(), d.Col(), d.Line(d.Row()))}
 	l.automatic = automatic
 	a.status = ""
 }
@@ -173,7 +187,12 @@ func (a *app) languageEvent(e lsp.Event) {
 			d.problems = nil
 		}
 	case e.Version != 0:
-		if d := a.exactPath(e.Path); d != nil && d.snapshot.Version == e.Version && d.snapshot.Text == d.Text() {
+		if d := a.languageDocument(e.Path); d != nil && d.snapshot.Version == e.Version && d.snapshot.Text == d.Text() {
+			// An empty unnamed buffer is ready for typing. Keep parser errors
+			// from obscuring the startup hints until there is source to check.
+			if d.path == "" && d.snapshot.Text == "" {
+				e.Problems = nil
+			}
 			d.problems = e.Problems
 			if l.popup.details && d == a.active() && l.popup.doc != d.problemDetails() {
 				a.dismissLanguage()
@@ -190,7 +209,7 @@ func (a *app) languageEvent(e lsp.Event) {
 		refreshing := l.popup.message != ""
 		l.popup.message = ""
 		d := a.active()
-		if !a.sourceFocused() || a.job != nil || a.pasting || d.path != q.Path || d.snapshot.Version != l.version || d.snapshot.Text != d.Text() || q.Position != lsp.At(d.Row(), d.Col(), d.Line(d.Row())) {
+		if !a.sourceFocused() || a.job != nil || a.pasting || d.languagePath() != q.Path || d.snapshot.Version != l.version || d.snapshot.Text != d.Text() || q.Position != lsp.At(d.Row(), d.Col(), d.Line(d.Row())) {
 			if q.Method == "organizeImports" && a.editable() {
 				a.status = "Import request expired"
 			}

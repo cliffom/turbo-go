@@ -15,7 +15,8 @@ import (
 	"unicode/utf16"
 )
 
-// File is an immutable snapshot. An empty path represents the unnamed starter.
+// File is an immutable snapshot. Named files have absolute paths.
+// Drafts use the empty string or a unique display name as their key.
 type File struct {
 	Path, Text     string
 	Version        int

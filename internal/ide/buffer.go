@@ -9,14 +9,15 @@ import (
 // A document binds an editor buffer to its last saved version and viewport.
 type document struct {
 	*editor.Buffer
-	snapshot          lsp.File
-	problems          []lsp.Diagnostic
-	lastProblem       lsp.Diagnostic // Last jump from Problems, if still reported.
-	path              string
-	saved             project.Revision
-	openedFrom        string // May be a directory containing a nested module.
-	top, left, digits int
-	syntax            syntaxCache
+	snapshot            lsp.File
+	problems            []lsp.Diagnostic
+	lastProblem         lsp.Diagnostic // Last jump from Problems, if still reported.
+	path                string
+	draftDir, draftName string // Suggested folder and display identity until first save.
+	saved               project.Revision
+	openedFrom          string // May be a directory containing a nested module.
+	top, left, digits   int
+	syntax              syntaxCache
 }
 
 func newDocument(path, src string) *document {

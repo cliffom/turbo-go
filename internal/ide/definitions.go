@@ -1,6 +1,7 @@
 package ide
 
 import (
+	"path/filepath"
 	"slices"
 
 	"github.com/cliffom/turbo-go/internal/lsp"
@@ -33,10 +34,10 @@ type jump struct {
 
 func (a *app) definition(e lsp.Event) {
 	j := &jump{browse: a.browse, origin: a.bookmark(), position: *e.Definition, preview: e.Library}
-	if e.Path == "" || a.active().path == e.Path {
+	if !filepath.IsAbs(e.Path) || a.active().path == e.Path {
 		d := a.active()
-		if e.Path == "" {
-			d = a.exactPath("")
+		if !filepath.IsAbs(e.Path) {
+			d = a.languageDocument(e.Path)
 		}
 		if d != nil {
 			a.land(d, j)

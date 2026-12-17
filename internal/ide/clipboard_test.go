@@ -54,7 +54,7 @@ func TestInterruptedPaste(t *testing.T) {
 					t.Fatal(screenText(a))
 				}
 			case "dialog":
-				press(a, tcell.KeyCtrlN)
+				press(a, tcell.KeyCtrlP, "fn")
 				if a.prompt != "new" || len(a.input) != 0 {
 					t.Fatal(screenText(a))
 				}
@@ -127,7 +127,7 @@ func TestRepeatedPasteEdits(t *testing.T) {
 	for _, mode := range []string{"success", "fallback"} {
 		t.Run(mode, func(t *testing.T) {
 			isolateState(t)
-			a := setup(t, 80, 25)
+			a := setupWithProgram(t, 80, 25)
 			if mode == "fallback" {
 				a.clip.text = "東京"
 			}

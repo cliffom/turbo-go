@@ -79,7 +79,7 @@ func TestEntryFeedback(t *testing.T) {
 	name := strings.Repeat("service-", 14) + "東京.go"
 	a := setup(t, 40, 14)
 	openPath(t, a, fixture(t, root, name))
-	for _, key := range []string{"ff", "fa", "fc"} {
+	for _, key := range []string{"fa", "fc"} {
 		submitName(a, key, name)
 		if !strings.Contains(screenText(a), "already open") || string(a.input) != name {
 			t.Error("missing conflict reason or draft", key)
@@ -158,7 +158,7 @@ func TestShortcutPageFit(t *testing.T) {
 func TestEntrySpacing(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)
-	for _, id := range []string{"new", "newFile", "save", "project", "copy", "openWorkspace"} {
+	for _, id := range []string{"new", "save", "project", "copy", "openWorkspace"} {
 		a.dialogState = dialogState{prompt: id}
 		_, base := modalPosition(t, a, "Base: ")
 		_, input := modalPosition(t, a, focusMarker)

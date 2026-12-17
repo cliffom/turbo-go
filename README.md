@@ -28,13 +28,13 @@ The whole workflow fits in an 80×25 terminal.
 
 ![Turbo Go highlights matching braces, sets a breakpoint through the Command Palette, then steps from 40 to 42 and prints “Hello, Turbo Go! 42”.](docs/assets/hello-world.gif)
 
-*Hello World demo (23 seconds) · [Try it yourself with the built-in starter](#first-program)*
+*Hello World demo (23 seconds) · [Try it with New Project](#first-program)*
 
 ## Start
 
 The Apple Silicon release includes **Go 1.27.5**, **gopls v0.25.0** for
 completion and live diagnostics, and **Delve 1.27.2** for debugging.
-The starter runs offline, even if you don't have Go installed.
+The example created by New Project runs offline, even if you don't have Go installed.
 
 1. From [GitHub Releases](https://github.com/cliffom/turbo-go/releases),
    download `turbo-go-darwin-arm64.tar.gz` and `SHA256SUMS` for the same version.
@@ -70,11 +70,15 @@ modules, cgo or a newer Go version may need additional downloads or tools.
 
 ## First program
 
+Running `tgo` without a path opens a blank **NONAME.GO** editor, even inside
+a project. Start typing, press **Ctrl+O** to open a file, or follow the steps
+below to create a runnable example.
+
 A comma separates keystrokes. For **Ctrl+P, F, N**, press **Ctrl+P**,
 release Ctrl, then press **F** and **N**.
 
-1. **Create a module.** Press **Ctrl+N** or **Ctrl+P, F, N** for
-   **File → New Program**. Enter a new directory such as `~/turbo-hello`.
+1. **Create a module.** Press **Ctrl+P, F, N** for
+   **File → New Project**. Enter a new directory such as `~/turbo-hello`.
    Its parent must exist. Turbo Go opens `main.go`.
 2. **Run it.** Press **Ctrl+R**. The User Screen shows `Hello, Turbo Go! 42`.
    Press **Esc** to return to the editor.
@@ -93,9 +97,13 @@ recalls the output and **Ctrl+Q, Q** exits.
 
 ## Using Turbo Go
 
-To reopen the example, run `./turbo-go/tgo ~/turbo-hello`. You can pass
-a project directory or a Go file. If a project has several commands, the
-first Build or Run asks which one to use. Switching files keeps that choice.
+To reopen the example, run `./turbo-go/tgo ~/turbo-hello/main.go`.
+Passing a directory, including `.`, always opens a blank editor. **Ctrl+O**
+starts in that directory. Press **Ctrl+N** for a new blank file. **Ctrl+S**
+opens Save As so you can name your draft.
+
+If a project has several commands, the first Build or Run asks which one to
+use. Switching files keeps that choice.
 
 Open only projects you trust. Build and Run [automatically save edits](docs/USER_GUIDE.md#choosing-what-to-build)
 in the selected command and its dependencies.

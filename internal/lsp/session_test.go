@@ -52,6 +52,37 @@ func isolateGopls(t *testing.T) (exe, home, telemetry string) {
 	return exe, home, telemetry
 }
 
+// A restart receives both unsaved buffers in its initial snapshot.
+func TestLiveDraftsAtStartup(t *testing.T) {
+	exe, _, _ := isolateGopls(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
+	events := make(chan Event)
+	inbox := make(chan State, 1)
+	done := make(chan struct{})
+	go func() { defer close(done); Run(ctx, exe, inbox, events) }()
+	defer func() { cancel(); <-done }()
+	inbox <- State{Files: []File{
+		{Text: "package main\nfunc main() { firstMissing() }", Version: 3},
+		{Path: "NONAME2.GO", Text: "package main\nfunc main() { secondMissing() }", Version: 9},
+	}}
+	want := map[string]string{"": "firstMissing", "NONAME2.GO": "secondMissing"}
+	for len(want) > 0 {
+		select {
+		case <-ctx.Done():
+			t.Fatalf("missing diagnostics for %v", want)
+		case e := <-events:
+			if e.Err != nil {
+				t.Fatal(e.Err)
+			}
+			for _, d := range e.Problems {
+				if name, ok := want[e.Path]; ok && strings.Contains(d.Message, "undefined: "+name) {
+					delete(want, e.Path)
+				}
+			}
+		}
+	}
+}
+
 func TestLiveScratch(t *testing.T) {
 	exe, home, telemetry := isolateGopls(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
@@ -137,6 +168,23 @@ func TestLiveScratch(t *testing.T) {
 	}
 	if e := query(6, "hover", 14); e.Documentation != "" {
 		t.Fatalf("unexpected documentation at end of line: %+v", e)
+	}
+	// A second unnamed file has its own package, even with identical symbols.
+	other := File{Path: "NONAME2.GO", Text: "package main\nfunc Hello() { missing() }\n", Version: 7}
+	send(State{Files: []File{f, other}})
+	await(func(e Event) bool {
+		if e.Path != other.Path || e.Version != other.Version {
+			return false
+		}
+		for _, d := range e.Problems {
+			if strings.Contains(d.Message, "undefined: missing") {
+				return true
+			}
+		}
+		return false
+	})
+	if e := query(7, "hover", 7); !strings.Contains(e.Documentation, "unsaved function") {
+		t.Fatalf("original draft lost its declaration: %+v", e)
 	}
 	if _, err := os.Stat(filepath.Join(telemetry, "local")); err == nil {
 		t.Fatal("scratch analysis created local telemetry")

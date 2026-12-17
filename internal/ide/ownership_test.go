@@ -310,7 +310,7 @@ func TestInputOwnership(t *testing.T) {
 		for _, tc := range cases {
 			t.Run(fmt.Sprintf("%dx%d/%s", size[0], size[1], tc.name), func(t *testing.T) {
 				isolateState(t)
-				a := setup(t, size[0], size[1])
+				a := setupWithProgram(t, size[0], size[1])
 				a.clip.access = func(context.Context, *string) (string, error) { return "", nil }
 				a.lang.inbox = make(chan lsp.State, 1)
 				d := a.current()
@@ -377,7 +377,7 @@ func TestCommandRoutes(t *testing.T) {
 			for _, id := range []string{"stepIn", "next", "stop", "nextWindow", "help"} {
 				t.Run(fmt.Sprintf("%dx%d/%s/%s", size[0], size[1], route, id), func(t *testing.T) {
 					isolateState(t)
-					checkCommandRoute(t, setup(t, size[0], size[1]), id, route)
+					checkCommandRoute(t, setupWithProgram(t, size[0], size[1]), id, route)
 				})
 			}
 		}
@@ -462,7 +462,7 @@ func checkCommandRoute(t *testing.T, a *app, id, route string) {
 
 func TestCompactOwnership(t *testing.T) {
 	isolateState(t)
-	a := setup(t, 80, 25)
+	a := setupWithProgram(t, 80, 25)
 	press(a, tcell.KeyCtrlA)
 	before := a.bookmark()
 	beforeOpen, _, found := strings.Cut(footerText(a), "Ctrl+S Save")
@@ -500,7 +500,7 @@ func TestCompactOwnership(t *testing.T) {
 
 func TestWordFocus(t *testing.T) {
 	isolateState(t)
-	a := setup(t, 80, 25)
+	a := setupWithProgram(t, 80, 25)
 	d := a.current()
 	right := tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModShift)
 	press(a, tcell.KeyCtrlO)

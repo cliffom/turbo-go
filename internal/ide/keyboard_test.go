@@ -11,7 +11,7 @@ import (
 
 func TestRetiredKeys(t *testing.T) {
 	isolateState(t)
-	a := setup(t, 80, 25)
+	a := setupWithProgram(t, 80, 25)
 	for _, dialog := range []bool{false, true} {
 		if dialog {
 			press(a, tcell.KeyCtrlF, "draft")
@@ -391,7 +391,7 @@ func TestRetiredKeysRespectHelpOwner(t *testing.T) {
 		tcell.NewEventKey(tcell.KeyF10, 0, tcell.ModCtrl),
 		tcell.NewEventKey(tcell.KeyRune, 'x', tcell.ModAlt),
 	} {
-		a := setup(t, 80, 25)
+		a := setupWithProgram(t, 80, 25)
 		d := a.current()
 		before := d.Text()
 		press(a, tcell.KeyCtrlA, tcell.KeyCtrlQ, "?")
@@ -414,7 +414,7 @@ func TestRetiredKeysRespectHelpOwner(t *testing.T) {
 func TestWordRepeatMouseTargets(t *testing.T) {
 	isolateState(t)
 	for _, w := range []int{40, 80} {
-		a := setup(t, w, 14)
+		a := setupWithProgram(t, w, 14)
 		press(a, tcell.KeyCtrlQ)
 		a.key(tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModShift))
 		clickHint(t, a, "Shift Select")

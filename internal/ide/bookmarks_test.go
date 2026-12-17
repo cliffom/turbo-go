@@ -105,7 +105,7 @@ func TestBookmarkReassignment(t *testing.T) {
 
 func TestBookmarkStarterAndSave(t *testing.T) {
 	isolateState(t)
-	a := setup(t, 80, 25)
+	a := setupWithProgram(t, 80, 25)
 	root := t.TempDir()
 	d := a.current()
 	d.Move(2, 0)

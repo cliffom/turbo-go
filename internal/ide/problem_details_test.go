@@ -62,7 +62,7 @@ func TestProblemDetails(t *testing.T) {
 
 func TestProblemDetailsJump(t *testing.T) {
 	isolateState(t)
-	a := setup(t, 132, 43)
+	a := setupWithProgram(t, 132, 43)
 	d := a.current()
 	a.lang.snapshotFile(d)
 	d.problems = []lsp.Diagnostic{{Message: "first message"}, {Message: "second message\nnext line"}}

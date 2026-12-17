@@ -179,7 +179,7 @@ Give checkbox panels a cursor and radio panels one checked choice. Use unique le
 
 ## Language intelligence
 
-Keep one server per IDE workspace. Combine queued updates into the latest complete set of open Go documents. Check document versions for diagnostics and request identity, cursor and focus for replies. Convert between UTF-16 positions and editor runes at the boundary. Keep completion and import edits in one undo record. Keep live Problems separate from build Messages and definition previews separate from paused debugger sources.
+Keep one server per IDE workspace. Use absolute paths for named sources and a distinct key and private module for each unnamed draft. Check diagnostics and navigation with multiple drafts open. Combine queued updates into the latest complete set of open Go documents. Check document versions for diagnostics and request identity, cursor and focus for replies. Convert between UTF-16 positions and editor runes at the boundary. Keep completion and import edits in one undo record. Keep live Problems separate from build Messages and definition previews separate from paused debugger sources.
 
 For Organize Imports, accept only versioned text edits for the active snapshot. Exercise the pinned server with unsaved text and a restart. Check the packaged `dist/acceptance-imports-80.txt` for a kept alias and a newly resolved package. Verify undo, retry and an unchanged file on disk.
 
@@ -191,7 +191,7 @@ Keep the exact saved source revision separate from the editor's LF text. Carry i
 
 Keep the versioned metadata in `internal/project` separate from loaded source. Resolve the launch scope using the same rules as target discovery. The UI owns the document stack and snapshots it only after unsaved-file review succeeds on switch or exit. Stage the incoming workspace before saving the outgoing layout. Keep the original windows until both steps succeed. Save requested bounds, keeping automatic geometry responsive. Revalidate a saved target on both startup and the early Build or Run path.
 
-Use disposable projects with isolated `HOME` and `XDG_CONFIG_HOME` for restoration tests. Exercise fresh app instances, cancellation, two writers, malformed state and a smaller terminal. For a packaged check, launch `tgo .` from a disposable checkout, select a command, tile multiple packages and exit with Ctrl+Q, Q. Compare the reopened screen and check `tgo --clean .` separately. Keep the offline scratch smoke test independent.
+Use disposable projects with isolated `HOME` and `XDG_CONFIG_HOME` for restoration tests. Exercise fresh app instances, cancellation, two writers, malformed state and a smaller terminal. For a packaged check, launch `tgo .` from a disposable checkout, verify the blank editor and open files with Ctrl+O. Select a command, tile multiple packages and exit with Ctrl+Q, Q. Verify that `tgo .` still starts blank. Restore the layout with Open Workspace from `tgo`, compare the reopened screen and check `tgo --clean .` separately. Keep the offline scratch smoke test independent.
 
 ## Terminal review
 
@@ -308,7 +308,7 @@ if available. Compare the bytes inside tmux with a direct run. If Ctrl+B
 activates the tmux prefix, cancel it before operating the utility again.
 Use `-injected` for PTY or scripted input and keep those reports separate.
 
-With a matching unpacked build, use a disposable New Program and isolated
+With a matching unpacked build, use a disposable New Project and isolated
 state as in [packaged acceptance](#multi-file-acceptance-on-turbo-go-itself).
 Record the build revision and actual result for each chord you try. Verify
 a fallback with Ctrl+P, arrows and Enter. Check Ctrl+K, T for breakpoints,
@@ -402,7 +402,9 @@ make release
 ```
 
 `make release` includes the independent offline starter smoke test with
-empty caches. The second command checks the archive's embedded Git revision
+empty caches. It checks blank startup, pastes `internal/project/starter.txt`
+for unsaved language checks and exercises New Project separately. The second
+command checks the archive's embedded Git revision
 against HEAD and opens a disposable `git archive` of that commit. It uses the
 packaged SDK to populate a private module cache from the host's Go download
 cache via a file proxy. If dependencies are missing, run `go mod download`
@@ -412,15 +414,20 @@ Keep the file at the temporary `$XDG_CONFIG_HOME/dlv` in the test setup.
 It prevents Delve 1.27.2 from migrating the real account's `~/.dlv` into
 temporary storage even when HOME points elsewhere.
 
-The script selects `./cmd/tgo` in the two-command workspace, then sends keys and SGR mouse reports through a PTY. It stops the
+The script sends keys and SGR mouse reports through a PTY. It checks that
+`tgo .` starts blank and Ctrl+O lists the repository root, then selects
+`./cmd/tgo` in the two-command workspace. It stops the
 inner command during flag setup, steps once and stops debugging before
 terminal initialization. It then edits two packages, builds from `app.go`,
 follows a failed Run to `main.go`, undoes the typo and repeats the debugger
-check. It compares the reopened screens at 80×25 and 132×43, allowing only
+check. It verifies that a blank directory launch preserves the saved layout,
+restores it through Open Workspace and compares the reopened screens at 80×25 and 132×43, allowing only
 the session-only breakpoint dots to disappear. It also checks the saved
 metadata, rebuilds and exercises compact layout recovery. Sibling modules named
 `demo[1]` and `demo1` check that the displayed source, Ctrl+S and Run use the
 requested folder. A separate fixture checks the manifest fallback.
+The draft fixture creates a second unnamed window with Ctrl+N, cancels Save As
+and checks the contents of both files after Save All.
 The recovery fixture blocks Run on a read-only file and Build on mixed line
 endings, saves an LF copy, then chooses CRLF with Ctrl+S and retries Run.
 The bookmark fixture jumps between tiled files at both sizes and after compact

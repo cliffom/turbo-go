@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"os"
 	"path/filepath"
 	"slices"
 	"time"
@@ -20,6 +21,7 @@ type persistence struct {
 	file            project.SessionFile
 	previous, local project.History
 	historyOK       bool
+	unopened        *project.Session // Layout skipped on a directory launch.
 }
 
 type startup struct {
@@ -27,6 +29,7 @@ type startup struct {
 	outgoing       persistence
 	outgoingRecent project.History
 	path           string
+	directory      bool
 	state          project.Session
 	windows        []project.RestoredWindow
 	recent         project.History
@@ -34,7 +37,29 @@ type startup struct {
 	err            error
 }
 
+// A command-line directory sets the scope without selecting a source file.
+// File launches and explicit workspace switches restore the saved desktop.
 func loadStartup(ctx context.Context, path string, clean bool) startup {
+	if path == "" {
+		return startup{}
+	}
+	path, err := project.Resolve(path)
+	if err != nil {
+		return startup{err: err}
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return startup{err: err}
+	}
+	r := loadSession(ctx, path, clean)
+	r.directory = info.IsDir()
+	if !r.directory {
+		r.windows, r.err = r.state.RestoreSources(ctx, path)
+	}
+	return r
+}
+
+func loadSession(ctx context.Context, path string, clean bool) startup {
 	r := startup{path: path}
 	if path != "" {
 		var err error
@@ -42,7 +67,6 @@ func loadStartup(ctx context.Context, path string, clean bool) startup {
 		if err != nil {
 			r.status = "Workspace state unavailable • try --clean"
 		}
-		r.windows, r.err = r.state.RestoreSources(ctx, path)
 		r.local = r.state.Recent
 	}
 	return r
@@ -258,16 +282,30 @@ func (a *app) applyStartup(r startup) error {
 	}
 	s := r.state
 	a.status = r.status
-	if len(r.windows) == 0 {
+	a.workspacePath = r.path
+	if r.directory {
+		if len(s.Windows) > 0 {
+			a.unopened = &s
+		}
+	} else if len(r.windows) == 0 {
 		// A temporarily unavailable volume must not erase the last layout.
 		a.file = project.SessionFile{}
 		a.status = "No saved files available"
 		a.replay()
 		return nil
+	} else {
+		a.restoreWindows(r)
 	}
+	a.savedTarget = s.Target
+	a.autoTarget(r.path)
+	a.replay()
+	return nil
+}
+
+func (a *app) restoreWindows(r startup) {
+	s := r.state
 	a.workspace = workspace{layout: layout{tiled: s.Tiled, maximized: s.Maximized || s.Version == 0}}
 	depth := make(map[*document]int)
-	a.workspacePath = r.path
 	for _, w := range r.windows {
 		// An explicitly opened file may disappear while its buffer stays open.
 		if w.Opened && w.OpenedFrom == "" {
@@ -289,10 +327,6 @@ func (a *app) applyStartup(r startup) error {
 		}
 	}
 	slices.SortStableFunc(a.stack, func(a, b *document) int { return cmp.Compare(depth[a], depth[b]) })
-	a.savedTarget = s.Target
-	a.autoTarget(r.path)
-	a.replay()
-	return nil
 }
 
 func (a *app) snapshot() project.Session {
@@ -313,6 +347,11 @@ func (a *app) snapshot() project.Session {
 			Path: d.path, OpenedFrom: origin, Row: d.Row(), Col: d.Col(), Top: d.top, Left: d.left,
 			Depth: slices.Index(named, d), Bounds: a.custom[d],
 		})
+	}
+	// A directory visit without named windows should not erase the layout
+	// available to an explicit file launch or Open Workspace.
+	if len(s.Windows) == 0 && a.unopened != nil {
+		s.Windows, s.Tiled, s.Maximized = a.unopened.Windows, a.unopened.Tiled, a.unopened.Maximized
 	}
 	return s
 }
@@ -337,7 +376,10 @@ func (a *app) switchWorkspace(path string) {
 			p = initial.persistence
 			recent = initial.recent.WithChanges(nil, recent)
 		}
-		r := loadStartup(ctx, path, false)
+		r := loadSession(ctx, path, false)
+		if path != "" {
+			r.windows, r.err = r.state.RestoreSources(ctx, path)
+		}
 		switch {
 		case ctx.Err() != nil:
 			r.err = ctx.Err()

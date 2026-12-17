@@ -15,7 +15,7 @@ import (
 
 func TestDiagnosticPanel(t *testing.T) {
 	isolateState(t)
-	a := setup(t, 80, 25)
+	a := setupWithProgram(t, 80, 25)
 	d := a.current()
 	d.path = filepath.Join(t.TempDir(), "main.go")
 	d.Insert("// dirty\n")
@@ -183,7 +183,7 @@ func TestDiagnosticPreview(t *testing.T) {
 
 func TestDiagnosticPreviewRefresh(t *testing.T) {
 	isolateState(t)
-	a := setup(t, 40, 14)
+	a := setupWithProgram(t, 40, 14)
 	d := a.current()
 	d.path = "file.go"
 	d.Insert("draft\n")
@@ -230,7 +230,7 @@ func TestDiagnosticPreviewRefresh(t *testing.T) {
 
 func TestDiagnosticPreviewOptions(t *testing.T) {
 	isolateState(t)
-	a := setup(t, 80, 25)
+	a := setupWithProgram(t, 80, 25)
 	d := a.current()
 	d.path = filepath.Join(t.TempDir(), "main.go")
 	a.messages("main.go:8:2: typo")

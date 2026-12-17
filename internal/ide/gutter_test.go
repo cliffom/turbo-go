@@ -13,7 +13,7 @@ import (
 
 func TestPausedUnderlineContrast(t *testing.T) {
 	isolateState(t)
-	a := setup(t, 80, 25)
+	a := setupWithProgram(t, 80, 25)
 	d := a.current()
 	a.paused = &debug.Stop{Path: d.path, Line: 1}
 	for _, p := range []palette{classicPalette(), limitedPalette()} {
@@ -32,7 +32,7 @@ func TestPausedUnderlineContrast(t *testing.T) {
 
 func TestCoveredDiagnostic(t *testing.T) {
 	isolateState(t)
-	a := setup(t, 80, 25)
+	a := setupWithProgram(t, 80, 25)
 	back := a.current()
 	back.problems = []lsp.Diagnostic{underlineProblem(1, 7, 1, 7, 4)}
 	a.add(newDocument("front.go", "package main"))
@@ -53,7 +53,7 @@ func TestCoveredDiagnostic(t *testing.T) {
 
 func TestBreakpointOnlyChangesDot(t *testing.T) {
 	isolateState(t)
-	a := setup(t, 80, 25)
+	a := setupWithProgram(t, 80, 25)
 	d := a.current()
 	d.Move(6, 0)
 	for _, p := range []palette{classicPalette(), limitedPalette()} {
@@ -90,7 +90,7 @@ func TestBreakpointOnlyChangesDot(t *testing.T) {
 
 func TestSourceStartsBesideDivider(t *testing.T) {
 	isolateState(t)
-	a := setup(t, 40, 14)
+	a := setupWithProgram(t, 40, 14)
 	d := a.current()
 	for _, numbers := range []bool{true, false} {
 		a.lineNumbers = numbers
@@ -186,7 +186,7 @@ func TestGutterClippedDiagnostics(t *testing.T) {
 
 func TestLivePreviewUnderline(t *testing.T) {
 	isolateState(t)
-	a := setup(t, 80, 25)
+	a := setupWithProgram(t, 80, 25)
 	d := a.current()
 	d.path = "main.go"
 	file := a.lang.snapshotFile(d)

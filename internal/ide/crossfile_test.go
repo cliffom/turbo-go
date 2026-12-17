@@ -352,7 +352,7 @@ func main() {
 		t.Fatal(screenText(a))
 	}
 	exitSession(t, a)
-	reopened := launch(t, filepath.Dir(file), false, 80, 25)
+	reopened := launch(t, file, false, 80, 25)
 	if len(reopened.windows) != 1 || reopened.current().path != main.path || reopened.source != nil || reopened.paused != nil || reopened.output != "" || len(reopened.recent) != recent {
 		t.Fatal(screenText(reopened))
 	}

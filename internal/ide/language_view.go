@@ -67,7 +67,7 @@ func completionHelp(item lsp.Suggestion) string {
 func (a *app) requestDoc(method string, link lsp.DocLink) {
 	d, l := a.active(), &a.lang
 	l.serial++
-	l.query = lsp.Request{ID: l.serial, Method: method, Path: d.path, Position: lsp.At(d.Row(), d.Col(), d.Line(d.Row())), Target: link}
+	l.query = lsp.Request{ID: l.serial, Method: method, Path: d.languagePath(), Position: lsp.At(d.Row(), d.Col(), d.Line(d.Row())), Target: link}
 }
 
 // Completion comments contain only names. Resolve the selected declaration
@@ -408,7 +408,7 @@ func (a *app) problemKey(key tcell.Key) {
 
 func problemPosition(entry problem) (editor.Position, bool) {
 	d := entry.doc
-	if d.snapshot.Version != 0 && (d.snapshot.Text != d.Text() || d.snapshot.Path != d.path) {
+	if d.snapshot.Version != 0 && (d.snapshot.Text != d.Text() || d.snapshot.Path != d.languagePath()) {
 		return editor.Position{}, false
 	}
 	return bufferPosition(d, entry.diagnostic.Range.Start)

@@ -176,12 +176,12 @@ func TestMenuBarRoutes(t *testing.T) {
 	}
 }
 
-func TestStarterMenuHint(t *testing.T) {
+func TestScratchMenuHint(t *testing.T) {
 	for _, size := range [][2]int{{40, 14}, {80, 25}, {132, 43}} {
 		a := setup(t, size[0], size[1])
 		press(a, tcell.KeyCtrlP)
 		row := strings.Split(screenText(a), "\n")[size[1]-2]
-		if !strings.Contains(row, "Ctrl+N New") || !strings.Contains(row, "Ctrl+P Menu") {
+		if (size[0] >= 80 && !strings.Contains(row, "Ctrl+O Open")) || !strings.Contains(row, "Ctrl+N New") || !strings.Contains(row, "Ctrl+P Menu") {
 			t.Fatal(row)
 		}
 	}
@@ -193,7 +193,7 @@ func TestCompactKeyboardHelp(t *testing.T) {
 	screen := screenText(a)
 	page := strings.Join(strings.Fields(screen), " ")
 	for _, want := range []string{
-		"Getting Started", "Ctrl+P Menu", "Tab Index", "Ctrl+P, F, N New Program", "Ctrl+P, ? Help", "? All keys", "Type the two underlined letters.",
+		"Getting Started", "Ctrl+P Menu", "Tab Index", "Ctrl+P, F, N New Project", "Ctrl+P, ? Help", "? All keys", "Type the two underlined letters.",
 		"In dialogs, [■] works like Esc.",
 		"Run Ctrl+R",
 		"Stop Ctrl+C",

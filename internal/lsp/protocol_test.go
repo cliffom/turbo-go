@@ -59,6 +59,27 @@ func TestStaleServerMessages(t *testing.T) {
 	}
 }
 
+func TestDraftDiagnostics(t *testing.T) {
+	events := make(chan Event, 4)
+	const uri = "file:///draft/main.go"
+	f := File{Path: "NONAME2.GO", Version: 4}
+	s := session{ctx: t.Context(), events: events, files: map[string]File{uri: f},
+		draftChecks: map[string]string{"draft-3": uri, "draft-4": uri}, pending: Request{ID: 4}}
+	report := json.RawMessage(`{"items":[{"message":"obsolete"}]}`)
+	for _, m := range []message{
+		{ID: json.RawMessage(`"draft-3"`), Result: report},
+		{Method: "textDocument/publishDiagnostics", Params: json.RawMessage(`{"uri":"file:///draft/main.go","version":4,"diagnostics":[{"message":"current"}]}`)},
+		{ID: json.RawMessage(`"draft-4"`), Result: report},
+	} {
+		if err := s.handle(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(events) != 1 || (<-events).Problems[0].Message != "current" || s.pending.ID != 4 || len(s.draftChecks) != 0 {
+		t.Fatal("draft reply replaced newer diagnostics or interrupted an editor request")
+	}
+}
+
 func TestRetryLimit(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("TMPDIR", dir)

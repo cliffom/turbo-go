@@ -46,6 +46,7 @@ func (a *app) previewDiagnostic(follow bool) {
 			return
 		}
 		p.doc = newDocument(entry.doc.path, entry.doc.Text())
+		p.doc.draftName = entry.doc.draftName
 		// The preview follows one entry. Other ranges can change independently.
 		p.doc.problems = []lsp.Diagnostic{entry.diagnostic}
 		p.doc.Move(pos.Row, pos.Col)

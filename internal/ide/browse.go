@@ -105,7 +105,7 @@ func (a *app) browseReply(q lsp.Request, e lsp.Event) {
 	r.check(a.windows)
 	switch {
 	case r.stale() || a.navigationOwner != a.inputOwner() || q.Method != a.prompt ||
-		q.Path != d.path || q.Position != lsp.At(d.Row(), d.Col(), d.Line(d.Row())):
+		q.Path != d.languagePath() || q.Position != lsp.At(d.Row(), d.Col(), d.Line(d.Row())):
 		a.problem = "Lookup expired • Search again"
 	case e.Err != nil:
 		a.problem = "gopls: " + e.Err.Error()

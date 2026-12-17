@@ -17,7 +17,7 @@ import (
 
 func TestBrowseSymbols(t *testing.T) {
 	isolateState(t)
-	a := setup(t, 80, 25)
+	a := setupWithProgram(t, 80, 25)
 	a.lang.inbox = make(chan lsp.State, 1)
 	d := a.current()
 	d.Move(0, 7)
@@ -91,7 +91,7 @@ func TestBrowseSymbols(t *testing.T) {
 
 func TestBrowseReferences(t *testing.T) {
 	isolateState(t)
-	a := setup(t, 80, 25)
+	a := setupWithProgram(t, 80, 25)
 	a.lang.inbox = make(chan lsp.State, 1)
 	a.target = project.Target{Dir: "/selected"}
 	target := a.target
