@@ -39,11 +39,13 @@ Type `screen.` on a new line before `Show` to explore the drawing methods.
 Place the cursor on `Circle` and use **Ctrl+Q, H** to read its documentation
 or **Ctrl+Q, G** to open the definition. **Ctrl+Q, P** returns to the caller.
 The [usual build and save rules](#choosing-what-to-build) apply to the
-local graphics package too. [Build As](#saving-an-executable) produces a
+graphics package too. [Build As](#saving-an-executable) produces a
 standalone Mac executable. To move the source, copy the entire project,
-including `graphics/` and `vendor/`. With a compatible Go SDK you can run
-`GOWORK=off go build .` there offline. Adding new dependencies may require
-downloads and refreshing the vendored source.
+including `go.mod`, `go.sum` and `vendor/`. With a compatible Go SDK you
+can run `GOWORK=off go build .` there offline. New projects import
+`github.com/cliffom/turbo-go/graphics`. Go reads the pinned copy from
+`vendor/` even when disconnected. Older projects with a local `graphics/`
+folder still work. Keep that folder and their original imports together.
 
 If the window fails to open, read **Messages**, press **Esc** to return to
 source, then press **Ctrl+Q, U** to read the error on the User Screen.
@@ -69,8 +71,51 @@ with a replacement glyph for other characters.
 
 Draw the whole picture before calling `screen.Show()` from `main`. It returns
 nil on close and reports startup failures as errors. Each process gets one
-display attempt, even if it fails. Run `go doc -all .` in `graphics` for
-the palette, drawing methods and coordinate limits.
+display attempt, even if it fails. In a new project, run
+`go doc -all github.com/cliffom/turbo-go/graphics` for the palette,
+drawing methods and coordinate limits.
+
+### Use Turbo Graphics without the IDE
+
+With a compatible Go SDK on an Apple Silicon Mac, start in an empty
+directory. The initial download needs a network connection.
+
+```sh
+go mod init drawing
+go get github.com/cliffom/turbo-go/graphics
+```
+
+Save this as `main.go`.
+
+```go
+package main
+
+import (
+    "log"
+
+    "github.com/cliffom/turbo-go/graphics"
+)
+
+func main() {
+    screen, err := graphics.New(640, 480)
+    if err != nil {
+        log.Fatal(err)
+    }
+    screen.Circle(320, 240, 100, graphics.Yellow)
+    if err := screen.Show(); err != nil {
+        log.Fatal(err)
+    }
+}
+```
+
+Run `go mod tidy` and `go run .`. Press **Esc** in the drawing to close it.
+For an offline copy, run `go mod vendor` before moving the project.
+
+To update a project that uses the public import, run
+`go get github.com/cliffom/turbo-go/graphics@latest`, then `go mod tidy`
+and `go mod vendor` while online. Save any local changes under `vendor/`
+elsewhere first because Go replaces that directory. Installing a newer
+IDE leaves existing projects unchanged.
 
 ### Animate a drawing
 

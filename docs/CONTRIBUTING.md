@@ -144,9 +144,10 @@ The linter configuration in `.golangci.yml` checks package imports in production
 
 ## Turbo Graphics
 
-The root `make fmt`, `make check` and `make integration` targets include the
-nested module. A root `go test ./...` skips it. Keep graphics dependencies
-in `graphics/go.mod`. The bitmap face comes from Go's
+The root `make fmt`, `make check` and `make integration` targets cover
+the library and the generated project workflow. A root `go test ./...`
+skips nested modules. Keep library dependencies in `graphics/go.mod`.
+The bitmap face comes from Go's
 [`basicfont.Face7x13`](https://pkg.go.dev/golang.org/x/image/font/basicfont),
 derived from the public domain X11 misc-fixed font.
 
@@ -155,18 +156,37 @@ derived from the public domain X11 misc-fixed font.
 `make build` and `make integration` generate `bin/graphics.zip` and its
 SHA-256 file beside the IDE. Run `make graphics-bundle` to refresh just
 these files. Packaging runs the same [generator](../scripts/graphics.py)
-with the bundled SDK. It verifies module hashes and tidiness, copies the
-production Go files, expands the module name in `graphics/starter.txt`
-and runs `go mod vendor` in a temporary directory. Keep version pins in
-`graphics/go.mod` and checksums in `graphics/go.sum`. After a dependency
-change, check the vendored licenses, rebuild twice and compare the
-SHA-256 files. Keep generated archives and vendor trees out of Git.
+with the bundled SDK. The consumer module in `graphics/starter` owns the
+library pin and checksums for new projects. The generator checks both
+modules, copies the starter unchanged and runs `go mod vendor` for that
+consumer. A clean packaging machine needs network access or a populated
+module cache. The unpacked IDE needs neither to build a drawing.
+
+Turbo Graphics has its own version history. For an authorized library
+release, use a subdirectory tag such as `graphics/v0.1.0`. An IDE tag
+alone does not release the library. Until the first library tag, the
+starter pins a specific commit using Go's pseudo-version. To update it,
+run these commands with the published library version or commit.
+
+```sh
+cd graphics/starter
+export GOWORK=off
+go get github.com/cliffom/turbo-go/graphics@VERSION
+go mod tidy
+go mod verify
+```
+
+Review and commit the starter's `go.mod` and `go.sum`. Exercise changes
+to local library code with `go test ./...` in `graphics` before pinning
+them. Keep the repository and module MIT notices in sync. Check the
+vendored notices, rebuild twice and compare the SHA-256 files. Keep
+generated archives, local replacements and vendor trees out of Git.
 
 Keep each gallery program in one `graphics/examples/<name>/main.go`
 using the public graphics package. Add its directory constant in
 `internal/project/graphics.go`, label and experiment in
 `internal/ide/graphics.go` and entry in `Terminal.graphics_examples`.
-The generator rewrites the import for the local module. Only entry points
+The generator preserves the public import in every example. Only entry points
 vary in the archive. Project creation extracts one as `main.go` alongside
 the shared library and dependencies. Check the generated source with
 `TestGraphicsExamples` and build every selection offline.

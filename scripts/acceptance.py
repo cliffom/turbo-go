@@ -58,6 +58,7 @@ def prepare(tmp):
 
 
 TARGET = "│./cmd/tgo"
+GRAPHICS = "github.com/cliffom/turbo-go/graphics"
 
 
 def check(ok, message):
@@ -826,13 +827,17 @@ class Terminal:
             hidden.rename(app / "gopls")
         print(f"PASS offline graphics, move, debug build, export and missing gopls, cold build {cold:.1f}s", flush=True)
 
-        module = run(sdk, "list", "-m", cwd=moved, env=env)
+        library = moved / "vendor" / GRAPHICS
+        resolved = run(sdk, "list", "-f", "{{.Dir}}", GRAPHICS, cwd=moved, env=env)
+        check(library.samefile(resolved), "Graphics resolved outside the moved project")
+        check((library / "LICENSE").read_bytes() == (app / "LICENSE").read_bytes(), "Missing MIT notice")
+        check(f'"{GRAPHICS}"' in original, "Starter did not import Turbo Graphics")
         # A running graphics program still owns its ordinary stdin/stdout.
         (moved / "main.go").write_text(f'''package main
 import (
     "fmt"
     "log"
-    "{module}/graphics"
+    "{GRAPHICS}"
 )
 func main() {{
     screen, err := graphics.New(640, 480)

@@ -80,6 +80,20 @@ func TestNewGraphicsProject(t *testing.T) {
 				t.Fatal(screenText(a), a.target)
 			}
 			if size[0] == 80 {
+				tip, _, _ := strings.Cut(a.current().Text(), "\n")
+				if !strings.Contains(screenText(a), tip) {
+					t.Fatal("starter tip clipped at 80×25", screenText(a))
+				}
+				for _, name := range []string{"main.go", "go.mod", "go.sum"} {
+					want, err := os.ReadFile(filepath.Join("..", "..", "graphics", "starter", name))
+					if err != nil {
+						t.Fatal(err)
+					}
+					checkFile(t, filepath.Join(dir, name), string(want))
+				}
+				if _, err := os.Stat(filepath.Join(dir, "graphics")); !os.IsNotExist(err) {
+					t.Fatal("unexpected local graphics package", err)
+				}
 				press(a, tcell.KeyCtrlB)
 				wait(t, a)
 				if !strings.Contains(screenText(a), "Build successful") {
@@ -259,8 +273,7 @@ func TestGraphicsExamples(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		expected := strings.Replace(string(src), "github.com/cliffom/turbo-go/graphics", a.target.ModulePath+"/graphics", 1)
-		if a.current().Text() != expected {
+		if a.current().Text() != string(src) {
 			t.Fatal(e.name, "wrong source")
 		}
 		if _, err := os.Stat(filepath.Join(dir, "examples")); !os.IsNotExist(err) {

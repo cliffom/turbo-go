@@ -30,7 +30,7 @@ cache=$(go env GOMODCACHE)
 (cd "$stage" && go version -m turbo-go/tgo turbo-go/dlv turbo-go/gopls) > "$app/versions.txt"
 # Git builds can stamp a local module with a pseudo-version. It lives in
 # this checkout, while Delve and all external dependencies use the cache.
-if [[ -f LICENSE ]]; then cp LICENSE "$app/"; fi
+cp LICENSE "$app/"
 awk -v localmod="$(go list -m)" '($1=="dep" || $1=="mod") && $2!=localmod && $3 ~ /^v/ {print $2 "@" $3}' "$app/versions.txt" | sort -u |
 while read -r module; do
   target="$app/licenses/$module"

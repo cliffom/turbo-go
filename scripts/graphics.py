@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -11,42 +12,40 @@ import zipfile
 
 
 SOURCE = Path(__file__).resolve().parents[1] / "graphics"
-MODULE = "example.com/drawing"
+STARTER = SOURCE / "starter"
 
 
-def go(*args):
+def go(folder, *args):
     return subprocess.check_output(
-        ["go", *args], cwd=SOURCE, env=dict(os.environ, GOWORK="off"), text=True
+        ["go", *args], cwd=folder, env=dict(os.environ, GOWORK="off"), text=True
     )
 
 
 def build(output):
     output.mkdir(parents=True, exist_ok=True)
-    go("mod", "tidy", "-diff")
-    go("mod", "verify")
-    package = json.loads(go("list", "-json", "."))
+    manifest = json.loads(go(STARTER, "mod", "edit", "-json"))
+    if manifest.get("Replace"):
+        raise RuntimeError("The portable starter must not use module replacements")
+    for folder in (SOURCE, STARTER):
+        go(folder, "mod", "tidy", "-diff")
+        go(folder, "mod", "verify")
+    module = go(SOURCE, "list", "-m").strip()
     with tempfile.TemporaryDirectory(dir=output) as tmp:
         root = Path(tmp) / "project"
         root.mkdir()
-        go("mod", "vendor", "-o", root / "vendor")
-        manifest = (SOURCE / "go.mod").read_text()
-        (root / "go.mod").write_text(manifest.replace(
-            "module " + package["ImportPath"], "module " + MODULE, 1
-        ))
-        (root / "go.sum").write_bytes((SOURCE / "go.sum").read_bytes())
-        (root / "main.go").write_text((SOURCE / "starter.txt").read_text().replace("@module@", MODULE))
+        for name in ("main.go", "go.mod", "go.sum"):
+            shutil.copyfile(STARTER / name, root / name)
+        go(STARTER, "mod", "vendor", "-o", root / "vendor")
         # Only the entry point varies. All examples share the same library and vendor tree.
         for source in (SOURCE / "examples").glob("*/main.go"):
             target = root / source.relative_to(SOURCE)
             target.parent.mkdir(parents=True)
-            target.write_text(source.read_text().replace(
-                '"' + package["ImportPath"] + '"', '"' + MODULE + '/graphics"'
-            ))
-        library = root / "graphics"
-        library.mkdir()
-        for name in package["GoFiles"]:
-            (library / name).write_bytes((SOURCE / name).read_bytes())
-        for dep in json.loads(go("mod", "edit", "-json"))["Require"]:
+            shutil.copyfile(source, target)
+        notice = (SOURCE.parent / "LICENSE").read_bytes()
+        for folder in (SOURCE, root / "vendor" / module):
+            if (folder / "LICENSE").read_bytes() != notice:
+                raise RuntimeError("Turbo Go and Turbo Graphics MIT notices differ")
+        for dep in manifest["Require"]:
             folder = root / "vendor" / dep["Path"]
             if not any(folder.glob("LICENSE*")):
                 raise RuntimeError(f"Missing license for {dep['Path']}")
