@@ -26,9 +26,9 @@ to Go. Edit several files side by side, follow a compiler error to the exact
 token, or step through a program with its local variables below the source.
 The whole workflow fits in an 80×25 terminal.
 
-![Turbo Go creates a Hello World module, stops at a breakpoint, steps from 40 to 42 and prints “Hello, Turbo Go! 42”.](docs/assets/hello-world.gif)
+![Turbo Go highlights matching braces, sets a breakpoint through the Command Palette, then steps from 40 to 42 and prints “Hello, Turbo Go! 42”.](docs/assets/hello-world.gif)
 
-*Hello World demo (17 seconds) · [Try it yourself with the built-in starter](#first-program)*
+*Hello World demo (23 seconds) · [Try it yourself with the built-in starter](#first-program)*
 
 ## Start
 
@@ -81,9 +81,12 @@ release Ctrl, then press **F** and **N**.
 3. **Follow an error.** On line 8, change `fmt` to `fmtt`.
    Press **Ctrl+B** to build, then **Enter** on the error to jump to it.
    Press **Ctrl+Z** to undo the typo and **Ctrl+B** to rebuild.
-4. **Watch a value change.** On line 7 (`answer += 2`), press **Ctrl+K, T**
-   to set a breakpoint. Press **Ctrl+R**. Locals shows `answer = 40`.
-   Press **O** to step over the line and see `42`, then **Ctrl+R** to finish.
+4. **Set a breakpoint.** On line 7 (`answer += 2`), press **Ctrl+/** to open
+   the Command Palette. Type `brkp` and press **Enter** on **Toggle Breakpoint**.
+   A red dot appears beside line 7.
+5. **Watch a value change.** Press **Ctrl+R** to run to the breakpoint.
+   Locals shows `answer = 40`. Press **O** to step over the addition and see
+   `answer = 42`, then **Ctrl+R** to finish.
 
 Press **Ctrl+C** to stop a running job. From the editor, **Ctrl+Q, U**
 recalls the output and **Ctrl+Q, Q** exits.
@@ -105,7 +108,8 @@ Press **Ctrl+P** for menus or **Ctrl+P, ?** for help with the current view.
 and [mouse controls](docs/USER_GUIDE.md#using-a-mouse).
 
 Press **Ctrl+/** or **Ctrl+Q, /** to open **Search → Command Palette**.
-Type `brkp` and press **Enter** to toggle a breakpoint on the current line.
+Type `brkp` and press **Enter** to toggle a breakpoint.
+From the editor, **Ctrl+K, T** toggles it directly.
 Press **Ctrl+P, H, H** then **/** to [look up a command](docs/USER_GUIDE.md#keyboard-guide) by name, menu path or shortcut.
 
 | Task | Keys |
