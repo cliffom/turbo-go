@@ -31,15 +31,17 @@ const (
 	Starfield       GraphicsExample = "starfield"
 	Paint           GraphicsExample = "paint"
 	BrickBreaker    GraphicsExample = "bricks"
+	PixelSprites    GraphicsExample = "sprites"
 )
 
 const (
-	graphicsManifest = "vendor/modules.txt"
-	graphicsModule   = "github.com/cliffom/turbo-go/graphics"
-	graphicsVendor   = "vendor/" + graphicsModule + "/"
-	maxBundleBytes   = 16 << 20
-	maxChecksumBytes = 2*sha256.Size + 1 // Hex digest and optional newline.
-	maxProjectBytes  = 64 << 20
+	graphicsManifest     = "vendor/modules.txt"
+	graphicsModule       = "github.com/cliffom/turbo-go/graphics"
+	graphicsVendor       = "vendor/" + graphicsModule + "/"
+	graphicsSpriteSource = graphicsVendor + "sprite.go"
+	maxBundleBytes       = 16 << 20
+	maxChecksumBytes     = 2*sha256.Size + 1 // Hex digest and optional newline.
+	maxProjectBytes      = 64 << 20
 )
 
 // GraphicsProject holds a completed private copy until the editor accepts it.
@@ -159,7 +161,7 @@ func (p *GraphicsProject) unpack(ctx context.Context, archive *zip.Reader, dir s
 	for _, name := range []string{
 		mainFile, "go.sum", graphicsManifest, graphicsVendor + "LICENSE",
 		graphicsVendor + "canvas.go", graphicsVendor + "input.go",
-		graphicsVendor + "shapes.go", graphicsVendor + "window.go",
+		graphicsVendor + "shapes.go", graphicsSpriteSource, graphicsVendor + "window.go",
 	} {
 		if info, err := root.Stat(name); err != nil || !info.Mode().IsRegular() {
 			return fmt.Errorf("graphics template missing %s", name)
