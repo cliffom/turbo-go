@@ -646,8 +646,11 @@ class Terminal:
         self.keys("Escape", "Down", "C-p", "?")
         capture("drawing-sprites-help-80", self.expect("first Sprite()", "fill color"))
         self.keys("Escape", "Down", "C-p", "?")
-        capture("drawing-layers-help-80", self.expect("taking the snapshot", "Which flowers change"))
-        self.keys("Escape", "Enter", str(self.repo), "Enter")
+        capture("drawing-layers-help-80", self.expect("taking the snapshot", "Which flowers change", "DrawCanvas"))
+        self.keys("Escape", "Enter", str(self.repo), "C-p", "?")
+        capture("drawing-layers-directory-help-80", self.expect("Help • New Graphics Project", "Drawing Layers",
+                                                              "LightRed", "LightBlue", "Ctrl+P, F, M, G"))
+        self.keys("Escape", "Enter")
         self.expect("already exists")
         self.keys("Escape", "Escape")
         self.expect("// keep draft", "NONAME.GO *")

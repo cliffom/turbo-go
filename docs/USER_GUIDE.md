@@ -321,8 +321,10 @@ Create a fresh project to use these methods.
 
 Choose **File → Examples → Graphics** with **Ctrl+P, F, M, G**. Use ↑/↓
 and **Ctrl+P, ?** to see what to try. **Esc** closes help. Press **Enter**
-or double-click an example and give it a new directory. **Esc** at the
-path or during copying returns to the list with your choice highlighted.
+or double-click an example and give it a new directory. **Ctrl+P, ?** here
+shows the same experiment. **Esc** closes help and keeps the path you typed.
+Press **Esc** in the directory dialog or during copying to return to the
+list with your choice highlighted.
 Press **Esc** again to return to your work. A successful copy opens
 `main.go` and selects the new project. Press **Ctrl+R** when ready.
 In each example **Esc** closes the focused drawing.

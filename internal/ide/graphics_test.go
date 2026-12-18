@@ -211,6 +211,39 @@ func TestLiveGraphicsTools(t *testing.T) {
 	checkFile(t, shape.path, "// external\n")
 }
 
+func TestDrawingLayersHelp(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	press(a, tcell.KeyCtrlP, "fmg", tcell.KeyEnd)
+	if e := graphicsExamples[a.exampleIndex]; e.name != "Drawing Layers" || e.source != project.DrawingLayers {
+		t.Fatal("wrong gallery selection", e)
+	}
+	checkHelp := func() {
+		t.Helper()
+		press(a, tcell.KeyCtrlP, "?")
+		screen := screenText(a)
+		for _, want := range []string{"Drawing Layers", "LightRed", "LightBlue", "DrawSprite", "DrawCanvas", "Ctrl+P, F, M, G"} {
+			if !strings.Contains(screen, want) {
+				t.Fatalf("missing %q in example help\n%s", want, screen)
+			}
+		}
+		if strings.Contains(screen, "Ctrl+P, F, G") || strings.Contains(screen, "graphics.LightCyan") {
+			t.Fatal("starter help in the gallery", screen)
+		}
+		press(a, tcell.KeyEsc)
+	}
+	checkHelp()
+	press(a, tcell.KeyEnter, "garden")
+	checkHelp()
+	if a.prompt != promptNewGraphics || string(a.input) != "garden" {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc, tcell.KeyEsc, tcell.KeyCtrlP, "fg", tcell.KeyCtrlP, "?")
+	if screen := screenText(a); !strings.Contains(screen, "Ctrl+P, F, G") || !strings.Contains(screen, "graphics.LightCyan") || strings.Contains(screen, "Drawing Layers") {
+		t.Fatal(screen)
+	}
+}
+
 func TestGraphicsExamples(t *testing.T) {
 	a := graphicsApp(t, 80, 25)
 	root, err := filepath.EvalSymlinks(t.TempDir())

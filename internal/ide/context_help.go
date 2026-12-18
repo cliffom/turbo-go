@@ -330,6 +330,10 @@ func (a *app) helpContent() (string, string) {
 	}
 	c := commandByID(id)
 	keys := a.shortcutList(c, " / ")
+	exampleDirectory := a.prompt == promptNewGraphics && a.parent != nil
+	if exampleDirectory {
+		keys = commandByID(cmdDrawExamples).menuKeys()
+	}
 	text := keys + "\n\n" + a.commandEffect(id)
 	if searchNavigation(id) && a.sourceReadOnly() && a.navigationSource() != nil && a.view == "" {
 		text += "\n\nRead only • Current file only. Navigation leaves execution and editor jump history unchanged."
@@ -337,10 +341,15 @@ func (a *app) helpContent() (string, string) {
 	if id == cmdNewGraphics || id == cmdDrawExamples {
 		if a.prompt == promptDrawExamples {
 			text = graphicsExamples[a.exampleIndex].help() + "\n\n" + text
-		} else if a.prompt == promptNewGraphics && a.parent != nil {
-			text = graphicsExamples[a.parent.exampleIndex].help() + "\nEsc returns to Examples.\n\n" + text
+		} else if exampleDirectory {
+			text = graphicsExamples[a.parent.exampleIndex].help() + "\nEsc in the directory dialog returns to Examples.\n\n" + text
+		} else if id == cmdNewGraphics {
+			text += "\n\nIn the starter, change graphics.Yellow to graphics.LightCyan and run again."
 		}
-		text += "\n\n" + graphicsGuide + "\n\nMore examples • " + commandByID(cmdDrawExamples).menuKeys()
+		text += "\n\n" + graphicsGuide
+		if id == cmdNewGraphics && !exampleDirectory {
+			text += "\n\nMore examples • " + commandByID(cmdDrawExamples).menuKeys()
+		}
 	}
 	if tool, ok := toolHints[id]; ok {
 		text += "\n" + tool.invocation + "\n" + tool.scope

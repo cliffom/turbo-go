@@ -220,8 +220,9 @@ pin and builds the moved project with empty caches. Inspect
 `dist/acceptance-drawing-sprites-{40,80,132}.txt` for Drawing Sprites
 and `dist/acceptance-drawing-sprites-help-80.txt` for its outline and fill
 experiments. Check `dist/acceptance-drawing-layers-{40,80,132}.txt` for
-the last example and `dist/acceptance-drawing-layers-help-80.txt` for
-the flower color experiment. The gallery check uses real Delve on
+the last example. Check `dist/acceptance-drawing-layers-help-80.txt`
+and `dist/acceptance-drawing-layers-directory-help-80.txt` for the flower
+color experiment and the gallery shortcut. The gallery check uses real Delve on
 Hello Graphics and Bouncing Ball. Keep the desktop available for the
 ball to take focus. Inspect `acceptance-drawing-step.txt` and
 `acceptance-moving-step.txt` for the expanded Locals values.
