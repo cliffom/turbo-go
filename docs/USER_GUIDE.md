@@ -45,7 +45,7 @@ graphics package too. [Build As](#saving-an-executable) produces a
 standalone Mac executable. To move the source, copy the entire project,
 including `go.mod`, `go.sum` and `vendor/`. With a compatible Go SDK you
 can run `GOWORK=off go build .` there offline. New projects import
-`github.com/cliffom/turbo-go/graphics`. Go reads Turbo Graphics v0.3.0 from
+`github.com/cliffom/turbo-go/graphics`. Go reads Turbo Graphics v0.4.0 from
 `vendor/` even when disconnected. Older projects with a local `graphics/`
 folder still work. Keep that folder and their original imports together.
 
@@ -84,7 +84,7 @@ directory. The initial download needs a network connection.
 
 ```sh
 go mod init drawing
-go get github.com/cliffom/turbo-go/graphics@v0.3.0
+go get github.com/cliffom/turbo-go/graphics@v0.4.0
 ```
 
 Save this as `main.go`.
@@ -208,9 +208,8 @@ Which copies change if you edit only the fill color instead?
 
 ### Drawing Layers
 
-In a source checkout, run `go run ./examples/layers` from `graphics/`.
-The offline gallery still uses v0.3.0. This example needs the newer
-library in the checkout.
+Choose **Drawing Layers** in the [graphics examples](#graphics-examples).
+`DrawCanvas` requires Turbo Graphics v0.4.0 or later.
 
 Watch the bee cross the garden. The yellow flower on the left is a
 snapshot. The other three flowers come from one small canvas, drawn at
@@ -340,6 +339,7 @@ In each example **Esc** closes the focused drawing.
 | Brick Breaker | Move with ←/→. Space serves or restarts after a miss or win. Increase `paddleWidth` to make catches easier. |
 | Pixel Sprites | Change a palette color. Add a space to the beginning of every row and compare the shift at 1×, 2×, 4× and 8×. |
 | Drawing Sprites | Change the outline color before the first snapshot. Then change the fill color and compare the two rows. |
+| [Drawing Layers](#drawing-layers) | Change `LightRed` to `LightBlue` after the snapshot. Which flowers change when you run the program? |
 
 ### Step through a drawing
 
