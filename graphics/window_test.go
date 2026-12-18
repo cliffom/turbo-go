@@ -157,6 +157,11 @@ func checkWindow() error {
 		func() { alias.DrawSprite(1, 10, s, 2) },
 		func() { alias.DrawSprite(-1, 10, s, 4) },
 		func() { alias.FillRectangle(15, 15, 20, 20, Cyan) },
+		func() {
+			alias.ClearTransparent()
+			c.DrawSprite(1, 1, s, 4)
+		},
+		func() { c.DrawSprite(20, 0, alias.Sprite(), 1) },
 		func() { probe.frame = nil }, // Recreate a clean texture.
 		func() {
 			c.Clear(Blue)

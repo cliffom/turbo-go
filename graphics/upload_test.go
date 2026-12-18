@@ -90,8 +90,18 @@ func TestAnimationUploads(t *testing.T) {
 		present(2, 3)
 		update(func() { alias.DrawSprite(9, 0, s, 2) })
 		present(2, 4)
-		if callbacks != 9 {
-			t.Fatalf("got %d callbacks, want 9", callbacks)
+		var blank *Sprite
+		update(func() {
+			alias.ClearTransparent()
+			blank = c.Sprite()
+		})
+		present(2, 5)
+		update(func() { c.DrawSprite(0, 0, alias.Sprite(), 1) })
+		present(2, 5)
+		update(func() { alias.DrawSprite(1, 1, blank, 2) })
+		present(2, 5)
+		if callbacks != 12 {
+			t.Fatalf("got %d callbacks, want 12", callbacks)
 		}
 		return nil
 	})
@@ -120,6 +130,8 @@ func TestCanvasWrites(t *testing.T) {
 		dirty bool
 	}{
 		{"clear", func(c *Canvas) { c.Clear(Blue) }, true},
+		{"clear transparent", (*Canvas).ClearTransparent, true},
+		{"snapshot", func(c *Canvas) { c.Sprite() }, false},
 		{"pixel", func(c *Canvas) { c.Pixel(0, 0, Black) }, true},
 		{"line", func(c *Canvas) { c.Line(-2, 1, 12, 5, White) }, true},
 		{"rectangle", func(c *Canvas) { c.Rectangle(6, 8, 1, 0, White) }, true},

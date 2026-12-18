@@ -52,6 +52,21 @@ func NewSprite(rows []string, palette map[rune]Color) (*Sprite, error) {
 	return s, nil
 }
 
+// Sprite copies the entire canvas at its original size, including transparent
+// margins and gaps. Later drawing and clearing leave the snapshot unchanged.
+// Each snapshot stores four bytes per pixel. Keep it for repeated draws.
+func (c *Canvas) Sprite() *Sprite {
+	size := c.pixels.Bounds().Size()
+	pixels := make([]color.RGBA, size.X*size.Y)
+	// New owns a tightly packed RGBA image. Copy its channels in byte order.
+	src := c.pixels.Pix
+	for i := range pixels {
+		p := src[4*i : 4*i+4]
+		pixels[i] = color.RGBA{R: p[0], G: p[1], B: p[2], A: p[3]}
+	}
+	return &Sprite{width: size.X, height: size.Y, pixels: pixels}
+}
+
 // Width returns the unscaled width including transparent columns.
 func (s *Sprite) Width() int { return s.width }
 

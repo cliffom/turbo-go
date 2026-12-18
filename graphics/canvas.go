@@ -1,4 +1,4 @@
-// Package graphics draws opaque pixels on a canvas. The origin is the top
+// Package graphics draws on a canvas with opaque colors. The origin is the top
 // left, x increases to the right and y increases downward. Draw from one
 // goroutine. Call Show from main for a picture or Animate for a moving scene.
 package graphics
@@ -63,7 +63,7 @@ type canvasState struct {
 	uniform image.Uniform
 }
 
-// New returns a black canvas or an error if either dimension is outside
+// New returns an opaque black canvas or an error if either dimension is outside
 // [1, MaxDimension]. Valid coordinates run from (0, 0) to (width-1, height-1).
 func New(width, height int) (*Canvas, error) {
 	if width < 1 || height < 1 || width > MaxDimension || height > MaxDimension {
@@ -78,10 +78,18 @@ func New(width, height int) (*Canvas, error) {
 	return c, nil
 }
 
-// Clear replaces every pixel with ink.
+// Clear replaces every pixel with opaque ink, even for Black.
 func (c *Canvas) Clear(ink Color) {
 	c.state.dirty = true
 	draw.Draw(c.pixels, c.pixels.Bounds(), image.NewUniform(ink.rgba()), image.Point{}, draw.Src)
+}
+
+// ClearTransparent makes every pixel transparent. Draw on the cleared
+// canvas and call Sprite to preserve gaps in the artwork. Transparent
+// pixels appear black in Show and Animate.
+func (c *Canvas) ClearTransparent() {
+	c.state.dirty = true
+	clear(c.pixels.Pix)
 }
 
 // Pixel sets one pixel. Writes outside the canvas are ignored.
@@ -98,14 +106,16 @@ func (c *Canvas) Pixel(x, y int, ink Color) {
 	dst[0], dst[1], dst[2], dst[3] = v.R, v.G, v.B, v.A
 }
 
-// GetPixel returns the color at (x, y), or Black outside the canvas.
+// GetPixel returns the RGB color at (x, y). Transparent pixels and
+// coordinates outside the canvas both return Black.
 func (c *Canvas) GetPixel(x, y int) Color {
 	p := c.pixels.RGBAAt(x, y)
 	return RGB(p.R, p.G, p.B)
 }
 
 // FloodFill replaces pixels connected to the seed by horizontal and
-// vertical steps of the same color. An off-canvas seed has no effect.
+// vertical steps of the same color. Transparent pixels form a separate
+// region from opaque black. An off-canvas seed has no effect.
 func (c *Canvas) FloodFill(x, y int, ink Color) {
 	bounds := c.pixels.Bounds()
 	seed := image.Pt(x, y)
@@ -114,15 +124,15 @@ func (c *Canvas) FloodFill(x, y int, ink Color) {
 		return
 	}
 	c.state.dirty = true
-	// Mark on enqueue so each pixel is queued at most once. Off-canvas
-	// RGBAAt returns transparent black, distinct from every opaque pixel.
+	// Mark on enqueue so each pixel is queued at most once. Check bounds
+	// because RGBAAt also returns transparent black outside the canvas.
 	c.pixels.SetRGBA(x, y, to)
 	front := []image.Point{seed}
 	var next []image.Point
 	for len(front) > 0 {
 		for _, p := range front {
 			for _, q := range [...]image.Point{{p.X - 1, p.Y}, {p.X + 1, p.Y}, {p.X, p.Y - 1}, {p.X, p.Y + 1}} {
-				if c.pixels.RGBAAt(q.X, q.Y) == from {
+				if q.In(bounds) && c.pixels.RGBAAt(q.X, q.Y) == from {
 					c.pixels.SetRGBA(q.X, q.Y, to)
 					next = append(next, q)
 				}
