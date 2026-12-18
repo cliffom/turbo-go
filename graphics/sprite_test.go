@@ -128,7 +128,9 @@ func TestSpriteDrawAllocations(t *testing.T) {
 	c := canvas(t, 20, 20)
 	s := sprite(t, []string{" *", "* "}, map[rune]graphics.Color{'*': graphics.Yellow})
 	if n := testing.AllocsPerRun(1000, func() {
-		c.DrawSprite(1, 1, s, 1)
+		for scale := 1; scale <= 5; scale++ {
+			c.DrawSprite(1, 1, s, scale)
+		}
 		c.DrawSprite(-1, -1, s, 3)
 	}); n != 0 {
 		t.Fatalf("sprite draws allocated %g times", n)

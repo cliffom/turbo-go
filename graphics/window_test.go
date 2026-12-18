@@ -154,6 +154,7 @@ func checkWindow() error {
 		func() {}, // Keep presenting the static picture during an idle callback.
 		func() { c.Pixel(1, 1, Red) },
 		func() {},
+		func() { alias.DrawSprite(1, 10, s, 2) },
 		func() { alias.DrawSprite(-1, 10, s, 4) },
 		func() { alias.FillRectangle(15, 15, 20, 20, Cyan) },
 		func() { probe.frame = nil }, // Recreate a clean texture.
