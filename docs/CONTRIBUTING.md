@@ -242,12 +242,14 @@ CGO_ENABLED=0 go run ./examples/bounce
 CGO_ENABLED=0 go run ./examples/paint
 ```
 
-The first command reads back two static and two moving frames and compares
-every byte with the canvas. Repeat with `TGO_TEST_GRAPHICS_WINDOW=1 go test -race -count=1 .`.
-Ordinary tests run without opening a window. For the two circles commands,
-check that ten rings remain circular after covering the window and
-switching focus. Exit once with Esc and once with the close button. Repeat
-with the unpacked SDK's `go` executable to verify the bundled toolchain.
+The first command compares every byte of the rendered image with the canvas
+across static, idle and moving frames, writes through a canvas copy and
+texture recreation. Repeat with `TGO_TEST_GRAPHICS_WINDOW=1 go test -race -count=1 .`.
+Ordinary tests count texture creations and uploads without opening a window.
+For the two circles commands, check that ten rings remain circular after
+covering the window and switching focus. Exit once with Esc and once with
+the close button. Repeat with the unpacked SDK's `go` executable to verify
+the bundled toolchain.
 For a startup failure, set `EBITENGINE_GRAPHICS_LIBRARY=invalid` on a single
 run and confirm a nonzero exit with a graphics error.
 

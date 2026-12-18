@@ -151,8 +151,10 @@ if err != nil {
 
 Each focused display frame calls your function once. The rate depends on
 the display and the time you spend drawing. Keep the function short and
-draw only there. Returning `true` shows the complete frame. Remove `Clear`
-to leave a trail. Return `false` to close without showing another frame.
+draw only there. Returning `true` shows the complete frame. If nothing
+changed, you can return `true` without drawing. The previous picture stays
+visible and you keep receiving input. Remove `Clear` to leave a trail.
+Return `false` to close without showing another frame.
 For example, replace `return true` with `return !in.KeyPressed(graphics.KeyEnter)`.
 Run again to start over. Each program calls either `Animate` or `Show` once.
 

@@ -163,11 +163,10 @@ func TestFillRectangleIndependentCanvases(t *testing.T) {
 }
 
 func BenchmarkFillRectangle(b *testing.B) {
-	const width, height = 900, 612
-	for _, size := range [][2]int{{24, 24}, {width, height}} {
+	for _, size := range [][2]int{{24, 24}, {benchWidth, benchHeight}} {
 		w, h := size[0], size[1]
 		b.Run(fmt.Sprintf("%dx%d", w, h), func(b *testing.B) {
-			c := canvas(b, width, height)
+			c := canvas(b, benchWidth, benchHeight)
 			var ink graphics.Color
 			for b.Loop() {
 				ink++

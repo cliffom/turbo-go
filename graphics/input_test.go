@@ -81,7 +81,11 @@ func TestDrag(t *testing.T) {
 
 func TestFocusedFrames(t *testing.T) {
 	var frames []Input
-	w := window{pixels: image.NewRGBA(image.Rect(0, 0, 10, 10)), next: func(in Input) bool {
+	c, err := New(10, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := window{canvas: *c, next: func(in Input) bool {
 		frames = append(frames, in)
 		return true
 	}}
@@ -117,7 +121,7 @@ func TestFocusedFrames(t *testing.T) {
 	if err := w.advance(true, sample{}); !errors.Is(err, ebiten.Termination) || len(frames) != 6 {
 		t.Fatal("callback after Escape", err, frames)
 	}
-	w = window{pixels: w.pixels}
+	w = window{canvas: *c}
 	step(false, keyBit(keyEscape))
 	step(true, 0)
 	if err := w.advance(true, sample{down: keyBit(keyEscape)}); !errors.Is(err, ebiten.Termination) {

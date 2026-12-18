@@ -66,8 +66,9 @@ func (c *Canvas) FillRectangle(x0, y0, x1, y1 int, ink Color) {
 	if left > right || top > bottom {
 		return
 	}
-	c.fill.ink = ink.rgba()
-	draw.Draw(c.pixels, image.Rect(left, top, right+1, bottom+1), &c.fill.uniform, image.Point{}, draw.Src)
+	c.state.dirty = true
+	c.state.ink = ink.rgba()
+	draw.Draw(c.pixels, image.Rect(left, top, right+1, bottom+1), &c.state.uniform, image.Point{}, draw.Src)
 }
 
 // Circle outlines a circle. Radius zero draws a pixel. See Ellipse for limits.
