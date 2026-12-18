@@ -37,24 +37,23 @@ func (c *Canvas) Animate(next func(Input) bool) error {
 }
 
 func show(c *Canvas, next func(Input) bool, started *atomic.Bool, run func(*window) error) error {
-	if c == nil || c.pixels == nil {
+	if c == nil || c.pixels == nil || c.state == nil {
 		return errors.New("graphics: create a canvas with New before displaying it")
 	}
 	if started.Swap(true) {
 		return errors.New("graphics: call Show or Animate only once per program")
 	}
-	if err := run(&window{pixels: c.pixels, next: next}); err != nil {
+	if err := run(&window{canvas: *c, next: next}); err != nil {
 		return fmt.Errorf("graphics: show window: %w", err)
 	}
 	return nil
 }
 
 type window struct {
-	pixels  *image.RGBA
+	canvas  Canvas
 	frame   *ebiten.Image
 	next    func(Input) bool
 	input   inputState
-	dirty   bool
 	stopped bool
 }
 
@@ -64,7 +63,7 @@ func runWindow(w *window) error {
 		return errors.New("no monitor available")
 	}
 	width, height := monitor.Size()
-	size := initialSize(w.pixels.Bounds().Size(), width, height)
+	size := initialSize(w.canvas.pixels.Bounds().Size(), width, height)
 	ebiten.SetWindowTitle("Turbo Graphics")
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
 	ebiten.SetWindowSize(size.X, size.Y)
@@ -86,7 +85,7 @@ func initialSize(canvas image.Point, width, height int) image.Point {
 }
 
 func (w *window) Layout(_, _ int) (int, int) {
-	size := w.pixels.Bounds().Max
+	size := w.canvas.pixels.Bounds().Max
 	return size.X, size.Y
 }
 
@@ -108,23 +107,28 @@ func (w *window) advance(focused bool, raw sample) error {
 		w.input.paused = true
 		return nil
 	}
-	in := w.input.filter(raw, w.pixels.Bounds().Size())
+	in := w.input.filter(raw, w.canvas.pixels.Bounds().Size())
 	if in.KeyDown(keyEscape) || (w.next != nil && !w.next(in)) {
 		w.stopped = true
 		return ebiten.Termination
 	}
-	w.dirty = w.next != nil
 	return nil
 }
 
 func (w *window) Draw(screen *ebiten.Image) {
-	// Update and Draw are serialized. Reuse the texture across frames,
-	// including redraws of a paused animation or a static picture.
-	if w.frame == nil {
-		w.frame = ebiten.NewImageFromImage(w.pixels)
-	} else if w.dirty {
-		w.frame.WritePixels(w.pixels.Pix)
-	}
-	w.dirty = false
+	w.syncFrame(ebiten.NewImageFromImage, (*ebiten.Image).WritePixels)
 	screen.DrawImage(w.frame, nil)
+}
+
+// Update and Draw are serialized. Keep pending writes across updates until
+// the retained texture has consumed the latest pixels.
+func (w *window) syncFrame(create func(image.Image) *ebiten.Image, upload func(*ebiten.Image, []byte)) {
+	if w.frame == nil {
+		w.frame = create(w.canvas.pixels)
+	} else if w.canvas.state.dirty {
+		upload(w.frame, w.canvas.pixels.Pix)
+	} else {
+		return
+	}
+	w.canvas.state.dirty = false
 }

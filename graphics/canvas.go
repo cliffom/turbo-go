@@ -52,13 +52,14 @@ const MaxDimension = 4096
 // Canvas retains its pixels until they are overwritten. Create one with New.
 type Canvas struct {
 	pixels *image.RGBA
-	fill   *fillSource
+	state  *canvasState
 }
 
-// draw.Draw consumes the source synchronously. Keep the uniform and its
-// backing color together so even a shallow copy of Canvas updates the same ink.
-type fillSource struct {
+// Shallow copies share the pixels, pending writes and reusable fill source.
+// draw.Draw consumes the uniform synchronously before the ink changes again.
+type canvasState struct {
 	ink     color.RGBA
+	dirty   bool
 	uniform image.Uniform
 }
 
@@ -70,21 +71,31 @@ func New(width, height int) (*Canvas, error) {
 	}
 	c := &Canvas{
 		pixels: image.NewRGBA(image.Rect(0, 0, width, height)),
-		fill:   &fillSource{},
+		state:  &canvasState{},
 	}
-	c.fill.uniform.C = &c.fill.ink
+	c.state.uniform.C = &c.state.ink
 	c.Clear(Black)
 	return c, nil
 }
 
 // Clear replaces every pixel with ink.
 func (c *Canvas) Clear(ink Color) {
+	c.state.dirty = true
 	draw.Draw(c.pixels, c.pixels.Bounds(), image.NewUniform(ink.rgba()), image.Point{}, draw.Src)
 }
 
 // Pixel sets one pixel. Writes outside the canvas are ignored.
 func (c *Canvas) Pixel(x, y int, ink Color) {
-	c.pixels.SetRGBA(x, y, ink.rgba())
+	p := c.pixels
+	if !image.Pt(x, y).In(p.Rect) {
+		return
+	}
+	// Check clipping once for both the dirty flag and the RGBA write.
+	c.state.dirty = true
+	i := p.PixOffset(x, y)
+	dst := p.Pix[i : i+4 : i+4]
+	v := ink.rgba()
+	dst[0], dst[1], dst[2], dst[3] = v.R, v.G, v.B, v.A
 }
 
 // GetPixel returns the color at (x, y), or Black outside the canvas.
@@ -102,6 +113,7 @@ func (c *Canvas) FloodFill(x, y int, ink Color) {
 	if !seed.In(bounds) || from == to {
 		return
 	}
+	c.state.dirty = true
 	// Mark on enqueue so each pixel is queued at most once. Off-canvas
 	// RGBAAt returns transparent black, distinct from every opaque pixel.
 	c.pixels.SetRGBA(x, y, to)
@@ -137,6 +149,7 @@ func (c *Canvas) Text(x, y int, text string, ink Color) {
 		// Only convert visible glyph positions to fixed-point coordinates.
 		if x > -face.Width {
 			d.Dot = fixed.P(x, y+face.Ascent)
+			c.state.dirty = true
 			d.DrawString(string(r))
 		}
 		x += face.Advance
