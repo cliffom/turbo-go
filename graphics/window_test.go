@@ -144,12 +144,17 @@ func checkWindow() error {
 	}
 	c.Pixel(0, 0, LightGreen)
 	c.Text(10, 10, "Turbo Graphics", White)
+	s, err := NewSprite([]string{" *", "* "}, map[rune]Color{'*': LightMagenta})
+	if err != nil {
+		return err
+	}
 	probe := &renderCheck{window: window{canvas: *c}}
 	alias := *c
 	steps := []func(){
 		func() {}, // Keep presenting the static picture during an idle callback.
 		func() { c.Pixel(1, 1, Red) },
 		func() {},
+		func() { alias.DrawSprite(-1, 10, s, 4) },
 		func() { alias.FillRectangle(15, 15, 20, 20, Cyan) },
 		func() { probe.frame = nil }, // Recreate a clean texture.
 		func() {

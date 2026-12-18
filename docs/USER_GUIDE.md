@@ -119,6 +119,48 @@ and `go mod vendor` while online. Save any local changes under `vendor/`
 elsewhere first because Go replaces that directory. Installing a newer
 IDE leaves existing projects unchanged.
 
+### Pixel sprites
+
+The v0.2.0 library source includes Pixel Sprites. From a source checkout,
+run `cd graphics` and `go run ./examples/sprites` to see two palettes over
+a checkerboard. The v0.1.2 offline starter does not have sprites.
+
+Create a sprite once and reuse it. In the standalone program above with
+sprite support, replace the circle with these lines.
+
+```go
+bug, err := graphics.NewSprite([]string{
+    "  GGG  ",
+    " GGGGG ",
+    " GWGWG ",
+    " GGGGG ",
+    " G   G ",
+}, map[rune]graphics.Color{
+    'G': graphics.LightGreen,
+    'W': graphics.White,
+})
+if err != nil {
+    log.Fatal(err)
+}
+screen.DrawSprite(100, 80, bug, 1)
+screen.DrawSprite(140, 80, bug, 3)
+```
+
+Each rune counts as one cell, even a symbol like `█`. An ordinary space
+leaves the background alone. Every other rune needs a palette color,
+which can include black. The sprite keeps its own copy of the colors.
+`bug.Width()` and `bug.Height()` give the original 7×5 size, including
+transparent margins. Unequal row lengths, dimensions outside 1 through
+`graphics.MaxDimension`, missing colors and a palette entry for space
+return an error. Row and column numbers start at one.
+
+The first two arguments place the top-left corner. At scale 3 each cell
+covers a 3×3 square. Drawing clips at the canvas edges. A nonpositive
+scale, nil sprite or zero-value sprite draws nothing.
+
+Change a letter or a palette color and run again. Then add a space to
+the beginning of every row. How far does each creature move at its scale?
+
 ### Animate a drawing
 
 In a new graphics project, keep the call to `graphics.New(640, 480)` and

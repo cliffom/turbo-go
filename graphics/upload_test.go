@@ -2,6 +2,7 @@ package graphics
 
 import (
 	"image"
+	"math"
 	"sync/atomic"
 	"testing"
 
@@ -15,6 +16,10 @@ func TestAnimationUploads(t *testing.T) {
 		t.Fatal(err)
 	}
 	alias := *c
+	s, err := NewSprite([]string{" *"}, map[rune]Color{'*': Black})
+	if err != nil {
+		t.Fatal(err)
+	}
 	var started atomic.Bool
 	var draw func()
 	callbacks := 0
@@ -81,8 +86,12 @@ func TestAnimationUploads(t *testing.T) {
 		w.frame = nil
 		present(2, 3)
 		present(2, 3)
-		if callbacks != 7 {
-			t.Fatalf("got %d callbacks, want 7", callbacks)
+		update(func() { alias.DrawSprite(11, 0, s, 2) }) // Only the space is visible.
+		present(2, 3)
+		update(func() { alias.DrawSprite(9, 0, s, 2) })
+		present(2, 4)
+		if callbacks != 9 {
+			t.Fatalf("got %d callbacks, want 9", callbacks)
 		}
 		return nil
 	})
@@ -93,6 +102,14 @@ func TestAnimationUploads(t *testing.T) {
 
 // Exercise every public writer through a copy made before the first draw.
 func TestCanvasWrites(t *testing.T) {
+	s, err := NewSprite([]string{" *"}, map[rune]Color{'*': Black})
+	if err != nil {
+		t.Fatal(err)
+	}
+	blank, err := NewSprite([]string{" "}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	other, err := New(1, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -113,6 +130,15 @@ func TestCanvasWrites(t *testing.T) {
 		{"fill ellipse", func(c *Canvas) { c.FillEllipse(4, 4, 3, 2, White) }, true},
 		{"flood fill", func(c *Canvas) { c.FloodFill(0, 0, White) }, true},
 		{"text", func(c *Canvas) { c.Text(-2, 0, "Go", White) }, true},
+		{"opaque black sprite", func(c *Canvas) { c.DrawSprite(0, 0, s, 1) }, true},
+		{"transparent sprite", func(c *Canvas) { c.DrawSprite(0, 0, blank, 1) }, false},
+		{"clipped ink", func(c *Canvas) { c.DrawSprite(15, 0, s, 2) }, false},
+		{"offscreen sprite", func(c *Canvas) { c.DrawSprite(math.MinInt, 0, s, 1) }, false},
+		{"far sprite", func(c *Canvas) { c.DrawSprite(0, math.MaxInt, s, math.MaxInt) }, false},
+		{"nil sprite", func(c *Canvas) { c.DrawSprite(0, 0, nil, 1) }, false},
+		{"empty sprite", func(c *Canvas) { c.DrawSprite(0, 0, &Sprite{}, 1) }, false},
+		{"zero scale", func(c *Canvas) { c.DrawSprite(0, 0, s, 0) }, false},
+		{"negative scale", func(c *Canvas) { c.DrawSprite(0, 0, s, -1) }, false},
 		{"read", func(c *Canvas) { c.GetPixel(0, 0) }, false},
 		{"independent canvas", func(*Canvas) { other.Clear(White) }, false},
 		{"clipped pixel", func(c *Canvas) { c.Pixel(-1, 0, White) }, false},
