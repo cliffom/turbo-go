@@ -141,7 +141,9 @@ own Go source and dependencies. Keep the whole directory together.
 Press **Ctrl+P, F, M, G** for [nine offline examples](docs/USER_GUIDE.md#graphics-examples).
 Choose [Pixel Sprites](docs/USER_GUIDE.md#pixel-sprites) to draw the same
 creature in two palettes at four scales. Press **Ctrl+P, ?** on any example
-for controls and an experiment to try.
+for controls and an experiment to try. From a source checkout, try
+[Drawing Sprites](docs/USER_GUIDE.md#drawing-sprites) to capture a hollow
+outline and a shaded tile from the same canvas.
 
 Turbo Graphics also works as a standalone Go library. To use the same
 version in your own module, run `go get github.com/cliffom/turbo-go/graphics@v0.2.1` and

@@ -162,6 +162,51 @@ scale, nil sprite or zero-value sprite draws nothing.
 Change a letter or a palette color and run again. Then add a space to
 the beginning of every row. How far does each creature move at its scale?
 
+### Drawing sprites
+
+In a source checkout, run `go run ./examples/drawsprites` from the
+`graphics` directory. The checkerboard shows through the hollow tiles in
+the top row. The bottom row uses a second snapshot with the centers filled.
+These methods are in the development library. The v0.2.1 offline starter
+still uses [hand-authored sprites](#pixel-sprites).
+
+Use a small canvas for the artwork. Here the first snapshot keeps its
+hollow center even though both rows are drawn after the fill.
+
+```go
+art, err := graphics.New(16, 16)
+if err != nil {
+    log.Fatal(err)
+}
+art.ClearTransparent()
+art.Rectangle(1, 1, 14, 14, graphics.Black)
+outline := art.Sprite()
+
+art.FillRectangle(2, 2, 13, 13, graphics.Yellow)
+tile := art.Sprite()
+
+screen.Clear(graphics.LightBlue)
+for column, scale := range []int{1, 2, 4, 8} {
+    screen.DrawSprite(16+column*160, 16, outline, scale)
+    screen.DrawSprite(16+column*160, 176, tile, scale)
+}
+```
+
+Change the outline color before the first `Sprite()` and run again.
+Which copies change if you edit only the fill color instead?
+
+- `New` and `Clear(graphics.Black)` give you opaque black. Use
+  `ClearTransparent()` to start with empty space or reuse the canvas for
+  another pose. Every ink color draws opaque pixels. You can draw a sprite
+  into the artwork too. Its gaps leave the pixels underneath untouched.
+- `GetPixel` returns black for transparent pixels, opaque black and
+  coordinates outside the canvas. Transparent pixels look black in the
+  window. `FloodFill` distinguishes transparent areas from black ones.
+- `Sprite()` copies the whole canvas, including margins and holes. Each
+  copy keeps four bytes per pixel, even for gaps. A 16×16 tile needs
+  1 KiB of pixels. Save the result and call `DrawSprite` each frame.
+  Take another snapshot when you need a different picture.
+
 ### Animate a drawing
 
 In a new graphics project, keep the call to `graphics.New(640, 480)` and

@@ -23,7 +23,8 @@ func (c *Canvas) Show() error {
 // the display and the work in next. Missed frames are never replayed.
 // Draw only inside next while Animate runs. Return true to present the
 // completed picture and continue. Pixels persist until overwritten or
-// cleared with Clear. Return false to exit without presenting another frame.
+// cleared with Clear or ClearTransparent. Return false to exit without
+// presenting another frame.
 //
 // Losing focus pauses callbacks. On return, previously held controls report
 // a release, and controls already down are ignored until released. Escape,
