@@ -14,7 +14,7 @@ echo "$sha  .cache/go.tar.gz" | shasum -a 256 -c -
 stage=$(mktemp -d "$PWD/dist/.build.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
 app="$stage/turbo-go"
-mkdir -p "$app/licenses" "$app/docs/assets"
+mkdir -p "$app/licenses"
 tar -xzf .cache/go.tar.gz -C "$app"
 export GOROOT="$app/go" GOTOOLCHAIN=local
 export PATH="$GOROOT/bin:$PATH"
@@ -30,7 +30,6 @@ cache=$(go env GOMODCACHE)
 (cd "$stage" && go version -m turbo-go/tgo turbo-go/dlv turbo-go/gopls) > "$app/versions.txt"
 # Git builds can stamp a local module with a pseudo-version. It lives in
 # this checkout, while Delve and all external dependencies use the cache.
-cp LICENSE "$app/"
 awk -v localmod="$(go list -m)" '($1=="dep" || $1=="mod") && $2!=localmod && $3 ~ /^v/ {print $2 "@" $3}' "$app/versions.txt" | sort -u |
 while read -r module; do
   target="$app/licenses/$module"
@@ -42,9 +41,7 @@ while read -r module; do
   done
   [[ -n "$(ls -A "$target")" ]] || { echo "Missing license for $module"; exit 1; }
 done
-cp README.md "$app/"
-cp docs/*.md "$app/docs/"
-cp docs/assets/*.png docs/assets/hello-world.gif "$app/docs/assets/"
+python3 scripts/package_docs.py "$app"
 COPYFILE_DISABLE=1 tar -czf "$stage/turbo-go-darwin-arm64.tar.gz" -C "$stage" turbo-go
 mv "$stage/turbo-go-darwin-arm64.tar.gz" dist/
 (cd dist && shasum -a 256 turbo-go-darwin-arm64.tar.gz > SHA256SUMS)

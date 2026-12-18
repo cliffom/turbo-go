@@ -156,17 +156,21 @@ derived from the public domain X11 misc-fixed font.
 `make build` and `make integration` generate `bin/graphics.zip` and its
 SHA-256 file beside the IDE. Run `make graphics-bundle` to refresh just
 these files. Packaging runs the same [generator](../scripts/graphics.py)
-with the bundled SDK. The consumer module in `graphics/starter` owns the
-library pin and checksums for new projects. The generator checks both
-modules, copies the starter unchanged and runs `go mod vendor` for that
-consumer. A clean packaging machine needs network access or a populated
-module cache. The unpacked IDE needs neither to build a drawing.
+with the bundled SDK. The archive and Homebrew installation include its
+source for offline reading. Run the generator from a source checkout.
+The IDE creates projects from the prebuilt template without Python or
+network access.
+
+The consumer module in `graphics/starter` owns the library pin and
+checksums for new projects. The generator checks both modules, copies the
+starter unchanged and runs `go mod vendor` for that consumer. A clean
+packaging machine needs network access or a populated module cache.
 
 The generator checks each vendored module against its pinned source.
 It requires a license and compares all top-level `LICENSE*`, `COPYING*`,
 `NOTICE*` and `PATENTS*` files byte for byte. Missing, empty or changed
 files fail the build. Run `python3 -B -m unittest discover -s scripts` for
-the notice tests alone. They also run in `make check`.
+the notice and documentation tests. They also run in `make check`.
 
 Turbo Graphics has its own version history. For an authorized library
 release, use a subdirectory tag such as `graphics/v0.1.0` on the tested
@@ -549,7 +553,12 @@ Graphics drawing in `docs/assets/`.
 The archive's `licenses/<module>@<version>/` directories cover the bundled
 executables, Turbo Graphics and the starter's dependencies. The graphics
 notices also stay in `graphics.zip` so each new project keeps its own copies.
-Keep local links usable in the archive.
+
+When adding a relative link, include its target in the distribution.
+`scripts/package_docs.py` checks the staged README and guides for missing
+files. It scans single-line inline Markdown links, images and HTML `href`
+and `src` attributes. It skips backtick code spans and fences, external
+URLs and heading anchors.
 
 `make release` runs `./scripts/smoke.sh` against the unpacked archive in an
 80×25 terminal with empty Go caches, module downloads disabled and no Go
