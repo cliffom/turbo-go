@@ -49,6 +49,30 @@ func TestAbout(t *testing.T) {
 	}
 }
 
+func TestAboutPreservesDiagnosticPreview(t *testing.T) {
+	isolateState(t)
+	a := setupWithProgram(t, 80, 25)
+	a.current().path = filepath.Join(t.TempDir(), "main.go")
+	a.messages("main.go:8:2: typo")
+	for _, mode := range []string{" ", "p"} {
+		press(a, mode)
+		before := screenText(a)
+		preview := a.peek
+		if preview == nil || preview.doc == nil {
+			t.Fatal(before)
+		}
+		press(a, tcell.KeyCtrlP, "ha")
+		if s := screenText(a); a.prompt != promptAbout || !strings.Contains(s, "About") {
+			t.Fatal(s)
+		}
+		press(a, tcell.KeyEsc)
+		if after := screenText(a); a.peek != preview || after != before {
+			t.Fatal("About changed the diagnostic preview", after)
+		}
+		press(a, tcell.KeyEsc)
+	}
+}
+
 func TestAboutMouseAndMissingBundle(t *testing.T) {
 	isolateState(t)
 	a := setupWithProgram(t, 80, 25)
@@ -72,7 +96,7 @@ func TestAboutMouseAndMissingBundle(t *testing.T) {
 	}
 	versions := <-pending
 	a.bundleVersions, a.versionResult = &versions, nil
-	if s := screenText(a); strings.Count(s, "unavailable") != 4 {
+	if s := screenText(a); strings.Count(s, "unavailable") != 4 || !strings.Contains(s, "Bundled Go SDK  unavailable") {
 		t.Fatal(s)
 	}
 }

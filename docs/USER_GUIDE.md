@@ -351,7 +351,9 @@ For native terminal selection, start with `tgo --no-mouse .` (also works with `-
 
 Run `tgo --version` or `tgo -v` to print the IDE version and exit without opening a workspace. A development build shows `dev` and the short Git revision when available. An asterisk marks local changes at build time.
 
-Choose **Help → About** (**Ctrl+P, H, A**) for the same IDE version and the bundled Go SDK, gopls, Delve and Turbo Graphics versions. The graphics version applies to new starter projects. Existing projects can use a different version. If a component is missing or its version cannot be read, About shows **unavailable**. Press **Esc** or choose **OK** to return.
+Choose **Help → About** (**Ctrl+P, H, A**) for the same IDE version and the bundled Go SDK, gopls, Delve and Turbo Graphics versions. The graphics version applies to new starter projects. Existing projects can use a different version. Press **Esc** or choose **OK** to return to your previous view, including a diagnostic preview.
+
+About shows **unavailable** when a component is missing or its version cannot be read. For example, `make build` leaves the SDK out of `bin/`, so **Bundled Go SDK** can show **unavailable** even when you can build and run with Go from your shell.
 
 ## Opening and switching workspaces
 

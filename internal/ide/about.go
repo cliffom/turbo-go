@@ -54,7 +54,7 @@ func (a *app) aboutForm() form {
 			center("A Suite Potato Spud"),
 			"",
 			row("IDE", project.IDEVersion()),
-			row("Go SDK", versions.Go),
+			row("Bundled Go SDK", versions.Go),
 			row("gopls", versions.Gopls),
 			row("Delve", versions.Delve),
 			row("Turbo Graphics", versions.Graphics),

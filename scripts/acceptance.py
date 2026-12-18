@@ -512,7 +512,12 @@ class Terminal:
         self.keys("e")
         capture("explain", self.expect("Help • Explain", "Undefined name", "undefined: xanswer"))
         self.keys("Escape", "p")
-        capture("preview-80", self.expect("Preview • helper.go", "5:11  Read only", "▶ Messages • Follow"))
+        follow = ("Preview • helper.go", "5:11  Read only", "▶ Messages • Follow")
+        capture("preview-80", self.expect(*follow))
+        self.keys("C-p", "h", "a")
+        self.expect("About", "Enter OK")
+        self.keys("Escape")
+        self.expect(*follow)
         self.keys("Escape")
         self.expect("main.go", " Messages ", "P Preview")
         self.keys("C-p", "c", "l", "Enter")
@@ -535,6 +540,10 @@ class Terminal:
         check(helper.read_text() == fixed, "Preview saved the buffer")
         run(*self.tmux, "resize-window", "-x", "40", "-y", "14")
         capture("preview-40", self.expect("F  E  S  B  R  C", "5:11  Read only", "▶ Live Problems", "println(xanswer, answer)"))
+        self.keys("C-p", "h", "a")
+        self.expect("About", "Enter OK")
+        self.keys("Enter")
+        self.expect("5:11  Read only", "▶ Live Problems", "println(xanswer, answer)")
         self.keys("Escape", "Enter")
         self.expect("Ctrl+P Menu", "Too small to tile")
         self.resize(80, 25)
@@ -1610,7 +1619,7 @@ func main() {
             check(output == f"Turbo Go {ide}", f"{flag} returned {output!r}")
         versions = {
             "IDE": ide,
-            "Go SDK": run(sdk, "env", "GOVERSION", env=self.env)[2:],
+            "Bundled Go SDK": run(sdk, "env", "GOVERSION", env=self.env)[2:],
             "gopls": module("gopls"),
             "Delve": module("dlv"),
             "Turbo Graphics": self.graphics_pin(sdk, self.env),

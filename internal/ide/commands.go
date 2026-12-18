@@ -620,7 +620,10 @@ func (a *app) execute(id commandID) {
 		return
 	}
 	a.closeMenus()
-	if id != cmdNumbers && id != cmdColors && id != cmdTabWidth {
+	switch id {
+	case cmdNumbers, cmdColors, cmdTabWidth, cmdAbout:
+		// Display options and About leave the diagnostic preview in place.
+	default:
 		a.stopPreview()
 	}
 	a.dismissLanguage()
