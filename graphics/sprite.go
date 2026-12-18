@@ -40,6 +40,7 @@ func NewSprite(rows []string, palette map[rune]Color) (*Sprite, error) {
 		}
 	}
 	s := &Sprite{width: width, height: len(rows), pixels: make([]byte, width*len(rows)*pixelBytes)}
+	offset := 0
 	for y, row := range rows {
 		x := 0
 		for _, r := range row {
@@ -48,11 +49,11 @@ func NewSprite(rows []string, palette map[rune]Color) (*Sprite, error) {
 				if !ok {
 					return nil, fmt.Errorf("graphics: no color for %q at row %d, column %d", r, y+1, x+1)
 				}
-				i := (y*width + x) * pixelBytes
-				p := s.pixels[i : i+pixelBytes]
+				p := s.pixels[offset : offset+pixelBytes]
 				v := ink.rgba()
 				p[0], p[1], p[2], p[3] = v.R, v.G, v.B, v.A
 			}
+			offset += pixelBytes
 			x++
 		}
 	}

@@ -55,12 +55,14 @@ func (v mountainView) draw(c *graphics.Canvas, top, scale int) {
 }
 
 type mountains struct {
-	art      *graphics.Canvas
-	snapshot *graphics.Sprite
-	view     mountainView
+	art       *graphics.Canvas
+	snapshot  *graphics.Sprite
+	view      mountainView
+	refreshes int
 }
 
 func (m *mountains) refresh(view mountainView, snapshot bool) {
+	m.refreshes++
 	m.view = view
 	m.art.ClearTransparent()
 	view.draw(m.art, 0, 1)
@@ -85,6 +87,15 @@ func (m *mountains) draw(screen *graphics.Canvas, tick int) {
 	}
 }
 
+// Start with the cached view at start and count only the following 855 draws.
+func (m *mountains) scroll(screen *graphics.Canvas, start int) int {
+	before := m.refreshes
+	for tick := start + 1; tick <= start+scrollCycle; tick++ {
+		m.draw(screen, tick)
+	}
+	return m.refreshes - before
+}
+
 func TestMountainDrawing(t *testing.T) {
 	var direct mountains
 	cached := mountains{art: canvas(t, mountainWidth, mountainHeight)}
@@ -104,14 +115,19 @@ func TestMountainDrawing(t *testing.T) {
 			}
 		}
 	}
-	// Count a whole cycle as one operation so periodic allocations cannot round down.
+	// AllocsPerRun warms up once. Continue scrolling across that boundary
+	// so the measured cycle doesn't include a refresh to rewind to tick zero.
+	cached.draw(got, 0)
+	tick, refreshes := 0, 0
 	if n := testing.AllocsPerRun(1, func() {
-		cached.draw(got, 0)
-		for tick := 1; tick <= scrollCycle; tick++ {
-			cached.draw(got, tick)
-		}
+		refreshes = cached.scroll(got, tick)
+		tick += scrollCycle
 	}); n != 0 {
 		t.Fatalf("scrolling allocated %g objects", n)
+	}
+	// The rear moves 19 times and the front 45, sharing the last refresh.
+	if refreshes != 63 {
+		t.Fatalf("got %d refreshes in %d ticks, want 63", refreshes, scrollCycle)
 	}
 }
 
@@ -157,14 +173,14 @@ func BenchmarkMountains(b *testing.B) {
 				})
 			}
 			b.Run("FullCycle", func(b *testing.B) {
+				refreshes := 0
 				for b.Loop() {
 					b.StopTimer()
 					m.draw(screen, 0)
 					b.StartTimer()
-					for tick := 1; tick <= scrollCycle; tick++ {
-						m.draw(screen, tick)
-					}
+					refreshes += m.scroll(screen, 0)
 				}
+				b.ReportMetric(float64(refreshes)/float64(b.N), "refreshes/op")
 			})
 		})
 	}
