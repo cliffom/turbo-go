@@ -3,7 +3,6 @@ package graphics
 import (
 	"bytes"
 	"image/color"
-	"slices"
 	"testing"
 )
 
@@ -22,7 +21,11 @@ func TestSpritePoses(t *testing.T) {
 	var gap color.RGBA
 	check := func(s *Sprite, want ...color.RGBA) {
 		t.Helper()
-		if s.Width() != 3 || s.Height() != 2 || !slices.Equal(s.pixels, want) {
+		var rgba []byte
+		for _, v := range want {
+			rgba = append(rgba, v.R, v.G, v.B, v.A)
+		}
+		if s.Width() != 3 || s.Height() != 2 || !bytes.Equal(s.pixels, rgba) {
 			t.Fatalf("snapshot = %dx%d %v, want 3x2 %v", s.Width(), s.Height(), s.pixels, want)
 		}
 	}
@@ -115,7 +118,7 @@ func TestSnapshotDrawing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(s.pixels, manual.pixels) {
+	if !bytes.Equal(s.pixels, manual.pixels) {
 		t.Fatal("snapshot differs from hand-authored pixels")
 	}
 	const w, h = 40, 28

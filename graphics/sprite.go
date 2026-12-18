@@ -1,19 +1,23 @@
 package graphics
 
 import (
+	"bytes"
 	"encoding/binary"
 	"fmt"
-	"image/color"
 	"unicode/utf8"
 )
 
 // Sprite is an immutable pixel image. Its zero value is empty.
 type Sprite struct {
 	width, height int
-	pixels        []color.RGBA
+	pixels        []byte // tightly packed RGBA, like a canvas from New
 }
 
-const transparentCell = ' '
+const (
+	transparentCell = ' '
+	pixelBytes      = 4
+	alphaOffset     = 3
+)
 
 // NewSprite copies rectangular artwork with one cell per rune. Spaces are
 // transparent and must not appear in palette. Every other rune must map to
@@ -35,7 +39,7 @@ func NewSprite(rows []string, palette map[rune]Color) (*Sprite, error) {
 			return nil, fmt.Errorf("graphics: sprite row %d, column %d: got %d cells, want %d", i+2, min(n, width)+1, n, width)
 		}
 	}
-	s := &Sprite{width: width, height: len(rows), pixels: make([]color.RGBA, width*len(rows))}
+	s := &Sprite{width: width, height: len(rows), pixels: make([]byte, width*len(rows)*pixelBytes)}
 	for y, row := range rows {
 		x := 0
 		for _, r := range row {
@@ -44,7 +48,10 @@ func NewSprite(rows []string, palette map[rune]Color) (*Sprite, error) {
 				if !ok {
 					return nil, fmt.Errorf("graphics: no color for %q at row %d, column %d", r, y+1, x+1)
 				}
-				s.pixels[y*width+x] = ink.rgba()
+				i := (y*width + x) * pixelBytes
+				p := s.pixels[i : i+pixelBytes]
+				v := ink.rgba()
+				p[0], p[1], p[2], p[3] = v.R, v.G, v.B, v.A
 			}
 			x++
 		}
@@ -57,14 +64,7 @@ func NewSprite(rows []string, palette map[rune]Color) (*Sprite, error) {
 // Each snapshot stores four bytes per pixel. Keep it for repeated draws.
 func (c *Canvas) Sprite() *Sprite {
 	size := c.pixels.Bounds().Size()
-	pixels := make([]color.RGBA, size.X*size.Y)
-	// New owns a tightly packed RGBA image. Copy its channels in byte order.
-	src := c.pixels.Pix
-	for i := range pixels {
-		p := src[4*i : 4*i+4]
-		pixels[i] = color.RGBA{R: p[0], G: p[1], B: p[2], A: p[3]}
-	}
-	return &Sprite{width: size.X, height: size.Y, pixels: pixels}
+	return &Sprite{width: size.X, height: size.Y, pixels: bytes.Clone(c.pixels.Pix)}
 }
 
 // Width returns the unscaled width including transparent columns.
@@ -78,7 +78,30 @@ func (s *Sprite) Height() int { return s.height }
 // canvas. Transparent cells leave earlier drawing intact. A nil or empty
 // sprite or a nonpositive scale draws nothing.
 func (c *Canvas) DrawSprite(x, y int, s *Sprite, scale int) {
-	if s == nil || scale <= 0 {
+	if s == nil {
+		return
+	}
+	c.drawPixels(x, y, s.width, s.height, s.pixels, scale)
+}
+
+// DrawCanvas draws the current pixels of source with its top left at (x,y).
+// As with DrawSprite, each opaque pixel fills a clipped scale by scale square.
+// Transparent pixels leave the destination unchanged. Drawing neither changes
+// nor retains source. Later edits affect only future draws.
+//
+// A nil source, a nonpositive scale or a source sharing the destination's
+// pixels (including a shallow copy) draws nothing. To draw a canvas onto
+// itself, take a snapshot with Sprite and use DrawSprite.
+func (c *Canvas) DrawCanvas(x, y int, source *Canvas, scale int) {
+	if source == nil || source.pixels == nil || source.pixels == c.pixels {
+		return
+	}
+	size := source.pixels.Rect.Max
+	c.drawPixels(x, y, size.X, size.Y, source.pixels.Pix, scale)
+}
+
+func (c *Canvas) drawPixels(x, y, width, height int, src []byte, scale int) {
+	if scale <= 0 {
 		return
 	}
 	dst := c.pixels
@@ -87,30 +110,31 @@ func (c *Canvas) DrawSprite(x, y int, s *Sprite, scale int) {
 	// multiplying, and compare remaining space without adding to x or y.
 	const maxPairScale = 4
 	if scale <= maxPairScale && x >= 0 && y >= 0 &&
-		x <= size.X-s.width*scale && y <= size.Y-s.height*scale {
-		c.drawSpriteInBounds(x, y, s, scale)
+		x <= size.X-width*scale && y <= size.Y-height*scale {
+		c.drawPixelsInBounds(x, y, width, height, src, scale)
 		return
 	}
-	col, left := spriteStart(x, scale, s.width)
-	row, top := spriteStart(y, scale, s.height)
-	if col == s.width || left >= size.X {
+	col, left := spriteStart(x, scale, width)
+	row, top := spriteStart(y, scale, height)
+	if col == width || left >= size.X {
 		return
 	}
-	for ; row < s.height && top < size.Y; row++ {
+	for ; row < height && top < size.Y; row++ {
 		bottom := spriteEnd(top, scale, size.Y)
-		line := s.pixels[row*s.width : (row+1)*s.width]
+		line := src[row*width*pixelBytes : (row+1)*width*pixelBytes]
 		x0 := left
-		for i := col; i < s.width && x0 < size.X; i++ {
+		for i := col * pixelBytes; i <= len(line)-pixelBytes && x0 < size.X; i += pixelBytes {
 			x1 := spriteEnd(x0, scale, size.X)
-			if ink := line[i]; ink.A != 0 {
+			if line[i+alphaOffset] != 0 {
+				pixel := binary.LittleEndian.Uint32(line[i:])
 				c.state.dirty = true
 				for py := max(0, top); py < bottom; py++ {
 					start := dst.PixOffset(max(0, x0), py)
 					end := dst.PixOffset(x1, py)
 					p := dst.Pix[start:end]
-					for len(p) >= 4 {
-						p[0], p[1], p[2], p[3] = ink.R, ink.G, ink.B, ink.A
-						p = p[4:]
+					for len(p) >= pixelBytes {
+						binary.LittleEndian.PutUint32(p, pixel)
+						p = p[pixelBytes:]
 					}
 				}
 			}
@@ -120,37 +144,40 @@ func (c *Canvas) DrawSprite(x, y int, s *Sprite, scale int) {
 	}
 }
 
-// drawSpriteInBounds writes small, fully visible cells directly into RGBA
+// drawPixelsInBounds writes small, fully visible cells directly into RGBA
 // rows. Explicit byte order keeps the pixel layout independent of the CPU.
-func (c *Canvas) drawSpriteInBounds(x, y int, s *Sprite, scale int) {
-	dst := c.pixels
-	const pixelBytes = 4
-	for i := range s.height {
-		start := dst.PixOffset(x, y+i*scale)
-		for j, ink := range s.pixels[i*s.width : (i+1)*s.width] {
-			if ink.A == 0 {
+func (c *Canvas) drawPixelsInBounds(x, y, width, height int, src []byte, scale int) {
+	dst, stride := c.pixels.Pix, c.pixels.Stride
+	start := c.pixels.PixOffset(x, y)
+	rowBytes := width * pixelBytes
+	for range height {
+		line := src[:rowBytes]
+		src = src[rowBytes:]
+		for j := 0; j <= len(line)-pixelBytes; j += pixelBytes {
+			if line[j+alphaOffset] == 0 {
 				continue
 			}
 			c.state.dirty = true
-			pos := start + j*scale*pixelBytes
-			pixel := uint32(ink.R) | uint32(ink.G)<<8 | uint32(ink.B)<<16 | uint32(ink.A)<<24
+			pixel := binary.LittleEndian.Uint32(line[j:])
+			pos := start + j*scale
 			if scale == 1 {
-				binary.LittleEndian.PutUint32(dst.Pix[pos:], pixel)
+				binary.LittleEndian.PutUint32(dst[pos:], pixel)
 				continue
 			}
 			pair := uint64(pixel) | uint64(pixel)<<32
 			if scale == 2 {
-				binary.LittleEndian.PutUint64(dst.Pix[pos:], pair)
-				binary.LittleEndian.PutUint64(dst.Pix[pos+dst.Stride:], pair)
+				binary.LittleEndian.PutUint64(dst[pos:], pair)
+				binary.LittleEndian.PutUint64(dst[pos+stride:], pair)
 				continue
 			}
 			// At 3× the pairs overlap on the middle pixel. At 4× they abut.
 			for range scale {
-				binary.LittleEndian.PutUint64(dst.Pix[pos:], pair)
-				binary.LittleEndian.PutUint64(dst.Pix[pos+(scale-2)*pixelBytes:], pair)
-				pos += dst.Stride
+				binary.LittleEndian.PutUint64(dst[pos:], pair)
+				binary.LittleEndian.PutUint64(dst[pos+(scale-2)*pixelBytes:], pair)
+				pos += stride
 			}
 		}
+		start += stride * scale
 	}
 }
 

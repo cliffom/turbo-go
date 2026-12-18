@@ -100,8 +100,15 @@ func TestAnimationUploads(t *testing.T) {
 		present(2, 5)
 		update(func() { alias.DrawSprite(1, 1, blank, 2) })
 		present(2, 5)
-		if callbacks != 12 {
-			t.Fatalf("got %d callbacks, want 12", callbacks)
+		art := artCanvas(t, 2, 1)
+		art.ClearTransparent()
+		art.Pixel(1, 0, Black)
+		update(func() { alias.DrawCanvas(11, 0, art, 2) })
+		present(2, 5)
+		update(func() { alias.DrawCanvas(9, 0, art, 2) })
+		present(2, 6)
+		if callbacks != 14 {
+			t.Fatalf("got %d callbacks, want 14", callbacks)
 		}
 		return nil
 	})
