@@ -1,6 +1,7 @@
 package graphics
 
 import (
+	"encoding/binary"
 	"fmt"
 	"image/color"
 	"unicode/utf8"
@@ -67,6 +68,14 @@ func (c *Canvas) DrawSprite(x, y int, s *Sprite, scale int) {
 	}
 	dst := c.pixels
 	size := dst.Rect.Max
+	// Two pixel pairs cover at most four pixels. Bound scale before
+	// multiplying, and compare remaining space without adding to x or y.
+	const maxPairScale = 4
+	if scale <= maxPairScale && x >= 0 && y >= 0 &&
+		x <= size.X-s.width*scale && y <= size.Y-s.height*scale {
+		c.drawSpriteInBounds(x, y, s, scale)
+		return
+	}
 	col, left := spriteStart(x, scale, s.width)
 	row, top := spriteStart(y, scale, s.height)
 	if col == s.width || left >= size.X {
@@ -93,6 +102,40 @@ func (c *Canvas) DrawSprite(x, y int, s *Sprite, scale int) {
 			x0 = x1
 		}
 		top = bottom
+	}
+}
+
+// drawSpriteInBounds writes small, fully visible cells directly into RGBA
+// rows. Explicit byte order keeps the pixel layout independent of the CPU.
+func (c *Canvas) drawSpriteInBounds(x, y int, s *Sprite, scale int) {
+	dst := c.pixels
+	const pixelBytes = 4
+	for i := range s.height {
+		start := dst.PixOffset(x, y+i*scale)
+		for j, ink := range s.pixels[i*s.width : (i+1)*s.width] {
+			if ink.A == 0 {
+				continue
+			}
+			c.state.dirty = true
+			pos := start + j*scale*pixelBytes
+			pixel := uint32(ink.R) | uint32(ink.G)<<8 | uint32(ink.B)<<16 | uint32(ink.A)<<24
+			if scale == 1 {
+				binary.LittleEndian.PutUint32(dst.Pix[pos:], pixel)
+				continue
+			}
+			pair := uint64(pixel) | uint64(pixel)<<32
+			if scale == 2 {
+				binary.LittleEndian.PutUint64(dst.Pix[pos:], pair)
+				binary.LittleEndian.PutUint64(dst.Pix[pos+dst.Stride:], pair)
+				continue
+			}
+			// At 3× the pairs overlap on the middle pixel. At 4× they abut.
+			for range scale {
+				binary.LittleEndian.PutUint64(dst.Pix[pos:], pair)
+				binary.LittleEndian.PutUint64(dst.Pix[pos+(scale-2)*pixelBytes:], pair)
+				pos += dst.Stride
+			}
+		}
 	}
 }
 

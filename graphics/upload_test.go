@@ -132,6 +132,8 @@ func TestCanvasWrites(t *testing.T) {
 		{"text", func(c *Canvas) { c.Text(-2, 0, "Go", White) }, true},
 		{"opaque black sprite", func(c *Canvas) { c.DrawSprite(0, 0, s, 1) }, true},
 		{"transparent sprite", func(c *Canvas) { c.DrawSprite(0, 0, blank, 1) }, false},
+		{"scaled black sprite", func(c *Canvas) { c.DrawSprite(8, 12, s, 4) }, true},
+		{"scaled transparent sprite", func(c *Canvas) { c.DrawSprite(1, 1, blank, 2) }, false},
 		{"clipped ink", func(c *Canvas) { c.DrawSprite(15, 0, s, 2) }, false},
 		{"offscreen sprite", func(c *Canvas) { c.DrawSprite(math.MinInt, 0, s, 1) }, false},
 		{"far sprite", func(c *Canvas) { c.DrawSprite(0, math.MaxInt, s, math.MaxInt) }, false},
