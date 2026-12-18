@@ -215,7 +215,9 @@ on a Mac with a desktop. The graphics scenario opens temporary windows,
 checks the library version in the Build As executable against the starter
 pin and builds the moved project with empty caches. Inspect
 `dist/acceptance-graphics-{40,80,132}.txt` and the corresponding
-`acceptance-examples` captures. The gallery check uses real Delve on
+`acceptance-examples` captures. Check `dist/acceptance-sprites-80.txt` and
+`dist/acceptance-sprites-help-80.txt` for the last example and both
+experiments. The gallery check uses real Delve on
 Hello Graphics and Bouncing Ball. Keep the desktop available for the
 ball to take focus. Inspect `acceptance-drawing-step.txt` and
 `acceptance-moving-step.txt` for the expanded Locals values.

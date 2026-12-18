@@ -631,15 +631,19 @@ class Terminal:
             self.expect("Choose", row=height - 1)
             pane = self.expect("› Hello Graphics", "Graphics Examples")
             capture(f"examples-{width}", pane)
-        self.keys("End", "C-p", "?")
+        self.keys("End")
+        capture("sprites-80", self.expect("› Pixel Sprites", "Graphics Examples"))
+        self.keys("Up", "C-p", "?")
         self.expect("paddle", "Space")
+        self.keys("Escape", "Down", "C-p", "?")
+        capture("sprites-help-80", self.expect("palette color", "Add a space"))
         self.keys("Escape", "Enter", str(self.repo), "Enter")
         self.expect("already exists")
         self.keys("Escape", "Escape")
         self.expect("// keep draft", "NONAME.GO *")
 
         names = ["Hello Graphics", "Color Palette", "Random Lines", "Mandelbrot",
-                 "Bouncing Ball", "Starfield", "Paint", "Brick Breaker"]
+                 "Bouncing Ball", "Starfield", "Paint", "Brick Breaker", "Pixel Sprites"]
         for index, name in enumerate(names):
             self.keys("C-p", "f", "m", "g", *(["Down"] * index), "Enter")
             self.expect("Example • " + name)

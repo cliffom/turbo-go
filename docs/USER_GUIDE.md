@@ -45,7 +45,7 @@ graphics package too. [Build As](#saving-an-executable) produces a
 standalone Mac executable. To move the source, copy the entire project,
 including `go.mod`, `go.sum` and `vendor/`. With a compatible Go SDK you
 can run `GOWORK=off go build .` there offline. New projects import
-`github.com/cliffom/turbo-go/graphics`. Go reads Turbo Graphics v0.1.2 from
+`github.com/cliffom/turbo-go/graphics`. Go reads Turbo Graphics v0.2.0 from
 `vendor/` even when disconnected. Older projects with a local `graphics/`
 folder still work. Keep that folder and their original imports together.
 
@@ -84,7 +84,7 @@ directory. The initial download needs a network connection.
 
 ```sh
 go mod init drawing
-go get github.com/cliffom/turbo-go/graphics@v0.1.2
+go get github.com/cliffom/turbo-go/graphics@v0.2.0
 ```
 
 Save this as `main.go`.
@@ -121,12 +121,12 @@ IDE leaves existing projects unchanged.
 
 ### Pixel sprites
 
-The v0.2.0 library source includes Pixel Sprites. From a source checkout,
-run `cd graphics` and `go run ./examples/sprites` to see two palettes over
-a checkerboard. The v0.1.2 offline starter does not have sprites.
+Choose **Pixel Sprites** in the [graphics examples](#graphics-examples)
+to see two palettes over a checkerboard. Projects with a library older
+than v0.2.0 need an upgrade to use sprites.
 
-Create a sprite once and reuse it. In the standalone program above with
-sprite support, replace the circle with these lines.
+Create a sprite once and reuse it. In the standalone program above,
+replace the circle with these lines.
 
 ```go
 bug, err := graphics.NewSprite([]string{
@@ -251,6 +251,7 @@ In each example **Esc** closes the focused drawing.
 | Starfield | Increase `speed` to fly faster through the stars. |
 | Paint | Drag with the left button or hold arrows. Space changes color and C clears. Increase the radius in `FillCircle`. |
 | Brick Breaker | Move with ←/→. Space serves or restarts after a miss or win. Increase `paddleWidth` to make catches easier. |
+| Pixel Sprites | Change a palette color. Add a space to the beginning of every row and compare the shift at 1×, 2×, 4× and 8×. |
 
 ### Step through a drawing
 
