@@ -85,7 +85,7 @@ func (c *Canvas) Clear(ink Color) {
 }
 
 // ClearTransparent makes every pixel transparent. Draw on the cleared
-// canvas and call Sprite to preserve gaps in the artwork. Transparent
+// canvas and use DrawCanvas or Sprite to preserve gaps. Transparent
 // pixels appear black in Show and Animate.
 func (c *Canvas) ClearTransparent() {
 	c.state.dirty = true

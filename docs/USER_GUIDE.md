@@ -206,6 +206,48 @@ Which copies change if you edit only the fill color instead?
   1 KiB of pixels. Save the result and call `DrawSprite` each frame.
   Take another snapshot when you need a different picture.
 
+### Drawing Layers
+
+In a source checkout, run `go run ./examples/layers` from `graphics/`.
+The offline gallery still uses v0.3.0. This example needs the newer
+library in the checkout.
+
+Watch the bee cross the garden. The yellow flower on the left is a
+snapshot. The other three flowers come from one small canvas, drawn at
+three sizes. Every 90 frames the program changes the petals on that
+canvas. The bee moves every frame.
+
+Try the same idea with two circles on a screen you created with `New`.
+
+```go
+art, err := graphics.New(32, 32)
+if err != nil {
+    log.Fatal(err)
+}
+art.ClearTransparent()
+art.FillCircle(16, 16, 12, graphics.Yellow)
+original := art.Sprite()
+
+art.FillCircle(16, 16, 6, graphics.Red)
+screen.DrawSprite(20, 20, original, 2)
+screen.DrawCanvas(120, 20, art, 2)
+```
+
+Change the drawing after `original := art.Sprite()`. Which picture changes
+when you run the program?
+
+- Use `Sprite()` to keep an earlier picture. Use `DrawCanvas` when you only
+  need the latest picture. Keep the small canvas and redraw it when the
+  scene changes. Drawing it reads its pixels immediately without making a
+  snapshot. Later edits leave pictures already on the screen alone.
+- Both calls put the top left at `(x, y)`, including transparent margins.
+  Each opaque pixel becomes a square with sides of length `scale`. Black
+  draws black. Gaps preserve the background, even if it is transparent.
+  The screen clips the edges. A nil source or nonpositive scale draws nothing.
+- Drawing a canvas onto itself does nothing. A copy like `alias := *art`
+  still shares its pixels. To copy a picture within the same canvas, use
+  `art.DrawSprite(x, y, art.Sprite(), 1)`. Draw from one goroutine.
+
 ### Animate a drawing
 
 In a new graphics project, keep the call to `graphics.New(640, 480)` and

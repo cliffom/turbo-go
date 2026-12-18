@@ -148,6 +148,12 @@ func checkWindow() error {
 	if err != nil {
 		return err
 	}
+	art, err := New(2, 2)
+	if err != nil {
+		return err
+	}
+	art.ClearTransparent()
+	art.Pixel(1, 0, Yellow)
 	probe := &renderCheck{window: window{canvas: *c}}
 	alias := *c
 	steps := []func(){
@@ -162,6 +168,7 @@ func checkWindow() error {
 			c.DrawSprite(1, 1, s, 4)
 		},
 		func() { c.DrawSprite(20, 0, alias.Sprite(), 1) },
+		func() { alias.DrawCanvas(0, 1, art, 3) },
 		func() { probe.frame = nil }, // Recreate a clean texture.
 		func() {
 			c.Clear(Blue)

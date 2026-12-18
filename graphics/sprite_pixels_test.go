@@ -9,8 +9,9 @@ import (
 // Overlap draws on a varying background so transparent cells must preserve
 // different pixels even within a single scaled row.
 func TestSpritePixelBytes(t *testing.T) {
-	rows := []string{"RR B", " BBR", "B RR"}
-	palette := map[rune]Color{'R': RGB(1, 23, 245), 'B': Black}
+	// Every rune advances one pixel, including gaps and multibyte artwork.
+	rows := []string{"RR █", " ██R", "█ RR"}
+	palette := map[rune]Color{'R': RGB(1, 23, 245), '█': Black}
 	s, err := NewSprite(rows, palette)
 	if err != nil {
 		t.Fatal(err)
@@ -36,7 +37,7 @@ func TestSpritePixelBytes(t *testing.T) {
 		for offset := range 3 {
 			got.DrawSprite(offset, offset, s, scale)
 			for y, row := range rows {
-				for x, key := range row {
+				for x, key := range []rune(row) {
 					if ink, ok := palette[key]; ok {
 						left, top := offset+x*scale, offset+y*scale
 						want.FillRectangle(left, top, left+scale-1, top+scale-1, ink)
