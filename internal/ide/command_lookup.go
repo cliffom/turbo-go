@@ -19,6 +19,7 @@ var commandTerms = map[commandID]string{
 	cmdCompletion:      "autocomplete suggestions",
 	cmdReferences:      "usages uses",
 	cmdDefinition:      "jump declaration",
+	cmdAbout:           "version tools credits",
 	cmdHover:           "documentation docs signature",
 	cmdOrganizeImports: "cleanup unused imports",
 	cmdProblems:        "diagnostics errors warnings",

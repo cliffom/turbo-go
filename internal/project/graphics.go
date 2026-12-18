@@ -34,7 +34,9 @@ const (
 )
 
 const (
-	graphicsVendor   = "vendor/github.com/cliffom/turbo-go/graphics/"
+	graphicsManifest = "vendor/modules.txt"
+	graphicsModule   = "github.com/cliffom/turbo-go/graphics"
+	graphicsVendor   = "vendor/" + graphicsModule + "/"
 	maxBundleBytes   = 16 << 20
 	maxChecksumBytes = 2*sha256.Size + 1 // Hex digest and optional newline.
 	maxProjectBytes  = 64 << 20
@@ -155,7 +157,7 @@ func (p *GraphicsProject) unpack(ctx context.Context, archive *zip.Reader, dir s
 		}
 	}
 	for _, name := range []string{
-		mainFile, "go.sum", "vendor/modules.txt", graphicsVendor + "LICENSE",
+		mainFile, "go.sum", graphicsManifest, graphicsVendor + "LICENSE",
 		graphicsVendor + "canvas.go", graphicsVendor + "input.go",
 		graphicsVendor + "shapes.go", graphicsVendor + "window.go",
 	} {

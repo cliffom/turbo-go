@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -15,27 +16,35 @@ import (
 	"github.com/gdamore/tcell/v2"
 
 	"github.com/cliffom/turbo-go/internal/ide"
+	"github.com/cliffom/turbo-go/internal/project"
 )
 
 func main() {
-	if err := run(os.Args[1:]); err != nil {
+	if err := run(os.Args[1:], os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "tgo:", err)
 		os.Exit(1)
 	}
 }
 
-func run(args []string) error {
+func run(args []string, stdout io.Writer) error {
 	flags := flag.NewFlagSet("tgo", flag.ContinueOnError)
 	clean := flags.Bool("clean", false, "Start without the saved layout or target")
 	noMouse := flags.Bool("no-mouse", false, "Leave the mouse to the terminal for text selection")
+	var version bool
+	flags.BoolVar(&version, "version", false, "Print the Turbo Go version and exit")
+	flags.BoolVar(&version, "v", false, "Alias for --version")
 	flags.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: tgo [--clean] [--no-mouse] [directory | file.go]")
+		fmt.Fprintln(os.Stderr, "usage: tgo --version | -v\n       tgo [--clean] [--no-mouse] [directory | file.go]")
 		flags.PrintDefaults()
 	}
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
 		}
+		return err
+	}
+	if version {
+		_, err := fmt.Fprintln(stdout, "Turbo Go", project.IDEVersion())
 		return err
 	}
 	if flags.NArg() > 1 {

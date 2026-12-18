@@ -103,6 +103,7 @@ const (
 	cmdCloseAll       commandID = "closeAll"
 	cmdScreen         commandID = "screen"
 
+	cmdAbout commandID = "about"
 	cmdHelp  commandID = "help"
 	cmdHover commandID = "hover"
 )
@@ -135,6 +136,7 @@ const (
 	promptTarget           = promptID(cmdTarget)
 	promptBuildAs          = promptID(cmdBuildAs)
 	promptLocals           = promptID(cmdLocals)
+	promptAbout            = promptID(cmdAbout)
 	promptTabWidth         = promptID(cmdTabWidth)
 	promptWindowSelector   = promptID(cmdWindowSelector)
 
