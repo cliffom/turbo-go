@@ -45,7 +45,7 @@ graphics package too. [Build As](#saving-an-executable) produces a
 standalone Mac executable. To move the source, copy the entire project,
 including `go.mod`, `go.sum` and `vendor/`. With a compatible Go SDK you
 can run `GOWORK=off go build .` there offline. New projects import
-`github.com/cliffom/turbo-go/graphics`. Go reads Turbo Graphics v0.2.0 from
+`github.com/cliffom/turbo-go/graphics`. Go reads Turbo Graphics v0.2.1 from
 `vendor/` even when disconnected. Older projects with a local `graphics/`
 folder still work. Keep that folder and their original imports together.
 
@@ -84,7 +84,7 @@ directory. The initial download needs a network connection.
 
 ```sh
 go mod init drawing
-go get github.com/cliffom/turbo-go/graphics@v0.2.0
+go get github.com/cliffom/turbo-go/graphics@v0.2.1
 ```
 
 Save this as `main.go`.
@@ -122,8 +122,9 @@ IDE leaves existing projects unchanged.
 ### Pixel sprites
 
 Choose **Pixel Sprites** in the [graphics examples](#graphics-examples)
-to see two palettes over a checkerboard. Projects with a library older
-than v0.2.0 need an upgrade to use sprites.
+to see two palettes over a checkerboard. Sprites require Turbo Graphics
+v0.2.0 or later. Version 0.2.1 draws fully visible sprites faster at
+scales 1× through 4× without any changes to your drawing code.
 
 Create a sprite once and reuse it. In the standalone program above,
 replace the circle with these lines.
