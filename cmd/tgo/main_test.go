@@ -1,22 +1,29 @@
 package main
 
 import (
-	"strings"
+	"os"
+	"os/exec"
 	"testing"
 
 	"github.com/cliffom/turbo-go/internal/project"
 )
 
 func TestVersionFlags(t *testing.T) {
-	t.Setenv("TERM", "dumb")
-	t.Setenv("PATH", "")
-	for _, flag := range []string{"--version", "-v"} {
-		var out strings.Builder
-		if err := run([]string{flag}, &out); err != nil {
-			t.Fatal(flag, err)
+	const childFlag = "TGO_TEST_VERSION_FLAG"
+	if arg := os.Getenv(childFlag); arg != "" {
+		os.Args = []string{"tgo", arg}
+		main()
+		os.Exit(0)
+	}
+	for _, arg := range []string{"--version", "-v"} {
+		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestVersionFlags$")
+		cmd.Env = []string{childFlag + "=" + arg, "PATH=", "TERM=dumb", "HOME=" + t.TempDir()}
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatal(arg, err)
 		}
-		if got, want := out.String(), "Turbo Go "+project.IDEVersion()+"\n"; got != want {
-			t.Errorf("%s printed %q, want %q", flag, got, want)
+		if got, want := string(out), "Turbo Go "+project.IDEVersion()+"\n"; got != want {
+			t.Errorf("%s printed %q, want %q", arg, got, want)
 		}
 	}
 }

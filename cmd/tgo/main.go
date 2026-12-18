@@ -6,7 +6,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -20,13 +19,13 @@ import (
 )
 
 func main() {
-	if err := run(os.Args[1:], os.Stdout); err != nil {
+	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "tgo:", err)
 		os.Exit(1)
 	}
 }
 
-func run(args []string, stdout io.Writer) error {
+func run(args []string) error {
 	flags := flag.NewFlagSet("tgo", flag.ContinueOnError)
 	clean := flags.Bool("clean", false, "Start without the saved layout or target")
 	noMouse := flags.Bool("no-mouse", false, "Leave the mouse to the terminal for text selection")
@@ -44,7 +43,7 @@ func run(args []string, stdout io.Writer) error {
 		return err
 	}
 	if version {
-		_, err := fmt.Fprintln(stdout, "Turbo Go", project.IDEVersion())
+		_, err := fmt.Fprintln(os.Stdout, "Turbo Go", project.IDEVersion())
 		return err
 	}
 	if flags.NArg() > 1 {
