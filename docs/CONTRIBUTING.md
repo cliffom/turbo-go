@@ -554,10 +554,11 @@ The archive's `licenses/<module>@<version>/` directories cover the bundled
 executables, Turbo Graphics and the starter's dependencies. The graphics
 notices also stay in `graphics.zip` so each new project keeps its own copies.
 
-`scripts/package_docs.py` checks the staged README and guides for missing
-files in inline Markdown links, images and HTML `href` and `src` attributes.
 When adding a relative link, include its target in the distribution.
-The check skips external URLs and heading anchors.
+`scripts/package_docs.py` checks the staged README and guides for missing
+files. It scans single-line inline Markdown links, images and HTML `href`
+and `src` attributes. It skips backtick code spans and fences, external
+URLs and heading anchors.
 
 `make release` runs `./scripts/smoke.sh` against the unpacked archive in an
 80×25 terminal with empty Go caches, module downloads disabled and no Go

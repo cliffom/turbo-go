@@ -3,6 +3,7 @@
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from package_docs import ROOT, check_links, package_docs
 
@@ -20,6 +21,27 @@ class PackagedDocs(unittest.TestCase):
         self.assertFalse((self.app / generator).stat().st_mode & 0o111)
         (self.app / generator).unlink()
         with self.assertRaisesRegex(RuntimeError, r"docs/CONTRIBUTING\.md:\d+: .*\.\./scripts/graphics\.py"):
+            check_links(self.app)
+
+    def test_hidden_documents_and_assets_stay_out_of_the_archive(self):
+        source = self.app.parent / "source"
+        for name in ("LICENSE", "README.md", "docs/.notes.md", "docs/assets/._logo.png",
+                     "docs/assets/hello-world.gif", "scripts/graphics.py"):
+            path = source / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+        with patch("package_docs.ROOT", source):
+            package_docs(self.app)
+        self.assertEqual(list(self.app.rglob(".*")), [])
+
+    def test_inline_code_is_ignored_but_code_labels_still_link(self):
+        self.app.mkdir()
+        readme = self.app / "README.md"
+        examples = "Use `slices.Clone[[]int](values)` or write ``[`label`](path.md)``."
+        readme.write_text(examples)
+        check_links(self.app)
+        readme.write_text(examples + " See [`Clone`](missing.md).")
+        with self.assertRaisesRegex(RuntimeError, r"README\.md:1: .*missing\.md"):
             check_links(self.app)
 
     def test_paths_are_relative_to_the_linking_document(self):

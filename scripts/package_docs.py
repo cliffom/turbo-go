@@ -9,6 +9,8 @@ from urllib.parse import unquote, urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[1]
+# Code spans open and close with runs of the same number of backticks.
+INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)")
 # Inline Markdown links and images, plus the HTML links and images in README.
 LINK = re.compile(
     r"""\]\(\s*([^\s)]+)|<(?:a|img)\b[^>]*?\s(?:href|src)\s*=\s*["']([^"']+)""",
@@ -26,7 +28,7 @@ def check_links(app):
                 continue
             if in_code:
                 continue
-            for markdown, html in LINK.findall(line):
+            for markdown, html in LINK.findall(INLINE_CODE.sub(" ", line)):
                 target = markdown or html
                 url = urlsplit(target)
                 if url.scheme or url.netloc or not url.path:
@@ -45,6 +47,9 @@ def package_docs(app):
         ROOT / "scripts/graphics.py",
     ]
     for source in files:
+        # Unlike shell globs, Path.glob includes hidden files such as ._logo.png.
+        if source.name.startswith("."):
+            continue
         target = app / source.relative_to(ROOT)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
