@@ -320,7 +320,7 @@ After Ctrl+P, use these letters. A blank shortcut column in a menu means the men
 | D Debug | B Breakpoint, I Step Into, O Step Over, L Locals |
 | O Options | S Syntax Colors, L Line Numbers, T Tab Width, G Restart gopls |
 | W Window | N/P Next/Previous, W Window Selector, T Tile, A Cascade, M Maximize or Restore, S Size/Move, C Close, O Close All, U User Screen, 1–9 select a window |
-| H Help | H Keyboard Help, G Go Documentation |
+| H Help | H Keyboard Help, G Go Documentation, A About |
 
 ### Dialog routes
 
@@ -346,6 +346,14 @@ Pressing a dialog button hides its shadow. Release on the same button to activat
 - Drag the lower right corner to resize, then drag the top border to move within the desktop. Release to accept. **Esc** or a terminal resize cancels a pending move or resize. **Ctrl+Q, Z** still maximizes and restores the window.
 
 For native terminal selection, start with `tgo --no-mouse .` (also works with `--clean`). With capture enabled, some terminals offer a selection override such as Shift-drag. The modifier depends on your terminal and multiplexer settings. All keyboard commands work without mouse support.
+
+## Checking your version
+
+Run `tgo --version` or `tgo -v` to print the IDE version and exit without opening a workspace. A development build shows `dev` and the short Git revision when available. An asterisk marks local changes at build time.
+
+Choose **Help → About** (**Ctrl+P, H, A**) for the same IDE version and the bundled Go SDK, gopls, Delve and Turbo Graphics versions. The graphics version applies to new starter projects. Existing projects can use a different version. Press **Esc** or choose **OK** to return to your previous view, including a diagnostic preview.
+
+About shows **unavailable** when a component is missing or its version cannot be read. For example, `make build` leaves the SDK out of `bin/`, so **Bundled Go SDK** can show **unavailable** even when you can build and run with Go from your shell.
 
 ## Opening and switching workspaces
 

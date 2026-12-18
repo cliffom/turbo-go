@@ -374,6 +374,10 @@ expect 'main.go'
 expect 'gopls offline • Ctrl+P, O, G Restart'
 terminal resize-window -x 40 -y 14
 expect 'gopls offline Ctrl+P, O, G'
+keys C-p h a
+expect 'gopls           unavailable'
+keys Escape
+sleep 0.15
 keys C-p h h / args
 expect 'Run → Arguments'
 keys C-u gutter

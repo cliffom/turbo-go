@@ -89,6 +89,7 @@ var briefEffects = map[commandID]string{
 	cmdCloseAll:        "Close all windows",
 	cmdScreen:          "Show program output",
 	cmdHelp:            "List shortcuts",
+	cmdAbout:           "Show versions",
 	cmdHover:           "Read symbol docs",
 
 	cmdPackageSymbols:   "Browse this package",

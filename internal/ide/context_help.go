@@ -107,6 +107,7 @@ var effects = map[commandID]string{
 	cmdClose:           "Close this window after reviewing any unsaved changes.",
 	cmdScreen:          "Show or hide program output. During a run Enter sends a line of input.",
 	cmdHelp:            "Open the shortcut list. Press / there to look up a command. ? in a menu or Ctrl+P, ? in a dialog explains the current action.",
+	cmdAbout:           "Show the Turbo Go version and the tools bundled with this copy. Unavailable means the version could not be read. Press Esc to return.",
 	cmdHover:           "Read Go documentation for the symbol or call at the cursor.",
 
 	cmdPackageSymbols:   "Filter declarations in the current Go package by name, including unsaved changes.",

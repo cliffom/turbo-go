@@ -657,6 +657,12 @@ PATH="$PWD/bin:$PATH" go test -race -count=1 -v -run '^(TestLiveDefinitionNaviga
 
 ## Release checks
 
+Check `tgo --version` and `tgo -v` against the IDE tag. Go embeds the
+module version at build time. A clean untagged candidate reports `dev`
+and its short revision. Packaged acceptance compares **Help → About**
+with the bundled binaries and starter manifest at 40×14, 80×25 and 132×43.
+Review the `dist/acceptance-about-*.txt` captures and check the credits.
+
 For an authorized release, build from the clean tagged commit and run the
 packaged acceptance steps above. Verify the final archive with
 `(cd dist && shasum -a 256 -c SHA256SUMS)`. Check the revision, tool versions,

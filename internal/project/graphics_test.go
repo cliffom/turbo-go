@@ -23,7 +23,7 @@ func bundleWithout(t *testing.T, extra, missing string) string {
 	var buf bytes.Buffer
 	w := zip.NewWriter(&buf)
 	for _, name := range []string{
-		"go.mod", "go.sum", "main.go", "vendor/modules.txt", graphicsVendor + "LICENSE",
+		"go.mod", "go.sum", "main.go", graphicsManifest, graphicsVendor + "LICENSE",
 		graphicsVendor + "window.go", graphicsVendor + "canvas.go",
 		graphicsVendor + "input.go", graphicsVendor + "shapes.go", extra,
 	} {

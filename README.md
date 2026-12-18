@@ -37,6 +37,9 @@ The Apple Silicon release includes **Go 1.27.5**, **gopls v0.25.0** for
 completion and live diagnostics, and **Delve 1.27.2** for debugging.
 The console and graphics starters run offline, even if you don't have Go installed.
 
+Run `tgo --version` or `tgo -v` to check your installation. In the IDE,
+open **Help → About** (**Ctrl+P, H, A**) to see the bundled versions too.
+
 ### Install with Homebrew
 
 ```sh

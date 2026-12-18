@@ -27,6 +27,8 @@ type app struct {
 	pasteOwner       pasteDestination
 	inputInvalidated time.Time
 	searchSession
+	bundleVersions *project.BundleVersions
+	versionResult  <-chan project.BundleVersions
 	graphicsBundle string
 	workspacePath  string
 	priorView      string
@@ -242,6 +244,8 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, 
 			a.languageEvent(event)
 		case u := <-a.updates:
 			a.update(u)
+		case versions := <-a.versionResult:
+			a.bundleVersions, a.versionResult = &versions, nil
 		case result := <-a.previewResult:
 			a.showPreview(result)
 		case result := <-a.navigation:

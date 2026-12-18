@@ -189,6 +189,7 @@ var menus = []menu{
 	{"Help", []command{
 		bind(cmdHelp, "Keyboard &Help", 0),
 		bind(cmdHover, "&Go Documentation", 0),
+		bind(cmdAbout, "&About", 0),
 	}},
 }
 
@@ -472,7 +473,7 @@ func (a *app) disabledIn(id commandID, view string) string {
 	}
 	if a.lang.preview != nil {
 		switch id {
-		case cmdBack, cmdForward, cmdDefinition, cmdHover, cmdHelp, cmdRestart, cmdExit, cmdColors, cmdNumbers, cmdTabWidth, cmdRun, cmdBuild, cmdStop, cmdProblems, cmdMessages, cmdNextWindow, cmdPrevWindow, cmdWindowSelector:
+		case cmdBack, cmdForward, cmdDefinition, cmdHover, cmdHelp, cmdAbout, cmdRestart, cmdExit, cmdColors, cmdNumbers, cmdTabWidth, cmdRun, cmdBuild, cmdStop, cmdProblems, cmdMessages, cmdNextWindow, cmdPrevWindow, cmdWindowSelector:
 		default:
 			return "Read only • return with Esc"
 		}
@@ -531,7 +532,7 @@ func (a *app) disabledIn(id commandID, view string) string {
 		if a.active().currentProblem() < 0 {
 			return "No problems on this line"
 		}
-	case cmdHelp, cmdNumbers, cmdColors, cmdTabWidth, cmdScreen, cmdExit:
+	case cmdHelp, cmdAbout, cmdNumbers, cmdColors, cmdTabWidth, cmdScreen, cmdExit:
 		return ""
 	case cmdStop:
 		if a.job != nil && a.job.stopping {
@@ -619,7 +620,10 @@ func (a *app) execute(id commandID) {
 		return
 	}
 	a.closeMenus()
-	if id != cmdNumbers && id != cmdColors && id != cmdTabWidth {
+	switch id {
+	case cmdNumbers, cmdColors, cmdTabWidth, cmdAbout:
+		// Display options and About leave the diagnostic preview in place.
+	default:
 		a.stopPreview()
 	}
 	a.dismissLanguage()
@@ -638,6 +642,9 @@ func (a *app) execute(id commandID) {
 	case cmdWindowSelector:
 		a.dialogState = dialogState{prompt: promptID(id), navigationOwner: a.inputOwner()}
 		a.filterWindows()
+		return
+	case cmdAbout:
+		a.openAbout()
 		return
 	case cmdLocals, cmdPalette:
 		a.dialogState = dialogState{prompt: promptID(id), navigationOwner: a.inputOwner()}

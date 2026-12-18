@@ -94,6 +94,8 @@ func (a *app) activeForm() (form, bool) {
 		return a.commandForm(), true
 	case promptBookmarks:
 		return a.bookmarkForm(), true
+	case promptAbout:
+		return a.aboutForm(), true
 	case promptTabWidth:
 		return a.tabWidthForm(), true
 	case promptDrawExamples:

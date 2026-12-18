@@ -512,7 +512,12 @@ class Terminal:
         self.keys("e")
         capture("explain", self.expect("Help • Explain", "Undefined name", "undefined: xanswer"))
         self.keys("Escape", "p")
-        capture("preview-80", self.expect("Preview • helper.go", "5:11  Read only", "▶ Messages • Follow"))
+        follow = ("Preview • helper.go", "5:11  Read only", "▶ Messages • Follow")
+        capture("preview-80", self.expect(*follow))
+        self.keys("C-p", "h", "a")
+        self.expect("About", "Enter OK")
+        self.keys("Escape")
+        self.expect(*follow)
         self.keys("Escape")
         self.expect("main.go", " Messages ", "P Preview")
         self.keys("C-p", "c", "l", "Enter")
@@ -535,6 +540,10 @@ class Terminal:
         check(helper.read_text() == fixed, "Preview saved the buffer")
         run(*self.tmux, "resize-window", "-x", "40", "-y", "14")
         capture("preview-40", self.expect("F  E  S  B  R  C", "5:11  Read only", "▶ Live Problems", "println(xanswer, answer)"))
+        self.keys("C-p", "h", "a")
+        self.expect("About", "Enter OK")
+        self.keys("Enter")
+        self.expect("5:11  Read only", "▶ Live Problems", "println(xanswer, answer)")
         self.keys("Escape", "Enter")
         self.expect("Ctrl+P Menu", "Too small to tile")
         self.resize(80, 25)
@@ -708,6 +717,11 @@ class Terminal:
         self.idle()
         print(f"PASS live graphics Delve {before} to {after}, resume, Stop and rerun", flush=True)
 
+    def graphics_pin(self, sdk, env):
+        starter = self.tmp / "repo/graphics/starter"
+        manifest = json.loads(run(sdk, "mod", "edit", "-json", cwd=starter, env=env))
+        return next(dep["Version"] for dep in manifest["Require"] if dep["Path"] == GRAPHICS)
+
     def graphics(self):
         app = self.tmp / "turbo-go"
         self.repo = self.tmp / "graphics projects"
@@ -791,9 +805,7 @@ class Terminal:
         source.rename(moved)
         env = dict(self.env, **offline, GOCACHE=str(self.tmp / "cold-cache"))
         sdk = app / "go/bin/go"
-        starter = self.tmp / "repo/graphics/starter"
-        manifest = json.loads(run(sdk, "mod", "edit", "-json", cwd=starter, env=env))
-        pin = next(dep["Version"] for dep in manifest["Require"] if dep["Path"] == GRAPHICS)
+        pin = self.graphics_pin(sdk, env)
         build = json.loads(run(sdk, "version", "-m", "-json", binary, cwd=moved, env=env))
         linked = next((dep["Version"] for dep in build["Deps"] if dep["Path"] == GRAPHICS), None)
         check(linked == pin, f"Expected {GRAPHICS} {pin} in export, got {linked}")
@@ -1592,6 +1604,43 @@ func main() {
         self.exit()
         print("PASS Unicode selection, replacement review, Run, Delve input, Stop and EOF")
 
+    def about(self):
+        app = self.tmp / "turbo-go"
+        sdk = app / "go/bin/go"
+
+        def module(name):
+            return json.loads(run(sdk, "version", "-m", "-json", app / name, env=self.env))["Main"]["Version"]
+
+        ide = module("tgo")
+        if not re.fullmatch(r"v\d+\.\d+\.\d+", ide):
+            ide = "dev " + run("git", "rev-parse", "HEAD")[:12]
+        for flag in ("--version", "-v"):
+            output = run(app / "tgo", flag, env=self.env, cwd=self.tmp)
+            check(output == f"Turbo Go {ide}", f"{flag} returned {output!r}")
+        versions = {
+            "IDE": ide,
+            "Bundled Go SDK": run(sdk, "env", "GOVERSION", env=self.env)[2:],
+            "gopls": module("gopls"),
+            "Delve": module("dlv"),
+            "Turbo Graphics": self.graphics_pin(sdk, self.env),
+        }
+        self.launch(app / "tgo")
+        self.expect("NONAME.GO", "Ctrl+P Menu")
+        self.keys("C-p", "h", "a")
+        for width, height in [(80, 25), (40, 14), (132, 43)]:
+            run(*self.tmux, "resize-window", "-x", str(width), "-y", str(height))
+            self.expect("Enter OK", row=height - 1)
+            pane = self.expect("About", "Turbo Go", "Michael Clifford (@cliffom)", "A Suite Potato Spud",
+                               *versions.values())
+            check(len(pane.splitlines()) == height, "About did not resize")
+            for label, value in versions.items():
+                check(re.search(rf"{label} +{re.escape(value)} ", pane), f"Wrong {label} version\n{pane}")
+            capture(f"about-{width}", pane)
+        self.keys("Escape")
+        self.expect("NONAME.GO", "Ctrl+P Menu")
+        self.exit()
+        print("PASS version flags and Help → About", flush=True)
+
     def submenus(self):
         # Build before self-hosting edits the archive. Only the test binary
         # substitutes the menu catalog. Keep it outside the packaged app.
@@ -1893,6 +1942,7 @@ if __name__ == "__main__":
         root = Path(folder)
         terminal = Terminal(root, prepare(root))
         try:
+            terminal.about()
             terminal.submenus()
             terminal.workflow()
             terminal.drafts()
