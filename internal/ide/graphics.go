@@ -88,6 +88,7 @@ var graphicsExamples = []graphicsExample{
 	{project.Paint, "Paint", "Drag or draw with arrow keys.", "Left drag or hold arrows. Space changes color and C clears. Try a larger brush radius."},
 	{project.BrickBreaker, "Brick Breaker", "Clear bricks with a paddle.", "Left and Right move. Space serves or restarts. Try a wider paddle."},
 	{project.PixelSprites, "Pixel Sprites", "Draw one creature at four scales.", "Swap a + for a * and run again. Change a palette color to recolor one row.\nAdd a space to the beginning of every row. What happens to the creature's position? Try changing the scale, too."},
+	{project.DrawingSprites, "Drawing Sprites", "Capture hollow and shaded tiles.", "Change the outline color before the first Sprite(). Run again to see every copy change. Now change only the fill color. Which row changes?"},
 }
 
 func (e graphicsExample) help() string {

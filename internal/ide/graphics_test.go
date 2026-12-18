@@ -222,12 +222,16 @@ func TestGraphicsExamples(t *testing.T) {
 	if a.prompt != promptDrawExamples {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyEnd, tcell.KeyUp, tcell.KeyCtrlP, "?")
+	press(a, tcell.KeyEnd, tcell.KeyUp, tcell.KeyUp, tcell.KeyCtrlP, "?")
 	if _, text := a.helpTopic(); !strings.Contains(text, "paddle") || !strings.Contains(text, "Ctrl+K, M") {
 		t.Fatal(text)
 	}
 	press(a, tcell.KeyEsc, tcell.KeyDown, tcell.KeyCtrlP, "?")
 	if _, text := a.helpTopic(); !strings.Contains(text, "palette color") || !strings.Contains(text, "Add a space") {
+		t.Fatal(text)
+	}
+	press(a, tcell.KeyEsc, tcell.KeyDown, tcell.KeyCtrlP, "?")
+	if _, text := a.helpTopic(); !strings.Contains(text, "first Sprite()") || !strings.Contains(text, "fill color") {
 		t.Fatal(text)
 	}
 	press(a, tcell.KeyEsc, tcell.KeyEnter, root, tcell.KeyEnter)
@@ -241,7 +245,7 @@ func TestGraphicsExamples(t *testing.T) {
 	}
 	screen := a.screen.(tcell.SimulationScreen)
 	screen.SetSize(40, 14)
-	if !strings.Contains(screenText(a), "Pixel Sprites") {
+	if !strings.Contains(screenText(a), "Drawing Sprites") {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyEnter, filepath.Join(root, "cancel"), tcell.KeyEnter, tcell.KeyEsc)
@@ -280,7 +284,7 @@ func TestGraphicsExamples(t *testing.T) {
 		if a.current().Text() != string(src) {
 			t.Fatal(e.name, "wrong source")
 		}
-		if e.source == project.PixelSprites {
+		if e.source == project.PixelSprites || e.source == project.DrawingSprites {
 			press(a, tcell.KeyCtrlB)
 			wait(t, a)
 			if !strings.Contains(screenText(a), "Build successful") {

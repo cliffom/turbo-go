@@ -45,7 +45,7 @@ graphics package too. [Build As](#saving-an-executable) produces a
 standalone Mac executable. To move the source, copy the entire project,
 including `go.mod`, `go.sum` and `vendor/`. With a compatible Go SDK you
 can run `GOWORK=off go build .` there offline. New projects import
-`github.com/cliffom/turbo-go/graphics`. Go reads Turbo Graphics v0.2.1 from
+`github.com/cliffom/turbo-go/graphics`. Go reads Turbo Graphics v0.3.0 from
 `vendor/` even when disconnected. Older projects with a local `graphics/`
 folder still work. Keep that folder and their original imports together.
 
@@ -84,7 +84,7 @@ directory. The initial download needs a network connection.
 
 ```sh
 go mod init drawing
-go get github.com/cliffom/turbo-go/graphics@v0.2.1
+go get github.com/cliffom/turbo-go/graphics@v0.3.0
 ```
 
 Save this as `main.go`.
@@ -164,11 +164,10 @@ the beginning of every row. How far does each creature move at its scale?
 
 ### Drawing sprites
 
-In a source checkout, run `go run ./examples/drawsprites` from the
-`graphics` directory. The checkerboard shows through the hollow tiles in
-the top row. The bottom row uses a second snapshot with the centers filled.
-These methods are in the development library. The v0.2.1 offline starter
-still uses [hand-authored sprites](#pixel-sprites).
+Choose **Drawing Sprites** in the [graphics examples](#graphics-examples).
+The checkerboard shows through the hollow tiles in the top row.
+The bottom row uses a second snapshot with the centers filled.
+These methods require Turbo Graphics v0.3.0 or later.
 
 Use a small canvas for the artwork. Here the first snapshot keeps its
 hollow center even though both rows are drawn after the fill.
@@ -298,6 +297,7 @@ In each example **Esc** closes the focused drawing.
 | Paint | Drag with the left button or hold arrows. Space changes color and C clears. Increase the radius in `FillCircle`. |
 | Brick Breaker | Move with ←/→. Space serves or restarts after a miss or win. Increase `paddleWidth` to make catches easier. |
 | Pixel Sprites | Change a palette color. Add a space to the beginning of every row and compare the shift at 1×, 2×, 4× and 8×. |
+| Drawing Sprites | Change the outline color before the first snapshot. Then change the fill color and compare the two rows. |
 
 ### Step through a drawing
 

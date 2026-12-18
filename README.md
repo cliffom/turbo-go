@@ -138,15 +138,15 @@ for r := 10; r <= 200; r += 10 {
 
 The [drawing project](docs/USER_GUIDE.md#turbo-graphics) contains its
 own Go source and dependencies. Keep the whole directory together.
-Press **Ctrl+P, F, M, G** for [nine offline examples](docs/USER_GUIDE.md#graphics-examples).
+Press **Ctrl+P, F, M, G** for [ten offline examples](docs/USER_GUIDE.md#graphics-examples).
 Choose [Pixel Sprites](docs/USER_GUIDE.md#pixel-sprites) to draw the same
-creature in two palettes at four scales. Press **Ctrl+P, ?** on any example
-for controls and an experiment to try. From a source checkout, try
-[Drawing Sprites](docs/USER_GUIDE.md#drawing-sprites) to capture a hollow
-outline and a shaded tile from the same canvas.
+creature in two palettes at four scales. In
+[Drawing Sprites](docs/USER_GUIDE.md#drawing-sprites), capture a hollow
+outline and a shaded tile from the same canvas. Press **Ctrl+P, ?** on
+any example for controls and an experiment to try.
 
 Turbo Graphics also works as a standalone Go library. To use the same
-version in your own module, run `go get github.com/cliffom/turbo-go/graphics@v0.2.1` and
+version in your own module, run `go get github.com/cliffom/turbo-go/graphics@v0.3.0` and
 [draw your first circle](docs/USER_GUIDE.md#use-turbo-graphics-without-the-ide).
 Projects created in Turbo Go already include the library and work offline.
 

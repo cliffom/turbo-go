@@ -32,6 +32,7 @@ const (
 	Paint           GraphicsExample = "paint"
 	BrickBreaker    GraphicsExample = "bricks"
 	PixelSprites    GraphicsExample = "sprites"
+	DrawingSprites  GraphicsExample = "drawsprites"
 )
 
 const (
