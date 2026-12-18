@@ -89,15 +89,16 @@ var graphicsExamples = []graphicsExample{
 	{project.BrickBreaker, "Brick Breaker", "Clear bricks with a paddle.", "Left and Right move. Space serves or restarts. Try a wider paddle."},
 	{project.PixelSprites, "Pixel Sprites", "Draw one creature at four scales.", "Swap a + for a * and run again. Change a palette color to recolor one row.\nAdd a space to the beginning of every row. What happens to the creature's position? Try changing the scale, too."},
 	{project.DrawingSprites, "Drawing Sprites", "Capture hollow and shaded tiles.", "Change the outline color before the first Sprite(). Run again to see every copy change. Now change only the fill color. Which row changes?"},
+	{project.DrawingLayers, "Drawing Layers", "Reuse a changing flower.", "After taking the snapshot with art.Sprite(), change LightRed to LightBlue and run again.\nWhich flowers change? Compare DrawSprite and DrawCanvas."},
 }
 
 func (e graphicsExample) help() string {
 	return e.name + " • " + e.description + "\n" + e.experiment
 }
 
-const graphicsGuide = `Ctrl+R runs main.go. Esc closes the drawing, then Esc in the User Screen returns to source. In the New Graphics Project starter, change graphics.Yellow to graphics.LightCyan and run again.
+const graphicsGuide = `Ctrl+R runs main.go. Esc closes the drawing, then Esc in the User Screen returns to source.
 
-Type screen. then Ctrl+K, M for completion. Ctrl+Q, H on Circle opens its Go documentation.
+Type screen. then Ctrl+K, M for completion. Ctrl+Q, H on a method name opens its Go documentation.
 
 Pixels start at (0,0) in the upper left. X grows right and Y down. Drawing clips at the edges. Try 16 VGA colors or RGB(40,120,160).
 

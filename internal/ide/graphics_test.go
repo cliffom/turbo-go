@@ -211,6 +211,39 @@ func TestLiveGraphicsTools(t *testing.T) {
 	checkFile(t, shape.path, "// external\n")
 }
 
+func TestDrawingLayersHelp(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	press(a, tcell.KeyCtrlP, "fmg", tcell.KeyEnd)
+	if e := graphicsExamples[a.exampleIndex]; e.name != "Drawing Layers" || e.source != project.DrawingLayers {
+		t.Fatal("wrong gallery selection", e)
+	}
+	checkHelp := func() {
+		t.Helper()
+		press(a, tcell.KeyCtrlP, "?")
+		screen := screenText(a)
+		for _, want := range []string{"Drawing Layers", "LightRed", "LightBlue", "DrawSprite", "DrawCanvas", "Ctrl+P, F, M, G"} {
+			if !strings.Contains(screen, want) {
+				t.Fatalf("missing %q in example help\n%s", want, screen)
+			}
+		}
+		if strings.Contains(screen, "Ctrl+P, F, G") || strings.Contains(screen, "graphics.LightCyan") {
+			t.Fatal("starter help in the gallery", screen)
+		}
+		press(a, tcell.KeyEsc)
+	}
+	checkHelp()
+	press(a, tcell.KeyEnter, "garden")
+	checkHelp()
+	if a.prompt != promptNewGraphics || string(a.input) != "garden" {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc, tcell.KeyEsc, tcell.KeyCtrlP, "fg", tcell.KeyCtrlP, "?")
+	if screen := screenText(a); !strings.Contains(screen, "Ctrl+P, F, G") || !strings.Contains(screen, "graphics.LightCyan") || strings.Contains(screen, "Drawing Layers") {
+		t.Fatal(screen)
+	}
+}
+
 func TestGraphicsExamples(t *testing.T) {
 	a := graphicsApp(t, 80, 25)
 	root, err := filepath.EvalSymlinks(t.TempDir())
@@ -222,7 +255,7 @@ func TestGraphicsExamples(t *testing.T) {
 	if a.prompt != promptDrawExamples {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyEnd, tcell.KeyUp, tcell.KeyUp, tcell.KeyCtrlP, "?")
+	press(a, tcell.KeyEnd, tcell.KeyUp, tcell.KeyUp, tcell.KeyUp, tcell.KeyCtrlP, "?")
 	if _, text := a.helpTopic(); !strings.Contains(text, "paddle") || !strings.Contains(text, "Ctrl+K, M") {
 		t.Fatal(text)
 	}
@@ -232,6 +265,10 @@ func TestGraphicsExamples(t *testing.T) {
 	}
 	press(a, tcell.KeyEsc, tcell.KeyDown, tcell.KeyCtrlP, "?")
 	if _, text := a.helpTopic(); !strings.Contains(text, "first Sprite()") || !strings.Contains(text, "fill color") {
+		t.Fatal(text)
+	}
+	press(a, tcell.KeyEsc, tcell.KeyDown, tcell.KeyCtrlP, "?")
+	if _, text := a.helpTopic(); !strings.Contains(text, "taking the snapshot") || !strings.Contains(text, "Which flowers change") {
 		t.Fatal(text)
 	}
 	press(a, tcell.KeyEsc, tcell.KeyEnter, root, tcell.KeyEnter)
@@ -245,7 +282,7 @@ func TestGraphicsExamples(t *testing.T) {
 	}
 	screen := a.screen.(tcell.SimulationScreen)
 	screen.SetSize(40, 14)
-	if !strings.Contains(screenText(a), "Drawing Sprites") {
+	if !strings.Contains(screenText(a), "Drawing Layers") {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyEnter, filepath.Join(root, "cancel"), tcell.KeyEnter, tcell.KeyEsc)
@@ -284,7 +321,7 @@ func TestGraphicsExamples(t *testing.T) {
 		if a.current().Text() != string(src) {
 			t.Fatal(e.name, "wrong source")
 		}
-		if e.source == project.PixelSprites || e.source == project.DrawingSprites {
+		if e.source == project.PixelSprites || e.source == project.DrawingSprites || e.source == project.DrawingLayers {
 			press(a, tcell.KeyCtrlB)
 			wait(t, a)
 			if !strings.Contains(screenText(a), "Build successful") {
