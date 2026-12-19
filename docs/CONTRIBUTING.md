@@ -508,6 +508,58 @@ use and any affected workflows in the release tracker. Include the packaged
 IDE and check live tools separately. Carry the comparison forward each
 release so small changes across PRs remain visible.
 
+### Reproduce the performance comparison
+
+Run `python3 -B scripts/performance.py` on a quiet Apple Silicon Mac from
+a clean checkout after `./scripts/package.sh`. The opt-in harness requires
+the same tools and populated module cache as packaged acceptance. It
+checks that the unpacked IDE matches HEAD. Use `--suite live` for the
+packaged IDE or `--suite editor` for the Go tests alone. The latter needs
+no archive. Use `--runs 2` for a smoke test and the default five repetitions
+for a release comparison.
+
+For a baseline predating the harness, keep the script and its checkout
+together. Use the same script from each clean source checkout. For example,
+set `harness` in the candidate checkout, then run the following in the same
+shell with `baseline` pointing to a separate checkout of v0.17.0.
+
+```sh
+harness="$PWD/scripts/performance.py"
+(cd "$baseline" && ./scripts/package.sh && python3 -B "$harness")
+./scripts/package.sh && python3 -B "$harness"
+```
+
+Record the revisions, tool versions, medians, ranges and sample counts.
+Keep raw output outside Git. The harness overlays the editor benchmark
+test file from the harness checkout so both builds run the same history
+probe. The IDE implementation and screen tests come from the checkout
+being measured. The [editor benchmarks](#editor-performance) cover both
+screen sizes and run separately from live measurements.
+
+- Each live pair uses a fresh private home followed by a warm launch in
+  that home. The host filesystem cache may already be warm. Preparation
+  uses the same offline environment and Delve guard as packaged acceptance.
+  The small module has one file. The large module follows #170 with 101
+  packages, 1,001 files and 10,000 generated functions.
+- At 80×25, time from process launch to the first terminal control sequence,
+  the injected Ω in the expected editor and a known live diagnostic after
+  undo and paste. Directory launches edit NONAME.GO. Opening main.go
+  explicitly exercises the package. Times include Python process creation,
+  PTY transport and marker detection. They exclude physical display latency.
+- Separate untouched launches sample RSS about every 100 ms plus `ps`
+  overhead for three seconds. A sampled peak can miss short spikes.
+  CPU is the change in cumulative process time over the next three seconds
+  as a percentage of one core. A 0.01-second counter step is about 0.33%.
+  Report settled RSS separately for tgo and gopls. An absent server has
+  no CPU or RSS sample. A restart during the idle interval invalidates it.
+
+Use the [reference targets](https://github.com/cliffom/turbo-go/issues/283)
+to investigate slow first edits, redraws and high idle costs. Repeat
+outliers on the same hardware. For the [large workspace](https://github.com/cliffom/turbo-go/issues/170),
+investigate median increases exceeding both 25% and 50 ms, or both 25%
+and 32 MiB for RSS. Smaller changes can matter for fast operations.
+Keep the separate 1.0 workspace rerun, including search and navigation.
+
 ## Editor performance
 
 From a quiet machine, record the commit, Go version, OS, CPU and benchmark
@@ -544,7 +596,8 @@ Compare medians and ranges of the five run averages. `ns/op` measures mean
 time per operation within a run. It cannot establish per-keystroke p95.
 `B/op` and `allocs/op` count all allocated bytes and objects per operation,
 including those later collected. The separate opt-in heap test forces GC
-before and after 200 single-character insertions in a live 50,000-line buffer.
+before editing a live 50,000-line buffer, after 200, 250 and 300 single-character
+insertions, and after undoing all available edits and typing one new character.
 Its delta estimates additional live Go heap across the process. Expect some
 runtime noise. It excludes memory in other processes such as gopls.
 

@@ -3,6 +3,7 @@ package editor
 import (
 	"os"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -60,7 +61,7 @@ func benchmarkEdit(b *testing.B, buf *Buffer) {
 
 func TestRetainedHeap(t *testing.T) {
 	if os.Getenv("TGO_MEASURE_HISTORY") != "1" {
-		t.Skip("opt in to measuring the heap with 200 live edits")
+		t.Skip("opt in to measuring history retention")
 	}
 	liveBytes := func() int64 {
 		runtime.GC()
@@ -70,10 +71,22 @@ func TestRetainedHeap(t *testing.T) {
 	}
 	buf := New(benchdata.ShortLines(50000))
 	before := liveBytes()
-	for range 200 {
-		buf.Insert(" ")
+	report := func(stage string) {
+		t.Logf("history %s delta_bytes=%d", stage, liveBytes()-before)
 	}
-	after := liveBytes()
+	// Fixed workload across releases, including eviction past 200 edits.
+	edits := 0
+	for _, target := range []int{200, 250, 300} {
+		for edits < target {
+			buf.Insert(" ")
+			edits++
+		}
+		report(strconv.Itoa(target))
+	}
+	for buf.CanUndo() {
+		buf.Undo()
+	}
+	buf.Insert("!")
+	report("branch")
 	runtime.KeepAlive(buf)
-	t.Logf("live bytes before=%d after=%d delta=%d (%.2f MiB)", before, after, after-before, float64(after-before)/(1<<20))
 }
