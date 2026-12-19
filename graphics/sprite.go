@@ -22,7 +22,8 @@ const (
 // NewSprite copies rectangular artwork with one cell per rune. Spaces are
 // transparent and must not appear in palette. Every other rune must map to
 // an opaque color. Both dimensions must be in [1, MaxDimension]. Errors
-// count rows and columns from one.
+// count rows and columns from one. For built-in artwork that must be
+// valid at startup, see [MustNewSprite].
 func NewSprite(rows []string, palette map[rune]Color) (*Sprite, error) {
 	if _, ok := palette[transparentCell]; ok {
 		return nil, fmt.Errorf("graphics: space is reserved for transparency")
@@ -58,6 +59,18 @@ func NewSprite(rows []string, palette map[rune]Color) (*Sprite, error) {
 		}
 	}
 	return s, nil
+}
+
+// MustNewSprite calls [NewSprite] and panics with the returned error if
+// the artwork or palette is invalid. Use it for built-in artwork where a
+// mistake is a programming error. For artwork supplied at runtime, use
+// [NewSprite] so you can handle the error.
+func MustNewSprite(rows []string, palette map[rune]Color) *Sprite {
+	s, err := NewSprite(rows, palette)
+	if err != nil {
+		panic(err)
+	}
+	return s
 }
 
 // Sprite copies the entire canvas at its original size, including transparent

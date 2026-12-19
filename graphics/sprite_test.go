@@ -32,10 +32,18 @@ func TestSpriteValidation(t *testing.T) {
 		{"unknown", []string{"  ", "█○"}, "row 2, column 2"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s, err := graphics.NewSprite(tc.rows, map[rune]graphics.Color{'█': graphics.Black})
+			palette := map[rune]graphics.Color{'█': graphics.Black}
+			s, err := graphics.NewSprite(tc.rows, palette)
 			if s != nil || err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("got sprite %p, error %v, want nil and %q", s, err, tc.want)
 			}
+			defer func() {
+				got := recover()
+				if e, ok := got.(error); !ok || e.Error() != err.Error() {
+					t.Fatalf("MustNewSprite panic = %T %v, want error %q", got, got, err)
+				}
+			}()
+			graphics.MustNewSprite(tc.rows, palette)
 		})
 	}
 	if s, err := graphics.NewSprite([]string{" "}, map[rune]graphics.Color{' ': graphics.Black}); s != nil || err == nil {
@@ -53,8 +61,15 @@ func TestSpriteMarginsAndOwnership(t *testing.T) {
 	custom := graphics.RGB(1, 2, 3)
 	palette := map[rune]graphics.Color{'█': graphics.Black, '○': custom}
 	s := sprite(t, rows, palette)
+	must := graphics.MustNewSprite(rows, palette)
 	rows[1] = "    "
 	clear(palette)
+	checkSpriteMargins(t, s, custom)
+	checkSpriteMargins(t, must, custom)
+}
+
+func checkSpriteMargins(t *testing.T, s *graphics.Sprite, custom graphics.Color) {
+	t.Helper()
 	if s.Width() != 4 || s.Height() != 3 {
 		t.Fatalf("got %d×%d, want 4×3", s.Width(), s.Height())
 	}

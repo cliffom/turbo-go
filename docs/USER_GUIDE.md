@@ -162,6 +162,32 @@ scale, nil sprite or zero-value sprite draws nothing.
 Change a letter or a palette color and run again. Then add a space to
 the beginning of every row. How far does each creature move at its scale?
 
+Use `NewSprite` for artwork you load at runtime. If a player supplies a
+file with a missing color, you can show the error and let them try again.
+
+#### Built-in artwork (development version only)
+
+When a mistake in the artwork is a bug in your program, you can use
+`MustNewSprite`. It panics with the error that `NewSprite` would return.
+The current offline starter doesn't include `MustNewSprite` yet.
+
+Declare the creature above `func main()` so Go builds it once at startup.
+
+```go
+var creature = graphics.MustNewSprite([]string{
+    "  GGG  ",
+    " GGGGG ",
+    " GWGWG ",
+    " GGGGG ",
+    " G   G ",
+}, map[rune]graphics.Color{
+    'G': graphics.LightGreen,
+    'W': graphics.White,
+})
+```
+
+Then draw it inside `main` with `screen.DrawSprite(100, 80, creature, 4)`.
+
 ### Drawing sprites
 
 Choose **Drawing Sprites** in the [graphics examples](#graphics-examples).
