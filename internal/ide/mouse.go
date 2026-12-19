@@ -170,6 +170,19 @@ func (a *app) cancelDrag() {
 	}
 }
 
+// Dispatch every event. Only passive menu motion can leave the previous
+// frame in place. A button release can commit a gesture even on the same row.
+func (a *app) dispatchInput(ev tcell.Event) bool {
+	m := &a.mouse
+	e, mouse := ev.(*tcell.EventMouse)
+	hover := mouse && e.Buttons() == tcell.ButtonNone && m.trackingMenu != nil &&
+		!m.held && m.pressed.name == "" && m.drag == nil && m.selecting == nil && m.thumbOffset == 0 &&
+		!a.pasting && !a.loading && !a.switching && m.size == image.Pt(a.screen.Size())
+	before := a.menuPosition
+	a.inputEvent(ev)
+	return !hover || before != a.menuPosition
+}
+
 func (a *app) mouseEvent(e *tcell.EventMouse) {
 	m := &a.mouse
 	if m.disabled {
