@@ -150,7 +150,7 @@ Press **Ctrl+P, ?** on any example for controls and an experiment to try.
 
 [Turbo Graphics](https://github.com/cliffom/turbo-graphics) is a standalone Go library.
 To use the same version in your own module, run
-`go get github.com/cliffom/turbo-graphics@v0.9.2` and
+`go get github.com/cliffom/turbo-graphics@v0.11.0` and
 [draw your first circle](docs/USER_GUIDE.md#use-turbo-graphics-without-the-ide).
 Projects created in Turbo Go already include the library and work offline.
 [Upgrading an existing drawing](docs/USER_GUIDE.md#upgrade-an-existing-drawing) is optional.

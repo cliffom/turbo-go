@@ -1,5 +1,5 @@
-github.com/cliffom/turbo-graphics v0.9.2 h1:fg1RaC0hxnmDoRHMFloyu8Zhc/TB71uGEo1LMA2+4w0=
-github.com/cliffom/turbo-graphics v0.9.2/go.mod h1:DHcC13wB8CXO/blb3m8foIGnMyOcALYVsu+uhKYgn5s=
+github.com/cliffom/turbo-graphics v0.11.0 h1:zHyZtakVK8dpuec/tyrgegU452FHI/no41HCoBfUciI=
+github.com/cliffom/turbo-graphics v0.11.0/go.mod h1:DHcC13wB8CXO/blb3m8foIGnMyOcALYVsu+uhKYgn5s=
 github.com/ebitengine/gomobile v0.0.0-20260820040257-d11f821a26a6 h1:Tnc3YtzxhgsvNdNrER9wWkGJbyjOwyUuzjUY5rZK72k=
 github.com/ebitengine/gomobile v0.0.0-20260820040257-d11f821a26a6/go.mod h1:gwnFEwdzWZpNehgwkeK4756Ez58f58bXz6bgEAq+xqk=
 github.com/ebitengine/hideconsole v1.0.0 h1:5J4U0kXF+pv/DhiXt5/lTz0eO5ogJ1iXb8Yj1yReDqE=

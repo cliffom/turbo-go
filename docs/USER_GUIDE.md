@@ -45,7 +45,7 @@ graphics package too. [Build As](#saving-an-executable) produces a
 standalone Mac executable. To move the source, copy the entire project,
 including `go.mod`, `go.sum` and `vendor/`. With a compatible Go SDK you
 can run `GOWORK=off go build .` there offline. New projects import
-`github.com/cliffom/turbo-graphics`. Go reads Turbo Graphics v0.9.2 from
+`github.com/cliffom/turbo-graphics`. Go reads Turbo Graphics v0.11.0 from
 `vendor/` even when disconnected. Older projects with a local `graphics/`
 folder still work. Keep that folder and their original imports together.
 
@@ -84,7 +84,7 @@ directory. The initial download needs a network connection.
 
 ```sh
 go mod init drawing
-go get github.com/cliffom/turbo-graphics@v0.9.2
+go get github.com/cliffom/turbo-graphics@v0.11.0
 ```
 
 Save this as `main.go`.
@@ -118,15 +118,20 @@ For an offline copy, run `go mod vendor` before moving the project.
 Installing a new IDE leaves existing drawings alone. Keep the original
 imports and `vendor/` directory to continue working offline.
 
-To move a project from `github.com/cliffom/turbo-go/graphics`, work in a
-copy of the project. Save any edits under `vendor/` separately because
-Go replaces that directory. In your own Go files, change the old import to
-`graphics "github.com/cliffom/turbo-graphics"`. Keep any existing alias
-and calls such as `graphics.New`. From the project directory, run these
-commands while online.
+To upgrade, work in a copy of the project. Save any edits under
+`vendor/` separately because Go replaces that directory. If your Go files
+still import `github.com/cliffom/turbo-go/graphics`, change that path to
+`github.com/cliffom/turbo-graphics`. Keep any existing alias and calls
+such as `graphics.New`.
+
+Version 0.11.0 adds `MaxFPS` to `graphics.WindowOptions`. If you set the
+options by position, switch to named fields as shown in
+[Pixel art windows](#pixel-art-windows).
+
+From the project directory, run these commands while online.
 
 ```sh
-go get github.com/cliffom/turbo-graphics@v0.9.2
+go get github.com/cliffom/turbo-graphics@v0.11.0
 go mod tidy
 go mod vendor
 go build ./...
