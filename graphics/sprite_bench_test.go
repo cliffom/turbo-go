@@ -33,6 +33,12 @@ func BenchmarkNewSprite(b *testing.B) {
 	}
 }
 
+func BenchmarkMustNewSprite(b *testing.B) {
+	for b.Loop() {
+		graphics.MustNewSprite(benchSpriteRows, benchSpritePalette)
+	}
+}
+
 func BenchmarkSpriteBatch(b *testing.B) {
 	const rows, columns = 4, 9
 	s := sprite(b, benchSpriteRows, benchSpritePalette)
