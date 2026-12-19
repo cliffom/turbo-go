@@ -216,7 +216,9 @@ checks the library version in the Build As executable against the starter
 pin and builds the moved project with empty caches. Inspect
 `dist/acceptance-graphics-{40,80,132}.txt` and the corresponding
 `acceptance-examples` captures. Check `dist/acceptance-sprites-80.txt` and
-`dist/acceptance-sprites-help-80.txt` for Pixel Sprites. Check
+`dist/acceptance-sprites-help-80.txt` for Pixel Sprites. Check that the
+help explains when to use `MustNewSprite` and `NewSprite` and shows the
+palette and leading-space experiments. Check
 `dist/acceptance-drawing-sprites-{40,80,132}.txt` for Drawing Sprites
 and `dist/acceptance-drawing-sprites-help-80.txt` for its outline and fill
 experiments. Check `dist/acceptance-drawing-layers-{40,80,132}.txt` for

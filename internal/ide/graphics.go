@@ -87,7 +87,7 @@ var graphicsExamples = []graphicsExample{
 	{project.Starfield, "Starfield", "Fly through a field of stars.", "Increase the speed to fly faster."},
 	{project.Paint, "Paint", "Drag or draw with arrow keys.", "Left drag or hold arrows. Space changes color and C clears. Try a larger brush radius."},
 	{project.BrickBreaker, "Brick Breaker", "Clear bricks with a paddle.", "Left and Right move. Space serves or restarts. Try a wider paddle."},
-	{project.PixelSprites, "Pixel Sprites", "Draw one creature at four scales.", "Swap a + for a * and run again. Change a palette color to recolor one row.\nAdd a space to the beginning of every row. What happens to the creature's position? Try changing the scale, too."},
+	{project.PixelSprites, "Pixel Sprites", "Draw one creature at four scales.", "MustNewSprite panics if the built-in artwork is invalid.\nUse NewSprite for art from a file so you can handle errors.\nSwap a + for a * or change a palette color and run again.\nAdd a space at the start of every row. How far does each copy move at its scale?"},
 	{project.DrawingSprites, "Drawing Sprites", "Capture hollow and shaded tiles.", "Change the outline color before the first Sprite(). Run again to see every copy change. Now change only the fill color. Which row changes?"},
 	{project.DrawingLayers, "Drawing Layers", "Reuse a changing flower.", "After taking the snapshot with art.Sprite(), change LightRed to LightBlue and run again.\nWhich flowers change? Compare DrawSprite and DrawCanvas."},
 }

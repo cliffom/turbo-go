@@ -260,8 +260,11 @@ func TestGraphicsExamples(t *testing.T) {
 		t.Fatal(text)
 	}
 	press(a, tcell.KeyEsc, tcell.KeyDown, tcell.KeyCtrlP, "?")
-	if _, text := a.helpTopic(); !strings.Contains(text, "palette color") || !strings.Contains(text, "Add a space") {
-		t.Fatal(text)
+	screenHelp := screenText(a)
+	for _, want := range []string{"MustNewSprite panics", "Use NewSprite", "palette color", "Add a space"} {
+		if !strings.Contains(screenHelp, want) {
+			t.Fatalf("missing %q in Pixel Sprites help\n%s", want, screenHelp)
+		}
 	}
 	press(a, tcell.KeyEsc, tcell.KeyDown, tcell.KeyCtrlP, "?")
 	if _, text := a.helpTopic(); !strings.Contains(text, "first Sprite()") || !strings.Contains(text, "fill color") {

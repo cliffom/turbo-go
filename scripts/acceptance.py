@@ -642,7 +642,7 @@ class Terminal:
         self.keys("Up", "C-p", "?")
         self.expect("paddle", "Space")
         self.keys("Escape", "Down", "C-p", "?")
-        capture("sprites-help-80", self.expect("palette color", "Add a space"))
+        capture("sprites-help-80", self.expect("MustNewSprite panics", "Use NewSprite", "palette color", "Add a space"))
         self.keys("Escape", "Down", "C-p", "?")
         capture("drawing-sprites-help-80", self.expect("first Sprite()", "fill color"))
         self.keys("Escape", "Down", "C-p", "?")

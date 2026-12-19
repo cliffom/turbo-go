@@ -45,7 +45,7 @@ graphics package too. [Build As](#saving-an-executable) produces a
 standalone Mac executable. To move the source, copy the entire project,
 including `go.mod`, `go.sum` and `vendor/`. With a compatible Go SDK you
 can run `GOWORK=off go build .` there offline. New projects import
-`github.com/cliffom/turbo-go/graphics`. Go reads Turbo Graphics v0.4.0 from
+`github.com/cliffom/turbo-go/graphics`. Go reads Turbo Graphics v0.5.0 from
 `vendor/` even when disconnected. Older projects with a local `graphics/`
 folder still work. Keep that folder and their original imports together.
 
@@ -84,7 +84,7 @@ directory. The initial download needs a network connection.
 
 ```sh
 go mod init drawing
-go get github.com/cliffom/turbo-go/graphics@v0.4.0
+go get github.com/cliffom/turbo-go/graphics@v0.5.0
 ```
 
 Save this as `main.go`.
@@ -122,56 +122,13 @@ IDE leaves existing projects unchanged.
 ### Pixel sprites
 
 Choose **Pixel Sprites** in the [graphics examples](#graphics-examples)
-to see two palettes over a checkerboard. Sprites require Turbo Graphics
-v0.2.0 or later. Version 0.2.1 draws fully visible sprites faster at
-scales 1× through 4× without any changes to your drawing code.
+to see one creature in two colors over a checkerboard. The program builds
+one sprite per palette with `graphics.MustNewSprite` and draws each at
+1×, 2×, 4× and 8×. This constructor requires Turbo Graphics v0.5.0 or later.
 
-Create a sprite once and reuse it. In the standalone program above,
-replace the circle with these lines.
-
-```go
-bug, err := graphics.NewSprite([]string{
-    "  GGG  ",
-    " GGGGG ",
-    " GWGWG ",
-    " GGGGG ",
-    " G   G ",
-}, map[rune]graphics.Color{
-    'G': graphics.LightGreen,
-    'W': graphics.White,
-})
-if err != nil {
-    log.Fatal(err)
-}
-screen.DrawSprite(100, 80, bug, 1)
-screen.DrawSprite(140, 80, bug, 3)
-```
-
-Each rune counts as one cell, even a symbol like `█`. An ordinary space
-leaves the background alone. Every other rune needs a palette color,
-which can include black. The sprite keeps its own copy of the colors.
-`bug.Width()` and `bug.Height()` give the original 7×5 size, including
-transparent margins. Unequal row lengths, dimensions outside 1 through
-`graphics.MaxDimension`, missing colors and a palette entry for space
-return an error. Row and column numbers start at one.
-
-The first two arguments place the top-left corner. At scale 3 each cell
-covers a 3×3 square. Drawing clips at the canvas edges. A nonpositive
-scale, nil sprite or zero-value sprite draws nothing.
-
-Change a letter or a palette color and run again. Then add a space to
-the beginning of every row. How far does each creature move at its scale?
-
-Use `NewSprite` for artwork you load at runtime. If a player supplies a
-file with a missing color, you can show the error and let them try again.
-
-#### Built-in artwork (development version only)
-
-When a mistake in the artwork is a bug in your program, you can use
-`MustNewSprite`. It panics with the error that `NewSprite` would return.
-The current offline starter doesn't include `MustNewSprite` yet.
-
-Declare the creature above `func main()` so Go builds it once at startup.
+For artwork built into your program, declare a sprite once above
+`func main()` in the [standalone program](#use-turbo-graphics-without-the-ide).
+Go builds it at startup.
 
 ```go
 var creature = graphics.MustNewSprite([]string{
@@ -186,7 +143,47 @@ var creature = graphics.MustNewSprite([]string{
 })
 ```
 
-Then draw it inside `main` with `screen.DrawSprite(100, 80, creature, 4)`.
+Replace the circle inside `main` with these two calls.
+
+```go
+screen.DrawSprite(100, 80, creature, 1)
+screen.DrawSprite(140, 80, creature, 4)
+```
+
+Each rune counts as one cell, even a symbol like `█`. An ordinary space
+leaves the background alone. Every other rune needs a palette color,
+which can include black. The sprite keeps its own copy of the colors.
+`creature.Width()` and `creature.Height()` give the original 7×5 size,
+including transparent margins.
+
+The first two arguments place the top-left corner. At scale 4 each cell
+covers a 4×4 square. Drawing clips at the canvas edges. A nonpositive
+scale, nil sprite or zero-value sprite draws nothing.
+
+Change a `G` to a `W` or change a palette color and run again. Then add a space to
+the beginning of every row. How far does each creature move at its scale?
+
+#### Handling artwork errors
+
+`MustNewSprite` panics if the artwork or palette is invalid. Use it when
+a mistake in the artwork is a bug in your program. For rows loaded from
+a file or supplied by a player, use `NewSprite` (available since v0.2.0)
+so you can report the error and let the player try again.
+
+```go
+func drawCreature(screen *graphics.Canvas, rows []string, palette map[rune]graphics.Color) {
+    sprite, err := graphics.NewSprite(rows, palette)
+    if err != nil {
+        log.Print(err)
+        return
+    }
+    screen.DrawSprite(100, 80, sprite, 4)
+}
+```
+
+Both constructors require equal row lengths and dimensions from 1 through
+`graphics.MaxDimension`. Missing colors and a palette entry for space are
+also errors. Row and column numbers start at one.
 
 ### Drawing sprites
 
