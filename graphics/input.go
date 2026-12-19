@@ -128,7 +128,7 @@ var mouseCodes = [...]ebiten.MouseButton{
 	MouseMiddle: ebiten.MouseButtonMiddle,
 }
 
-// A snapshot fits in one word, with the mouse buttons after the keys.
+// The keyboard and mouse fit in one word, with the mouse buttons after the keys.
 type controls uint64
 
 func keyBit(key Key) controls {
@@ -145,10 +145,11 @@ func mouseBit(button MouseButton) controls {
 	return 1 << (len(keyCodes) + int(button))
 }
 
-// Input is a snapshot for one Animate callback. Several changes in
-// one frame are combined. Releasing and pressing a held control again in
-// the same frame reports both transitions. Snapshots are safe to keep.
+// Input is a snapshot for one Animate callback. Snapshots are safe to keep.
+// A key or mouse button released and pressed again in the same frame can
+// report both transitions. Gamepad buttons are sampled once per update.
 type Input struct {
+	pad                     Gamepad
 	down, pressed, released controls
 	x, y                    int
 	inside                  bool
@@ -182,6 +183,7 @@ func (in Input) MouseReleased(button MouseButton) bool {
 }
 
 type inputState struct {
+	pad           gamepadState
 	down, blocked controls
 	paused        bool
 }
@@ -189,12 +191,14 @@ type inputState struct {
 // A control can go up and come back down between consecutive updates.
 // Keep the new press as well as the held state so separate strokes stay separate.
 type sample struct {
+	pad           gamepadSample
 	down, pressed controls
 	x, y          float64
 }
 
 func (s *inputState) filter(raw sample, size image.Point) Input {
 	var in Input
+	in.pad = s.pad.filter(raw.pad, s.paused)
 	// CursorPositionF already accounts for display scaling and letterboxing.
 	// Test before truncating so a fraction just left of zero stays outside.
 	if raw.x >= 0 && raw.x < float64(size.X) && raw.y >= 0 && raw.y < float64(size.Y) {

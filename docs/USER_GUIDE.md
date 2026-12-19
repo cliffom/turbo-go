@@ -340,6 +340,60 @@ input stays with Turbo Go, where **Ctrl+C** stops the program.
 Projects created with an earlier template keep their original library.
 Create a fresh project to use these methods.
 
+### Use a gamepad
+
+The development version of Turbo Graphics supports one standard gamepad
+in `Animate`. The bundled starter still uses the earlier library. With the
+development module, try these changes in [Animate a drawing](#animate-a-drawing).
+Replace the two horizontal movement checks with
+
+```go
+pad := in.Gamepad()
+axis, _ := pad.LeftStick()
+if in.KeyDown(graphics.KeyLeft) || pad.Down(graphics.ButtonDPadLeft) || axis < -0.35 {
+    x = max(16, x-3)
+}
+if in.KeyDown(graphics.KeyRight) || pad.Down(graphics.ButtonDPadRight) || axis > 0.35 {
+    x = min(623, x+3)
+}
+```
+
+Change the color test to
+`if in.KeyPressed(graphics.KeySpace) || pad.Pressed(graphics.ButtonSouth) {`.
+Hold a direction to move continuously. Tap the bottom face button to change
+color once. The keyboard and mouse still work in the same frame.
+
+- `Down` includes the first frame. `Pressed` and `Released` each last one
+  callback. For a variable-height jump, start on `Pressed` and use `Down`
+  to keep rising. If you run several simulation ticks per frame, use the
+  press only on the first tick. Save it for the next tick if none is due.
+- Face buttons use positions (`ButtonSouth`, `ButtonEast`, `ButtonWest`,
+  `ButtonNorth`). The D-pad, shoulders, stick clicks, triggers, Back, Start
+  and Guide depend on the controller and OS. On macOS, `Animate` asks
+  for immediate Back/Select (`ButtonBack`) input on connected controllers.
+  This can disable system shortcuts tied to that button during play.
+  Start and other buttons keep their normal system gestures.
+- `LeftStick()` and `RightStick()` return X and Y from −1 to 1. Right and
+  down are positive. Center is (0, 0). The example ignores horizontal drift
+  within ±0.35. Choose your own dead zone. `Triggers()` returns left and
+  right pressure from 0 (released) to 1 (fully pressed). Digital triggers
+  can give just 0 and 1.
+
+`pad.Connected()` reports whether a standard controller is selected.
+The first mapped controller found at launch or during play keeps control
+until it disconnects or loses its mapping. On loss, held buttons report
+one release and axes and triggers return to zero. There is at least one
+disconnected frame before another controller takes over. With no controller,
+all readings stay neutral. Compare connection status across frames to
+decide when to pause.
+
+On connection or return to the window, the first frame has neutral gamepad
+input and reports any releases from losing focus. Release held buttons
+and recenter each deflected stick before using it again. To allow for
+drift, a stick within 0.15 of center counts as centered and a released
+trigger at or below 0.05 counts as at rest. These thresholds apply only
+when resuming input.
+
 ### Graphics examples
 
 Choose **File → Examples → Graphics** with **Ctrl+P, F, M, G**. Use ↑/↓

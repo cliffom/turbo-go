@@ -37,3 +37,34 @@ func ExampleCanvas_Animate() {
 		log.Fatal(err)
 	}
 }
+
+// Hold left or right to move. Tap the bottom face button or Space to
+// switch colors once, even if you keep holding the button.
+func ExampleInput_Gamepad() {
+	screen, err := graphics.New(320, 200)
+	if err != nil {
+		log.Fatal(err)
+	}
+	x := 160
+	ink, next := graphics.Yellow, graphics.LightCyan
+	err = screen.Animate(func(in graphics.Input) bool {
+		pad := in.Gamepad()
+		axis, _ := pad.LeftStick()
+		if in.KeyDown(graphics.KeyLeft) || pad.Down(graphics.ButtonDPadLeft) || axis < -0.35 {
+			x--
+		}
+		if in.KeyDown(graphics.KeyRight) || pad.Down(graphics.ButtonDPadRight) || axis > 0.35 {
+			x++
+		}
+		x = max(10, min(309, x))
+		if in.KeyPressed(graphics.KeySpace) || pad.Pressed(graphics.ButtonSouth) {
+			ink, next = next, ink
+		}
+		screen.Clear(graphics.Black)
+		screen.FillCircle(x, 100, 10, ink)
+		return true
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+}

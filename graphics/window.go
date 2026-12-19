@@ -27,9 +27,9 @@ func (c *Canvas) Show() error {
 // presenting another frame.
 //
 // Losing focus pauses callbacks. On return, previously held controls report
-// a release, and controls already down are ignored until released. Escape,
-// window close and returning false end normally. Call either Show or Animate
-// once from main. Both report display errors.
+// a release. Release held buttons and recenter deflected sticks to use them
+// again. Escape, window close and returning false end normally. Call either
+// Show or Animate once from main. Both report display errors.
 func (c *Canvas) Animate(next func(Input) bool) error {
 	if next == nil {
 		return errors.New("graphics: Animate needs a frame callback")
@@ -95,6 +95,13 @@ func (w *window) Update() error {
 	var raw sample
 	if focused {
 		raw = readControls(w.next == nil)
+		if w.next != nil {
+			raw.pad = w.input.pad.read()
+			// A controller may have reconnected while updates were paused.
+			if raw.pad.connected && (!w.input.pad.connected || w.input.paused) {
+				configureBackButtons()
+			}
+		}
 	}
 	return w.advance(focused, raw)
 }
