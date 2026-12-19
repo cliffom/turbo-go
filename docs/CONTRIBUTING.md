@@ -602,6 +602,11 @@ with an 80 KiB string. Setup and initial draws precede `b.Loop`.
   one document cache, without parsing or drawing. Use `Lines` for 50,000
   short lines and `Brackets` for the same 10,000 generic functions. Profile
   them separately to distinguish span storage from bracket matching.
+- `BenchmarkScreenPosition` repeats the 80×25 highlighted edit near the
+  beginning, middle and end of 50,000 lines. The final row continues a block
+  comment and exercises the full scan. Compare edits against a cold scan
+  in `TestLocalSyntaxScan` and `TestSyntaxInvalidation`. Only reuse offsets
+  when a single changed line leaves all other tokens and pairs intact.
 
 Compare medians and ranges of the five run averages. `ns/op` measures mean
 time per operation within a run. It cannot establish per-keystroke p95.

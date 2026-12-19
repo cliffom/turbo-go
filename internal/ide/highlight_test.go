@@ -294,7 +294,115 @@ func TestSyntaxFocusAndScrolling(t *testing.T) {
 		t.Fatal("paste")
 	}
 	back.Move(0, 0)
-	if colors := a.sourceColors(back, true); colors.partner != -1 {
+	if colors := a.sourceColors(back, true); colors.partner != noPartner {
 		t.Fatal("stale match after paste")
+	}
+}
+
+// Compare every rendered byte and bracket target with a cold scan. The
+// line immediately below the edit and the far end must agree off screen too.
+func checkSyntaxScan(t *testing.T, d *document, colors lineColors) {
+	t.Helper()
+	var full syntaxCache
+	full.scan(d.Text(), d.Len())
+	offset := 0
+	for row := range d.Len() {
+		spans, shift := colors.lexical(offset)
+		line := d.Line(row)
+		for i := 0; i <= len(line); i++ {
+			pos := offset + i
+			got, ok := spans[pos-shift]
+			if ok {
+				got.end += shift
+			}
+			if want := full.spans[pos]; got != want {
+				t.Fatalf("row %d byte %d: span %+v, want %+v", row, i, got, want)
+			}
+			if i < len(line) && strings.IndexByte("()[]{}", line[i]) >= 0 {
+				want, paired := full.pairs[pos]
+				if !paired {
+					want = noPartner
+				}
+				if got := d.syntax.partner(row, i); got != want {
+					t.Fatalf("row %d byte %d: partner %d, want %d", row, i, got, want)
+				}
+			}
+		}
+		offset += len(line) + 1
+	}
+}
+
+func TestLocalSyntaxScan(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	tail := strings.Repeat("// text 界\n", backgroundParseSize/10+1) + "println(1)\n}\n"
+	for _, tc := range []struct {
+		name, line, insert string
+		local              bool
+	}{
+		{"identifier", "println(1)", "界", true},
+		{"brackets", "println(1)", "f([]int{1}); ", true},
+		{"quote", "var x = 3", "\"unfinished", true},
+		{"comment", "var x = 4", "//", true},
+		{"block", "println(1)", "/*", false},
+		{"raw", "println(1)", "`", false},
+		{"unbalanced", "println(1)", "]", false},
+		{"paste", "println(1)", "var π=1\nprintln(π)\n", false},
+		{"continued comment", "/* x\n */", "y", false},
+		{"continued literal", "`text\n`", "y", false},
+		{"long", "var a=0", strings.Repeat(" ", maxRescanLineBytes), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := newDocument("", "package p\nfunc f(){\n"+tc.line+"\n"+tail)
+			a.sourceColors(d, true)
+			d.Move(2, 0)
+			d.Insert(tc.insert)
+			colors := a.sourceColors(d, true)
+			if (colors.edit != nil) != tc.local {
+				t.Fatalf("wanted local scan = %v", tc.local)
+			}
+			checkSyntaxScan(t, d, colors)
+			for _, change := range []func(){d.Undo, d.Redo, func() { d.Erase(true) }} {
+				change()
+				checkSyntaxScan(t, d, a.sourceColors(d, true))
+			}
+		})
+	}
+}
+
+func TestSyntaxInvalidation(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("", "package p\nfunc f(){\nprintln(42)\nprintln(43)\n}\n"+strings.Repeat("// padding\n", 13000))
+	a.sourceColors(d, true)
+	d.Move(2, 0)
+	d.Insert(" ")
+	a.sourceColors(d, true)
+	d.syntax.names = map[int]span{0: {1, callName}}
+	d.Insert(" ")
+	checkSyntaxScan(t, d, a.sourceColors(d, true))
+	if d.syntax.edit == nil || d.syntax.names != nil {
+		t.Fatal("expected a cumulative local scan without stale names")
+	}
+	d.Move(2, d.Length())
+	d.Erase(false)
+	checkSyntaxScan(t, d, a.sourceColors(d, true))
+	d.Undo()
+	a.sourceColors(d, true)
+	if err := d.Format(); err != nil {
+		t.Fatal(err)
+	}
+	checkSyntaxScan(t, d, a.sourceColors(d, true))
+	d.Undo()
+	checkSyntaxScan(t, d, a.sourceColors(d, true))
+	d.ReplaceText("package p\n/*\n" + d.Text() + "*/\n")
+	a.sourceColors(d, true)
+	d.Move(3, 0)
+	d.Insert("*/ ")
+	checkSyntaxScan(t, d, a.sourceColors(d, true))
+	d.ReplaceText("package p\nvar n = 2")
+	a.sourceColors(d, true)
+	if d.syntax.edit != nil || d.syntax.peakBytes != len(d.Text()) {
+		t.Fatal("small source retained a large scan")
 	}
 }

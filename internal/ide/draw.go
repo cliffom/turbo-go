@@ -339,6 +339,7 @@ func (g sourceGutter) draw(a *app, row, y int, style tcell.Style, current, fullR
 func (a *app) sourceLine(b *document, row int, line string, start, y, cols, left, offset int, colors lineColors, bar tcell.Style, marked bool, issues diagnosticLine, above []image.Rectangle) bool {
 	lo, hi, selected := b.Highlight(row)
 	var current span
+	spans, shift := colors.lexical(offset)
 	x, col := 0, 0
 	g := uniseg.NewGraphemes(line)
 
@@ -347,8 +348,9 @@ func (a *app) sourceLine(b *document, row int, line string, start, y, cols, left
 			return true
 		}
 		pos, _ := g.Positions()
-		if s, ok := colors.spans[offset+pos]; ok {
+		if s, ok := spans[offset+pos-shift]; ok {
 			current = s
+			current.end += shift
 		} else if s, ok := colors.names[offset+pos]; ok {
 			current = s
 		}

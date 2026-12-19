@@ -99,6 +99,25 @@ func benchmarkScreenEdit(b *testing.B, a *app) {
 	}
 }
 
+// Exercise both ends of the byte-offset table, including a continuation
+// line where a change can force a complete scan.
+func BenchmarkScreenPosition(b *testing.B) {
+	src := benchdata.ShortLines(50000)
+	for _, row := range []int{0, 25000, 49997, 49999} {
+		b.Run(fmt.Sprintf("row%d", row), func(b *testing.B) {
+			isolateState(b)
+			a := setup(b, 80, 25)
+			*a.current() = *newDocument("", src)
+			a.current().Move(row, 0)
+			a.highlight = true
+			a.lang.inbox = make(chan lsp.State, 1)
+			a.syncLanguage()
+			b.ReportAllocs()
+			benchmarkScreenEdit(b, a)
+		})
+	}
+}
+
 func BenchmarkHiddenSuffix(b *testing.B) {
 	isolateState(b)
 	a := setup(b, 80, 25)
