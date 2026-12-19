@@ -111,12 +111,32 @@ func BenchmarkHiddenSuffix(b *testing.B) {
 	}
 }
 
+func genericFunctions() string {
+	return "package p\n" + strings.Repeat("func Apply[T any](x map[int][]T) T { return pick[T](x[0]) }\n", 10000)
+}
+
+// Force a full rescan on each iteration without starting the parser.
+func BenchmarkSyntaxScan(b *testing.B) {
+	scan := func(b *testing.B, src string) {
+		lines := strings.Count(src, "\n") + 1
+		var cache syntaxCache
+		b.ReportAllocs()
+		for b.Loop() {
+			cache.scan(src, lines)
+		}
+	}
+	b.Run("Lines", func(b *testing.B) { scan(b, benchdata.ShortLines(50000)) })
+	b.Run("Brackets", func(b *testing.B) { scan(b, genericFunctions()) })
+}
+
 // Measure the full scanner and AST cost independently of the event loop.
 func BenchmarkSyntax(b *testing.B) {
-	src := "package p\n" + strings.Repeat("func Apply[T any](x map[int][]T) T { return pick[T](x[0]) }\n", 10000)
+	src := genericFunctions()
+	lines := strings.Count(src, "\n") + 1
 	b.ReportAllocs()
 	for b.Loop() {
-		cache := scanSyntax(src)
+		var cache syntaxCache
+		cache.scan(src, lines)
 		highlightNames(b.Context(), src, cache.spans)
 	}
 }

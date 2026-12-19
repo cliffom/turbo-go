@@ -591,6 +591,10 @@ with an 80 KiB string. Setup and initial draws precede `b.Loop`.
   draws and scrolling start after the initial parse completes.
 - `BenchmarkSyntax` measures a complete scan and parse of 10,000 generic
   functions with nested calls and brackets, independent of drawing.
+- `BenchmarkSyntaxScan` forces a full lexical scan on each iteration using
+  one document cache, without parsing or drawing. Use `Lines` for 50,000
+  short lines and `Brackets` for the same 10,000 generic functions. Profile
+  them separately to distinguish span storage from bracket matching.
 
 Compare medians and ranges of the five run averages. `ns/op` measures mean
 time per operation within a run. It cannot establish per-keystroke p95.
