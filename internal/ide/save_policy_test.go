@@ -67,6 +67,29 @@ func TestProtectedSave(t *testing.T) {
 	}
 }
 
+func TestEditHistoryAfterSaveConflict(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	path := writeFixture(t, root, "note.txt", "original")
+	a := setup(t, 80, 25)
+	d := openPath(t, a, path)
+	d.Insert("λ\n")
+	writeFixture(t, root, "note.txt", "external")
+	press(a, tcell.KeyCtrlS)
+	if !strings.Contains(screenText(a), "changed on disk") {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc, tcell.KeyCtrlZ)
+	if d.Text() != "original" || d.dirty() || !d.CanRedo() {
+		t.Fatal("undo after failed save lost the original revision")
+	}
+	press(a, tcell.KeyCtrlY, "界", tcell.KeyCtrlZ, "新")
+	if d.Text() != "λ\n新original" || !d.dirty() || d.CanRedo() {
+		t.Fatal("edit after failed save retained the wrong branch", d.Text())
+	}
+	checkFile(t, path, "external")
+}
+
 func TestChooseLineEndings(t *testing.T) {
 	for _, tc := range []struct{ key, ending string }{{"l", "\n"}, {"w", "\r\n"}} {
 		t.Run(tc.key, func(t *testing.T) {
