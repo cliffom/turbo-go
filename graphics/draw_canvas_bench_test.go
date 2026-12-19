@@ -2,6 +2,7 @@ package graphics_test
 
 import (
 	"fmt"
+	"math/rand/v2"
 	"testing"
 
 	"github.com/cliffom/turbo-go/graphics"
@@ -187,6 +188,21 @@ func BenchmarkMountains(b *testing.B) {
 }
 
 func BenchmarkDrawCanvas(b *testing.B) {
+	compare := func(name string, screen, art *graphics.Canvas, x, y, scale int) {
+		s := art.Sprite()
+		b.Run(fmt.Sprintf("%s/%dx", name, scale), func(b *testing.B) {
+			b.Run("Sprite", func(b *testing.B) {
+				for b.Loop() {
+					screen.DrawSprite(x, y, s, scale)
+				}
+			})
+			b.Run("Canvas", func(b *testing.B) {
+				for b.Loop() {
+					screen.DrawCanvas(x, y, art, scale)
+				}
+			})
+		})
+	}
 	for _, tc := range []struct {
 		name                string
 		side, spacing, x, y int
@@ -203,21 +219,44 @@ func BenchmarkDrawCanvas(b *testing.B) {
 				art.Pixel(x, y, graphics.Yellow)
 			}
 		}
-		s := art.Sprite()
 		for scale := 1; scale <= 4; scale++ {
 			screen := canvas(b, tc.side*scale, tc.side*scale)
-			b.Run(fmt.Sprintf("%s/%dx", tc.name, scale), func(b *testing.B) {
-				b.Run("Sprite", func(b *testing.B) {
-					for b.Loop() {
-						screen.DrawSprite(tc.x, tc.y, s, scale)
-					}
-				})
-				b.Run("Canvas", func(b *testing.B) {
-					for b.Loop() {
-						screen.DrawCanvas(tc.x, tc.y, art, scale)
-					}
-				})
-			})
+			compare(tc.name, screen, art, tc.x, tc.y, scale)
 		}
+	}
+
+	screen := canvas(b, spaceWidth, spaceHeight)
+	m := mountains{art: canvas(b, mountainWidth, mountainHeight)}
+	m.refresh(viewAt(0), false)
+	compare("Mountain", screen, m.art, 0, mountainY, mountainScale)
+
+	// The same mask is used for both methods, outside the timed loop.
+	masked := func(name string, w, h int, visible func(x, y int) bool) {
+		art := canvas(b, w, h)
+		art.ClearTransparent()
+		for y := range h {
+			for x := range w {
+				if visible(x, y) {
+					art.Pixel(x, y, graphics.Green)
+				}
+			}
+		}
+		compare(name, screen, art, 1, 1, 2)
+	}
+
+	// A shelter with an open arch and scattered holes from damage.
+	rng := rand.New(rand.NewPCG(1, 2))
+	masked("Shelter", 48, 24, func(x, y int) bool {
+		return (y < 14 || x < 14 || x >= 34) && rng.IntN(5) != 0
+	})
+	masked("Transparent", mountainWidth-1, mountainHeight, func(int, int) bool { return false })
+	masked("Checkerboard", mountainWidth-1, mountainHeight, func(x, y int) bool { return (x+y)%2 == 0 })
+
+	// Exercise partial groups on both narrow and mountain-sized rows.
+	irregular := func(int, int) bool { return rng.IntN(2) == 0 }
+	masked("Irregular", mountainWidth-1, mountainHeight, irregular)
+	for _, width := range []int{3, 4, 7, 8, 11, 12, 13, 14, 15, 16, 19} {
+		masked(fmt.Sprintf("Width%d", width), width, 12, irregular)
+		masked(fmt.Sprintf("Sparse%d", width), width, 12, func(x, y int) bool { return x == 0 })
 	}
 }
