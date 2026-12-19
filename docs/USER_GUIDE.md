@@ -2,7 +2,7 @@
 
 [Installation](../README.md#start) · [First program](../README.md#first-program) · [Contributing](CONTRIBUTING.md)
 
-Start with `tgo` for a blank editor or `tgo .` for a blank editor in the current project. This
+Start with `tgo` for a blank editor or `tgo .` to reopen the current workspace. This
 guide uses the Homebrew command `tgo`. For the manual download, use the
 path to the extracted executable, such as `./turbo-go/tgo`.
 Press **Ctrl+P, ?** for help in the IDE and **Esc** to return.
@@ -737,13 +737,21 @@ About shows **unavailable** when a component is missing or its version cannot be
 ## Opening and switching workspaces
 
 - `tgo` opens a blank **NONAME.GO** at line 1, column 1, even inside a project. Type immediately or use **Ctrl+P, F, N** for New Project. Opening a file replaces the untouched buffer and keeps an edited draft in its own window. Exiting an untouched buffer creates no source file. Scratch sessions only update Open Recent.
-- `tgo .` or `tgo path/to/project` always starts blank, even with saved windows. **Ctrl+O** and **Save As** start in the requested directory. Turbo Go checks the saved command and keeps the previous layout if you exit without any named windows.
+- `tgo .` or `tgo path/to/project` restores saved windows, focus, cursors and layout. Turbo Go checks the saved command independently of the file you’re editing.
 - `tgo path/to/file.go` restores that workspace and focuses the requested file, opening it if necessary.
 - **`tgo --clean .`** skips the saved layout and command. Exit normally to save the new arrangement. See also `tgo --help`.
 
+On a first visit, with `--clean` or when no saved files can be opened, Turbo Go uses the directory you requested.
+
+- If the only command includes a `main.go` in that directory, it opens automatically.
+- For a library, several commands or other files, **Quick Open** lists files relative to that directory. Type part of a name and press **Enter**. **Esc** leaves a blank draft in the workspace. You can edit without choosing a build target.
+- If there are no files to browse, the editor starts blank. **Ctrl+O** and **Save As** start in the requested directory.
+
+The active window title shows the workspace name beside the filename. It stays with you when you open another file, create a draft or change the build target. Long names shorten to fit.
+
 **Ctrl+C** while a workspace is loading at startup cancels the launch and returns to a blank editor.
 
-To restore saved windows, start with `tgo`, press **Ctrl+P, F, W** for **Open Workspace** and enter the directory or a file path. This restores window order, focus, cursors, scroll positions, layout, sizes and zoom. Relative paths start in the directory where you launched Turbo Go. **Ctrl+P, F, P** saves the current layout and returns to a blank editor. Stop running jobs first. Both commands review unsaved files before leaving. Press Esc to cancel during review or while loading. A failed load or save keeps the current windows open. Completed file saves still stand.
+To switch workspaces in the IDE, press **Ctrl+P, F, W** for **Open Workspace** and enter the directory or a file path. This restores window order, focus, cursors, scroll positions, layout, sizes and zoom. Relative paths start in the directory where you launched Turbo Go. **Ctrl+P, F, P** saves the current layout and returns to a blank editor. Stop running jobs first. Both commands review unsaved files before leaving. Press Esc to cancel during review or while loading. A failed load or save keeps the current windows open. Completed file saves still stand.
 
 Opening more files with Ctrl+O, creating a program or using Close All keeps the current workspace association. **Ctrl+Q, Q** saves that workspace’s layout on exit. Go workspace members share a layout. Otherwise Turbo Go uses the enclosing module or the file’s directory. Symlinks and alternate spellings of the same directory on case-insensitive disks share state. Open Recent shows workspace paths first, then fills unused slots from global history.
 
@@ -990,7 +998,7 @@ A single command is selected automatically. With several commands, the first Bui
 
 Use the arrows, Home, End or Page Up/Down. Enter selects the command and resumes a pending Build or Run. Esc cancels. Opening, switching or closing source windows keeps your selection. New Project selects the new module. Closing all files returns to a blank editor. Turbo Go remembers the selected command when you leave a workspace.
 
-For example, launch `tgo .` in this repository. Choose `./cmd/tgo`, open `internal/ide/jobs.go` with Ctrl+T and edit it. **Ctrl+B** builds Turbo Go while you stay in that file. **Ctrl+R** runs the same command from its package directory, under Delve if any open file compiled into the command has breakpoints.
+For example, launch `tgo .` in this repository. Open `internal/ide/jobs.go` in Quick Open (**Ctrl+T** if you restored saved windows) and edit it. Press **Ctrl+B** and choose `./cmd/tgo` when prompted to build Turbo Go while you stay in that file. **Ctrl+R** runs the same command from its package directory, under Delve if any open file compiled into the command has breakpoints.
 
 Before a build, Turbo Go checks open Go sources in the command and its dependency packages for external changes, then saves edits in those packages. Unsaved imports count. Automatic saves skip tests, names starting with a dot or underscore and unrelated packages. Use Ctrl+S or Save All for other files, including module and workspace files. A conflict or an unsaved edit to a dependency in the Go module cache stops the build. If a command disappears, select another one explicitly. **Ctrl+C** stops discovery, a build or a running job.
 

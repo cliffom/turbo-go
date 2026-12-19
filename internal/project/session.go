@@ -50,12 +50,8 @@ const (
 
 // LoadSession uses Go's scope even when the workspace has no commands.
 // A canonical root distinguishes case-sensitive neighbors but unifies aliases.
-func LoadSession(ctx context.Context, path string, run GoCommand, clean bool) (SessionFile, Session, error) {
-	base, _, err := scope(ctx, path, run)
-	if err != nil {
-		return SessionFile{}, Session{}, err
-	}
-	root, err := overlayPath(ctx, string(filepath.Separator), physicalDir(base.Root))
+func (w WorkspaceScope) LoadSession(ctx context.Context, clean bool) (SessionFile, Session, error) {
+	root, err := overlayPath(ctx, string(filepath.Separator), physicalDir(w.Root()))
 	if err != nil {
 		return SessionFile{}, Session{}, err
 	}
@@ -120,8 +116,9 @@ type RestoredWindow struct {
 	Opened bool
 }
 
-// RestoreSources reads only regular files. A missing path must never turn
-// into a directory entry or replace another document with an alias.
+// RestoreSources reads only regular files. An empty path restores saved windows only.
+// A missing path must never turn into a directory entry or replace another
+// document with an alias.
 func (s Session) RestoreSources(ctx context.Context, path string) ([]RestoredWindow, error) {
 	var windows []RestoredWindow
 	var paths []string
@@ -154,6 +151,9 @@ func (s Session) RestoreSources(ctx context.Context, path string) ([]RestoredWin
 			w.Depth = max(0, min(w.Depth, len(s.Windows)-1))
 			_ = add(w, false)
 		}
+	}
+	if path == "" {
+		return windows, ctx.Err()
 	}
 	path, err := Resolve(path)
 	if err != nil {

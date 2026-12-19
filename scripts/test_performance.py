@@ -50,11 +50,16 @@ history 300 delta_bytes=1048576
                 perf.receive(reader, b"missing", 10)
 
     def test_wrong_editor_does_not_count(self):
+        for args in (["main.go"], ["."]):
+            with self.subTest(args=args):
+                self.check_wrong_editor(args)
+
+    def check_wrong_editor(self, args):
         with patch("performance.launch", return_value=nullcontext((5, 10, 0))), \
                 patch("performance.receive", side_effect=[b"NONAME.GO", perf.EDIT]), \
                 patch("performance.os.write"):
             with self.assertRaisesRegex(RuntimeError, "main.go"):
-                perf.startup(None, ["main.go"])
+                perf.startup(None, args)
 
     def test_offline_notice_interrupts_diagnostic_wait(self):
         reader, writer = os.pipe()

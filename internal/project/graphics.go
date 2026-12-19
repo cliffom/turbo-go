@@ -138,7 +138,6 @@ func (p *GraphicsProject) unpack(ctx context.Context, archive *zip.Reader, dir s
 	}
 	defer func() { _ = root.Close() }()
 	remaining := int64(maxProjectBytes)
-	const mainFile = "main.go"
 	const examples = "examples/"
 	source := mainFile
 	if example != GraphicsStarter {

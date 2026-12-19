@@ -93,7 +93,16 @@ func (a *app) windowTitle(d *document, r image.Rectangle, st tcell.Style) {
 		suffix += " [read only]"
 	}
 	limit := right - r.Min.X - 2
-	title := " " + a.windowLabel(d, limit-2-len(suffix)) + suffix + " "
+	room := limit - 2 - len(suffix)
+	prefix := ""
+	if d == a.active() && a.workspaceName != "" {
+		const separator = " • "
+		// Reserve at least half of a narrow title for the source name.
+		if available := (room - widthOf(separator)) / 2; available > 0 {
+			prefix = middleName(a.workspaceName, available) + separator
+		}
+	}
+	title := " " + prefix + a.windowLabel(d, room-widthOf(prefix)) + suffix + " "
 	width := uniseg.StringWidth(title)
 	a.put(min(r.Min.X+(r.Dx()-width)/2, right-width), r.Min.Y, limit, title, st)
 }

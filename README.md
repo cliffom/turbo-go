@@ -159,9 +159,15 @@ Projects created in Turbo Go already include the library and work offline.
 
 To reopen the example, run `tgo ~/turbo-hello/main.go` with Homebrew
 or `./turbo-go/tgo ~/turbo-hello/main.go` from the archive's parent folder.
-Passing a directory, including `.`, always opens a blank editor. **Ctrl+O**
-starts in that directory. Press **Ctrl+N** for a new blank file. **Ctrl+S**
-opens Save As so you can name your draft.
+
+Run `tgo .` to reopen the current workspace. The active window shows the
+workspace name beside the filename. On a first visit, Turbo Go opens a sole
+program’s root `main.go` or shows **Quick Open** so you can choose a file.
+An empty folder starts with a blank editor. Use `tgo --clean .` to skip the
+[saved layout and command](docs/USER_GUIDE.md#opening-and-switching-workspaces).
+
+Press **Ctrl+N** for a new blank file. **Ctrl+S** opens Save As so you can
+name your draft.
 
 If a project has several commands, the first Build or Run asks which one to
 use. Switching files keeps that choice.

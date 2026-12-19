@@ -101,7 +101,7 @@ def receive(fd, marker, timeout):
 
 
 def startup(terminal, args):
-    named = args == ["main.go"]
+    named = bool(args)  # Both fixture directories have one root program.
     with launch(terminal, args) as (fd, _, start):
         first = receive(fd, b"\x1b[", START_TIMEOUT)
         output = time.monotonic()

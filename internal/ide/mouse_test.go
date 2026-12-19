@@ -339,6 +339,7 @@ func TestMouseRestore(t *testing.T) {
 	root := commandsFixture(t)
 	path := writeFixture(t, root, "shared/long.go", "package shared\n"+strings.Repeat("// text\n", 90))
 	a := launch(t, root, false, 80, 25)
+	dismissQuickOpen(t, a)
 	openPath(t, a, "go.mod")
 	press(a, tcell.KeyCtrlP, "ct", tcell.KeyEnd, tcell.KeyEnter)
 	waitPicker(t, a)

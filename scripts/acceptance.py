@@ -268,10 +268,7 @@ class Terminal:
             f"Unexpected workspace: {saved}",
         )
         self.launch(self.tmp / "turbo-go/tgo", ".")
-        self.expect(TARGET, "NONAME.GO", "1:1 ")
-        self.exit()
-        check(json.loads(state.read_text()) == saved, "Blank launch erased the saved layout")
-        self.restore()
+        self.expect(*parts, "repo • app.go")
         for width, height, original in [(80, 25, before), (132, 43, wide)]:
             self.resize(width, height)
             actual = self.expect(*parts)
@@ -298,7 +295,12 @@ class Terminal:
         self.resize(80, 25)
         self.expect(TARGET, "┐╔", "a.reset()")
         self.exit()
-        print("PASS restore, build and resize recovery")
+        self.launch(self.tmp / "turbo-go/tgo", "--clean", ".")
+        self.expect("Quick Open", "Project files")
+        self.keys("Escape")
+        self.expect("repo • NONAME.GO", "│Choose…")
+        self.exit()
+        print("PASS directory restore, build, resize recovery and clean launch")
 
     def drafts(self):
         self.repo = self.tmp / "drafts"
@@ -392,9 +394,7 @@ class Terminal:
         edited = main.read_text().replace("package main", "package main // edited")
         target = "│. (demo[1])"
         self.launch(self.tmp / "turbo-go/tgo", ".")
-        self.expect(target, "NONAME.GO")
-        self.keys("C-o", "main.go", "Enter")
-        capture("literal-directory", self.expect(target, 'println("HELLO demo[1]")'))
+        capture("literal-directory", self.expect(target, "demo[1] • main.go", 'println("HELLO demo[1]")'))
         self.keys("End", " // edited", "C-s")
         self.expect("Saved main.go", "package main // edited")
         check(main.read_text() == edited, "Ctrl+S missed the requested module")
@@ -1763,7 +1763,11 @@ func main() {
         )
         # A directory launch must not pick the first command's main.go.
         self.launch(self.tmp / "turbo-go/tgo", ".")
-        self.expect("│Choose…", "NONAME.GO", "1:1 ")
+        self.expect("Quick Open", "Project files")
+        self.keys("cmd/keydiag/main.go")
+        capture("directory-quick", self.expect("cmd/keydiag/main.go", "1 / 1"))
+        self.keys("Escape")
+        self.expect("│Choose…", "repo • NONAME.GO", "1:1 ")
         self.keys("C-o")
         capture("directory-open", self.expect("Folders and files", "cmd/"))
         self.keys("cmd/keydiag/main.go", "Enter")
@@ -1861,7 +1865,11 @@ func main() {
             '  version := 1\n  version++\n  fmt.Printf("%s v%d %q\\n", name, version, os.Args[1:])\n}\n'
         )
         self.launch(self.tmp / "turbo-go/tgo", ".")
-        self.expect("│Choose…", "NONAME.GO")
+        self.expect("Quick Open", "Project files")
+        self.keys("helper/show.go", "Enter")
+        self.expect("│Choose…", "show.go", "version := 1")
+        self.keys("C-w")
+        self.expect("NONAME.GO")
         self.resize(width, height)
         self.keys("C-p", "c", "t")
         self.expect("Select Target", "./cmd/one", "./cmd/two")

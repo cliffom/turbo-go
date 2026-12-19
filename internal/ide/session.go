@@ -21,7 +21,8 @@ type persistence struct {
 	file            project.SessionFile
 	previous, local project.History
 	historyOK       bool
-	unopened        *project.Session // Layout skipped on a directory launch.
+	workspaceName   string
+	unopened        *project.Session // All saved files were unavailable.
 }
 
 type startup struct {
@@ -29,7 +30,9 @@ type startup struct {
 	outgoing       persistence
 	outgoingRecent project.History
 	path           string
-	directory      bool
+	scope          project.WorkspaceScope
+	initial        *discovery
+	quick          *picker
 	state          project.Session
 	windows        []project.RestoredWindow
 	recent         project.History
@@ -37,8 +40,6 @@ type startup struct {
 	err            error
 }
 
-// A command-line directory sets the scope without selecting a source file.
-// File launches and explicit workspace switches restore the saved desktop.
 func loadStartup(ctx context.Context, path string, clean bool) startup {
 	if path == "" {
 		return startup{}
@@ -52,18 +53,55 @@ func loadStartup(ctx context.Context, path string, clean bool) startup {
 		return startup{err: err}
 	}
 	r := loadSession(ctx, path, clean)
-	r.directory = info.IsDir()
-	if !r.directory {
+	if !info.IsDir() {
 		r.windows, r.err = r.state.RestoreSources(ctx, path)
+		return r
+	}
+	r.windows, r.err = r.state.RestoreSources(ctx, "")
+	if r.err == nil && len(r.windows) == 0 {
+		r.openDirectory(ctx)
 	}
 	return r
+}
+
+// Only a root main.go needs command discovery before choosing the first
+// input destination. Saved windows and library browsing can start without it.
+func (r *startup) openDirectory(ctx context.Context) {
+	if len(r.state.Windows) > 0 {
+		saved := r.state
+		r.unopened = &saved
+	}
+	if main := project.RootMain(r.path); main != "" && r.scope.Root() != "" {
+		targets, entry, err := r.scope.Commands(ctx, runner.Go)
+		if r.state.Target.Dir == "" {
+			r.initial = &discovery{all: targets, targets: targets, err: err}
+		}
+		if err == nil && project.SamePath(main, entry) {
+			if src, err := project.LocateSource(ctx, main, nil); err == nil {
+				r.windows = []project.RestoredWindow{{
+					Window:   project.Window{Path: src.Path, OpenedFrom: r.path},
+					Revision: src.Saved, Opened: true,
+				}}
+				return
+			}
+		}
+	}
+	files, skipped, err := project.List(ctx, r.path, true)
+	if err != nil {
+		r.status = "Cannot read folder • " + pathError(err)
+	} else if len(files) > 0 {
+		r.quick = &picker{root: r.path, files: files, skipped: skipped}
+	}
 }
 
 func loadSession(ctx context.Context, path string, clean bool) startup {
 	r := startup{path: path}
 	if path != "" {
 		var err error
-		r.file, r.state, err = project.LoadSession(ctx, path, runner.Go, clean)
+		r.scope, err = project.ResolveWorkspace(ctx, path, runner.Go)
+		if err == nil {
+			r.file, r.state, err = r.scope.LoadSession(ctx, clean)
+		}
 		if err != nil {
 			r.status = "Workspace state unavailable • try --clean"
 		}
@@ -283,21 +321,21 @@ func (a *app) applyStartup(r startup) error {
 	s := r.state
 	a.status = r.status
 	a.workspacePath = r.path
-	if r.directory {
-		if len(s.Windows) > 0 {
-			a.unopened = &s
-		}
-	} else if len(r.windows) == 0 {
-		// A temporarily unavailable volume must not erase the last layout.
-		a.file = project.SessionFile{}
-		a.status = "No saved files available"
-		a.replay()
-		return nil
-	} else {
+	if len(r.windows) > 0 {
 		a.restoreWindows(r)
 	}
+	a.workspaceName = filepath.Base(cmp.Or(r.scope.Root(), a.workspacePath))
 	a.savedTarget = s.Target
-	a.autoTarget(r.path)
+	if r.initial != nil {
+		a.targetOrigin = r.path
+		a.discovered(*r.initial)
+	} else {
+		a.autoTarget(r.path)
+	}
+	if r.quick != nil {
+		a.dialogState = dialogState{prompt: promptQuick, picker: r.quick}
+		a.matchFiles()
+	}
 	a.replay()
 	return nil
 }
@@ -348,8 +386,7 @@ func (a *app) snapshot() project.Session {
 			Depth: slices.Index(named, d), Bounds: a.custom[d],
 		})
 	}
-	// A directory visit without named windows should not erase the layout
-	// available to an explicit file launch or Open Workspace.
+	// A temporarily unavailable volume must not erase the last layout.
 	if len(s.Windows) == 0 && a.unopened != nil {
 		s.Windows, s.Tiled, s.Maximized = a.unopened.Windows, a.unopened.Tiled, a.unopened.Maximized
 	}

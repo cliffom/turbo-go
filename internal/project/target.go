@@ -95,23 +95,55 @@ func decodeList[T any](ctx context.Context, data []byte) ([]T, error) {
 // ErrNoCommand means discovery succeeded but found no runnable package.
 var ErrNoCommand = errors.New("no main package found")
 
+// WorkspaceScope keeps session identity and the initial command scan on
+// the same Go environment, without a second go env or workspace query.
+type WorkspaceScope struct {
+	base     Target
+	patterns []string
+}
+
+// ResolveWorkspace finds the Go workspace, standalone module or folder for path.
+func ResolveWorkspace(ctx context.Context, path string, run GoCommand) (WorkspaceScope, error) {
+	base, patterns, err := scope(ctx, path, run)
+	return WorkspaceScope{base: base, patterns: patterns}, err
+}
+
+// Root identifies the shared desktop even when the user opens a nested file.
+func (w WorkspaceScope) Root() string { return w.base.Root }
+
 // Discover asks Go which packages are commands for this platform. -find
 // avoids loading dependencies while the developer is opening a project.
 func Discover(ctx context.Context, path string, run GoCommand, sources ...Source) ([]Target, error) {
-	base, patterns, err := scope(ctx, path, run)
+	w, err := ResolveWorkspace(ctx, path, run)
 	if err != nil {
 		return nil, err
 	}
-	files, err := base.buildSources(ctx, sources)
-	if err != nil {
-		return nil, err
+	targets, _, err := w.Commands(ctx, run, sources...)
+	return targets, err
+}
+
+// RootMain returns a candidate for automatic opening, never a nested file.
+func RootMain(dir string) string {
+	path := filepath.Join(physicalDir(dir), mainFile)
+	if info, err := os.Lstat(path); err == nil && info.Mode().IsRegular() {
+		return path
 	}
-	pkgs, _, err := base.listPackages(ctx, run, files, "-find", patterns...)
+	return ""
+}
+
+// Commands also reports the active main.go of a sole command, if present.
+// Use Go's file list so a build-excluded main.go cannot become the entry.
+func (w WorkspaceScope) Commands(ctx context.Context, run GoCommand, sources ...Source) ([]Target, string, error) {
+	files, err := w.base.buildSources(ctx, sources)
 	if err != nil {
-		return nil, err
+		return nil, "", err
+	}
+	pkgs, _, err := w.base.listPackages(ctx, run, files, "-find", w.patterns...)
+	if err != nil {
+		return nil, "", err
 	}
 	var targets []Target
-	var problem string
+	var problem, main string
 	for _, p := range pkgs {
 		if p.Error != nil && problem == "" {
 			problem = p.Error.Err
@@ -119,21 +151,27 @@ func Discover(ctx context.Context, path string, run GoCommand, sources ...Source
 		if p.Name != "main" || p.Dir == "" || len(p.GoFiles)+len(p.CgoFiles) == 0 {
 			continue
 		}
-		t := base
+		t := w.base
 		t.Dir = p.Dir
 		if p.Module != nil {
 			t.Mod, t.ModulePath = p.Module.GoMod, p.Module.Path
 		}
 		targets = append(targets, t)
+		if slices.Contains(p.GoFiles, mainFile) || slices.Contains(p.CgoFiles, mainFile) {
+			main = filepath.Join(p.Dir, mainFile)
+		}
 	}
 	if len(targets) == 0 {
 		if problem != "" {
-			return nil, fmt.Errorf("no Go command: %s", problem)
+			return nil, "", fmt.Errorf("no Go command: %s", problem)
 		}
-		return nil, fmt.Errorf("%w in %s", ErrNoCommand, base.Root)
+		return nil, "", fmt.Errorf("%w in %s", ErrNoCommand, w.base.Root)
 	}
 	slices.SortFunc(targets, func(a, b Target) int { return strings.Compare(a.Label(), b.Label()) })
-	return targets, ctx.Err()
+	if len(targets) != 1 {
+		main = ""
+	}
+	return targets, main, ctx.Err()
 }
 
 func resolveScope(ctx context.Context, dir, path string, run GoCommand) (Target, []string, error) {

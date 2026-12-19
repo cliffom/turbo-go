@@ -159,6 +159,7 @@ func TestBookmarkWorkspaceLifetime(t *testing.T) {
 	isolateState(t)
 	root, other := commandsFixture(t), commandsFixture(t)
 	a := launch(t, root, false, 80, 25)
+	dismissQuickOpen(t, a)
 	d := a.current()
 	a.setBookmark(8)
 	submitName(a, "fw", filepath.Join(root, "missing"))
