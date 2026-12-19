@@ -99,7 +99,11 @@ func (b *Buffer) replace(text string, record bool) {
 	parts[n] += suffix
 	if !slices.Equal(parts, b.lines[a.Row:z.Row+1]) {
 		if record {
-			b.record()
+			if a.Row == z.Row && n == 0 {
+				b.recordLine()
+			} else {
+				b.record()
+			}
 		}
 		after := a.Row + 1
 		if a.Col == 0 {

@@ -37,7 +37,7 @@ func TestEditAndHistory(t *testing.T) {
 func TestHistoryReleasesDiscardedSnapshots(t *testing.T) {
 	checkReleased := func(stack string, s snapshot) {
 		t.Helper()
-		if s.lines != nil || s.points != nil || s.bookmarks != nil || s.shifts != nil {
+		if s.lines != nil || s.oldLine != "" || s.points != nil || s.bookmarks != nil || s.shifts != nil {
 			t.Errorf("%s still references a discarded snapshot", stack)
 		}
 	}
