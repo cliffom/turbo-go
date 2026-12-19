@@ -12,6 +12,17 @@
      in docs/CONTRIBUTING.md. Remove this item if it does not apply. -->
 - [ ] I reused or defined named values in the owning package and verified the affected callers and tests.
 
+## Performance and resource use
+
+<!-- Follow "Performance requirements" in docs/CONTRIBUTING.md.
+     For no runtime impact, give a one-line reason.
+     Otherwise describe the affected workflows and how you checked them.
+     For sensitive paths, include the baseline and candidate revisions,
+     workload, environment, commands, medians and ranges. Separate simulated
+     screens, packaged terminal runs and live tools. Explain regressions,
+     any missing evidence and the decision or follow-up needed. -->
+- [ ] I reported the impact on affected workflows with measurements where required, or explained why runtime is unaffected.
+
 ## Regression risk
 
 <!-- Which existing workflows could break? Describe the tests that protect them, including failure or cancellation where relevant. -->

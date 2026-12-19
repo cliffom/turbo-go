@@ -9,6 +9,7 @@ These instructions apply throughout the repository. Start with the
 | --- | --- |
 | [User guide](docs/USER_GUIDE.md) | Check current behavior, keyboard and mouse controls, and workflows from editing through debugging. |
 | [Contribution guide](docs/CONTRIBUTING.md) | Read before editing. Humans and agents share the same package boundaries, conventions, tests and review process. |
+| [Performance requirements](docs/CONTRIBUTING.md#performance-requirements) | Assess every change, measure affected workflows and compare the combined release candidate with the previous stable build. |
 | [Offline graphics template](docs/CONTRIBUTING.md#offline-graphics-template) | Update the standalone module pin in `templates/graphics` and verify the bundled starter and gallery. |
 | [Dialog inventory](docs/DIALOGS.md) | Check dialog entry points, ownership and regression coverage. |
 | [Project kickoff](docs/KICKOFF.md) | Check the design goals and first five minutes. The initial setup steps are historical. |
@@ -40,6 +41,10 @@ These instructions apply throughout the repository. Start with the
    IDs and states. Name shared limits, sentinels and values whose meaning
    would otherwise be unclear. Keep ordinary display text and obvious local
    values inline.
+5. Apply the [performance requirements](docs/CONTRIBUTING.md#performance-requirements)
+   to features, fixes and refactors. Identify affected workflows and capture
+   a baseline before changing a performance-sensitive path. Explain briefly
+   when a change has no runtime impact.
 
 ## Deliver a release batch
 
@@ -73,6 +78,9 @@ These instructions apply throughout the repository. Start with the
   [terminal review](docs/CONTRIBUTING.md#terminal-review) at 40×14 and 80×25.
 - Keep editor state and drawing on the UI goroutine. Give workers snapshots,
   cancellation and a shutdown path. Ignore results from superseded work.
+- Keep the first edit independent of language server readiness. Wait for
+  events when idle. Bound queued work and caches, coalesce stale work and
+  release discarded history and worker resources promptly.
 - Test language changes with the pinned gopls from `make integration`.
   Keep scratch analysis isolated and check unsaved edits after server restart.
 - Preserve unsaved edits on errors and cancellation. Switching focus must
@@ -86,6 +94,10 @@ These instructions apply throughout the repository. Start with the
 
 ## Verify and hand off
 
+- Report comparable before/after measurements for affected workflows.
+  Request changes for missing evidence or unexplained repeatable regressions.
+  Follow the [review and release requirements](docs/CONTRIBUTING.md#performance-requirements)
+  before accepting a trade-off or recommending a release.
 - During review, request changes for hardcoded internal IDs, duplicate definitions
   of the same concept or unnamed shared limits and sentinels. Trace each affected
   identifier from its definition to its consumers and check the tests.
