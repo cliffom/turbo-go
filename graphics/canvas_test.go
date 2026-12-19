@@ -147,6 +147,19 @@ func TestFillRectangleAllocations(t *testing.T) {
 	}
 }
 
+func TestClearAllocations(t *testing.T) {
+	c := canvas(t, 24, 24)
+	var ink graphics.Color
+	allocs := testing.AllocsPerRun(1000, func() {
+		ink++
+		c.Clear(ink)
+	})
+	pixel(t, c, 23, 23, ink)
+	if allocs != 0 {
+		t.Fatalf("Clear allocated %v objects per call, want zero", allocs)
+	}
+}
+
 func TestFillRectangleIndependentCanvases(t *testing.T) {
 	for _, ink := range []graphics.Color{graphics.LightRed, graphics.LightGreen} {
 		t.Run(fmt.Sprintf("%06x", ink), func(t *testing.T) {
@@ -162,17 +175,46 @@ func TestFillRectangleIndependentCanvases(t *testing.T) {
 	}
 }
 
+const skyBandHeight = 8
+
 func BenchmarkFillRectangle(b *testing.B) {
-	for _, size := range [][2]int{{24, 24}, {benchWidth, benchHeight}} {
-		w, h := size[0], size[1]
+	bench := func(width, height, w, h int) {
 		b.Run(fmt.Sprintf("%dx%d", w, h), func(b *testing.B) {
-			c := canvas(b, benchWidth, benchHeight)
+			c := canvas(b, width, height)
 			var ink graphics.Color
 			for b.Loop() {
 				ink++
 				c.FillRectangle(0, 0, w-1, h-1, ink)
 			}
 		})
+	}
+	bench(benchWidth, benchHeight, 24, 24)
+	bench(benchWidth, benchHeight, benchWidth, benchHeight)
+	bench(spaceWidth, spaceHeight, spaceWidth, 1)
+	bench(spaceWidth, spaceHeight, spaceWidth, skyBandHeight)
+	bench(spaceWidth, spaceHeight, 2, 25)
+	bench(spaceWidth, spaceHeight, 4, 4)
+	bench(spaceWidth, spaceHeight, spaceWidth, spaceHeight)
+}
+
+func BenchmarkClear(b *testing.B) {
+	c := canvas(b, spaceWidth, spaceHeight)
+	var ink graphics.Color
+	for b.Loop() {
+		ink++
+		c.Clear(ink)
+	}
+}
+
+// One operation repaints all 90 bands of the Space Gophers sky.
+func BenchmarkSkyGradient(b *testing.B) {
+	c := canvas(b, spaceWidth, spaceHeight)
+	for b.Loop() {
+		ink := benchInk
+		for y := 0; y < spaceHeight; y += skyBandHeight {
+			c.FillRectangle(0, y, spaceWidth-1, y+skyBandHeight-1, ink)
+			ink++
+		}
 	}
 }
 

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-	"image/draw"
 
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/basicfont"
@@ -55,12 +54,9 @@ type Canvas struct {
 	state  *canvasState
 }
 
-// Shallow copies share the pixels, pending writes and reusable fill source.
-// draw.Draw consumes the uniform synchronously before the ink changes again.
+// Shallow copies share the pixels and pending writes.
 type canvasState struct {
-	ink     color.RGBA
-	dirty   bool
-	uniform image.Uniform
+	dirty bool
 }
 
 // New returns an opaque black canvas or an error if either dimension is outside
@@ -73,15 +69,14 @@ func New(width, height int) (*Canvas, error) {
 		pixels: image.NewRGBA(image.Rect(0, 0, width, height)),
 		state:  &canvasState{},
 	}
-	c.state.uniform.C = &c.state.ink
 	c.Clear(Black)
 	return c, nil
 }
 
 // Clear replaces every pixel with opaque ink, even for Black.
 func (c *Canvas) Clear(ink Color) {
-	c.state.dirty = true
-	draw.Draw(c.pixels, c.pixels.Bounds(), image.NewUniform(ink.rgba()), image.Point{}, draw.Src)
+	size := c.pixels.Bounds().Max
+	c.FillRectangle(0, 0, size.X-1, size.Y-1, ink)
 }
 
 // ClearTransparent makes every pixel transparent. Draw on the cleared
