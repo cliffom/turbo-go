@@ -274,10 +274,16 @@ CGO_ENABLED=0 go run ./examples/bounce
 CGO_ENABLED=0 go run ./examples/paint
 ```
 
-The first command compares every byte of the rendered image with the canvas
+The native test compares every byte of the rendered image with the canvas
 across static, idle and moving frames, writes through a canvas copy and
-texture recreation. Repeat with `TGO_TEST_GRAPHICS_WINDOW=1 go test -race -count=1 .`.
+texture recreation. It also compares a 384×216 checkerboard presented
+at 2× and 3× with `DrawCanvas`, including the margins at 1280×720.
+Repeat with `TGO_TEST_GRAPHICS_WINDOW=1 go test -race -count=1 .`.
 Ordinary tests count texture creations and uploads without opening a window.
+Try the [window options](USER_GUIDE.md#pixel-art-windows) with Show and
+Animate in separate processes on Retina. Check the Unicode title and
+the default title in circles. Resize through 3×, 2×, below 1× and back.
+Check the four corners and click just outside each edge in the margins.
 For the two circles commands, check that ten rings remain circular after
 covering the window and switching focus. Exit once with Esc and once with
 the close button. Repeat with the unpacked SDK's `go` executable to verify
@@ -294,6 +300,15 @@ keys. Test Esc and window close in the drawing. From Turbo Go, stop with
 Ctrl+C while moving, rerun and check the initial state. Repeat the console
 input check separately. Keep physical observations separate from injected
 input and deterministic tests.
+
+For sprite changes, run the following benchmark in `graphics`. Each
+SpriteRow operation scrolls a row of tiles across a 384-pixel canvas.
+Compare whole and flipped sprites with regions at the same scale.
+Check for zero allocations on every draw path.
+
+```sh
+go test -run '^$' -bench 'SpriteBatch|SpriteCoverage|SpriteRow' -benchmem -count=5 .
+```
 
 ## Go conventions
 

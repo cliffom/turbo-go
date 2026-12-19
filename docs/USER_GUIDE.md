@@ -185,6 +185,55 @@ Both constructors require equal row lengths and dimensions from 1 through
 `graphics.MaxDimension`. Missing colors and a palette entry for space are
 also errors. Row and column numbers start at one.
 
+### Flip a pose and select a frame
+
+These methods and the [window options](#pixel-art-windows) are in the
+development graphics module. The bundled starter still uses an earlier version.
+
+Build one right-facing pose before animation starts. The space at the
+left counts toward its width.
+
+```go
+pose := graphics.MustNewSprite([]string{
+    " YY ",
+    " YYY",
+    " Y  ",
+}, map[rune]graphics.Color{'Y': graphics.Yellow})
+facing := graphics.FlipNone
+```
+
+In the frame callback, keep the last direction when neither arrow is held.
+
+```go
+if in.KeyDown(graphics.KeyLeft) {
+    facing = graphics.FlipHorizontal
+} else if in.KeyDown(graphics.KeyRight) {
+    facing = graphics.FlipNone
+}
+screen.Clear(graphics.Blue)
+screen.DrawSpriteFlipped(80, 60, pose, 3, facing)
+return true
+```
+
+The pose turns within the same 12×9 box. Its transparent margins turn
+with it. Use `graphics.FlipVertical` to turn it upside down or
+`graphics.FlipHorizontal | graphics.FlipVertical` to do both.
+
+For a sheet of three 16×16 walking poses in a row, import `"image"`
+and select the middle pose. Use either a sprite made from text or a
+snapshot from `art.Sprite()`.
+
+```go
+frame := image.Rect(16, 0, 32, 16)
+screen.DrawSpriteRegion(80, 60, sheet, frame, 3, facing)
+```
+
+The source starts at (16, 0) and ends just before (32, 16). Only columns
+16 through 31 turn and scale. Neither method changes or copies the sprite.
+Transparent pixels preserve the background and drawing clips at the canvas
+edges. An empty rectangle, any part outside the sheet, a nil or empty
+sprite, or a scale of zero or less draws nothing.
+
 ### Drawing sprites
 
 Choose **Drawing Sprites** in the [graphics examples](#graphics-examples).
@@ -339,6 +388,35 @@ input stays with Turbo Go, where **Ctrl+C** stops the program.
 
 Projects created with an earlier template keep their original library.
 Create a fresh project to use these methods.
+
+### Pixel art windows
+
+With the development graphics module, draw directly on a 384×216 canvas
+and let the window enlarge it. For example, Emberfall can present its
+playfield without a second canvas or a `DrawCanvas` call each frame.
+
+```go
+options := graphics.WindowOptions{
+    Title:        "Emberfall — Mosswood Pass",
+    IntegerScale: true,
+}
+if err := screen.ShowWithOptions(options); err != nil {
+    log.Fatal(err)
+}
+```
+
+For animation, call `screen.AnimateWithOptions(next, options)` instead,
+where `next` is your usual frame callback. An empty title keeps
+**Turbo Graphics**. The options apply only to this window. Leave
+`IntegerScale` off for the usual smooth fit as the window changes size.
+
+The initial window size is unchanged. Resize to 1152×648 for an exact
+3× image. At 1280×720 the image stays at 3× with black margins of 64
+points on each side and 36 above and below. The largest whole scale
+that fits uses window points, including on Retina displays. Below 1×
+the picture shrinks proportionally to keep the entire playfield visible.
+Drawing, snapshots and mouse positions stay in 384×216 canvas pixels.
+The pointer counts as outside in the margins.
 
 ### Use a gamepad
 

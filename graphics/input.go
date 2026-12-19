@@ -199,7 +199,7 @@ type sample struct {
 func (s *inputState) filter(raw sample, size image.Point) Input {
 	var in Input
 	in.pad = s.pad.filter(raw.pad, s.paused)
-	// CursorPositionF already accounts for display scaling and letterboxing.
+	// The window has converted the pointer to logical canvas coordinates.
 	// Test before truncating so a fraction just left of zero stays outside.
 	if raw.x >= 0 && raw.x < float64(size.X) && raw.y >= 0 && raw.y < float64(size.Y) {
 		in.x, in.y, in.inside = int(raw.x), int(raw.y), true

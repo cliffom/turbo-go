@@ -2,6 +2,7 @@ package graphics_test
 
 import (
 	"fmt"
+	"image"
 	"strings"
 	"testing"
 
@@ -211,5 +212,41 @@ func BenchmarkSpriteCoverage(b *testing.B) {
 				c.DrawSprite(tc.x, tc.y, s, tc.scale)
 			}
 		})
+	}
+}
+
+// Scroll a row across both edges of a 384-pixel playfield. Compare the
+// same artwork stored alone and in the middle of a three-frame sheet.
+func BenchmarkSpriteRow(b *testing.B) {
+	rows := make([]string, len(benchSpriteRows))
+	for i, row := range benchSpriteRows {
+		rows[i] = strings.Repeat(row, 3)
+	}
+	sheet := sprite(b, rows, benchSpritePalette)
+	s := sprite(b, benchSpriteRows, benchSpritePalette)
+	frame := image.Rect(s.Width(), 0, 2*s.Width(), s.Height())
+	const width = 384
+	for _, scale := range []int{1, 2, 3} {
+		c := canvas(b, width, s.Height()*scale)
+		step := s.Width() * scale
+		for _, tc := range []struct {
+			name string
+			draw func(int)
+		}{
+			{"Whole", func(x int) { c.DrawSprite(x, 0, s, scale) }},
+			{"Flipped", func(x int) { c.DrawSpriteFlipped(x, 0, s, scale, graphics.FlipHorizontal) }},
+			{"Region", func(x int) { c.DrawSpriteRegion(x, 0, sheet, frame, scale, graphics.FlipNone) }},
+			{"RegionFlipped", func(x int) { c.DrawSpriteRegion(x, 0, sheet, frame, scale, graphics.FlipHorizontal) }},
+		} {
+			b.Run(fmt.Sprintf("%dx/%s", scale, tc.name), func(b *testing.B) {
+				offset := 0
+				for b.Loop() {
+					for x := -offset; x < width; x += step {
+						tc.draw(x)
+					}
+					offset = (offset + 1) % step
+				}
+			})
+		}
 	}
 }

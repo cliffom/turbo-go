@@ -30,7 +30,7 @@ func TestAnimationUploads(t *testing.T) {
 		}
 		return true
 	}
-	err = show(c, next, &started, func(w *window) error {
+	err = (WindowOptions{}).show(c, next, &started, func(w *window) error {
 		creates, uploads := 0, 0
 		create := func(src image.Image) *ebiten.Image {
 			creates++
