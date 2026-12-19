@@ -13,10 +13,28 @@ import (
 // Ebitengine owns the main thread and supports only one run per process.
 var displayStarted atomic.Bool
 
+const defaultWindowTitle = "Turbo Graphics"
+
+// WindowOptions configures one display attempt. Its zero value matches
+// [Canvas.Show] and [Canvas.Animate].
+type WindowOptions struct {
+	// Title sets the window title. An empty title uses "Turbo Graphics".
+	Title string
+	// IntegerScale centers the canvas at the largest whole-number scale
+	// that fits the window, with black margins. Below 1× the entire image
+	// shrinks proportionally. Drawing and input stay in canvas pixels.
+	IntegerScale bool
+}
+
 // Show displays the finished canvas until Esc or window close. Call it once
 // from main, even if startup fails. Do not draw while Show is running.
 func (c *Canvas) Show() error {
-	return show(c, nil, &displayStarted, runWindow)
+	return c.ShowWithOptions(WindowOptions{})
+}
+
+// ShowWithOptions works like [Canvas.Show] with the given window settings.
+func (c *Canvas) ShowWithOptions(options WindowOptions) error {
+	return options.show(c, nil, &displayStarted, runWindow)
 }
 
 // Animate calls next once per focused display frame. The rate depends on
@@ -31,26 +49,36 @@ func (c *Canvas) Show() error {
 // again. Escape, window close and returning false end normally. Call either
 // Show or Animate once from main. Both report display errors.
 func (c *Canvas) Animate(next func(Input) bool) error {
+	return c.AnimateWithOptions(next, WindowOptions{})
+}
+
+// AnimateWithOptions works like [Canvas.Animate] with the given window settings.
+func (c *Canvas) AnimateWithOptions(next func(Input) bool, options WindowOptions) error {
 	if next == nil {
 		return errors.New("graphics: Animate needs a frame callback")
 	}
-	return show(c, next, &displayStarted, runWindow)
+	return options.show(c, next, &displayStarted, runWindow)
 }
 
-func show(c *Canvas, next func(Input) bool, started *atomic.Bool, run func(*window) error) error {
+func (options WindowOptions) show(c *Canvas, next func(Input) bool, started *atomic.Bool, run func(*window) error) error {
 	if c == nil || c.pixels == nil || c.state == nil {
 		return errors.New("graphics: create a canvas with New before displaying it")
 	}
 	if started.Swap(true) {
 		return errors.New("graphics: call Show or Animate only once per program")
 	}
-	if err := run(&window{canvas: *c, next: next}); err != nil {
+	if options.Title == "" {
+		options.Title = defaultWindowTitle
+	}
+	if err := run(&window{canvas: *c, next: next, options: options}); err != nil {
 		return fmt.Errorf("graphics: show window: %w", err)
 	}
 	return nil
 }
 
 type window struct {
+	options WindowOptions
+	view    viewport
 	canvas  Canvas
 	frame   *ebiten.Image
 	next    func(Input) bool
@@ -65,7 +93,7 @@ func runWindow(w *window) error {
 	}
 	width, height := monitor.Size()
 	size := initialSize(w.canvas.pixels.Bounds().Size(), width, height)
-	ebiten.SetWindowTitle("Turbo Graphics")
+	ebiten.SetWindowTitle(w.options.Title)
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
 	ebiten.SetWindowSize(size.X, size.Y)
 	// Sample focus even in the background. Sync avoids catch-up updates
@@ -85,8 +113,26 @@ func initialSize(canvas image.Point, width, height int) image.Point {
 		max(1, int(math.Round(float64(canvas.Y)*scale))))
 }
 
-func (w *window) Layout(_, _ int) (int, int) {
+// Leave aspect fitting and cursor conversion to Ebitengine by default
+// and whenever the window is too small for a whole-number scale.
+const fitToWindowScale = 0
+
+// Integer scaling uses window points. Ebitengine still handles Retina.
+type viewport struct {
+	scale  int
+	offset image.Point
+}
+
+func (w *window) Layout(width, height int) (int, int) {
 	size := w.canvas.pixels.Bounds().Max
+	w.view = viewport{scale: fitToWindowScale}
+	if w.options.IntegerScale {
+		scale := min(width/size.X, height/size.Y)
+		if scale >= 1 {
+			w.view = viewport{scale: scale, offset: image.Pt((width-size.X*scale)/2, (height-size.Y*scale)/2)}
+			return width, height
+		}
+	}
 	return size.X, size.Y
 }
 
@@ -115,6 +161,10 @@ func (w *window) advance(focused bool, raw sample) error {
 		w.input.paused = true
 		return nil
 	}
+	if v := w.view; v.scale != fitToWindowScale {
+		raw.x = (raw.x - float64(v.offset.X)) / float64(v.scale)
+		raw.y = (raw.y - float64(v.offset.Y)) / float64(v.scale)
+	}
 	in := w.input.filter(raw, w.canvas.pixels.Bounds().Size())
 	if in.KeyDown(keyEscape) || (w.next != nil && !w.next(in)) {
 		w.stopped = true
@@ -125,7 +175,12 @@ func (w *window) advance(focused bool, raw sample) error {
 
 func (w *window) Draw(screen *ebiten.Image) {
 	w.syncFrame(ebiten.NewImageFromImage, (*ebiten.Image).WritePixels)
-	screen.DrawImage(w.frame, nil)
+	var op ebiten.DrawImageOptions
+	if v := w.view; v.scale != fitToWindowScale {
+		op.GeoM.Scale(float64(v.scale), float64(v.scale))
+		op.GeoM.Translate(float64(v.offset.X), float64(v.offset.Y))
+	}
+	screen.DrawImage(w.frame, &op)
 }
 
 // Update and Draw are serialized. Keep pending writes across updates until

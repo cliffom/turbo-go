@@ -47,18 +47,18 @@ func TestShow(t *testing.T) {
 			return result
 		}
 		for _, invalid := range []*Canvas{nil, {}, {pixels: c.pixels}, {state: c.state}} {
-			if err := show(invalid, nil, &started, run); err == nil || started.Load() || calls != 0 {
+			if err := (WindowOptions{}).show(invalid, nil, &started, run); err == nil || started.Load() || calls != 0 {
 				t.Fatal("invalid canvas started the display", invalid, err)
 			}
 		}
-		if err := show(c, nil, &started, run); !errors.Is(err, result) {
+		if err := (WindowOptions{}).show(c, nil, &started, run); !errors.Is(err, result) {
 			t.Fatalf("Show error = %v, want %v", err, result)
 		}
 		other, err := New(1, 1)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := show(other, nil, &started, run); err == nil || calls != 1 {
+		if err := (WindowOptions{}).show(other, nil, &started, run); err == nil || calls != 1 {
 			t.Fatalf("second Show error = %v, total runs = %d", err, calls)
 		}
 	}
@@ -115,10 +115,10 @@ func TestAnimate(t *testing.T) {
 		}
 		return failure
 	}
-	if err := show(c, next, &started, run); !errors.Is(err, failure) || frames != 3 {
+	if err := (WindowOptions{}).show(c, next, &started, run); !errors.Is(err, failure) || frames != 3 {
 		t.Fatal(err, frames)
 	}
-	if err := show(c, nil, &started, run); err == nil || frames != 3 {
+	if err := (WindowOptions{}).show(c, nil, &started, run); err == nil || frames != 3 {
 		t.Fatal("second display attempt", err, frames)
 	}
 }
@@ -206,6 +206,12 @@ type renderCheck struct {
 }
 
 func (p *renderCheck) Draw(dst *ebiten.Image) {
+	if p.draws == 0 {
+		if err := checkIntegerScale(); err != nil {
+			p.err = err
+			return
+		}
+	}
 	p.window.Draw(dst)
 	got := make([]byte, len(p.canvas.pixels.Pix))
 	dst.ReadPixels(got)
