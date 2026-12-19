@@ -1,6 +1,7 @@
 // Package graphics draws on a canvas with opaque colors. The origin is the top
 // left, x increases to the right and y increases downward. Draw from one
-// goroutine. Call Show from main for a picture or Animate for a moving scene.
+// goroutine. From main, call Show for a picture, Animate for display-paced
+// animation or AnimateFixed for a fixed number of updates per second.
 package graphics
 
 import (

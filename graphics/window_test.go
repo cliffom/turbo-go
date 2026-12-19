@@ -21,7 +21,7 @@ func TestInitialSize(t *testing.T) {
 		{image.Pt(512, 2048), image.Pt(160, 640)},
 		{image.Pt(1, 4096), image.Pt(1, 640)},
 	} {
-		if got := initialSize(tt.canvas, 1280, 800); got != tt.want {
+		if got := (WindowOptions{}).initialSize(tt.canvas, 1280, 800); got != tt.want {
 			t.Errorf("initial size for %v = %v, want %v", tt.canvas, got, tt.want)
 		}
 	}

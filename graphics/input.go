@@ -145,23 +145,29 @@ func mouseBit(button MouseButton) controls {
 	return 1 << (len(keyCodes) + int(button))
 }
 
-// Input is a snapshot for one Animate callback. Snapshots are safe to keep.
-// A key or mouse button released and pressed again in the same frame can
-// report both transitions. Gamepad buttons are sampled once per update.
+// Input is a snapshot for one animation callback. Snapshots are safe to keep.
+// With [Canvas.AnimateFixed], the first tick in a batch receives all observed
+// transitions since the last tick. A tap can report both pressed and released
+// with no button held. Later ticks see only the latest held state and positions.
 type Input struct {
 	pad                     Gamepad
 	down, pressed, released controls
 	x, y                    int
-	inside                  bool
+	inside, interrupted     bool
 }
 
-// KeyDown reports whether key is held, including its first frame.
+// Interrupted reports a return to focus or, with [Canvas.AnimateFixed],
+// a gap longer than 250 ms. It lasts one callback. The program decides
+// whether to pause play.
+func (in Input) Interrupted() bool { return in.interrupted }
+
+// KeyDown reports whether key is held in the latest sample.
 func (in Input) KeyDown(key Key) bool { return in.down&keyBit(key) != 0 }
 
-// KeyPressed reports only the first frame of a press.
+// KeyPressed reports a press once, even if the key has since been released.
 func (in Input) KeyPressed(key Key) bool { return in.pressed&keyBit(key) != 0 }
 
-// KeyReleased reports the first frame after a key is released or loses focus.
+// KeyReleased reports a release once, including after losing focus.
 func (in Input) KeyReleased(key Key) bool { return in.released&keyBit(key) != 0 }
 
 // MousePosition returns the logical pixel under the pointer, or (0, 0, false)
@@ -172,20 +178,20 @@ func (in Input) MousePosition() (x, y int, inside bool) { return in.x, in.y, in.
 // A press that starts outside the canvas is ignored until release.
 func (in Input) MouseDown(button MouseButton) bool { return in.down&mouseBit(button) != 0 }
 
-// MousePressed reports only the first frame of a button press.
+// MousePressed reports a button press once, even if the button is now up.
 func (in Input) MousePressed(button MouseButton) bool {
 	return in.pressed&mouseBit(button) != 0
 }
 
-// MouseReleased reports the first frame after release or loss of focus.
+// MouseReleased reports a release once, including after losing focus.
 func (in Input) MouseReleased(button MouseButton) bool {
 	return in.released&mouseBit(button) != 0
 }
 
 type inputState struct {
-	pad           gamepadState
-	down, blocked controls
-	paused        bool
+	pad             gamepadState
+	down, blocked   controls
+	paused, sampled bool
 }
 
 // A control can go up and come back down between consecutive updates.
@@ -198,6 +204,10 @@ type sample struct {
 
 func (s *inputState) filter(raw sample, size image.Point) Input {
 	var in Input
+	// A window can start unfocused. Block its focus click without
+	// announcing a return before the program has received any input.
+	in.interrupted = s.paused && s.sampled
+	s.sampled = true
 	in.pad = s.pad.filter(raw.pad, s.paused)
 	// The window has converted the pointer to logical canvas coordinates.
 	// Test before truncating so a fraction just left of zero stays outside.

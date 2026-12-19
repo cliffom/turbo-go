@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"image"
+	"math"
 	"sync/atomic"
 	"testing"
 
@@ -18,12 +19,14 @@ func TestWindowOptions(t *testing.T) {
 			title   string
 		}{
 			{WindowOptions{}, "Turbo Graphics"},
-			{WindowOptions{Title: "Emberfall — Mosswood Pass", IntegerScale: true}, "Emberfall — Mosswood Pass"},
+			{WindowOptions{Title: "Emberfall — Mosswood Pass", IntegerScale: true, InitialScale: 3}, "Emberfall — Mosswood Pass"},
 			{WindowOptions{Title: ""}, "Turbo Graphics"},
 		} {
 			var started atomic.Bool
 			err := tc.options.show(c, next, &started, func(w *window) error {
-				if w.options.Title != tc.title || w.options.IntegerScale != tc.options.IntegerScale || (w.next == nil) != (next == nil) {
+				want := tc.options
+				want.Title = tc.title
+				if w.options != want || (w.next == nil) != (next == nil) {
 					t.Fatalf("unexpected display options %+v", w.options)
 				}
 				return nil
@@ -35,10 +38,56 @@ func TestWindowOptions(t *testing.T) {
 	}
 }
 
+func TestInitialScale(t *testing.T) {
+	for _, tc := range []struct {
+		width, height, scale, displayW, displayH int
+		smooth, integer                          image.Point
+	}{
+		{900, 612, 0, 1920, 1080, image.Pt(900, 612), image.Pt(900, 612)},
+		{384, 216, 1, 1920, 1080, image.Pt(384, 216), image.Pt(384, 216)},
+		{480, 360, 2, 1920, 1080, image.Pt(960, 720), image.Pt(960, 720)},
+		{384, 216, 3, 1920, 1080, image.Pt(1152, 648), image.Pt(1152, 648)},
+		{384, 216, 3, 1280, 800, image.Pt(1024, 576), image.Pt(768, 432)},
+		{384, 216, 3, 1920, 675, image.Pt(960, 540), image.Pt(768, 432)},
+		{384, 216, 3, 240, 135, image.Pt(192, 108), image.Pt(192, 108)},
+		{384, 216, math.MaxInt, 1920, 1080, image.Pt(1536, 864), image.Pt(1536, 864)},
+	} {
+		for integer, want := range map[bool]image.Point{false: tc.smooth, true: tc.integer} {
+			options := WindowOptions{InitialScale: tc.scale, IntegerScale: integer}
+			if got := options.initialSize(image.Pt(tc.width, tc.height), tc.displayW, tc.displayH); got != want {
+				t.Errorf("%+v integer=%t: got %v, want %v", tc, integer, got, want)
+			}
+		}
+	}
+	c := artCanvas(t, 1, 1)
+	options := WindowOptions{InitialScale: -1}
+	if c.ShowWithOptions(options) == nil || c.AnimateWithOptions(func(Input) bool { return true }, options) == nil || displayStarted.Load() {
+		t.Fatal("invalid scale should fail before starting a display")
+	}
+}
+
+func TestLaunchPointer(t *testing.T) {
+	for _, tc := range []struct{ width, height, scale, x, y int }{
+		{480, 360, 2, 959, 719}, {384, 216, 3, 1151, 647},
+	} {
+		c := artCanvas(t, tc.width, tc.height)
+		var in Input
+		w := window{canvas: *c, options: WindowOptions{InitialScale: tc.scale, IntegerScale: true}, next: func(i Input) bool { in = i; return true }}
+		size := w.options.initialSize(c.pixels.Bounds().Size(), 1920, 1080)
+		w.Layout(size.X, size.Y)
+		if err := w.advance(true, sample{x: float64(tc.x), y: float64(tc.y)}); err != nil {
+			t.Fatal(err)
+		}
+		if x, y, ok := in.MousePosition(); !ok || x != tc.width-1 || y != tc.height-1 {
+			t.Fatalf("%+v mapped to (%d,%d,%t)", tc, x, y, ok)
+		}
+	}
+}
+
 func TestIntegerScale(t *testing.T) {
 	c := artCanvas(t, 384, 216)
 	var in Input
-	w := window{canvas: *c, options: WindowOptions{IntegerScale: true}, next: func(i Input) bool { in = i; return true }}
+	w := window{canvas: *c, options: WindowOptions{IntegerScale: true, InitialScale: 2}, next: func(i Input) bool { in = i; return true }}
 	for _, tc := range []struct {
 		width, height, scale, left, top int
 	}{

@@ -157,3 +157,21 @@ func TestRapidPress(t *testing.T) {
 		t.Fatal("blocked after fresh press", in)
 	}
 }
+
+func TestInitialFocus(t *testing.T) {
+	var frames []Input
+	w := window{canvas: *artCanvas(t, 2, 2), next: func(in Input) bool { frames = append(frames, in); return true }}
+	for _, focused := range []bool{false, true, false, true, true} {
+		if err := w.advance(focused, sample{down: mouseBit(MouseLeft)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(frames) != 3 || frames[0].Interrupted() || !frames[1].Interrupted() || frames[2].Interrupted() {
+		t.Fatal("expected an interruption only on return", frames)
+	}
+	for _, in := range frames {
+		if in.MouseDown(MouseLeft) || in.MousePressed(MouseLeft) {
+			t.Fatal("accepted focus click", in)
+		}
+	}
+}

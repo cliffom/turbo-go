@@ -24,6 +24,11 @@ type WindowOptions struct {
 	// that fits the window, with black margins. Below 1× the entire image
 	// shrinks proportionally. Drawing and input stay in canvas pixels.
 	IntegerScale bool
+	// InitialScale requests this many window points per canvas pixel at
+	// launch. Zero means 1×. Negative values return an error. The window
+	// shrinks to fit 80% of the display, in whole steps when IntegerScale
+	// is set and at least 1× fits. Resizing ignores InitialScale.
+	InitialScale int
 }
 
 // Show displays the finished canvas until Esc or window close. Call it once
@@ -46,8 +51,8 @@ func (c *Canvas) ShowWithOptions(options WindowOptions) error {
 //
 // Losing focus pauses callbacks. On return, previously held controls report
 // a release. Release held buttons and recenter deflected sticks to use them
-// again. Escape, window close and returning false end normally. Call either
-// Show or Animate once from main. Both report display errors.
+// again. Escape, window close and returning false end normally. Call one
+// display method once from main. All report display errors.
 func (c *Canvas) Animate(next func(Input) bool) error {
 	return c.AnimateWithOptions(next, WindowOptions{})
 }
@@ -64,8 +69,11 @@ func (options WindowOptions) show(c *Canvas, next func(Input) bool, started *ato
 	if c == nil || c.pixels == nil || c.state == nil {
 		return errors.New("graphics: create a canvas with New before displaying it")
 	}
+	if options.InitialScale < 0 {
+		return errors.New("graphics: InitialScale cannot be negative")
+	}
 	if started.Swap(true) {
-		return errors.New("graphics: call Show or Animate only once per program")
+		return errors.New("graphics: display only once per program")
 	}
 	if options.Title == "" {
 		options.Title = defaultWindowTitle
@@ -82,6 +90,7 @@ type window struct {
 	canvas  Canvas
 	frame   *ebiten.Image
 	next    func(Input) bool
+	fixed   *fixedAnimation
 	input   inputState
 	stopped bool
 }
@@ -92,7 +101,7 @@ func runWindow(w *window) error {
 		return errors.New("no monitor available")
 	}
 	width, height := monitor.Size()
-	size := initialSize(w.canvas.pixels.Bounds().Size(), width, height)
+	size := w.options.initialSize(w.canvas.pixels.Bounds().Size(), width, height)
 	ebiten.SetWindowTitle(w.options.Title)
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
 	ebiten.SetWindowSize(size.X, size.Y)
@@ -105,10 +114,14 @@ func runWindow(w *window) error {
 
 // Leave room for the title bar, menu and Dock. Layout keeps the original
 // pixel grid even when the window needs to shrink to fit the display.
-func initialSize(canvas image.Point, width, height int) image.Point {
+func (options WindowOptions) initialSize(canvas image.Point, width, height int) image.Point {
 	const displayFraction = 0.8
-	scale := min(1.0, displayFraction*float64(width)/float64(canvas.X),
+	// Limit the scale before multiplying, even for a request of MaxInt.
+	scale := min(float64(max(1, options.InitialScale)), displayFraction*float64(width)/float64(canvas.X),
 		displayFraction*float64(height)/float64(canvas.Y))
+	if options.IntegerScale && scale >= 1 {
+		scale = math.Floor(scale)
+	}
 	return image.Pt(max(1, int(math.Round(float64(canvas.X)*scale))),
 		max(1, int(math.Round(float64(canvas.Y)*scale))))
 }
@@ -165,9 +178,31 @@ func (w *window) advance(focused bool, raw sample) error {
 		raw.x = (raw.x - float64(v.offset.X)) / float64(v.scale)
 		raw.y = (raw.y - float64(v.offset.Y)) / float64(v.scale)
 	}
+	var steps int
+	if w.fixed != nil {
+		var interrupted bool
+		steps, interrupted = w.fixed.steps(w.input.paused)
+		// Treat a long stall like a focus change for held controls, but
+		// allow Escape to close a continuously focused window immediately.
+		if interrupted && !w.input.paused {
+			blocked := w.input.blocked &^ raw.pressed
+			if (raw.down&^blocked)&keyBit(keyEscape) != 0 {
+				w.stopped = true
+				return ebiten.Termination
+			}
+			w.input.paused = true
+		}
+	}
 	in := w.input.filter(raw, w.canvas.pixels.Bounds().Size())
-	if in.KeyDown(keyEscape) || (w.next != nil && !w.next(in)) {
+	switch {
+	case in.KeyDown(keyEscape):
 		w.stopped = true
+	case w.fixed != nil:
+		w.stopped = !w.fixed.advance(steps, in, w.next)
+	case w.next != nil:
+		w.stopped = !w.next(in)
+	}
+	if w.stopped {
 		return ebiten.Termination
 	}
 	return nil

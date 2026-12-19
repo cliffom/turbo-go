@@ -50,28 +50,34 @@ type gamepadSample struct {
 	connected                 bool
 }
 
-// Gamepad is one frame of standard controller input. Its zero value is
-// disconnected. A disconnect can still report releases for one frame.
+// Gamepad is a snapshot of standard controller input. Its zero value is
+// disconnected. A disconnect can still report releases for one callback.
 type Gamepad struct {
 	gamepadSample
 	pressed, released gamepadButtons
+	disconnected      bool
 }
 
 // Gamepad returns the first standard controller found. It stays selected
-// until lost, with one disconnected frame before selecting a replacement.
+// until lost, with one disconnected sample before selecting a replacement.
 // Controls held on connection or focus return must come back to neutral first.
 func (in Input) Gamepad() Gamepad { return in.pad }
 
 // Connected reports whether a standard controller is selected.
 func (p Gamepad) Connected() bool { return p.connected }
 
-// Down reports a held button, including the first frame of a press.
+// Disconnected reports a loss of the selected controller once. With
+// [Canvas.AnimateFixed], Connected can also be true if a controller
+// reconnected before the next tick.
+func (p Gamepad) Disconnected() bool { return p.disconnected }
+
+// Down reports whether the button is held in the latest sample.
 func (p Gamepad) Down(b GamepadButton) bool { return p.down&buttonBit(b) != 0 }
 
-// Pressed reports the first frame of a button press.
+// Pressed reports a press once, even if the button is now up.
 func (p Gamepad) Pressed(b GamepadButton) bool { return p.pressed&buttonBit(b) != 0 }
 
-// Released reports the first frame after release, disconnection or loss of focus.
+// Released reports a release once, including after disconnection or loss of focus.
 func (p Gamepad) Released(b GamepadButton) bool { return p.released&buttonBit(b) != 0 }
 
 // LeftStick returns axes from -1 to 1, positive right and down. Center is
@@ -105,9 +111,9 @@ func (v stick) centered() bool {
 
 func (s *gamepadState) filter(raw gamepadSample, paused bool) Gamepad {
 	if !raw.connected {
-		released := s.down
+		p := Gamepad{released: s.down, disconnected: s.connected}
 		s.connected, s.down = false, 0
-		return Gamepad{released: released}
+		return p
 	}
 
 	// Keep each trigger's analog and digital readings blocked together,

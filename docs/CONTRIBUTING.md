@@ -281,7 +281,14 @@ at 2× and 3× with `DrawCanvas`, including the margins at 1280×720.
 Repeat with `TGO_TEST_GRAPHICS_WINDOW=1 go test -race -count=1 .`.
 Ordinary tests count texture creations and uploads without opening a window.
 Try the [window options](USER_GUIDE.md#pixel-art-windows) with Show and
-Animate in separate processes on Retina. Check the Unicode title and
+Animate in separate processes on Retina. Try the
+[fixed-rate example](USER_GUIDE.md#fixed-rate-animation) with the local module
+too. Check the requested opening size against 80% of the display. Compare
+`go test -run Fixed -bench FixedAnimation -benchmem` with a native run.
+The benchmark uses synthetic timestamps and excludes the window and device
+polling. Record physical controller latency separately. Switch away while
+holding a control and verify one interruption on return, with no catch-up
+burst. Check the Unicode title and
 the default title in circles. Resize through 3×, 2×, below 1× and back.
 Check the four corners and click just outside each edge in the margins.
 For the two circles commands, check that ten rings remain circular after
