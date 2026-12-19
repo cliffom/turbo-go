@@ -24,6 +24,11 @@ type WindowOptions struct {
 	// that fits the window, with black margins. Below 1× the entire image
 	// shrinks proportionally. Drawing and input stay in canvas pixels.
 	IntegerScale bool
+	// InitialScale requests this many window points per canvas pixel at
+	// launch. Zero means 1×. Negative values return an error. The window
+	// shrinks to fit 80% of the display, in whole steps when IntegerScale
+	// is set and at least 1× fits. Resizing ignores InitialScale.
+	InitialScale int
 }
 
 // Show displays the finished canvas until Esc or window close. Call it once
@@ -64,6 +69,9 @@ func (options WindowOptions) show(c *Canvas, next func(Input) bool, started *ato
 	if c == nil || c.pixels == nil || c.state == nil {
 		return errors.New("graphics: create a canvas with New before displaying it")
 	}
+	if options.InitialScale < 0 {
+		return errors.New("graphics: InitialScale cannot be negative")
+	}
 	if started.Swap(true) {
 		return errors.New("graphics: call Show or Animate only once per program")
 	}
@@ -92,7 +100,7 @@ func runWindow(w *window) error {
 		return errors.New("no monitor available")
 	}
 	width, height := monitor.Size()
-	size := initialSize(w.canvas.pixels.Bounds().Size(), width, height)
+	size := w.options.initialSize(w.canvas.pixels.Bounds().Size(), width, height)
 	ebiten.SetWindowTitle(w.options.Title)
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
 	ebiten.SetWindowSize(size.X, size.Y)
@@ -105,10 +113,14 @@ func runWindow(w *window) error {
 
 // Leave room for the title bar, menu and Dock. Layout keeps the original
 // pixel grid even when the window needs to shrink to fit the display.
-func initialSize(canvas image.Point, width, height int) image.Point {
+func (options WindowOptions) initialSize(canvas image.Point, width, height int) image.Point {
 	const displayFraction = 0.8
-	scale := min(1.0, displayFraction*float64(width)/float64(canvas.X),
+	// Limit the scale before multiplying, even for a request of MaxInt.
+	scale := min(float64(max(1, options.InitialScale)), displayFraction*float64(width)/float64(canvas.X),
 		displayFraction*float64(height)/float64(canvas.Y))
+	if options.IntegerScale && scale >= 1 {
+		scale = math.Floor(scale)
+	}
 	return image.Pt(max(1, int(math.Round(float64(canvas.X)*scale))),
 		max(1, int(math.Round(float64(canvas.Y)*scale))))
 }
