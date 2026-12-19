@@ -15,6 +15,7 @@ import (
 
 type syntaxCache struct {
 	source       string
+	peakBytes    int
 	spans, names map[int]span
 	lines        []int
 	pairs        map[int]int
@@ -34,7 +35,7 @@ func (a *app) sourceColors(d *document, focused bool) lineColors {
 		if a.parsing.doc == d {
 			a.parsing.cancel()
 		}
-		d.syntax = scanSyntax(src)
+		d.syntax.scan(src, d.Len())
 		if len(src) < backgroundParseSize {
 			highlightNames(context.Background(), src, d.syntax.spans)
 		}
@@ -101,12 +102,29 @@ type span struct {
 	role role
 }
 
+// Rebuild the maps when the source shrinks to half its peak size.
+const syntaxShrinkFactor = 2
+
 // Scan the complete source so multiline strings and comments survive scrolling.
-func scanSyntax(src string) syntaxCache {
+func (c *syntaxCache) scan(src string, lineCount int) {
+	// Only the UI owns these maps. The background parser builds a separate
+	// names map, which must be discarded whenever the source changes.
+	if c.spans == nil || len(src) <= c.peakBytes/syntaxShrinkFactor {
+		c.spans = make(map[int]span)
+		c.pairs = make(map[int]int)
+		c.peakBytes = len(src)
+	} else {
+		clear(c.spans)
+		clear(c.pairs)
+		c.peakBytes = max(c.peakBytes, len(src))
+	}
+	c.source, c.names = src, nil
 	var stack editor.BracketStack
-	pairs := map[int]int{}
-	out := map[int]span{}
 	f := token.NewFileSet().AddFile("", -1, len(src))
+	// Let the scanner append physical offsets without growing the table.
+	if lineCount > 1 {
+		f.SetLines(make([]int, 1, lineCount))
+	}
 	var scan scanner.Scanner
 	scan.Init(f, []byte(src), func(token.Position, string) {}, scanner.ScanComments)
 	for {
@@ -116,7 +134,7 @@ func scanSyntax(src string) syntaxCache {
 		}
 		start := f.Offset(p)
 		if open := stack.Add(start, tok); open >= 0 {
-			pairs[open], pairs[start] = start, open
+			c.pairs[open], c.pairs[start] = start, open
 		}
 		var kind role
 		switch {
@@ -132,15 +150,15 @@ func scanSyntax(src string) syntaxCache {
 			continue
 		}
 		color := span{start + len(lit), kind}
-		out[start] = color
+		c.spans[start] = color
 		// Mark continuation lines so the renderer can start at any scroll offset.
 		for i, r := range lit {
 			if r == '\n' {
-				out[start+i+1] = color
+				c.spans[start+i+1] = color
 			}
 		}
 	}
-	return syntaxCache{source: src, spans: out, lines: f.Lines(), pairs: pairs}
+	c.lines = f.Lines()
 }
 
 // Use the partial tree while typing. The scanner owns literals and comments,

@@ -67,14 +67,54 @@ func TestSyntaxIncomplete(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 80, 25)
 	src := "var π = 42 // f()\n/* [\n] */ \"()\" '}' `{\n}`\n([)]"
-	colors := a.sourceColors(newDocument("", src), true)
+	d := newDocument("", src)
+	colors := a.sourceColors(d, true)
 	for part, kind := range map[string]role{"var": keyword, "42": numeric, "//": comment, "/*": comment, "] */": comment, "\"()": literal, "'}'": literal, "`{": literal, "}`": literal} {
 		if colors.spans[strings.Index(src, part)].role != kind {
 			t.Errorf("missing %q", part)
 		}
 	}
-	if pairs := scanSyntax(src).pairs; len(pairs) != 0 {
+	if pairs := d.syntax.pairs; len(pairs) != 0 {
 		t.Fatal("unexpected pairs", pairs)
+	}
+}
+
+func TestSyntaxRescanAtScrollOffset(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := a.current()
+	for _, tc := range []struct {
+		text string
+		want role
+	}{
+		{"/*\n界()\t*/", comment},
+		{"`\n界()\t`", literal},
+		{"x\n界()\t", bracketMatch},
+		{"/*\n界()\t", comment},
+	} {
+		// The opening delimiter is above the viewport. Only the plain
+		// expression should have a bracket partner after each rescan.
+		d.ReplaceText(tc.text + strings.Repeat("\n", 30))
+		d.Move(1, 1)
+		d.top = 1
+		a.draw()
+		if _, st, _ := a.screen.Get(defaultSourceX+3, 2); st != a.palette[tc.want] {
+			t.Fatalf("wrong continuation or bracket color for %q", tc.text)
+		}
+	}
+}
+
+func TestSyntaxShrinksAfterGradualEdits(t *testing.T) {
+	var c syntaxCache
+	const line = "var x = f(42)\n"
+	for _, n := range []int{10000, 7500, 5000, 3000, 2000, 1000, 600, 400, 250, 150, 100} {
+		c.scan(strings.Repeat(line, n), n+1)
+		if len(c.pairs) != 2*n || len(c.spans) != 2*n || len(c.lines) != n {
+			t.Fatalf("stale syntax after shrinking to %d lines", n)
+		}
+	}
+	if c.peakBytes > syntaxShrinkFactor*len(c.source) {
+		t.Fatal("small source still uses the large syntax cache")
 	}
 }
 
