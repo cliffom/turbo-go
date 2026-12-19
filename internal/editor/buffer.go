@@ -10,6 +10,8 @@ import (
 	"unicode/utf8"
 )
 
+const historyLimit = 200
+
 type snapshot struct {
 	lines     []string
 	row, col  int
@@ -202,14 +204,22 @@ func (b *Buffer) record() {
 	b.version++
 	b.cached = false
 	b.undo = append(b.undo, b.snapshot)
-	if len(b.undo) > 200 {
+	var reuse []string
+	if len(b.undo) > historyLimit {
+		// Each snapshot owns its line table. Reuse a matching table only,
+		// overwriting every line and clearing any references past the end.
+		if old := b.undo[0].lines; len(old) == len(b.lines) && cap(old) == cap(b.lines) {
+			clear(old[len(old):cap(old)])
+			reuse = old[:0]
+		}
+		b.undo[0] = snapshot{}
 		b.undo = b.undo[1:]
 	}
 	b.redo = nil
 	b.shifts = nil
 	b.anchor, b.match = nil, 0
 	// Text lines are immutable. Copy the slice and both marker maps.
-	b.lines = slices.Clone(b.lines)
+	b.lines = append(reuse, b.lines...)
 	b.points = maps.Clone(b.points)
 	b.bookmarks = maps.Clone(b.bookmarks)
 }
@@ -223,7 +233,9 @@ func (b *Buffer) history(back bool) {
 		b.version++
 		*to = append(*to, b.snapshot)
 		b.cached = false
-		b.snapshot = (*from)[n-1]
+		last := &(*from)[n-1]
+		b.snapshot = *last
+		*last = snapshot{}
 		b.anchor, b.match = nil, 0
 		*from = (*from)[:n-1]
 	}

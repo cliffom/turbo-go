@@ -34,6 +34,77 @@ func TestEditAndHistory(t *testing.T) {
 	}
 }
 
+func TestHistoryReleasesDiscardedSnapshots(t *testing.T) {
+	checkReleased := func(stack string, s snapshot) {
+		t.Helper()
+		if s.lines != nil || s.points != nil || s.bookmarks != nil || s.shifts != nil {
+			t.Errorf("%s still references a discarded snapshot", stack)
+		}
+	}
+
+	const mark BookmarkID = 1
+	b := New("世界")
+	b.SetBookmark(mark)
+	b.ToggleBreakpoint()
+	// Keep the backing array observable even when the oldest entry is evicted.
+	slots := make([]snapshot, historyLimit+1)
+	b.undo = slots[:0]
+	for range historyLimit + 1 {
+		b.Insert("λ\n")
+	}
+	checkReleased("eviction", slots[0])
+	if len(b.undo) != historyLimit {
+		t.Fatalf("got %d undo steps, want %d", len(b.undo), historyLimit)
+	}
+
+	b.Undo()
+	checkReleased("undo", slots[historyLimit])
+	for range historyLimit - 1 {
+		b.Undo()
+	}
+	if b.CanUndo() || b.Text() != "λ\n世界" || b.Row() != 1 || b.Col() != 0 ||
+		!b.Marked(2) || b.BookmarkLine(mark) != 2 {
+		t.Fatal("undo lost the oldest available text, cursor or markers")
+	}
+
+	redo := b.redo
+	b.Redo()
+	checkReleased("redo", redo[len(redo)-1])
+	if b.Text() != "λ\nλ\n世界" || b.Row() != 2 || !b.Marked(3) || b.BookmarkLine(mark) != 3 {
+		t.Fatal("redo lost text, cursor or markers")
+	}
+	b.Insert("新")
+	if b.CanRedo() || b.Text() != "λ\nλ\n新世界" {
+		t.Fatal("new edit did not replace the redo branch")
+	}
+	for _, slot := range b.redo[:cap(b.redo)] {
+		checkReleased("branch", slot)
+	}
+}
+
+func TestHistoryAfterRepeatedEviction(t *testing.T) {
+	b := New("first\nlast")
+	b.Move(1, 0)
+	for range 2 * historyLimit {
+		b.Insert("λ")
+	}
+	check := func(edits int) {
+		t.Helper()
+		if b.Text() != "first\n"+strings.Repeat("λ", edits)+"last" || b.Row() != 1 || b.Col() != edits {
+			t.Fatalf("lost revision after %d inserts", edits)
+		}
+	}
+	for i := 2 * historyLimit; i > historyLimit; i-- {
+		check(i)
+		b.Undo()
+	}
+	check(historyLimit)
+	for i := historyLimit; i < 2*historyLimit; i++ {
+		b.Redo()
+		check(i + 1)
+	}
+}
+
 func TestFindAndFormat(t *testing.T) {
 	b := New("package main\nfunc main(){println(1)}")
 	if err := b.Find("println"); err != nil {
