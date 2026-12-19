@@ -11,6 +11,8 @@ import subprocess
 import tempfile
 import time
 
+from graphics import GRAPHICS, STARTER
+
 
 def run(*args, **kwargs):
     return subprocess.check_output(args, text=True, timeout=120, **kwargs).rstrip("\n")
@@ -58,7 +60,6 @@ def prepare(tmp):
 
 
 TARGET = "│./cmd/tgo"
-GRAPHICS = "github.com/cliffom/turbo-go/graphics"
 
 
 def check(ok, message):
@@ -736,7 +737,7 @@ class Terminal:
         print(f"PASS live graphics Delve {before} to {after}, resume, Stop and rerun", flush=True)
 
     def graphics_pin(self, sdk, env):
-        starter = self.tmp / "repo/graphics/starter"
+        starter = self.tmp / "repo" / STARTER
         manifest = json.loads(run(sdk, "mod", "edit", "-json", cwd=starter, env=env))
         return next(dep["Version"] for dep in manifest["Require"] if dep["Path"] == GRAPHICS)
 
@@ -873,7 +874,7 @@ class Terminal:
 import (
     "fmt"
     "log"
-    "{GRAPHICS}"
+    graphics "{GRAPHICS}"
 )
 func main() {{
     screen, err := graphics.New(640, 480)

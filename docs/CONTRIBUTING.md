@@ -93,7 +93,7 @@ crosses package boundaries.
 | Change | Evidence to collect |
 | --- | --- |
 | Documentation only | Check links, commands and examples against the current tree. Run `git diff --check` and inspect the rendered Markdown. |
-| Graphics canvas or window | Run the [graphics checks](#turbo-graphics) including the native window check for display changes. |
+| Graphics starter, examples or dependency pin | Run the [graphics checks](#turbo-graphics) and packaged acceptance with empty caches. |
 | Editing, files or workspace state | Exercise undo, dirty buffers, conflicting writes, cancellation and reopen as applicable. See [workspace persistence](#workspace-persistence). |
 | Terminal input or rendering | Follow [terminal review](#terminal-review). Check 80×25, 132×43 and compact recovery. Include a real terminal capture for visual changes. |
 | Build, Run or debugger | Confirm the intended command runs, a failed build starts nothing and Stop cleans up. Check that live Delve tests ran when debugging is affected. |
@@ -138,37 +138,19 @@ the package that should own it. Leave unrelated cleanup for a separate change.
 | `internal/runner` | SDK processes, build artifacts, package execution, input pipes, output, macOS clipboard commands, cancellation and debug launch | Take a request snapshot. Emit events without touching the UI. |
 | `internal/lsp` | gopls protocol, workspace folders, document synchronization, requests and recovery | Exchange immutable snapshots and typed events. Use `internal/runner` to launch the server and `internal/project` for scratch modules and library paths. |
 | `internal/debug` | Delve lifetime, socket, DAP messages and paused state | Keep wire types private. Emit typed stops and accept debugger commands. |
-| `graphics` (separate module) | Pixel drawing and the user's standalone graphics window | Keep drawing independent of the window backend. Confine Ebitengine to the window adapter and its tests. Keep the IDE and console starter independent of this module. |
+| `templates/graphics` (separate module) | Starter source, Turbo Graphics pin and dependency checksums | Keep graphics dependencies out of the IDE and console starter. |
 
 The linter configuration in `.golangci.yml` checks package imports in production code. Cross-package integration tests may exercise the real collaborators. Keep implementation details private and add a package only when it has a distinct responsibility.
 
 ## Turbo Graphics
 
-The root `make fmt`, `make check` and `make integration` targets cover
-the library and the generated project workflow. A root `go test ./...`
-skips nested modules. Keep library dependencies in `graphics/go.mod`.
-The bitmap face comes from Go's
-[`basicfont.Face7x13`](https://pkg.go.dev/golang.org/x/image/font/basicfont),
-derived from the public domain X11 misc-fixed font.
-
-### Gamepad checks
-
-From `graphics`, run `go test -run Gamepad -bench Gamepad -benchmem`.
-The headless benchmark compares keyboard and mouse input with discovery
-skipped, no connected devices and a supplied standard controller sample.
-The supplied sample measures selection and filtering only. Measure native
-polling separately inside a focused `Animate` callback with a mapped pad.
-
-For a physical check, try the [gamepad example](USER_GUIDE.md#use-a-gamepad)
-with the controller already connected and again after plugging it in.
-Hold the stick to one side and the bottom face button down. Switch windows
-and back, then repeat with a disconnect and reconnect. Check for a single
-release, no movement or color change on return and a fresh response after
-releasing and recentering. Check keyboard input throughout. Record the
-controller, OS and any delays. On macOS, compare a short Back/Select tap
-with Start before and after reconnecting. `TestGamepadBackGesture` checks
-the gesture preference on a controller snapshot. Only the physical check
-can confirm delivery timing.
+[Turbo Graphics](https://github.com/cliffom/turbo-graphics) owns the library,
+gallery programs, tests and benchmarks. Follow its
+[contribution guide](https://github.com/cliffom/turbo-graphics/blob/main/docs/CONTRIBUTING.md)
+for canvas, window and controller changes. Turbo Go owns project creation,
+the offline template, gallery menus, help and debugger walkthroughs.
+The root Makefile checks the separate starter module explicitly because
+`go test ./...` skips nested modules.
 
 ### Offline graphics template
 
@@ -180,10 +162,11 @@ source for offline reading. Run the generator from a source checkout.
 The IDE creates projects from the prebuilt template without Python or
 network access.
 
-The consumer module in `graphics/starter` owns the library pin and
-checksums for new projects. The generator checks both modules, copies the
-starter unchanged and runs `go mod vendor` for that consumer. A clean
-packaging machine needs network access or a populated module cache.
+The consumer module in `templates/graphics` owns the pin and checksums.
+The generator disables workspaces, rejects replacements, verifies the
+dependencies and runs `go mod vendor`. It copies the starter unchanged and
+takes the gallery entry points from the same verified module as the library.
+A clean packaging machine needs network access or a populated module cache.
 
 The generator checks each vendored module against its pinned source.
 It requires a license and compares all top-level `LICENSE*`, `COPYING*`,
@@ -191,36 +174,29 @@ It requires a license and compares all top-level `LICENSE*`, `COPYING*`,
 files fail the build. Run `python3 -B -m unittest discover -s scripts` for
 the notice and documentation tests. They also run in `make check`.
 
-Turbo Graphics has its own version history. For an authorized library
-release, use a subdirectory tag such as `graphics/v0.1.0` on the tested
-merge commit. An IDE tag alone does not release the library. Verify that
-the public Go proxy serves the tag before updating the starter. In the
-commands below replace `VERSION` with the module version (for example,
-`v0.1.0`) without the directory prefix.
+To update the starter, verify that the public Go proxy serves the standalone
+release. Replace `VERSION` with the published tag.
 
 ```sh
-cd graphics/starter
+cd templates/graphics
 export GOWORK=off
-go get github.com/cliffom/turbo-go/graphics@VERSION
+go get github.com/cliffom/turbo-graphics@VERSION
 go mod tidy
 go mod verify
 ```
 
-Review and commit the starter's `go.mod` and `go.sum`. Update the standalone
-install commands in the README and user guide to match. Exercise changes
-to local library code with `go test ./...` in `graphics` before pinning
-them. Keep the repository and module MIT notices in sync. Check the
-vendored notices, rebuild twice and compare the SHA-256 files. Keep
-generated archives, local replacements and vendor trees out of Git.
+Review and commit the starter's `go.mod` and `go.sum`. Update the README
+and user guide to match. Check the vendored notices, rebuild twice and
+compare the SHA-256 files. Keep generated archives, local replacements
+and vendor trees out of Git.
 
-Keep each gallery program in one `graphics/examples/<name>/main.go`
-using the public graphics package. Add its directory constant in
+Each gallery program comes from `examples/<name>/main.go` in the pinned
+module. For a new example, add its directory constant in
 `internal/project/graphics.go`, label and experiment in
 `internal/ide/graphics.go` and entry in `Terminal.graphics_examples`.
-The generator preserves the public import in every example. Only entry points
-vary in the archive. Project creation extracts one as `main.go` alongside
-the shared library and dependencies. Check the generated source with
-`TestGraphicsExamples` and build every selection offline.
+Project creation extracts one entry point as `main.go` alongside the
+shared dependencies. Check selection with `TestGraphicsExamples` and
+build every example offline.
 
 The IDE verifies the adjacent template before copying it into a private
 sibling directory. A worker owns cleanup until the event loop accepts its
@@ -259,63 +235,6 @@ exercise Paint and Brick Breaker and close with Esc. Follow both debugger
 walkthroughs, check Stop while paused and running and confirm the windows
 and processes disappear. Record these observations separately from
 injected terminal input and live tool results.
-
-### Standalone window checks
-
-On an Apple Silicon Mac with a desktop, run these commands from the repository root.
-
-```sh
-cd graphics
-export GOWORK=off
-TGO_TEST_GRAPHICS_WINDOW=1 CGO_ENABLED=0 go test -count=1 .
-CGO_ENABLED=0 go run ./examples/circles
-CGO_ENABLED=0 go run -gcflags='all=-N -l' ./examples/circles
-CGO_ENABLED=0 go run ./examples/bounce
-CGO_ENABLED=0 go run ./examples/paint
-```
-
-The native test compares every byte of the rendered image with the canvas
-across static, idle and moving frames, writes through a canvas copy and
-texture recreation. It also compares a 384×216 checkerboard presented
-at 2× and 3× with `DrawCanvas`, including the margins at 1280×720.
-Repeat with `TGO_TEST_GRAPHICS_WINDOW=1 go test -race -count=1 .`.
-Ordinary tests count texture creations and uploads without opening a window.
-Try the [window options](USER_GUIDE.md#pixel-art-windows) with Show and
-Animate in separate processes on Retina. Try the
-[fixed-rate example](USER_GUIDE.md#fixed-rate-animation) with the local module
-too. Check the requested opening size against 80% of the display. Compare
-`go test -run Fixed -bench FixedAnimation -benchmem` with a native run.
-The benchmark uses synthetic timestamps and excludes the window and device
-polling. Record physical controller latency separately. Switch away while
-holding a control and verify one interruption on return, with no catch-up
-burst. Check the Unicode title and
-the default title in circles. Resize through 3×, 2×, below 1× and back.
-Check the four corners and click just outside each edge in the margins.
-For the two circles commands, check that ten rings remain circular after
-covering the window and switching focus. Exit once with Esc and once with
-the close button. Repeat with the unpacked SDK's `go` executable to verify
-the bundled toolchain.
-For a startup failure, set `EBITENGINE_GRAPHICS_LIBRARY=invalid` on a single
-run and confirm a nonzero exit with a graphics error.
-
-Check that the ball bounces without trails, pauses in the background and
-resumes without a burst. In Paint, hold an arrow, tap Space to change ink,
-drag with the left button and clear with C. Resize to add margins. Check
-the corners and margins at normal and Retina scale. Switch to the terminal
-mid-drag, type, press Esc and return. Check for stray strokes or stuck
-keys. Test Esc and window close in the drawing. From Turbo Go, stop with
-Ctrl+C while moving, rerun and check the initial state. Repeat the console
-input check separately. Keep physical observations separate from injected
-input and deterministic tests.
-
-For sprite changes, run the following benchmark in `graphics`. Each
-SpriteRow operation scrolls a row of tiles across a 384-pixel canvas.
-Compare whole and flipped sprites with regions at the same scale.
-Check for zero allocations on every draw path.
-
-```sh
-go test -run '^$' -bench 'SpriteBatch|SpriteCoverage|SpriteRow|SpriteStrip' -benchmem -count=5 .
-```
 
 ## Go conventions
 
@@ -622,7 +541,7 @@ child processes. From the repository root run
 
 ```sh
 make release
-/usr/bin/python3 scripts/acceptance.py
+/usr/bin/python3 -B scripts/acceptance.py
 ```
 
 `make release` includes the independent offline starter smoke test with

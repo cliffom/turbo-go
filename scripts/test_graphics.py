@@ -1,10 +1,35 @@
-"""Check graphics notice handling without modifying the Go module cache."""
+"""Check the pinned gallery, offline starter and vendored notices."""
 
 from pathlib import Path
 import tempfile
 import unittest
+import zipfile
 
-from graphics import module_notices
+from graphics import GRAPHICS, ROOT, STARTER, build, copy_examples, go, module_notices
+
+
+class GraphicsBundle(unittest.TestCase):
+    def test_gallery_matches_the_pinned_module(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            build(output)
+            source = Path(go(
+                ROOT / STARTER, "list", "-mod=readonly", "-m", "-f", "{{.Dir}}", GRAPHICS
+            ).strip())
+            expected = {
+                path.relative_to(source).as_posix(): path.read_bytes()
+                for path in (source / "examples").glob("*/main.go")
+            }
+            self.assertTrue(expected)
+            with zipfile.ZipFile(output / "graphics.zip") as bundle:
+                self.assertEqual({
+                    name: bundle.read(name) for name in bundle.namelist() if name.startswith("examples/")
+                }, expected)
+
+    def test_missing_gallery_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(RuntimeError, "Missing examples"):
+                copy_examples(Path(tmp), Path(tmp) / "project")
 
 
 class GraphicsNotices(unittest.TestCase):

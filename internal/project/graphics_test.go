@@ -25,7 +25,8 @@ func bundleWithout(t *testing.T, extra, missing string) string {
 	for _, name := range []string{
 		"go.mod", "go.sum", "main.go", graphicsManifest, graphicsVendor + "LICENSE",
 		graphicsVendor + "window.go", graphicsVendor + "canvas.go",
-		graphicsVendor + "input.go", graphicsVendor + "shapes.go", graphicsSpriteSource, extra,
+		graphicsVendor + "input.go", graphicsVendor + "shapes.go", graphicsSpriteSource,
+		graphicsBlitSource, graphicsViewportSource, extra,
 	} {
 		if name == "" || name == missing {
 			continue
@@ -60,7 +61,10 @@ func TestGraphicsRollback(t *testing.T) {
 			t.Fatal("accepted", bad)
 		}
 	}
-	for _, missing := range []string{"go.sum", graphicsVendor + "LICENSE", graphicsVendor + "canvas.go", graphicsSpriteSource} {
+	for _, missing := range []string{
+		"go.sum", graphicsVendor + "LICENSE", graphicsVendor + "canvas.go", graphicsSpriteSource,
+		graphicsBlitSource, graphicsViewportSource,
+	} {
 		p, err := StageGraphics(t.Context(), bundleWithout(t, "", missing), dir, nil, GraphicsStarter)
 		if err == nil {
 			p.Discard()
