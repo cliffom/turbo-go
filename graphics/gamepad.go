@@ -55,15 +55,21 @@ type gamepadSample struct {
 type Gamepad struct {
 	gamepadSample
 	pressed, released gamepadButtons
+	disconnected      bool
 }
 
 // Gamepad returns the first standard controller found. It stays selected
-// until lost, with one disconnected frame before selecting a replacement.
+// until lost, with one disconnected sample before selecting a replacement.
 // Controls held on connection or focus return must come back to neutral first.
 func (in Input) Gamepad() Gamepad { return in.pad }
 
 // Connected reports whether a standard controller is selected.
 func (p Gamepad) Connected() bool { return p.connected }
+
+// Disconnected reports a loss of the selected controller once. With
+// [Canvas.AnimateFixed], Connected can also be true if a controller
+// reconnected before the next tick.
+func (p Gamepad) Disconnected() bool { return p.disconnected }
 
 // Down reports a held button, including the first frame of a press.
 func (p Gamepad) Down(b GamepadButton) bool { return p.down&buttonBit(b) != 0 }
@@ -105,9 +111,9 @@ func (v stick) centered() bool {
 
 func (s *gamepadState) filter(raw gamepadSample, paused bool) Gamepad {
 	if !raw.connected {
-		released := s.down
+		p := Gamepad{released: s.down, disconnected: s.connected}
 		s.connected, s.down = false, 0
-		return Gamepad{released: released}
+		return p
 	}
 
 	// Keep each trigger's analog and digital readings blocked together,

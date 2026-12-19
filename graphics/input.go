@@ -145,15 +145,21 @@ func mouseBit(button MouseButton) controls {
 	return 1 << (len(keyCodes) + int(button))
 }
 
-// Input is a snapshot for one Animate callback. Snapshots are safe to keep.
-// A key or mouse button released and pressed again in the same frame can
-// report both transitions. Gamepad buttons are sampled once per update.
+// Input is a snapshot for one animation callback. Snapshots are safe to keep.
+// With [Canvas.AnimateFixed], the first tick in a batch receives all observed
+// transitions since the last tick. A tap can report both pressed and released
+// with no button held. Later ticks see only the latest held state and positions.
 type Input struct {
 	pad                     Gamepad
 	down, pressed, released controls
 	x, y                    int
-	inside                  bool
+	inside, interrupted     bool
 }
+
+// Interrupted reports a return to focus or, with [Canvas.AnimateFixed],
+// a gap longer than 250 ms. It lasts one callback. The program decides
+// whether to pause play.
+func (in Input) Interrupted() bool { return in.interrupted }
 
 // KeyDown reports whether key is held, including its first frame.
 func (in Input) KeyDown(key Key) bool { return in.down&keyBit(key) != 0 }
@@ -198,6 +204,7 @@ type sample struct {
 
 func (s *inputState) filter(raw sample, size image.Point) Input {
 	var in Input
+	in.interrupted = s.paused
 	in.pad = s.pad.filter(raw.pad, s.paused)
 	// The window has converted the pointer to logical canvas coordinates.
 	// Test before truncating so a fraction just left of zero stays outside.

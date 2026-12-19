@@ -69,7 +69,7 @@ func TestGamepadSelection(t *testing.T) {
 		t.Fatal("replacement did not start neutral", p)
 	}
 	mapped = func(ebiten.GamepadID) bool { return false }
-	if step(second) != (Gamepad{}) {
+	if p := step(second); !p.Disconnected() || p.Connected() {
 		t.Fatal("kept a controller after losing its mapping")
 	}
 }
@@ -130,6 +130,7 @@ func TestGamepadFrames(t *testing.T) {
 			}
 			want := Gamepad{released: held.pad.down}
 			want.connected = event == "focus"
+			want.disconnected = event == "disconnect"
 			if got := frames[3].Gamepad(); got != want {
 				t.Fatal("release", got, want)
 			}

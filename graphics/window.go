@@ -51,8 +51,8 @@ func (c *Canvas) ShowWithOptions(options WindowOptions) error {
 //
 // Losing focus pauses callbacks. On return, previously held controls report
 // a release. Release held buttons and recenter deflected sticks to use them
-// again. Escape, window close and returning false end normally. Call either
-// Show or Animate once from main. Both report display errors.
+// again. Escape, window close and returning false end normally. Call one
+// display method once from main. All report display errors.
 func (c *Canvas) Animate(next func(Input) bool) error {
 	return c.AnimateWithOptions(next, WindowOptions{})
 }
@@ -73,7 +73,7 @@ func (options WindowOptions) show(c *Canvas, next func(Input) bool, started *ato
 		return errors.New("graphics: InitialScale cannot be negative")
 	}
 	if started.Swap(true) {
-		return errors.New("graphics: call Show or Animate only once per program")
+		return errors.New("graphics: display only once per program")
 	}
 	if options.Title == "" {
 		options.Title = defaultWindowTitle
@@ -90,6 +90,7 @@ type window struct {
 	canvas  Canvas
 	frame   *ebiten.Image
 	next    func(Input) bool
+	fixed   *fixedAnimation
 	input   inputState
 	stopped bool
 }
@@ -177,9 +178,31 @@ func (w *window) advance(focused bool, raw sample) error {
 		raw.x = (raw.x - float64(v.offset.X)) / float64(v.scale)
 		raw.y = (raw.y - float64(v.offset.Y)) / float64(v.scale)
 	}
+	var steps int
+	if w.fixed != nil {
+		var interrupted bool
+		steps, interrupted = w.fixed.steps(w.input.paused)
+		// Treat a long stall like a focus change for held controls, but
+		// allow Escape to close a continuously focused window immediately.
+		if interrupted && !w.input.paused {
+			blocked := w.input.blocked &^ raw.pressed
+			if (raw.down&^blocked)&keyBit(keyEscape) != 0 {
+				w.stopped = true
+				return ebiten.Termination
+			}
+			w.input.paused = true
+		}
+	}
 	in := w.input.filter(raw, w.canvas.pixels.Bounds().Size())
-	if in.KeyDown(keyEscape) || (w.next != nil && !w.next(in)) {
+	switch {
+	case in.KeyDown(keyEscape):
 		w.stopped = true
+	case w.fixed != nil:
+		w.stopped = !w.fixed.advance(steps, in, w.next)
+	case w.next != nil:
+		w.stopped = !w.next(in)
+	}
+	if w.stopped {
 		return ebiten.Termination
 	}
 	return nil
