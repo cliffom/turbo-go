@@ -529,9 +529,13 @@ shell with `baseline` pointing to a separate checkout of v0.17.0.
 
 ```sh
 harness="$PWD/scripts/performance.py"
-(cd "$baseline" && ./scripts/package.sh && python3 -B "$harness")
+(cd "$baseline" && ./scripts/package.sh && python3 -B "$harness" --legacy-directory)
 ./scripts/package.sh && python3 -B "$harness"
 ```
+
+For baselines that launch directories blank (including v0.17.0 and v0.18.0),
+`--legacy-directory` includes opening `main.go` via Ctrl+T in the edit time.
+Omit it when directory launch already opens the fixture’s program.
 
 Record the revisions, tool versions, medians, ranges and sample counts.
 Keep raw output outside Git. The harness overlays the editor benchmark

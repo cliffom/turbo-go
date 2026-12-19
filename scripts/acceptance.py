@@ -1765,7 +1765,7 @@ func main() {
         self.launch(self.tmp / "turbo-go/tgo", ".")
         self.expect("Quick Open", "Project files")
         self.keys("cmd/keydiag/main.go")
-        capture("directory-quick", self.expect("cmd/keydiag/main.go", "1 / 1"))
+        capture("directory-quick", self.expect("› cmd/keydiag/main.go", "cmd/keydiag/main_test.go"))
         self.keys("Escape")
         self.expect("│Choose…", "repo • NONAME.GO", "1:1 ")
         self.keys("C-o")

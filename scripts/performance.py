@@ -4,6 +4,7 @@ import argparse
 from collections import defaultdict
 from contextlib import contextmanager
 import fcntl
+from functools import partial
 import json
 import os
 from pathlib import Path
@@ -100,11 +101,18 @@ def receive(fd, marker, timeout):
     return data
 
 
-def startup(terminal, args):
+def startup(terminal, args, *, legacy_directory=False):
     named = bool(args)  # Both fixture directories have one root program.
     with launch(terminal, args) as (fd, _, start):
         first = receive(fd, b"\x1b[", START_TIMEOUT)
         output = time.monotonic()
+        if legacy_directory:
+            # Older directory launches start blank. Include the cost of
+            # opening the same source before accepting an edit.
+            os.write(fd, b"\x14")
+            first += receive(fd, b"main.go", START_TIMEOUT)
+            os.write(fd, b"main.go\r")
+            first += receive(fd, b"EntryPoint", START_TIMEOUT)
         os.write(fd, EDIT)
         edited = receive(fd, EDIT, START_TIMEOUT)
         accepted = time.monotonic()
@@ -184,7 +192,7 @@ def summary(label, rows):
         print(f"  {key}  {median(values):.3f}  [{min(values):.3f}, {max(values):.3f}]  n={len(values)}", flush=True)
 
 
-def live(count):
+def live(count, legacy_directory):
     with tempfile.TemporaryDirectory(prefix="tgo-perf-", dir="/private/tmp") as folder:
         root = Path(folder)
         env = prepare(root)
@@ -192,11 +200,12 @@ def live(count):
         fixture(small, False)
         fixture(multi, True)
         terminal = Terminal(root, env)
+        directory = partial(startup, legacy_directory=legacy_directory)
         cases = [
             ("bare", small, [], startup),
-            ("directory", small, ["."], startup),
+            ("directory", small, ["."], directory),
             ("file", small, ["main.go"], startup),
-            ("multi-directory", multi, ["."], startup),
+            ("multi-directory", multi, ["."], directory),
             ("multi-file", multi, ["main.go"], startup),
             ("idle-blank", small, [], resources),
             ("idle-multi-file", multi, ["main.go"], resources),
@@ -258,6 +267,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=int, default=5, help="repetitions per workload (default 5)")
     parser.add_argument("--suite", choices=["live", "editor", "all"], default="all")
+    parser.add_argument("--legacy-directory", action="store_true",
+                        help="open main.go via Ctrl+T on baselines with blank directory launches")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be positive")
@@ -267,7 +278,7 @@ def main():
           run("sysctl", "-n", "machdep.cpu.brand_string"), "Python", platform.python_version())
     print(f"{args.runs} repetitions, median [min, max]")
     if args.suite != "editor":
-        live(args.runs)
+        live(args.runs, args.legacy_directory)
     if args.suite != "live":
         editor(args.runs)
 

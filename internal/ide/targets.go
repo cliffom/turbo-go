@@ -240,6 +240,10 @@ func discoverSelection(ctx context.Context, path string, saved project.Target, s
 		path = cmp.Or(saved.Work, saved.Mod, saved.Dir)
 	}
 	targets, err := project.Discover(ctx, path, runner.Go, sources...)
+	return matchSelection(targets, err, saved)
+}
+
+func matchSelection(targets []project.Target, err error, saved project.Target) discovery {
 	if err != nil || saved.Dir == "" {
 		if saved.Dir != "" && errors.Is(err, project.ErrNoCommand) {
 			err = errMissing

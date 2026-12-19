@@ -23,6 +23,7 @@ type persistence struct {
 	historyOK       bool
 	workspaceName   string
 	unopened        *project.Session // All saved files were unavailable.
+	fallback        project.Window   // Automatically opened in their place.
 }
 
 type startup struct {
@@ -73,13 +74,16 @@ func (r *startup) openDirectory(ctx context.Context) {
 	}
 	if main := project.RootMain(r.path); main != "" && r.scope.Root() != "" {
 		targets, entry, err := r.scope.Commands(ctx, runner.Go)
-		if r.state.Target.Dir == "" {
-			r.initial = &discovery{all: targets, targets: targets, err: err}
+		selection := matchSelection(targets, err, r.state.Target)
+		// Saved commands outside this scope still need their own scan.
+		if r.state.Target.Dir == "" || selection.err == nil {
+			r.initial = &selection
 		}
 		if err == nil && project.SamePath(main, entry) {
 			if src, err := project.LocateSource(ctx, main, nil); err == nil {
+				r.fallback = project.Window{Path: src.Path, OpenedFrom: r.path}
 				r.windows = []project.RestoredWindow{{
-					Window:   project.Window{Path: src.Path, OpenedFrom: r.path},
+					Window:   r.fallback,
 					Revision: src.Saved, Opened: true,
 				}}
 				return
@@ -386,9 +390,14 @@ func (a *app) snapshot() project.Session {
 			Depth: slices.Index(named, d), Bounds: a.custom[d],
 		})
 	}
-	// A temporarily unavailable volume must not erase the last layout.
-	if len(s.Windows) == 0 && a.unopened != nil {
-		s.Windows, s.Tiled, s.Maximized = a.unopened.Windows, a.unopened.Tiled, a.unopened.Maximized
+	// Preserve an unavailable desktop if we only showed a draft or the
+	// untouched root program. Opening a file or moving the cursor takes over.
+	if prior := a.unopened; prior != nil {
+		unchanged := len(s.Windows) == 1 && s.Windows[0] == a.fallback &&
+			s.Tiled == prior.Tiled && s.Maximized == prior.Maximized
+		if len(s.Windows) == 0 || unchanged {
+			s.Windows, s.Tiled, s.Maximized = prior.Windows, prior.Tiled, prior.Maximized
+		}
 	}
 	return s
 }

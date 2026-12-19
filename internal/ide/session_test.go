@@ -548,6 +548,25 @@ func TestDirectoryEntryChoices(t *testing.T) {
 	}
 }
 
+func TestDirectorySavedTargetWithoutWindows(t *testing.T) {
+	isolateState(t)
+	root := commandsFixture(t)
+	writeFixture(t, root, "main.go", "package main\nfunc main() {}\n")
+	a := launch(t, root, false, 80, 25)
+	dismissQuickOpen(t, a)
+	press(a, tcell.KeyCtrlP, "ct", tcell.KeyEnd, tcell.KeyEnter)
+	waitPicker(t, a)
+	if a.target.Label() != "./cmd/two" {
+		t.Fatal(screenText(a))
+	}
+	exitSession(t, a)
+	b := launch(t, root, false, 80, 25)
+	if b.discovery != nil || b.target != a.target || len(b.targetList) != 3 {
+		t.Fatal(b.target, screenText(b))
+	}
+	dismissQuickOpen(t, b)
+}
+
 func TestDirectoryInput(t *testing.T) {
 	isolateState(t)
 	parent, err := filepath.EvalSymlinks(t.TempDir())
@@ -692,6 +711,32 @@ func TestStartupInput(t *testing.T) {
 	a.beginStartup(t.Context(), filepath.Join(root, "go.mod"), false)
 	a.shutdown()
 	s.Fini()
+}
+
+func TestUnavailableLayoutWithRootProgram(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	writeFixture(t, root, "go.mod", "module example.org/console\n")
+	writeFixture(t, root, "main.go", "package main\nfunc main() {}\n")
+	file := writeFixture(t, root, "helper.go", "package main\n")
+	saved := launch(t, file, false, 80, 25)
+	saved.current().Move(0, 4)
+	exitSession(t, saved)
+	if err := os.Rename(file, file+".away"); err != nil {
+		t.Fatal(err)
+	}
+	fallback := launch(t, root, false, 80, 25)
+	if fallback.current().name() != "main.go" {
+		t.Fatal(screenText(fallback))
+	}
+	exitSession(t, fallback)
+	if err := os.Rename(file+".away", file); err != nil {
+		t.Fatal(err)
+	}
+	restored := launch(t, root, false, 80, 25)
+	if restored.current().name() != "helper.go" || restored.current().Col() != 4 {
+		t.Fatal(screenText(restored))
+	}
 }
 
 func TestUnavailableEntryRecovery(t *testing.T) {
