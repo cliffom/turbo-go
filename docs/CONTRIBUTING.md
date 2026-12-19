@@ -321,6 +321,8 @@ Keep language commands available in a blank editor. Defer the first snapshot, `g
 
 Keep one server per IDE workspace. Use absolute paths for named sources and a distinct key and private module for each unnamed draft. Check diagnostics and navigation with multiple drafts open. Combine queued updates into the latest complete set of open Go documents. Check document versions for diagnostics and request identity, cursor and focus for replies. Convert between UTF-16 positions and editor runes at the boundary. Keep completion and import edits in one undo record. Keep live Problems separate from build Messages and definition previews separate from paused debugger sources.
 
+Send complete text on open and after a restart. Compute incremental changes in the language worker against the last snapshot actually sent to that server. Check the negotiated synchronization mode and reconstruct the new text from UTF-16 ranges in tests, including coalesced edits and non-BMP characters.
+
 For Organize Imports, accept only versioned text edits for the active snapshot. Exercise the pinned server with unsaved text and a restart. Check the packaged `dist/acceptance-imports-80.txt` for a kept alias and a newly resolved package. Verify undo, retry and an unchanged file on disk.
 
 When testing gopls shutdown, keep the temporary directory until the server exits. Closing stdin lets gopls stop Go commands in separate process groups. Check both `TestLanguageServerShutdown` and `TestStopHungServer`, then run `TestLiveBrowse` with the pinned server and the race detector.
