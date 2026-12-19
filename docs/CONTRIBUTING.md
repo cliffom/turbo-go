@@ -14,6 +14,11 @@ first. Use the issue's acceptance criteria to identify what should change and
 which existing workflows to exercise. Keep each PR focused enough to review
 and revert independently.
 
+Assess [performance and resource use](#performance-requirements) when
+scoping the change. For affected workflows, describe the representative
+workload, baseline and success criteria in the issue so reviewers can
+reproduce the comparison.
+
 Add tests alongside the affected package. For fixes, show that the test
 reproduces the original failure. For features, include relevant failure,
 cancellation and recovery cases. Update the user guide when commands or behavior
@@ -92,6 +97,7 @@ crosses package boundaries.
 
 | Change | Evidence to collect |
 | --- | --- |
+| Performance-sensitive work | Follow the [performance requirements](#performance-requirements). Compare the affected workflow on the base and candidate with the same inputs. |
 | Documentation only | Check links, commands and examples against the current tree. Run `git diff --check` and inspect the rendered Markdown. |
 | Graphics starter, examples or dependency pin | Run the [graphics checks](#turbo-graphics) and packaged acceptance with empty caches. |
 | Editing, files or workspace state | Exercise undo, dirty buffers, conflicting writes, cancellation and reopen as applicable. See [workspace persistence](#workspace-persistence). |
@@ -452,6 +458,56 @@ Run, breakpoint, both steps, Continue, Stop and unsaved review at 80×25 and
 40×14. Record remaining gaps for [#128](https://github.com/cliffom/turbo-go/issues/128)
 and [#72](https://github.com/cliffom/turbo-go/issues/72).
 
+## Performance requirements
+
+Keep Turbo Go quick to open, responsive to input and quiet at rest. Apply
+these requirements to every feature, fix and refactor. In the PR, identify
+the affected workflows and describe how you checked them. A one-line reason
+is enough when there is no runtime impact.
+
+- Keep the first edit independent of language server readiness. Preserve
+  input during startup and keep Stop and cancellation responsive under load.
+- Wait for events when idle. Keep blocking work off the UI goroutine.
+  Bound background work and cache growth, combine superseded requests
+  where safe and release discarded history, snapshots and workers promptly.
+- Preserve the terminal keyboard model, undo depth, Unicode, unsaved
+  changes, offline operation and real debugger stepping.
+  Exercise failure, cancellation and recovery as well as the fast path.
+
+### Evidence for sensitive paths
+
+For changes that can affect latency, recurring work or retained resources,
+choose the relevant rows below. Capture a baseline before editing and rerun
+the same workload on the candidate. For new features, compare the existing
+workflow with the feature inactive and measure the added cost when active.
+
+| Workflow | What to compare |
+| --- | --- |
+| Launch and workspace restore | Measure time to an accepted edit in the intended buffer separately from first output and first diagnostics. Cover a blank draft, directory and explicit file as affected. Separate cold and warm caches. |
+| Editing, highlighting and drawing | Use the [editor benchmarks](#editor-performance) for ordinary and large inputs. Compare time, bytes and allocations per operation. Check real terminal output for rendering or input changes. |
+| History, caches and background workers | Check live memory after repeated use, eviction, cancellation and close. Sample settled CPU over a stated idle interval. Report IDE and child process resident memory separately. |
+| Language tools, search, Build, Run and debugging | Measure the affected command through a usable result and through cancellation. Use the actual tools. Include the [large workspace](https://github.com/cliffom/turbo-go/issues/170) when cost scales with project size. |
+
+Report revisions, machine, OS, tools, workload, cache state, commands,
+repetitions, medians and ranges. Distinguish simulation, injected terminal
+input, physical checks and live tools. Use deterministic tests for invariants
+such as bounded queues and released references. Keep machine-specific timing
+targets out of shared CI pass/fail checks.
+
+### Review and release decisions
+
+Request changes for missing evidence or unexplained repeatable regressions.
+Repeat suspicious results on the same quiet machine.
+Fix confirmed regressions before merge or record the maintainer's explicit
+acceptance of the measured cost, rationale and linked follow-up. Report
+blocked checks and keep them visible in the release decision.
+
+Compare the combined candidate with the previous stable release on the
+same machine. Record the first edit, highlighted editing, idle resource
+use and any affected workflows in the release tracker. Include the packaged
+IDE and check live tools separately. Carry the comparison forward each
+release so small changes across PRs remain visible.
+
 ## Editor performance
 
 From a quiet machine, record the commit, Go version, OS, CPU and benchmark
@@ -634,6 +690,9 @@ PATH="$PWD/bin:$PATH" go test -race -count=1 -v -run '^(TestLiveDefinitionNaviga
 ```
 
 ## Release checks
+
+Record the [candidate performance comparison](#review-and-release-decisions)
+alongside the functional walkthrough.
 
 Check `tgo --version` and `tgo -v` against the IDE tag. Go embeds the
 module version at build time. A clean untagged candidate reports `dev`
