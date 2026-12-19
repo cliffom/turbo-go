@@ -47,8 +47,8 @@ func TestIntegerScale(t *testing.T) {
 		{1151, 647, 2, 191, 107},
 		{768, 432, 2, 0, 0},
 		{384, 300, 1, 0, 42},
-		{192, 120, 0, 0, 0},
-		{1280, 215, 0, 0, 0},
+		{192, 120, fitToWindowScale, 0, 0},
+		{1280, 215, fitToWindowScale, 0, 0},
 		{1280, 720, 3, 64, 36},
 	} {
 		width, height := w.Layout(tc.width, tc.height)
@@ -57,7 +57,7 @@ func TestIntegerScale(t *testing.T) {
 		}
 		// CursorPositionF supplies canvas coordinates on the fractional
 		// fallback and window points for whole-number presentation.
-		if tc.scale == 0 {
+		if tc.scale == fitToWindowScale {
 			if width != 384 || height != 216 {
 				t.Fatal("fallback lost aspect fit")
 			}

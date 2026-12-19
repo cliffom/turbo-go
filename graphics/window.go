@@ -113,8 +113,11 @@ func initialSize(canvas image.Point, width, height int) image.Point {
 		max(1, int(math.Round(float64(canvas.Y)*scale))))
 }
 
-// A zero scale leaves aspect fitting and cursor conversion to Ebitengine.
-// Otherwise the screen uses window points. Ebitengine still handles Retina.
+// Leave aspect fitting and cursor conversion to Ebitengine by default
+// and whenever the window is too small for a whole-number scale.
+const fitToWindowScale = 0
+
+// Integer scaling uses window points. Ebitengine still handles Retina.
 type viewport struct {
 	scale  int
 	offset image.Point
@@ -122,7 +125,7 @@ type viewport struct {
 
 func (w *window) Layout(width, height int) (int, int) {
 	size := w.canvas.pixels.Bounds().Max
-	w.view = viewport{}
+	w.view = viewport{scale: fitToWindowScale}
 	if w.options.IntegerScale {
 		scale := min(width/size.X, height/size.Y)
 		if scale >= 1 {
@@ -158,7 +161,7 @@ func (w *window) advance(focused bool, raw sample) error {
 		w.input.paused = true
 		return nil
 	}
-	if v := w.view; v.scale > 0 {
+	if v := w.view; v.scale != fitToWindowScale {
 		raw.x = (raw.x - float64(v.offset.X)) / float64(v.scale)
 		raw.y = (raw.y - float64(v.offset.Y)) / float64(v.scale)
 	}
@@ -173,7 +176,7 @@ func (w *window) advance(focused bool, raw sample) error {
 func (w *window) Draw(screen *ebiten.Image) {
 	w.syncFrame(ebiten.NewImageFromImage, (*ebiten.Image).WritePixels)
 	var op ebiten.DrawImageOptions
-	if v := w.view; v.scale > 0 {
+	if v := w.view; v.scale != fitToWindowScale {
 		op.GeoM.Scale(float64(v.scale), float64(v.scale))
 		op.GeoM.Translate(float64(v.offset.X), float64(v.offset.Y))
 	}
