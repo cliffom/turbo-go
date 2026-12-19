@@ -40,8 +40,8 @@ func (a *app) sourceColors(d *document, focused bool) lineColors {
 			highlightNames(context.Background(), src, d.syntax.spans)
 		}
 	}
-	if len(d.syntax.source) >= backgroundParseSize && d.syntax.names == nil && a.parsing.doc == nil {
-		a.startParse(d)
+	if len(d.syntax.source) >= backgroundParseSize && d.syntax.names == nil {
+		a.parsing.request(d)
 	}
 	colors.spans, colors.names = d.syntax.spans, d.syntax.names
 	if focused && len(d.syntax.pairs) != 0 {
@@ -59,42 +59,6 @@ func (a *app) sourceColors(d *document, focused bool) lineColors {
 		}
 	}
 	return colors
-}
-
-// Keep large parses off the input path. Run at most one at a time, even
-// during rapid edits or when several large files are tiled. The draw after
-// completion picks up the next visible document that still needs names.
-const backgroundParseSize = 128 << 10
-
-type syntaxJob struct {
-	doc    *document
-	source string
-	cancel context.CancelFunc
-	done   <-chan map[int]span
-}
-
-func (a *app) startParse(d *document) {
-	ctx, cancel := context.WithCancel(context.Background())
-	src := d.syntax.source
-	done := make(chan map[int]span, 1)
-	a.parsing = syntaxJob{doc: d, source: src, cancel: cancel, done: done}
-	a.scans.Go(func() {
-		names := make(map[int]span)
-		highlightNames(ctx, src, names)
-		if ctx.Err() != nil {
-			names = nil
-		}
-		done <- names
-	})
-}
-
-func (a *app) finishParse(names map[int]span) {
-	j := a.parsing
-	j.cancel()
-	a.parsing = syntaxJob{}
-	if a.highlight && j.doc.syntax.source == j.source && j.doc.Text() == j.source {
-		j.doc.syntax.names = names
-	}
 }
 
 type span struct {

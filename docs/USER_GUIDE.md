@@ -848,7 +848,7 @@ Toggle Comment, Delete Line, Indent and Unindent leave the last line alone if th
 
 **Enter** copies leading whitespace and adds a tab after a Go opening brace, even with trailing spaces or a comment. Typing a closing brace on a blank line aligns it with the matching opener. Pasted text keeps its indentation. **Ctrl+G** still formats the file explicitly.
 
-**Options → Syntax Colors** (**Ctrl+P, O, S**) toggles Go colors and bracket highlighting for the session. On the classic blue desktop, type names are mint and function and method declarations and calls are pink. In `b.Text() != b.saved.Text`, only the first `Text` is pink. The colors use the current buffer and work without gopls. In large files, names may take a moment to appear. Incomplete code and ambiguous calls such as type conversions can affect how names are colored.
+**Options → Syntax Colors** (**Ctrl+P, O, S**) toggles Go colors and bracket highlighting for the session. On the classic blue desktop, type names are mint and function and method declarations and calls are pink. In `b.Text() != b.saved.Text`, only the first `Text` is pink. The colors use the current buffer and work without gopls. In large files, keywords and bracket matches update as you type. During rapid edits or window switches, name colors catch up after a brief pause. Incomplete code and ambiguous calls such as type conversions can affect how names are colored.
 
 Place the cursor directly on `(`, `)`, `[`, `]`, `{` or `}` to highlight its partner in the focused editor if both are visible. This leaves the cursor and scroll position alone.
 

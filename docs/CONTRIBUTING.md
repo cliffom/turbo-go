@@ -589,6 +589,11 @@ with an 80 KiB string. Setup and initial draws precede `b.Loop`.
   exclude live gopls, terminal transport and the system clipboard. Edits
   collect completed background parses without waiting for them. Cached
   draws and scrolling start after the initial parse completes.
+- `BenchmarkSyntaxBurst` measures one burst of 20 edits spaced 33 ms apart
+  in a large file on an 80×25 simulated screen. It counts background parses
+  started, canceled and completed, and measures the time from the last edit
+  through the redraw with final name colors. The total includes input delays.
+  Use `-benchtime=1x -count=5` and compare CPU separately from elapsed time.
 - `BenchmarkSyntax` measures a complete scan and parse of 10,000 generic
   functions with nested calls and brackets, independent of drawing.
 - `BenchmarkSyntaxScan` forces a full lexical scan on each iteration using
