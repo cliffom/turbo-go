@@ -220,11 +220,13 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, 
 	a.beginStartup(ctx, path, clean)
 	a.graphicsBundle = filepath.Join(toolsDir, project.GraphicsBundle)
 	a.startLanguage(filepath.Join(toolsDir, "gopls"))
+	redraw := true
 	for !a.exiting {
-		if !a.pasting {
+		if redraw && !a.pasting {
 			a.syncLanguage()
 			a.draw()
 		}
+		redraw = true
 		select {
 		case <-ctx.Done():
 			return nil
@@ -271,7 +273,7 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, 
 				a.cancelDrag()
 				s.Sync()
 			default:
-				a.inputEvent(ev)
+				redraw = a.dispatchInput(ev)
 			}
 		}
 	}

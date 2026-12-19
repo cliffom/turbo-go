@@ -425,3 +425,48 @@ func TestMousePendingDiagnostic(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 }
+
+func TestMenuHoverRedraw(t *testing.T) {
+	for _, size := range [][2]int{{40, 14}, {80, 25}, {132, 43}} {
+		isolateState(t)
+		a := setup(t, size[0], size[1])
+		press(a, tcell.KeyCtrlP, "f")
+		a.draw()
+		area := a.mouse.listArea
+		x, y := area.Min.X+2, area.Min.Y+1
+		event := func(x, y int, button tcell.ButtonMask) bool {
+			return a.dispatchInput(tcell.NewEventMouse(x, y, button, 0))
+		}
+		if a.mouse.trackingMenu == nil || event(x, y, tcell.ButtonNone) {
+			t.Fatal("repeated hover repainted the same row")
+		}
+		for i := range 100 {
+			if event(x+i%4, y, tcell.ButtonNone) {
+				t.Fatal("passive motion needed a redraw")
+			}
+		}
+		if !event(x, y+1, tcell.ButtonNone) {
+			t.Fatal("new selection missed a redraw")
+		}
+		a.draw()
+		if event(x, y+1, tcell.ButtonNone) {
+			t.Fatal("new selection did not settle")
+		}
+		if !event(x, y+1, tcell.Button1) {
+			t.Fatal("lost press")
+		}
+		a.draw()
+		if !event(x, y+1, tcell.ButtonNone) {
+			t.Fatal("lost release")
+		}
+		if !a.dispatchInput(tcell.NewEventKey(tcell.KeyEsc, 0, 0)) {
+			t.Fatal("lost Esc")
+		}
+		press(a, tcell.KeyEsc, tcell.KeyCtrlP, "f")
+		a.draw()
+		a.screen.(tcell.SimulationScreen).SetSize(size[0]+1, size[1]+1)
+		if !event(x, y, tcell.ButtonNone) {
+			t.Fatal("skipped resize recovery")
+		}
+	}
+}
