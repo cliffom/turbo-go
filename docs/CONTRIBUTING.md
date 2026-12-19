@@ -151,6 +151,25 @@ The bitmap face comes from Go's
 [`basicfont.Face7x13`](https://pkg.go.dev/golang.org/x/image/font/basicfont),
 derived from the public domain X11 misc-fixed font.
 
+### Gamepad checks
+
+From `graphics`, run `go test -run Gamepad -bench Gamepad -benchmem`.
+The headless benchmark compares keyboard and mouse input with discovery
+skipped, no connected devices and a supplied standard controller sample.
+The supplied sample measures selection and filtering only. Measure native
+polling separately inside a focused `Animate` callback with a mapped pad.
+
+For a physical check, try the [gamepad example](USER_GUIDE.md#use-a-gamepad)
+with the controller already connected and again after plugging it in.
+Hold the stick to one side and the bottom face button down. Switch windows
+and back, then repeat with a disconnect and reconnect. Check for a single
+release, no movement or color change on return and a fresh response after
+releasing and recentering. Check keyboard input throughout. Record the
+controller, OS and any delays. On macOS, compare a short Back/Select tap
+with Start before and after reconnecting. `TestGamepadBackGesture` checks
+the gesture preference on a controller snapshot. Only the physical check
+can confirm delivery timing.
+
 ### Offline graphics template
 
 `make build` and `make integration` generate `bin/graphics.zip` and its
