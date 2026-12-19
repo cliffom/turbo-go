@@ -189,9 +189,9 @@ func (in Input) MouseReleased(button MouseButton) bool {
 }
 
 type inputState struct {
-	pad           gamepadState
-	down, blocked controls
-	paused        bool
+	pad             gamepadState
+	down, blocked   controls
+	paused, sampled bool
 }
 
 // A control can go up and come back down between consecutive updates.
@@ -204,7 +204,10 @@ type sample struct {
 
 func (s *inputState) filter(raw sample, size image.Point) Input {
 	var in Input
-	in.interrupted = s.paused
+	// A window can start unfocused. Block its focus click without
+	// announcing a return before the program has received any input.
+	in.interrupted = s.paused && s.sampled
+	s.sampled = true
 	in.pad = s.pad.filter(raw.pad, s.paused)
 	// The window has converted the pointer to logical canvas coordinates.
 	// Test before truncating so a fraction just left of zero stays outside.
