@@ -17,6 +17,7 @@ import (
 //go:embed starter.txt
 var starter string
 
+const mainFile = "main.go"
 const starterModule = "example.com/hello"
 const starterManifest = "module " + starterModule + "\n\ngo 1.22\n"
 
@@ -28,7 +29,7 @@ func Create(dir, src string) (string, error) {
 	if err := os.Mkdir(dir, 0755); err != nil {
 		return "", err
 	}
-	file := filepath.Join(dir, "main.go")
+	file := filepath.Join(dir, mainFile)
 	mod := filepath.Join(dir, "go.mod")
 	if err := os.WriteFile(mod, []byte(starterManifest), 0644); err != nil {
 		_ = os.Remove(dir)
@@ -47,7 +48,7 @@ var ErrNoSource = errors.New("no Go source found")
 
 // Entry prefers main.go, including the usual cmd/name layout.
 func Entry(dir string) (string, error) {
-	main := filepath.Join(dir, "main.go")
+	main := filepath.Join(dir, mainFile)
 	if _, err := os.Lstat(main); err == nil {
 		return main, nil
 	}

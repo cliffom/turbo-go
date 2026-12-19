@@ -50,11 +50,24 @@ history 300 delta_bytes=1048576
                 perf.receive(reader, b"missing", 10)
 
     def test_wrong_editor_does_not_count(self):
+        for args in (["main.go"], ["."]):
+            with self.subTest(args=args):
+                self.check_wrong_editor(args)
+
+    def check_wrong_editor(self, args):
         with patch("performance.launch", return_value=nullcontext((5, 10, 0))), \
                 patch("performance.receive", side_effect=[b"NONAME.GO", perf.EDIT]), \
                 patch("performance.os.write"):
             with self.assertRaisesRegex(RuntimeError, "main.go"):
-                perf.startup(None, ["main.go"])
+                perf.startup(None, args)
+
+    def test_legacy_directory_opens_the_same_file_before_editing(self):
+        frames = [b"NONAME.GO", b"main.go", b"EntryPoint", perf.EDIT, perf.PROBLEM]
+        with patch("performance.launch", return_value=nullcontext((5, 10, 0))), \
+                patch("performance.receive", side_effect=frames), patch("performance.os.write") as write:
+            perf.startup(None, ["."], legacy_directory=True)
+            self.assertEqual([call.args[1] for call in write.call_args_list[:3]],
+                             [b"\x14", b"main.go\r", perf.EDIT])
 
     def test_offline_notice_interrupts_diagnostic_wait(self):
         reader, writer = os.pipe()

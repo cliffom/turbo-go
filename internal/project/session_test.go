@@ -18,7 +18,11 @@ func sessionFixture(t *testing.T) (string, SessionFile) {
 	t.Setenv("XDG_CONFIG_HOME", home)
 	root := t.TempDir()
 	run := func(context.Context, string, []string, ...string) ([]byte, error) { return []byte("{}"), nil }
-	file, _, err := LoadSession(t.Context(), root, run, false)
+	scope, err := ResolveWorkspace(t.Context(), root, run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, _, err := scope.LoadSession(t.Context(), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +51,7 @@ func TestSessionAtomicSave(t *testing.T) {
 		t.Fatal("stale writer replaced session")
 	}
 	load := func(clean bool) (SessionFile, Session, error) {
-		return LoadSession(ctx, root, func(context.Context, string, []string, ...string) ([]byte, error) { return []byte("{}"), nil }, clean)
+		return (WorkspaceScope{base: Target{Root: root}}).LoadSession(ctx, clean)
 	}
 	current, s, err := load(false)
 	if err != nil || !s.Maximized {

@@ -31,7 +31,7 @@ var effects = map[commandID]string{
 	cmdNewGraphics:     "Create an offline graphics module in a new directory. Esc cancels copying and keeps your previous project.",
 	cmdNewFile:         "Open a blank editor. Choose a file name on the first save.",
 	cmdOpen:            "Open a file or folder. Ctrl+B browses a typed folder. Browse needs a path. Ctrl+Y or ▼ in Path recalls successful typed paths from this session. Tab to the list and type the start of a name, matching case. Pause for a second to start over. With an empty path, Backspace or [../] goes up. The line below the list shows the selected path and, when space permits, size and modification time. Enter or double-click opens the selection. Return to Path to use the typed value. Ctrl+U clears the path.",
-	cmdQuick:           "Type letters in order to find a file in this module. Enter or double-click opens the selected file.",
+	cmdQuick:           "Type letters in order to find a file under the displayed folder. Enter or double-click opens it. Esc returns to the editor and keeps the workspace open.",
 	cmdRecent:          "Enter or double-click opens a recent file or project. Delete removes only its history entry.",
 	cmdSave:            "Write this file, checking for changes on disk. An unnamed file needs a path.",
 	cmdSaveAs:          "Write to an unused path and continue editing there. The original stays on disk.",

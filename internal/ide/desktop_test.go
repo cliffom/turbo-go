@@ -470,6 +470,7 @@ func TestWrappedLiveProblemAfterResize(t *testing.T) {
 func TestTargetPickerOwnsMenuPointer(t *testing.T) {
 	isolateState(t)
 	a := launch(t, commandsFixture(t), false, 80, 25)
+	dismissQuickOpen(t, a)
 	waitDiscovery(t, a)
 	// Open File before the Build worker returns two commands.
 	press(a, tcell.KeyCtrlB, tcell.KeyCtrlP, tcell.KeyEnter)

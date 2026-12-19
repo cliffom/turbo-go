@@ -54,6 +54,16 @@ func launch(t *testing.T, path string, clean bool, w, h int) *app {
 	return a
 }
 
+// Most workspace tests start from the editor behind the directory picker.
+func dismissQuickOpen(t *testing.T, a *app) {
+	t.Helper()
+	if a.prompt != promptQuick {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc)
+	requireBlankEditor(t, a)
+}
+
 func restoreWorkspace(t *testing.T, path string, w, h int) *app {
 	t.Helper()
 	a := setup(t, w, h)
@@ -90,7 +100,9 @@ func TestLiteralProjectDirectory(t *testing.T) {
 	path := writeFixture(t, dir, "main.go", src)
 	checkProject := func(t *testing.T, a *app) {
 		t.Helper()
-		waitDiscovery(t, a)
+		if a.discovery != nil {
+			waitDiscovery(t, a)
+		}
 		if a.current().path != path || a.current().Text() != src || a.target.Dir != dir {
 			t.Fatal(a.current().path, a.target, screenText(a))
 		}
@@ -98,8 +110,6 @@ func TestLiteralProjectDirectory(t *testing.T) {
 	t.Run("startup and reopen", func(t *testing.T) {
 		isolateState(t)
 		a := launch(t, dir, false, 80, 25)
-		requireBlankEditor(t, a)
-		openPath(t, a, "main.go")
 		checkProject(t, a)
 		exitSession(t, a)
 		checkProject(t, restoreWorkspace(t, dir, 80, 25))
@@ -107,6 +117,7 @@ func TestLiteralProjectDirectory(t *testing.T) {
 	t.Run("open, recent and switch", func(t *testing.T) {
 		isolateState(t)
 		a := launch(t, commandsFixture(t), false, 80, 25)
+		dismissQuickOpen(t, a)
 		openPath(t, a, "go.mod")
 		press(a, tcell.KeyCtrlP, "ct", tcell.KeyEnd, tcell.KeyEnter)
 		waitPicker(t, a)
@@ -144,6 +155,7 @@ func TestSessionRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := launch(t, root, false, 132, 43)
+	dismissQuickOpen(t, a)
 	press(a, tcell.KeyCtrlP, "ct", tcell.KeyEnd, tcell.KeyEnter)
 	waitPicker(t, a)
 	if a.target.Label() != "./cmd/two" {
@@ -167,7 +179,7 @@ func TestSessionRoundTrip(t *testing.T) {
 	if err != nil || len(files) != 1 {
 		t.Fatal(files, err)
 	}
-	b := restoreWorkspace(t, root, 132, 43)
+	b := launch(t, root, false, 132, 43)
 	waitDiscovery(t, b)
 	doc := b.current()
 	if !b.maximized || !b.tiled || b.custom[doc] != rect || b.windows[1] != doc || doc.path != d.path || doc.Row() != 70 || doc.Col() != 110 || doc.top != d.top || doc.left != d.left || b.windows[0].Col() != 3 || screenText(b) != before {
@@ -213,6 +225,7 @@ func TestSessionIdentity(t *testing.T) {
 	}
 	t.Chdir(root)
 	a := launch(t, ".", false, 80, 25)
+	dismissQuickOpen(t, a)
 	openPath(t, a, "go.work")
 	one := openPath(t, a, "one/main.go")
 	two := openPath(t, a, "../two/main.go")
@@ -223,6 +236,7 @@ func TestSessionIdentity(t *testing.T) {
 	exitSession(t, a)
 	other := commandsFixture(t)
 	b := launch(t, other, false, 80, 25)
+	dismissQuickOpen(t, b)
 	openPath(t, b, "go.mod")
 	if len(b.windows) != 1 || b.current().path == one.path {
 		t.Fatal(screenText(b))
@@ -250,6 +264,7 @@ func TestSessionIdentity(t *testing.T) {
 		t.Fatal(screenText(c))
 	}
 	fresh := launch(t, root, true, 80, 25)
+	dismissQuickOpen(t, fresh)
 	waitDiscovery(t, fresh)
 	if !fresh.maximized || len(fresh.windows) != 1 || fresh.target.Dir != "" {
 		t.Fatal(screenText(fresh))
@@ -271,6 +286,7 @@ func TestStaleSessionTarget(t *testing.T) {
 			isolateState(t)
 			root := commandsFixture(t)
 			a := launch(t, root, false, 80, 25)
+			dismissQuickOpen(t, a)
 			press(a, tcell.KeyCtrlP, "ct", tcell.KeyEnd, tcell.KeyEnter)
 			waitPicker(t, a)
 			exitSession(t, a)
@@ -283,6 +299,7 @@ func TestStaleSessionTarget(t *testing.T) {
 			}
 			for _, early := range []bool{true, false} {
 				b := launch(t, root, false, 80, 25)
+				dismissQuickOpen(t, b)
 				if !early {
 					waitDiscovery(t, b)
 				}
@@ -295,6 +312,7 @@ func TestStaleSessionTarget(t *testing.T) {
 				exitSession(t, b)
 			}
 			c := launch(t, root, false, 80, 25)
+			dismissQuickOpen(t, c)
 			old := c.discovery
 			press(c, tcell.KeyCtrlP, "ct", tcell.KeyHome, tcell.KeyEnter)
 			waitPicker(t, c)
@@ -310,6 +328,7 @@ func TestSessionExclusionsAndRecovery(t *testing.T) {
 	dir := isolateState(t)
 	root := commandsFixture(t)
 	a := launch(t, root, false, 80, 25)
+	dismissQuickOpen(t, a)
 	openPath(t, a, "go.mod")
 	waitDiscovery(t, a)
 	file := writeFixture(t, root, "kept.txt", "private source\nsecond line\nlong last line")
@@ -370,6 +389,7 @@ func TestSessionExclusionsAndRecovery(t *testing.T) {
 	for _, invalid := range []string{"{", `{"Version":99}`} {
 		writeFixture(t, dir, filepath.Base(files[0]), invalid)
 		c := launch(t, root, false, 80, 25)
+		dismissQuickOpen(t, c)
 		if len(c.windows) != 1 || !c.editable() || !strings.Contains(c.status, "unavailable") {
 			t.Fatal(screenText(c))
 		}
@@ -424,14 +444,18 @@ func TestBlankEditor(t *testing.T) {
 	requireBlankEditor(t, a)
 	for _, path := range []string{".", root + "/"} {
 		a = launch(t, path, false, 80, 25)
-		requireBlankEditor(t, a)
+		if len(a.windows) != 2 || a.current().path != other {
+			t.Fatal(screenText(a))
+		}
 		exitSession(t, a)
 	}
 	a = launch(t, "main.go", false, 80, 25)
 	if len(a.windows) != 2 || a.current().path != main || a.windows[1].path != other {
 		t.Fatal(screenText(a))
 	}
-	requireBlankEditor(t, launch(t, ".", true, 80, 25))
+	if clean := launch(t, ".", true, 80, 25); len(clean.windows) != 1 || clean.current().path != main {
+		t.Fatal(screenText(clean))
+	}
 	missing := loadStartup(t.Context(), "missing.go", false)
 	if missing.err == nil || !strings.Contains(missing.err.Error(), "missing.go") {
 		t.Fatalf("missing launch path: %v", missing.err)
@@ -467,7 +491,11 @@ func TestDirectoryLaunch(t *testing.T) {
 			t.Chdir(root)
 		}
 		a := launch(t, path, false, 80, 25)
-		requireBlankEditor(t, a)
+		waitPicker(t, a)
+		if a.prompt != promptQuick || a.picker.root != dir || !strings.Contains(screenText(a), "cmd/tgo/main.go") {
+			t.Fatal(path, screenText(a))
+		}
+		dismissQuickOpen(t, a)
 		press(a, tcell.KeyCtrlO)
 		waitPicker(t, a)
 		if a.picker.root != dir || !strings.Contains(screenText(a), "cmd/") {
@@ -484,17 +512,167 @@ func TestDirectoryLaunch(t *testing.T) {
 	}
 }
 
+func TestDirectoryEntryChoices(t *testing.T) {
+	for _, tc := range []struct {
+		name, rootSource, otherPath string
+	}{
+		{"library", "package graphics\n", ""},
+		{"nested command", "", "cmd/demo/main.go"},
+		{"multiple commands", "package main\nfunc main() {}\n", "cmd/demo/main.go"},
+		{"excluded main", "//go:build ignore\n\npackage main\n", "program.go"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			isolateState(t)
+			root := filepath.Join(t.TempDir(), "turbo-graphics")
+			writeFixture(t, root, "go.mod", "module example.org/demo\ngo 1.22\n")
+			if tc.rootSource != "" {
+				writeFixture(t, root, "main.go", tc.rootSource)
+			}
+			if tc.otherPath != "" {
+				writeFixture(t, root, tc.otherPath, "package main\nfunc main() {}\n")
+			}
+			a := launch(t, root, false, 80, 25)
+			waitPicker(t, a)
+			if a.prompt != promptQuick || !strings.Contains(screenText(a), "turbo-graphics") {
+				t.Fatal(screenText(a))
+			}
+			dismissQuickOpen(t, a)
+			if !strings.Contains(screenText(a), "turbo-graphics • NONAME.GO") {
+				t.Fatal(screenText(a))
+			}
+			exitSession(t, a)
+			if _, err := os.Stat(filepath.Join(root, "NONAME.GO")); !os.IsNotExist(err) {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestDirectorySavedTargetWithoutWindows(t *testing.T) {
+	isolateState(t)
+	root := commandsFixture(t)
+	writeFixture(t, root, "main.go", "package main\nfunc main() {}\n")
+	a := launch(t, root, false, 80, 25)
+	dismissQuickOpen(t, a)
+	press(a, tcell.KeyCtrlP, "ct", tcell.KeyEnd, tcell.KeyEnter)
+	waitPicker(t, a)
+	if a.target.Label() != "./cmd/two" {
+		t.Fatal(screenText(a))
+	}
+	exitSession(t, a)
+	b := launch(t, root, false, 80, 25)
+	if b.discovery != nil || b.target != a.target || len(b.targetList) != 3 {
+		t.Fatal(b.target, screenText(b))
+	}
+	dismissQuickOpen(t, b)
+}
+
+func TestDirectoryInput(t *testing.T) {
+	isolateState(t)
+	parent, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(parent, "turbo-graphics")
+	writeFixture(t, root, "go.mod", "module example.org/graphics\n")
+	canvas := writeFixture(t, root, "canvas.go", "package graphics\n")
+	writeFixture(t, root, "examples/a/main.go", "package main\nfunc main() {}\n")
+	writeFixture(t, root, "examples/b/main.go", "package main\nfunc main() {}\n")
+	start := func(path, input string) *app {
+		t.Helper()
+		a := setup(t, 80, 25)
+		a.beginStartup(t.Context(), path, false)
+		a.inputEvent(tcell.NewEventKey(tcell.KeyRune, rune(input[0]), 0))
+		a.inputEvent(tcell.NewEventPaste(true))
+		for _, ch := range input[1:] {
+			a.inputEvent(tcell.NewEventKey(tcell.KeyRune, ch, 0))
+		}
+		a.inputEvent(tcell.NewEventPaste(false))
+		if err := a.applyStartup(<-a.startup); err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	a := start(root, "canvas")
+	press(a, tcell.KeyEnter)
+	waitPicker(t, a)
+	waitDiscovery(t, a)
+	if a.current().path != canvas || a.current().dirty() || a.target.Dir != "" ||
+		!strings.Contains(screenText(a), "turbo-graphics • canvas.go") {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyCtrlP, "ct", tcell.KeyEnd, tcell.KeyEnter)
+	waitPicker(t, a)
+	if a.target.Label() != "./examples/b" || !strings.Contains(screenText(a), "turbo-graphics • canvas.go") {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyCtrlN)
+	if !strings.Contains(screenText(a), "turbo-graphics • NONAME.GO") {
+		t.Fatal(screenText(a))
+	}
+	exitSession(t, a)
+	b := start(root, "// restored 界")
+	if b.current().path != canvas || !strings.HasPrefix(b.current().Text(), "// restored 界package") {
+		t.Fatal(screenText(b))
+	}
+	other := filepath.Join(parent, "console")
+	main := writeFixture(t, other, "main.go", "package main\nfunc main() {}\n")
+	c := start(other, "// fresh 界")
+	if c.current().path != main || !strings.HasPrefix(c.current().Text(), "// fresh 界package") {
+		t.Fatal(screenText(c))
+	}
+}
+
+func TestWorkspaceTitle(t *testing.T) {
+	isolateState(t)
+	root := filepath.Join(t.TempDir(), "graphics-"+strings.Repeat("界", 30)+"-demo")
+	writeFixture(t, root, "go.mod", "module example.org/graphics\n")
+	path := writeFixture(t, root, "sub/canvas.go", "package graphics\n")
+	a := launch(t, path, false, 80, 25)
+	waitDiscovery(t, a)
+	for _, size := range [][2]int{{80, 25}, {40, 14}, {132, 43}} {
+		a.screen.(tcell.SimulationScreen).SetSize(size[0], size[1])
+		s := screenText(a)
+		if !strings.Contains(s, "graph") || !strings.Contains(s, "demo • canvas.go") || !strings.Contains(s, "Ctrl+P Menu") {
+			t.Fatal(s)
+		}
+	}
+	other := filepath.Join(t.TempDir(), "second")
+	writeFixture(t, other, "main.go", "package main\nfunc main() {}\n")
+	submitName(a, "fw", other)
+	finishSwitch(t, a)
+	if !strings.Contains(screenText(a), "second • main.go") {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyCtrlP, "fp")
+	finishSwitch(t, a)
+	if a.workspaceName != "" || strings.Contains(screenText(a), "second") {
+		t.Fatal(screenText(a))
+	}
+}
+
 func TestCancelLaunchToBlankEditor(t *testing.T) {
 	isolateState(t)
+	root := commandsFixture(t)
+	path := filepath.Join(root, "shared/value.go")
+	saved := launch(t, path, false, 80, 25)
+	saved.current().Move(1, 3)
+	exitSession(t, saved)
 	a := setup(t, 80, 25)
-	a.beginStartup(t.Context(), commandsFixture(t), false)
+	a.beginStartup(t.Context(), root, false)
 	pending := a.startup
 	a.inputEvent(tcell.NewEventKey(tcell.KeyCtrlC, 0, 0))
 	requireBlankEditor(t, a)
-	press(a, "draft")
+	press(a, "界")
 	<-pending
-	if a.startup != nil || a.loading || a.current().Text() != "draft" {
+	if a.startup != nil || a.loading || a.current().Text() != "界" || a.workspaceName != "" {
 		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyCtrlZ)
+	exitSession(t, a)
+	reopened := launch(t, root, false, 80, 25)
+	if reopened.current().path != saved.current().path || reopened.current().Col() != 3 {
+		t.Fatal(screenText(reopened))
 	}
 }
 
@@ -535,6 +713,32 @@ func TestStartupInput(t *testing.T) {
 	s.Fini()
 }
 
+func TestUnavailableLayoutWithRootProgram(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	writeFixture(t, root, "go.mod", "module example.org/console\n")
+	writeFixture(t, root, "main.go", "package main\nfunc main() {}\n")
+	file := writeFixture(t, root, "helper.go", "package main\n")
+	saved := launch(t, file, false, 80, 25)
+	saved.current().Move(0, 4)
+	exitSession(t, saved)
+	if err := os.Rename(file, file+".away"); err != nil {
+		t.Fatal(err)
+	}
+	fallback := launch(t, root, false, 80, 25)
+	if fallback.current().name() != "main.go" {
+		t.Fatal(screenText(fallback))
+	}
+	exitSession(t, fallback)
+	if err := os.Rename(file+".away", file); err != nil {
+		t.Fatal(err)
+	}
+	restored := launch(t, root, false, 80, 25)
+	if restored.current().name() != "helper.go" || restored.current().Col() != 4 {
+		t.Fatal(screenText(restored))
+	}
+}
+
 func TestUnavailableEntryRecovery(t *testing.T) {
 	isolateState(t)
 	root := t.TempDir()
@@ -545,6 +749,7 @@ func TestUnavailableEntryRecovery(t *testing.T) {
 	exitSession(t, a)
 	writeFixture(t, root, "main.go", "\x00")
 	b := launch(t, root, false, 80, 25)
+	dismissQuickOpen(t, b)
 	if !b.editable() || b.current().path != "" {
 		t.Fatal(screenText(b))
 	}
@@ -560,6 +765,7 @@ func TestSessionSaveConflict(t *testing.T) {
 	isolateState(t)
 	root := commandsFixture(t)
 	a := launch(t, root, false, 80, 25)
+	dismissQuickOpen(t, a)
 	openPath(t, a, "go.mod")
 	d := a.current()
 	d.Insert("// unsaved draft\n")
@@ -576,6 +782,7 @@ func TestRestoreNewProgramTarget(t *testing.T) {
 	isolateState(t)
 	root := commandsFixture(t)
 	a := launch(t, root, false, 80, 25)
+	dismissQuickOpen(t, a)
 	openPath(t, a, "go.mod")
 	press(a, tcell.KeyCtrlP, "fn")
 	typeText(a, filepath.Join(t.TempDir(), "another module"))
@@ -603,6 +810,7 @@ func TestRestoreKeepsRecentDeletion(t *testing.T) {
 	isolateState(t)
 	root := commandsFixture(t)
 	a := launch(t, root, false, 80, 25)
+	dismissQuickOpen(t, a)
 	file := openPath(t, a, filepath.Join(root, "shared/value.go"))
 	press(a, tcell.KeyCtrlE, tcell.KeyDelete, tcell.KeyEsc)
 	exitSession(t, a)
@@ -626,6 +834,7 @@ func TestCancelRescanKeepsMissingTarget(t *testing.T) {
 	isolateState(t)
 	root := commandsFixture(t)
 	a := launch(t, root, false, 80, 25)
+	dismissQuickOpen(t, a)
 	press(a, tcell.KeyCtrlP, "ct", tcell.KeyEnd, tcell.KeyEnter)
 	waitPicker(t, a)
 	saved := a.target
@@ -634,6 +843,7 @@ func TestCancelRescanKeepsMissingTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := launch(t, root, false, 80, 25)
+	dismissQuickOpen(t, b)
 	waitDiscovery(t, b)
 	requireHint(t, b, "│Missing")
 	for _, complete := range []bool{true, false} {

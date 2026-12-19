@@ -335,7 +335,9 @@ Keep the exact saved source revision separate from the editor's LF text. Carry i
 
 Keep the versioned metadata in `internal/project` separate from loaded source. Resolve the launch scope using the same rules as target discovery. The UI owns the document stack and snapshots it only after unsaved-file review succeeds on switch or exit. Stage the incoming workspace before saving the outgoing layout. Keep the original windows until both steps succeed. Save requested bounds, keeping automatic geometry responsive. Revalidate a saved target on both startup and the early Build or Run path.
 
-Use disposable projects with isolated `HOME` and `XDG_CONFIG_HOME` for restoration tests. Exercise fresh app instances, cancellation, two writers, malformed state and a smaller terminal. For a packaged check, launch `tgo .` from a disposable checkout, verify the blank editor and open files with Ctrl+O. Select a command, tile multiple packages and exit with Ctrl+Q, Q. Verify that `tgo .` still starts blank. Restore the layout with Open Workspace from `tgo`, compare the reopened screen and check `tgo --clean .` separately. Keep the offline scratch smoke test independent.
+On directory launch, restore usable windows before considering a root program. For a standalone module without an overlay, the launch worker may narrow Go’s query to the root package only after ruling out nested commands. Fall back to full discovery for ambiguous headers, unreadable files or other possible commands. Keep this shortcut out of explicit target selection and builds, which must consider unsaved sources.
+
+Use disposable projects with isolated `HOME` and `XDG_CONFIG_HOME` for restoration tests. Exercise fresh app instances, cancellation, two writers, malformed state and a smaller terminal. For a packaged check, launch `tgo .` from a disposable checkout, verify Quick Open and the workspace title, press Esc and open files with Ctrl+O. Select a command, tile multiple packages and exit with Ctrl+Q, Q. Compare the reopened screen with `tgo .` and File → Open Workspace. Check that `tgo --clean .` returns to Quick Open without a saved target. Keep the offline scratch smoke test independent.
 
 ## Terminal review
 
@@ -529,9 +531,13 @@ shell with `baseline` pointing to a separate checkout of v0.17.0.
 
 ```sh
 harness="$PWD/scripts/performance.py"
-(cd "$baseline" && ./scripts/package.sh && python3 -B "$harness")
+(cd "$baseline" && ./scripts/package.sh && python3 -B "$harness" --legacy-directory)
 ./scripts/package.sh && python3 -B "$harness"
 ```
+
+For baselines that launch directories blank (including v0.17.0 and v0.18.0),
+`--legacy-directory` includes opening `main.go` via Ctrl+T in the edit time.
+Omit it when directory launch already opens the fixture’s program.
 
 Record the revisions, tool versions, medians, ranges and sample counts.
 Keep raw output outside Git. The harness overlays the editor benchmark
@@ -547,8 +553,8 @@ screen sizes and run separately from live measurements.
   packages, 1,001 files and 10,000 generated functions.
 - At 80×25, time from process launch to the first terminal control sequence,
   the injected Ω in the expected editor and a known live diagnostic after
-  undo and paste. Directory launches edit NONAME.GO. Opening main.go
-  explicitly exercises the package. Times include Python process creation,
+  undo and paste. Both directory and explicit file launches edit the fixture’s
+  root main.go. Bare launches edit NONAME.GO. Times include Python process creation,
   PTY transport and marker detection. They exclude physical display latency.
 - Separate untouched launches sample RSS about every 100 ms plus `ps`
   overhead for three seconds. A sampled peak can miss short spikes.
@@ -685,15 +691,15 @@ It prevents Delve 1.27.2 from migrating the real account's `~/.dlv` into
 temporary storage even when HOME points elsewhere.
 
 The script sends keys and SGR mouse reports through a PTY. It checks that
-`tgo .` starts blank and Ctrl+O lists the repository root, then selects
+`tgo .` shows Quick Open and Ctrl+O after Esc lists the repository root, then selects
 `./cmd/tgo` in the two-command workspace. It stops the
 inner command during flag setup, steps once and stops debugging before
 terminal initialization. It then edits two packages, builds from `app.go`,
 follows a failed Run to `main.go`, undoes the typo and repeats the debugger
-check. It verifies that a blank directory launch preserves the saved layout,
-restores it through Open Workspace and compares the reopened screens at 80×25 and 132×43, allowing only
-the session-only breakpoint dots to disappear. It also checks the saved
-metadata, rebuilds and exercises compact layout recovery. Sibling modules named
+check. It restores the saved layout with `tgo .` and compares the reopened screens at 80×25 and 132×43, allowing only
+the session-only breakpoint dots to disappear. It also checks the saved metadata,
+rebuilds, exercises compact layout recovery through Open Workspace and
+checks `--clean`. Sibling modules named
 `demo[1]` and `demo1` check that the displayed source, Ctrl+S and Run use the
 requested folder. A separate fixture checks the manifest fallback.
 The draft fixture creates a second unnamed window with Ctrl+N, cancels Save As

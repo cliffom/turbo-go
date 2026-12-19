@@ -134,7 +134,7 @@ func (a *app) helpRows(w int) []string {
 			}
 		}
 	}
-	add("Start with tgo or tgo . for a blank editor. Ctrl+N starts a new file, Ctrl+O opens a file and Ctrl+S lets you name a draft.",
+	add("Start blank with tgo. Use tgo . to restore the workspace, open a single root main.go or choose a file in Quick Open. Ctrl+N starts a new file, Ctrl+O opens a file and Ctrl+S lets you name a draft.",
 		"Enter opens a menu. Esc backs up one level. Ctrl+P closes menus.",
 		"On ► use Enter, Right or the underlined letter. Letters act only in the open menu.",
 		"Left or Esc returns to the parent. Use ↑↓, Home or End to select and ? for help.", "Build and Run save your changes first.", sections[1])
