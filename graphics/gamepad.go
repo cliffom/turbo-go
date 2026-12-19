@@ -50,8 +50,8 @@ type gamepadSample struct {
 	connected                 bool
 }
 
-// Gamepad is one frame of standard controller input. Its zero value is
-// disconnected. A disconnect can still report releases for one frame.
+// Gamepad is a snapshot of standard controller input. Its zero value is
+// disconnected. A disconnect can still report releases for one callback.
 type Gamepad struct {
 	gamepadSample
 	pressed, released gamepadButtons
@@ -71,13 +71,13 @@ func (p Gamepad) Connected() bool { return p.connected }
 // reconnected before the next tick.
 func (p Gamepad) Disconnected() bool { return p.disconnected }
 
-// Down reports a held button, including the first frame of a press.
+// Down reports whether the button is held in the latest sample.
 func (p Gamepad) Down(b GamepadButton) bool { return p.down&buttonBit(b) != 0 }
 
-// Pressed reports the first frame of a button press.
+// Pressed reports a press once, even if the button is now up.
 func (p Gamepad) Pressed(b GamepadButton) bool { return p.pressed&buttonBit(b) != 0 }
 
-// Released reports the first frame after release, disconnection or loss of focus.
+// Released reports a release once, including after disconnection or loss of focus.
 func (p Gamepad) Released(b GamepadButton) bool { return p.released&buttonBit(b) != 0 }
 
 // LeftStick returns axes from -1 to 1, positive right and down. Center is

@@ -161,13 +161,13 @@ type Input struct {
 // whether to pause play.
 func (in Input) Interrupted() bool { return in.interrupted }
 
-// KeyDown reports whether key is held, including its first frame.
+// KeyDown reports whether key is held in the latest sample.
 func (in Input) KeyDown(key Key) bool { return in.down&keyBit(key) != 0 }
 
-// KeyPressed reports only the first frame of a press.
+// KeyPressed reports a press once, even if the key has since been released.
 func (in Input) KeyPressed(key Key) bool { return in.pressed&keyBit(key) != 0 }
 
-// KeyReleased reports the first frame after a key is released or loses focus.
+// KeyReleased reports a release once, including after losing focus.
 func (in Input) KeyReleased(key Key) bool { return in.released&keyBit(key) != 0 }
 
 // MousePosition returns the logical pixel under the pointer, or (0, 0, false)
@@ -178,12 +178,12 @@ func (in Input) MousePosition() (x, y int, inside bool) { return in.x, in.y, in.
 // A press that starts outside the canvas is ignored until release.
 func (in Input) MouseDown(button MouseButton) bool { return in.down&mouseBit(button) != 0 }
 
-// MousePressed reports only the first frame of a button press.
+// MousePressed reports a button press once, even if the button is now up.
 func (in Input) MousePressed(button MouseButton) bool {
 	return in.pressed&mouseBit(button) != 0
 }
 
-// MouseReleased reports the first frame after release or loss of focus.
+// MouseReleased reports a release once, including after losing focus.
 func (in Input) MouseReleased(button MouseButton) bool {
 	return in.released&mouseBit(button) != 0
 }

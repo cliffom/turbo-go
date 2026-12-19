@@ -356,7 +356,7 @@ changed, you can return `true` without drawing. The previous picture stays
 visible and you keep receiving input. Remove `Clear` to leave a trail.
 Return `false` to close without showing another frame.
 For example, replace `return true` with `return !in.KeyPressed(graphics.KeyEnter)`.
-Run again to start over. Each program calls either `Animate` or `Show` once.
+Run again to start over. Call one display method per program.
 
 `KeyDown` includes the first frame of a press. `KeyPressed` and `KeyReleased`
 are true for one frame each. Keys include the arrows, A–Z, 0–9, Space,
@@ -398,6 +398,7 @@ playfield without a second canvas or a `DrawCanvas` call each frame.
 ```go
 options := graphics.WindowOptions{
     Title:        "Emberfall — Mosswood Pass",
+    InitialScale: 3,
     IntegerScale: true,
 }
 if err := screen.ShowWithOptions(options); err != nil {
@@ -410,19 +411,93 @@ where `next` is your usual frame callback. An empty title keeps
 **Turbo Graphics**. The options apply only to this window. Leave
 `IntegerScale` off for the usual smooth fit as the window changes size.
 
-The initial window size is unchanged. Resize to 1152×648 for an exact
-3× image. At 1280×720 the image stays at 3× with black margins of 64
-points on each side and 36 above and below. The largest whole scale
-that fits uses window points, including on Retina displays. Below 1×
-the picture shrinks proportionally to keep the entire playfield visible.
-Drawing, snapshots and mouse positions stay in 384×216 canvas pixels.
-The pointer counts as outside in the margins.
+*`InitialScale` selects the opening size.* Here 3 requests a 1152×648
+window in points, including on Retina displays. Zero and 1 both request
+384×216. A negative value returns an error. Large requests shrink to fit
+within 80% of the display. With `IntegerScale` on, a 1280×800 display
+allows 2× (768×432). With it off, the window can use 1024×576.
+
+*`IntegerScale` controls how the canvas fits the window.* You can use
+either option alone. Resize to 1280×720 with integer fitting on. The
+largest whole scale is 3×, leaving black margins of 64 points on each
+side and 36 above and below. Enlarge the window further and the picture
+can grow past 3×. Below 1× both settings shrink the picture proportionally
+to keep it all visible. Drawing, snapshots and mouse positions stay in
+384×216 canvas pixels. The pointer counts as outside in the margins.
+
+### Fixed-rate animation
+
+Use `Animate` or `AnimateWithOptions` for one callback per focused
+display frame. Use `AnimateFixed` when a game should advance at the same
+speed on different displays. This method is in the development graphics
+module. The bundled starter still uses an earlier version.
+
+Replace the body of `main` in the [standalone program](#use-turbo-graphics-without-the-ide)
+with this code. The ball moves 60 canvas pixels per second. Tap Space to
+reverse direction.
+
+```go
+screen, err := graphics.New(320, 180)
+if err != nil {
+    log.Fatal(err)
+}
+x, dx := 160, 1
+update := func(in graphics.Input) bool {
+    if in.KeyPressed(graphics.KeySpace) {
+        dx = -dx
+    }
+    if x+dx < 8 || x+dx > 311 {
+        dx = -dx
+    }
+    x += dx
+    return true
+}
+draw := func() {
+    screen.Clear(graphics.Blue)
+    screen.FillCircle(x, 90, 8, graphics.Yellow)
+}
+draw()
+options := graphics.WindowOptions{InitialScale: 3, IntegerScale: true}
+if err := screen.AnimateFixed(60, update, draw, options); err != nil {
+    log.Fatal(err)
+}
+```
+
+- **Update** game state, input and sounds once per tick. Both callbacks
+  are required. Choose 1 through 240 ticks per second. Other rates return
+  an error. Return `false` from `update` to skip the rest of the batch and
+  close immediately. **Esc** and the close button also work between ticks.
+- **Draw** the initial picture before starting. The first focused frame
+  starts the clock. At 60 ticks per second a steady 30 Hz display runs
+  two updates per frame and draws once. At 120 Hz, every other frame
+  needs no update or draw. Fractional time carries forward. If the scene
+  looks the same, leave the canvas untouched in `draw` to reuse its pixels
+  without another upload.
+- **Read input** on each tick. The first tick of a batch gets presses and
+  releases observed since the last tick. A short tap can set both while
+  `Down` is false. Use `pad.Pressed(graphics.ButtonSouth)` to jump once
+  and `pad.Down(graphics.ButtonSouth)` to keep rising. For both quick
+  taps and continuous fire, use `Pressed` **or** `Down`. Later ticks in
+  that batch keep the latest held controls, mouse position and axes.
+  Repeated transitions coalesce. A tap entirely between display samples
+  can go unseen.
+- **Handle interruptions** in the game. A slow frame catches up at most
+  250 ms of simulation (15 ticks at 60 Hz). After a longer gap or a
+  return to focus, the clock discards the backlog and pending actions.
+  One immediate update reports `in.Interrupted()`. Previously held
+  controls report a release. Release buttons and recenter sticks before
+  using them again. The requested rate cannot guarantee evenly spaced
+  callbacks or make up lost time after an interruption.
+- **Check for disconnects** with `in.Gamepad().Disconnected()`. It reports
+  an observed loss once, even if `Connected()` is already true again.
+  For example, pause only if a battle is active and either signal is true.
+  Leave a paused game paused and let a demo continue.
 
 ### Use a gamepad
 
 The development version of Turbo Graphics supports one standard gamepad
-in `Animate`. The bundled starter still uses the earlier library. With the
-development module, try these changes in [Animate a drawing](#animate-a-drawing).
+in both animation modes. The bundled starter still uses the earlier library.
+With the development module, try these changes in [Animate a drawing](#animate-a-drawing).
 Replace the two horizontal movement checks with
 
 ```go
@@ -441,13 +516,13 @@ Change the color test to
 Hold a direction to move continuously. Tap the bottom face button to change
 color once. The keyboard and mouse still work in the same frame.
 
-- `Down` includes the first frame. `Pressed` and `Released` each last one
+- `Down` reports the latest held state. `Pressed` and `Released` each last one
   callback. For a variable-height jump, start on `Pressed` and use `Down`
-  to keep rising. If you run several simulation ticks per frame, use the
-  press only on the first tick. Save it for the next tick if none is due.
+  to keep rising. [Fixed-rate animation](#fixed-rate-animation) saves a
+  press for the first tick that can use it.
 - Face buttons use positions (`ButtonSouth`, `ButtonEast`, `ButtonWest`,
   `ButtonNorth`). The D-pad, shoulders, stick clicks, triggers, Back, Start
-  and Guide depend on the controller and OS. On macOS, `Animate` asks
+  and Guide depend on the controller and OS. On macOS, Turbo Graphics asks
   for immediate Back/Select (`ButtonBack`) input on connected controllers.
   This can disable system shortcuts tied to that button during play.
   Start and other buttons keep their normal system gestures.
@@ -461,11 +536,10 @@ color once. The keyboard and mouse still work in the same frame.
 The first mapped controller found at launch or during play keeps control
 until it disconnects or loses its mapping. On loss, held buttons report
 one release and axes and triggers return to zero. There is at least one
-disconnected frame before another controller takes over. With no controller,
-all readings stay neutral. Compare connection status across frames to
-decide when to pause.
+disconnected display sample before another controller takes over. With
+no controller, all readings stay neutral after the release.
 
-On connection or return to the window, the first frame has neutral gamepad
+On connection or return to the window, the first sample has neutral gamepad
 input and reports any releases from losing focus. Release held buttons
 and recenter each deflected stick before using it again. To allow for
 drift, a stick within 0.15 of center counts as centered and a released
