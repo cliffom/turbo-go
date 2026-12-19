@@ -114,6 +114,10 @@ func (c *Canvas) DrawCanvas(x, y int, source *Canvas, scale int) {
 	c.drawPixels(x, y, size.X, size.Y, source.pixels.Pix, scale)
 }
 
+// On sparse artwork, setting up two rows can outweigh the savings
+// from processing fewer than two groups of four pixels.
+const minWidth2x = 8
+
 func (c *Canvas) drawPixels(x, y, width, height int, src []byte, scale int) {
 	if scale <= 0 {
 		return
@@ -125,6 +129,10 @@ func (c *Canvas) drawPixels(x, y, width, height int, src []byte, scale int) {
 	const maxPairScale = 4
 	if scale <= maxPairScale && x >= 0 && y >= 0 &&
 		x <= size.X-width*scale && y <= size.Y-height*scale {
+		if scale == 2 && width >= minWidth2x {
+			c.drawPixels2x(x, y, width, height, src)
+			return
+		}
 		c.drawPixelsInBounds(x, y, width, height, src, scale)
 		return
 	}
@@ -158,6 +166,63 @@ func (c *Canvas) drawPixels(x, y, width, height int, src []byte, scale int) {
 	}
 }
 
+// drawPixels2x expands four fully visible source pixels at a time.
+func (c *Canvas) drawPixels2x(x, y, width, height int, src []byte) {
+	const groupBytes = 4 * pixelBytes
+	const pairBytes = 2 * pixelBytes
+	// In each little-endian RGBA pair, alpha occupies bytes 3 and 7.
+	const alphaMask = 0xff000000ff000000
+	dst, stride := c.pixels.Pix, c.pixels.Stride
+	start := c.pixels.PixOffset(x, y)
+	rowBytes := width * pixelBytes
+	for range height {
+		line := src[:rowBytes]
+		src = src[rowBytes:]
+		row := dst[start : start+2*rowBytes]
+		next := dst[start+stride : start+stride+2*rowBytes]
+		i := 0
+		for ; i <= len(line)-groupBytes; i += groupBytes {
+			a := binary.LittleEndian.Uint64(line[i:])
+			b := binary.LittleEndian.Uint64(line[i+pairBytes:])
+			if (a|b)&alphaMask == 0 {
+				continue
+			}
+			c.state.dirty = true
+			pos := 2 * i
+			// Bound both spans once for all four potential writes.
+			end := pos + 2*groupBytes
+			top := row[pos:end:end]
+			bottom := next[pos:end:end]
+			putPixel2x(top, bottom, 0, uint32(a))
+			putPixel2x(top, bottom, pairBytes, uint32(a>>32))
+			putPixel2x(top, bottom, 2*pairBytes, uint32(b))
+			putPixel2x(top, bottom, 3*pairBytes, uint32(b>>32))
+		}
+		for ; i <= len(line)-pixelBytes; i += pixelBytes {
+			if putPixel2x(row, next, 2*i, binary.LittleEndian.Uint32(line[i:])) {
+				c.state.dirty = true
+			}
+		}
+		start += 2 * stride
+	}
+}
+
+// putPixel2x duplicates a nontransparent RGBA pixel across both rows and
+// reports whether it wrote anything.
+func putPixel2x(top, bottom []byte, offset int, pixel uint32) bool {
+	if pixel>>(8*alphaOffset) == 0 {
+		return false
+	}
+	pair := pixelPair(pixel)
+	binary.LittleEndian.PutUint64(top[offset:], pair)
+	binary.LittleEndian.PutUint64(bottom[offset:], pair)
+	return true
+}
+
+func pixelPair(pixel uint32) uint64 {
+	return uint64(pixel) | uint64(pixel)<<32
+}
+
 // drawPixelsInBounds writes small, fully visible cells directly into RGBA
 // rows. Explicit byte order keeps the pixel layout independent of the CPU.
 func (c *Canvas) drawPixelsInBounds(x, y, width, height int, src []byte, scale int) {
@@ -178,7 +243,7 @@ func (c *Canvas) drawPixelsInBounds(x, y, width, height int, src []byte, scale i
 				binary.LittleEndian.PutUint32(dst[pos:], pixel)
 				continue
 			}
-			pair := uint64(pixel) | uint64(pixel)<<32
+			pair := pixelPair(pixel)
 			if scale == 2 {
 				binary.LittleEndian.PutUint64(dst[pos:], pair)
 				binary.LittleEndian.PutUint64(dst[pos+stride:], pair)
