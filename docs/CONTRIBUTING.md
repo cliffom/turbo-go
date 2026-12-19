@@ -317,6 +317,8 @@ Give checkbox panels a cursor and radio panels one checked choice. Use unique le
 
 ## Language intelligence
 
+Keep language commands available in a blank editor. Defer the first snapshot, `go env`, gopls and scratch modules until a draft has text, a Go file opens or a language command requests analysis. Once started, synchronize empty drafts and closed files too. When changing startup, compare idle memory and time to first completion and diagnostics both immediately and after a pause.
+
 Keep one server per IDE workspace. Use absolute paths for named sources and a distinct key and private module for each unnamed draft. Check diagnostics and navigation with multiple drafts open. Combine queued updates into the latest complete set of open Go documents. Check document versions for diagnostics and request identity, cursor and focus for replies. Convert between UTF-16 positions and editor runes at the boundary. Keep completion and import edits in one undo record. Keep live Problems separate from build Messages and definition previews separate from paused debugger sources.
 
 For Organize Imports, accept only versioned text edits for the active snapshot. Exercise the pinned server with unsaved text and a restart. Check the packaged `dist/acceptance-imports-80.txt` for a kept alias and a newly resolved package. Verify undo, retry and an unchanged file on disk.
