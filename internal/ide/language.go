@@ -18,6 +18,7 @@ type language struct {
 	done            <-chan struct{}
 	inbox           chan lsp.State
 	events          <-chan lsp.Event
+	firstSync       bool
 	sent            lsp.State
 	serial          int
 	restarted       bool
@@ -49,7 +50,7 @@ func (a *app) startLanguage(exe string) {
 	inbox := make(chan lsp.State, 1)
 	events := make(chan lsp.Event, 16)
 	done := make(chan struct{})
-	*l = language{exe: exe, cancel: cancel, inbox: inbox, events: events, done: done,
+	*l = language{exe: exe, cancel: cancel, inbox: inbox, events: events, done: done, firstSync: true,
 		serial: l.serial, preview: l.preview, back: l.back, forward: l.forward}
 	a.scans.Go(func() {
 		defer close(done)
@@ -97,13 +98,33 @@ func goSource(d *document) bool {
 	return d.path == "" || strings.EqualFold(filepath.Ext(d.path), ".go")
 }
 
+// Before the first snapshot only a manual restart sets a server status.
+// Live Problems also requests analysis without issuing an LSP query.
+func (a *app) needsLanguage() bool {
+	l := &a.lang
+	if l.status != "" || a.view == viewProblems || l.query.ID != 0 || l.preview != nil {
+		return true
+	}
+	return slices.ContainsFunc(a.windows, func(d *document) bool {
+		return goSource(d) && (d.path != "" || d.Text() != "")
+	})
+}
+
 func (a *app) syncLanguage() {
 	a.checkBrowse()
 	l := &a.lang
 	if l.inbox == nil || a.loading || a.switching {
 		return
 	}
-	if l.refresh {
+	// The worker waits for its first snapshot before running go env, starting
+	// gopls or creating draft modules. Keep the inbox ready for commands.
+	if l.firstSync {
+		if !a.needsLanguage() {
+			return
+		}
+		// A new server sees the latest manifests on its first read.
+		l.refresh = false
+	} else if l.refresh {
 		a.startLanguage(l.exe)
 	}
 	var state lsp.State
@@ -130,9 +151,10 @@ func (a *app) syncLanguage() {
 		a.dismissLanguage()
 	}
 	state.Query = l.query
-	if state.Query == l.sent.Query && slices.Equal(state.Files, l.sent.Files) {
+	if !l.firstSync && state.Query == l.sent.Query && slices.Equal(state.Files, l.sent.Files) {
 		return
 	}
+	l.firstSync = false
 	l.sent = state
 	// The UI is the only producer. Replace any queued snapshot instead of
 	// waiting for a busy language server to consume it.

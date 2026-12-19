@@ -936,7 +936,9 @@ If a shortcut is intercepted, press **Ctrl+P**, **S** for Search, then **F** for
 
 ## Go language tools
 
-Turbo Go starts one bundled gopls server for the workspace as soon as a Go file opens. It sees unsaved edits in every open Go file, including files from other modules. Turbo Go analyzes each unnamed draft in its own private temporary module and shows diagnostics once you start typing. The first analysis may take a few seconds. For the examples below, use **Ctrl+P, F, N** to create the [first program](../README.md#first-program).
+In a blank session you can explore the menus, Help and file browser without starting gopls. Turbo Go starts the bundled server when you type or paste into a draft, open or restore a Go file, create a project or request a language tool such as completion, Live Problems or Restart gopls.
+
+One server sees unsaved edits in every open Go file, including files from other modules. Turbo Go analyzes each unnamed draft in its own private temporary module. You can keep editing while the first results load. For the examples below, use **Ctrl+P, F, N** to create the [first program](../README.md#first-program).
 
 Live Problems underlines the affected text. On supported terminals, errors use red, warnings yellow, information cyan and hints a muted dotted line. Other terminals may show a plain underline. A **!** in the gutter marks a problem whose range starts on this line but is empty, entirely out of view or otherwise unavailable for underlining.
 
