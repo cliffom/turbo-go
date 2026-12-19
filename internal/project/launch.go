@@ -14,8 +14,30 @@ import (
 // every nested package can be ruled out as a command. Go still decides which
 // files belong to the root program, including platform and build constraints.
 func (w WorkspaceScope) LaunchCommands(ctx context.Context, dir string, run GoCommand) ([]Target, string, error) {
-	if w.base.Mod != "" && !w.overlay && SamePath(dir, w.Root()) && onlyRootCandidate(ctx, w.Root()) {
-		w.patterns = []string{"."}
+	if w.base.Mod == "" || w.overlay || !SamePath(dir, w.Root()) {
+		return w.commands(ctx, run, nil)
+	}
+	// Check the root package while inspecting subdirectories. Cancel and join
+	// the speculative Go query before falling back to the whole module.
+	query, cancel := context.WithCancel(ctx)
+	defer cancel()
+	onlyRoot := make(chan bool, 1)
+	go func() {
+		ok := onlyRootCandidate(ctx, dir)
+		if !ok {
+			cancel()
+		}
+		onlyRoot <- ok
+	}()
+	root := w
+	root.patterns = []string{"."}
+	targets, entry, err := root.commands(query, run, nil)
+	ok := <-onlyRoot
+	if ctx.Err() != nil {
+		return nil, "", ctx.Err()
+	}
+	if ok {
+		return targets, entry, err
 	}
 	return w.commands(ctx, run, nil)
 }
@@ -42,6 +64,17 @@ func onlyRootCandidate(ctx context.Context, root string) bool {
 	for len(dirs) > 0 && ctx.Err() == nil {
 		dir := dirs[len(dirs)-1]
 		dirs = dirs[:len(dirs)-1]
+		if dir != root {
+			// Like Go's ./... pattern, stop at nested module boundaries.
+			info, err := os.Stat(filepath.Join(dir, "go.mod"))
+			if err == nil && !info.IsDir() {
+				continue
+			}
+			if err != nil && !os.IsNotExist(err) {
+				stop()
+				break
+			}
+		}
 		err := readDir(ctx, dir, func(e os.DirEntry) {
 			name := e.Name()
 			if strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") {
