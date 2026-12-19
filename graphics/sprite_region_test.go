@@ -128,3 +128,26 @@ func TestSpriteRegionStride(t *testing.T) {
 		t.Fatalf("sprite draws allocated %g times", n)
 	}
 }
+
+func TestScrolledSpriteRegion(t *testing.T) {
+	// Clip both axes on both sides of a flipped, offset region at 1×.
+	art := artCanvas(t, 17, 11)
+	for y := range 11 {
+		for x := range 17 {
+			art.Pixel(x, y, RGB(byte(x), byte(y), 1))
+		}
+	}
+	strip := art.Sprite()
+	frame := image.Rect(2, 1, 15, 10)
+	dst := artCanvas(t, 5, 4)
+	for offset := range 9 {
+		dst.DrawSpriteRegion(-offset, -2, strip, frame, 1, FlipHorizontal|FlipVertical)
+		for y := range 4 {
+			for x := range 5 {
+				if dst.GetPixel(x, y) != art.GetPixel(14-offset-x, 7-y) {
+					t.Fatalf("scroll %d selected wrong pixel at (%d,%d)", offset, x, y)
+				}
+			}
+		}
+	}
+}

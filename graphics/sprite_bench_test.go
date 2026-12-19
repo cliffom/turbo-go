@@ -250,3 +250,21 @@ func BenchmarkSpriteRow(b *testing.B) {
 		}
 	}
 }
+
+// Emberfall scrolls long, partially transparent layers at native resolution.
+// Both edges clip on most frames, even when the player moves by just one pixel.
+func BenchmarkSpriteStrip(b *testing.B) {
+	const width, height = 384, 216
+	art := canvas(b, 4*width, height)
+	art.ClearTransparent()
+	for x := range 4 * width {
+		art.Line(x, height/2+x%32, x, height-1, graphics.Green)
+	}
+	strip := art.Sprite()
+	screen := canvas(b, width, height)
+	x := 0
+	for b.Loop() {
+		screen.DrawSprite(-x, 0, strip, 1)
+		x = (x + 1) % (strip.Width() - width)
+	}
+}

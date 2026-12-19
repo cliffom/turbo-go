@@ -167,23 +167,25 @@ func (c *Canvas) drawPixels(x, y, width, height int, src []byte, srcStride, scal
 			c.drawPixels2x(x, y, width, height, src, srcStride)
 			return
 		}
-		start := dst.PixOffset(x, y)
-		xScale, rowStep := scale, dst.Stride*scale
-		// Read the sheet forwards and reverse the destination cell order.
-		if flip&FlipHorizontal != 0 {
-			start += (width - 1) * scale * pixelBytes
-			xScale = -scale
-		}
-		if flip&FlipVertical != 0 {
-			start += (height - 1) * rowStep
-			rowStep = -rowStep
-		}
-		c.drawPixelsInBounds(start, rowStep, width, height, src, srcStride, scale, xScale)
+		c.drawPixelsInBounds(x, y, width, height, src, srcStride, scale, flip)
 		return
 	}
 	col, left := spriteStart(x, scale, width)
 	row, top := spriteStart(y, scale, height)
 	if col == width || row == height || left >= size.X || top >= size.Y {
+		return
+	}
+	// At 1× there are no partial cells. Clip a scrolling strip once
+	// and draw the visible rectangle as a region of the original sheet.
+	if scale == 1 {
+		w, h := min(width-col, size.X-left), min(height-row, size.Y-top)
+		if flip&FlipHorizontal != 0 {
+			col = width - col - w
+		}
+		if flip&FlipVertical != 0 {
+			row = height - row - h
+		}
+		c.drawPixelsInBounds(left, top, w, h, src[row*srcStride+col*pixelBytes:], srcStride, scale, flip)
 		return
 	}
 	// Walk the visible cells in destination order. Reverse the source
@@ -284,8 +286,19 @@ func pixelPair(pixel uint32) uint64 {
 
 // drawPixelsInBounds writes small, fully visible cells directly into RGBA
 // rows. Explicit byte order keeps the pixel layout independent of the CPU.
-func (c *Canvas) drawPixelsInBounds(start, rowStep, width, height int, src []byte, srcStride, scale, xScale int) {
+func (c *Canvas) drawPixelsInBounds(x, y, width, height int, src []byte, srcStride, scale int, flip Flip) {
 	dst, stride := c.pixels.Pix, c.pixels.Stride
+	start := c.pixels.PixOffset(x, y)
+	xScale, rowStep := scale, stride*scale
+	// Read the sheet forwards and reverse the destination cell order.
+	if flip&FlipHorizontal != 0 {
+		start += (width - 1) * scale * pixelBytes
+		xScale = -scale
+	}
+	if flip&FlipVertical != 0 {
+		start += (height - 1) * rowStep
+		rowStep = -rowStep
+	}
 	rowBytes := width * pixelBytes
 	for rowIndex := range height {
 		offset := rowIndex * srcStride

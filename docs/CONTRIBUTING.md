@@ -307,7 +307,7 @@ Compare whole and flipped sprites with regions at the same scale.
 Check for zero allocations on every draw path.
 
 ```sh
-go test -run '^$' -bench 'SpriteBatch|SpriteCoverage|SpriteRow' -benchmem -count=5 .
+go test -run '^$' -bench 'SpriteBatch|SpriteCoverage|SpriteRow|SpriteStrip' -benchmem -count=5 .
 ```
 
 ## Go conventions
