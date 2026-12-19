@@ -45,7 +45,7 @@ graphics package too. [Build As](#saving-an-executable) produces a
 standalone Mac executable. To move the source, copy the entire project,
 including `go.mod`, `go.sum` and `vendor/`. With a compatible Go SDK you
 can run `GOWORK=off go build .` there offline. New projects import
-`github.com/cliffom/turbo-go/graphics`. Go reads Turbo Graphics v0.5.0 from
+`github.com/cliffom/turbo-graphics`. Go reads Turbo Graphics v0.9.2 from
 `vendor/` even when disconnected. Older projects with a local `graphics/`
 folder still work. Keep that folder and their original imports together.
 
@@ -74,7 +74,7 @@ with a replacement glyph for other characters.
 Draw the whole picture before calling `screen.Show()` from `main`. It returns
 nil on close and reports startup failures as errors. Each process gets one
 display attempt, even if it fails. In a new project, run
-`go doc -all github.com/cliffom/turbo-go/graphics` for the palette,
+`go doc -all github.com/cliffom/turbo-graphics` for the palette,
 drawing methods and coordinate limits.
 
 ### Use Turbo Graphics without the IDE
@@ -84,7 +84,7 @@ directory. The initial download needs a network connection.
 
 ```sh
 go mod init drawing
-go get github.com/cliffom/turbo-go/graphics@v0.5.0
+go get github.com/cliffom/turbo-graphics@v0.9.2
 ```
 
 Save this as `main.go`.
@@ -95,7 +95,7 @@ package main
 import (
     "log"
 
-    "github.com/cliffom/turbo-go/graphics"
+    graphics "github.com/cliffom/turbo-graphics"
 )
 
 func main() {
@@ -113,18 +113,34 @@ func main() {
 Run `go mod tidy` and `go run .`. Press **Esc** in the drawing to close it.
 For an offline copy, run `go mod vendor` before moving the project.
 
-To update a project that uses the public import, run
-`go get github.com/cliffom/turbo-go/graphics@latest`, then `go mod tidy`
-and `go mod vendor` while online. Save any local changes under `vendor/`
-elsewhere first because Go replaces that directory. Installing a newer
-IDE leaves existing projects unchanged.
+### Upgrade an existing drawing
+
+Installing a new IDE leaves existing drawings alone. Keep the original
+imports and `vendor/` directory to continue working offline.
+
+To move a project from `github.com/cliffom/turbo-go/graphics`, work in a
+copy of the project. Save any edits under `vendor/` separately because
+Go replaces that directory. In your own Go files, change the old import to
+`graphics "github.com/cliffom/turbo-graphics"`. Keep any existing alias
+and calls such as `graphics.New`. From the project directory, run these
+commands while online.
+
+```sh
+go get github.com/cliffom/turbo-graphics@v0.9.2
+go mod tidy
+go mod vendor
+go build ./...
+```
+
+For projects with a local `graphics/` folder, you can also create a new
+graphics project and copy your drawing code into it, keeping the new import.
 
 ### Pixel sprites
 
 Choose **Pixel Sprites** in the [graphics examples](#graphics-examples)
 to see one creature in two colors over a checkerboard. The program builds
 one sprite per palette with `graphics.MustNewSprite` and draws each at
-1×, 2×, 4× and 8×. This constructor requires Turbo Graphics v0.5.0 or later.
+1×, 2×, 4× and 8×.
 
 For artwork built into your program, declare a sprite once above
 `func main()` in the [standalone program](#use-turbo-graphics-without-the-ide).
@@ -187,8 +203,8 @@ also errors. Row and column numbers start at one.
 
 ### Flip a pose and select a frame
 
-These methods and the [window options](#pixel-art-windows) are in the
-development graphics module. The bundled starter still uses an earlier version.
+New graphics projects include sprite flipping, frame selection and
+[window options](#pixel-art-windows).
 
 Build one right-facing pose before animation starts. The space at the
 left counts toward its width.
@@ -239,7 +255,6 @@ sprite, or a scale of zero or less draws nothing.
 Choose **Drawing Sprites** in the [graphics examples](#graphics-examples).
 The checkerboard shows through the hollow tiles in the top row.
 The bottom row uses a second snapshot with the centers filled.
-These methods require Turbo Graphics v0.3.0 or later.
 
 Use a small canvas for the artwork. Here the first snapshot keeps its
 hollow center even though both rows are drawn after the fill.
@@ -281,7 +296,6 @@ Which copies change if you edit only the fill color instead?
 ### Drawing Layers
 
 Choose **Drawing Layers** in the [graphics examples](#graphics-examples).
-`DrawCanvas` requires Turbo Graphics v0.4.0 or later.
 
 Watch the bee cross the garden. The yellow flower on the left is a
 snapshot. The other three flowers come from one small canvas, drawn at
@@ -387,11 +401,11 @@ again to use them. **Esc** closes the focused graphics window. Terminal
 input stays with Turbo Go, where **Ctrl+C** stops the program.
 
 Projects created with an earlier template keep their original library.
-Create a fresh project to use these methods.
+You can [upgrade an existing drawing](#upgrade-an-existing-drawing) or start a new one.
 
 ### Pixel art windows
 
-With the development graphics module, draw directly on a 384×216 canvas
+Draw directly on a 384×216 canvas
 and let the window enlarge it. For example, Emberfall can present its
 playfield without a second canvas or a `DrawCanvas` call each frame.
 
@@ -429,8 +443,7 @@ to keep it all visible. Drawing, snapshots and mouse positions stay in
 
 Use `Animate` or `AnimateWithOptions` for one callback per focused
 display frame. Use `AnimateFixed` when a game should advance at the same
-speed on different displays. This method is in the development graphics
-module. The bundled starter still uses an earlier version.
+speed on different displays.
 
 Replace the body of `main` in the [standalone program](#use-turbo-graphics-without-the-ide)
 with this code. The ball moves 60 canvas pixels per second. Tap Space to
@@ -495,9 +508,8 @@ if err := screen.AnimateFixed(60, update, draw, options); err != nil {
 
 ### Use a gamepad
 
-The development version of Turbo Graphics supports one standard gamepad
-in both animation modes. The bundled starter still uses the earlier library.
-With the development module, try these changes in [Animate a drawing](#animate-a-drawing).
+Turbo Graphics supports one standard gamepad in both animation modes.
+Try these changes in [Animate a drawing](#animate-a-drawing).
 Replace the two horizontal movement checks with
 
 ```go

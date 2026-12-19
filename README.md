@@ -148,10 +148,12 @@ In [Drawing Layers](docs/USER_GUIDE.md#drawing-layers), one flower stays
 yellow while three flowers drawn from the same canvas change color together.
 Press **Ctrl+P, ?** on any example for controls and an experiment to try.
 
-Turbo Graphics also works as a standalone Go library. To use the same
-version in your own module, run `go get github.com/cliffom/turbo-go/graphics@v0.5.0` and
+[Turbo Graphics](https://github.com/cliffom/turbo-graphics) is a standalone Go library.
+To use the same version in your own module, run
+`go get github.com/cliffom/turbo-graphics@v0.9.2` and
 [draw your first circle](docs/USER_GUIDE.md#use-turbo-graphics-without-the-ide).
 Projects created in Turbo Go already include the library and work offline.
+[Upgrading an existing drawing](docs/USER_GUIDE.md#upgrade-an-existing-drawing) is optional.
 
 ## Using Turbo Go
 
@@ -218,5 +220,6 @@ keyboard-first design.
 
 ## License
 
-Turbo Go and Turbo Graphics use the [MIT License](LICENSE). Bundled tools
-and third-party dependencies retain their own licenses.
+Turbo Go uses the [MIT License](LICENSE).
+[Turbo Graphics](https://github.com/cliffom/turbo-graphics/blob/main/LICENSE)
+also uses MIT. Bundled tools and third-party dependencies retain their own licenses.

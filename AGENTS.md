@@ -9,6 +9,7 @@ These instructions apply throughout the repository. Start with the
 | --- | --- |
 | [User guide](docs/USER_GUIDE.md) | Check current behavior, keyboard and mouse controls, and workflows from editing through debugging. |
 | [Contribution guide](docs/CONTRIBUTING.md) | Read before editing. Humans and agents share the same package boundaries, conventions, tests and review process. |
+| [Offline graphics template](docs/CONTRIBUTING.md#offline-graphics-template) | Update the standalone module pin in `templates/graphics` and verify the bundled starter and gallery. |
 | [Dialog inventory](docs/DIALOGS.md) | Check dialog entry points, ownership and regression coverage. |
 | [Project kickoff](docs/KICKOFF.md) | Check the design goals and first five minutes. The initial setup steps are historical. |
 | [Debugger shortcuts](docs/DEBUGGER_KEYS.md) | Check the approved mappings, help and input tests before changing debugger commands. |

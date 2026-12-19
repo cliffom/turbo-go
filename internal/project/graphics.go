@@ -20,7 +20,7 @@ const GraphicsBundle = "graphics.zip"
 // GraphicsExample selects a single entry point in the shared graphics bundle.
 type GraphicsExample string
 
-// Example names match the directories under graphics/examples.
+// Example names match the directories in the pinned module's examples folder.
 const (
 	GraphicsStarter GraphicsExample = ""
 	HelloGraphics   GraphicsExample = "circles"
@@ -37,13 +37,15 @@ const (
 )
 
 const (
-	graphicsManifest     = "vendor/modules.txt"
-	graphicsModule       = "github.com/cliffom/turbo-go/graphics"
-	graphicsVendor       = "vendor/" + graphicsModule + "/"
-	graphicsSpriteSource = graphicsVendor + "sprite.go"
-	maxBundleBytes       = 16 << 20
-	maxChecksumBytes     = 2*sha256.Size + 1 // Hex digest and optional newline.
-	maxProjectBytes      = 64 << 20
+	graphicsManifest       = "vendor/modules.txt"
+	graphicsModule         = "github.com/cliffom/turbo-graphics"
+	graphicsVendor         = "vendor/" + graphicsModule + "/"
+	graphicsSpriteSource   = graphicsVendor + "sprite.go"
+	graphicsBlitSource     = graphicsVendor + "internal/blit/blit.go"
+	graphicsViewportSource = graphicsVendor + "internal/viewport/viewport.go"
+	maxBundleBytes         = 16 << 20
+	maxChecksumBytes       = 2*sha256.Size + 1 // Hex digest and optional newline.
+	maxProjectBytes        = 64 << 20
 )
 
 // GraphicsProject holds a completed private copy until the editor accepts it.
@@ -164,6 +166,7 @@ func (p *GraphicsProject) unpack(ctx context.Context, archive *zip.Reader, dir s
 		mainFile, "go.sum", graphicsManifest, graphicsVendor + "LICENSE",
 		graphicsVendor + "canvas.go", graphicsVendor + "input.go",
 		graphicsVendor + "shapes.go", graphicsSpriteSource, graphicsVendor + "window.go",
+		graphicsBlitSource, graphicsViewportSource,
 	} {
 		if info, err := root.Stat(name); err != nil || !info.Mode().IsRegular() {
 			return fmt.Errorf("graphics template missing %s", name)

@@ -1,7 +1,9 @@
 package ide
 
 import (
+	"archive/zip"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -85,7 +87,7 @@ func TestNewGraphicsProject(t *testing.T) {
 					t.Fatal("starter tip clipped at 80×25", screenText(a))
 				}
 				for _, name := range []string{"main.go", "go.mod", "go.sum"} {
-					want, err := os.ReadFile(filepath.Join("..", "..", "graphics", "starter", name))
+					want, err := os.ReadFile(filepath.Join("..", "..", "templates", "graphics", name))
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -246,6 +248,11 @@ func TestDrawingLayersHelp(t *testing.T) {
 
 func TestGraphicsExamples(t *testing.T) {
 	a := graphicsApp(t, 80, 25)
+	bundle, err := zip.OpenReader(a.graphicsBundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = bundle.Close() }()
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -317,7 +324,7 @@ func TestGraphicsExamples(t *testing.T) {
 		if a.prompt != "" || a.job != nil || a.target.Dir != dir || draft.Text() != "// unsaved" || !draft.dirty() {
 			t.Fatal(screenText(a))
 		}
-		src, err := os.ReadFile(filepath.Join("..", "..", "graphics", "examples", string(e.source), "main.go"))
+		src, err := fs.ReadFile(bundle, "examples/"+string(e.source)+"/main.go")
 		if err != nil {
 			t.Fatal(err)
 		}

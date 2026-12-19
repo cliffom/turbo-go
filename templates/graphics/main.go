@@ -4,7 +4,7 @@ package main
 import (
 	"log"
 
-	"github.com/cliffom/turbo-go/graphics"
+	graphics "github.com/cliffom/turbo-graphics"
 )
 
 func main() {

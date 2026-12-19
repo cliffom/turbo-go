@@ -11,8 +11,9 @@ import tempfile
 import zipfile
 
 
-SOURCE = Path(__file__).resolve().parents[1] / "graphics"
-STARTER = SOURCE / "starter"
+ROOT = Path(__file__).resolve().parents[1]
+STARTER = Path("templates/graphics")
+GRAPHICS = "github.com/cliffom/turbo-graphics"
 NOTICE_PREFIXES = ("LICENSE", "COPYING", "NOTICE", "PATENTS")
 
 
@@ -41,40 +42,48 @@ def module_notices(module, source, vendor, licenses):
             (target / original.name).write_bytes(data)
 
 
+def copy_examples(source, root):
+    # go mod vendor omits the gallery commands. Use the same release as the library.
+    examples = list((source / "examples").glob("*/main.go"))
+    if not examples:
+        raise RuntimeError(f"Missing examples in {GRAPHICS}")
+    for entry in examples:
+        target = root / entry.relative_to(source)
+        target.parent.mkdir(parents=True)
+        shutil.copyfile(entry, target)
+
+
 def build(output, licenses=None):
     output.mkdir(parents=True, exist_ok=True)
-    manifest = json.loads(go(STARTER, "mod", "edit", "-json"))
+    starter = ROOT / STARTER
+    manifest = json.loads(go(starter, "mod", "edit", "-json"))
     if manifest.get("Replace"):
         raise RuntimeError("The portable starter must not use module replacements")
-    for folder in (SOURCE, STARTER):
-        go(folder, "mod", "tidy", "-diff")
-        go(folder, "mod", "verify")
-    module = go(SOURCE, "list", "-m").strip()
+    go(starter, "mod", "tidy", "-diff")
+    go(starter, "mod", "verify")
+    paths = [dep["Path"] for dep in manifest["Require"]]
+    if GRAPHICS not in paths:
+        raise RuntimeError(f"Missing starter dependency {GRAPHICS}")
+    modules = go(
+        starter, "list", "-mod=readonly", "-m", "-f", "{{.Path}}@{{.Version}} {{.Dir}}", *paths
+    )
+    sources = dict(line.split(" ", 1) for line in modules.splitlines())
     with tempfile.TemporaryDirectory(dir=output) as tmp:
         root = Path(tmp) / "project"
         root.mkdir()
         for name in ("main.go", "go.mod", "go.sum"):
-            shutil.copyfile(STARTER / name, root / name)
-        go(STARTER, "mod", "vendor", "-o", root / "vendor")
-        # Only the entry point varies. All examples share the same library and vendor tree.
-        for source in (SOURCE / "examples").glob("*/main.go"):
-            target = root / source.relative_to(SOURCE)
-            target.parent.mkdir(parents=True)
-            shutil.copyfile(source, target)
-        notice = (SOURCE.parent / "LICENSE").read_bytes()
-        for folder in (SOURCE, root / "vendor" / module):
-            if (folder / "LICENSE").read_bytes() != notice:
-                raise RuntimeError("Turbo Go and Turbo Graphics MIT notices differ")
-        paths = [dep["Path"] for dep in manifest["Require"]]
-        modules = go(
-            STARTER, "list", "-mod=readonly", "-m", "-f", "{{.Path}}@{{.Version}} {{.Dir}}", *paths
-        )
-        sources = dict(line.split(" ", 1) for line in modules.splitlines())
+            shutil.copyfile(starter / name, root / name)
+        go(starter, "mod", "vendor", "-o", root / "vendor")
         for dep in manifest["Require"]:
             key = f"{dep['Path']}@{dep['Version']}"
             if not sources.get(key):
                 raise RuntimeError(f"Missing module source for {key}")
-            module_notices(key, Path(sources[key]), root / "vendor" / dep["Path"], licenses)
+            source = Path(sources[key])
+            module_notices(key, source, root / "vendor" / dep["Path"], licenses)
+            if dep["Path"] == GRAPHICS:
+                if (source / "LICENSE").read_bytes() != (ROOT / "LICENSE").read_bytes():
+                    raise RuntimeError("Turbo Go and Turbo Graphics MIT notices differ")
+                copy_examples(source, root)
         # Use fixed timestamps, permissions and order. Do not archive host paths.
         archive = Path(tmp) / "graphics.zip"
         with zipfile.ZipFile(archive, "w") as bundle:
