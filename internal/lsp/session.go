@@ -42,6 +42,7 @@ type session struct {
 	references  []location
 	deadline    <-chan time.Time
 	initialized bool
+	syncKind    syncKind
 }
 
 // Run owns the process and all I/O until cancellation or retry exhaustion.
@@ -211,6 +212,7 @@ func (s *session) handle(m message) error {
 			if m.Error != nil {
 				return errors.New(m.Error.Message)
 			}
+			s.syncKind = serverSync(m.Result)
 			s.initialized = true
 			s.deadline = nil
 			if err := s.notify("initialized", object{}); err != nil {
@@ -416,9 +418,12 @@ func (s *session) sync() error {
 		case !ok:
 			doc["languageId"], doc["text"] = "go", f.Text
 			err = s.notify("textDocument/didOpen", object{"textDocument": doc})
-		case f.Version != old.Version:
+		case f.Version != old.Version && s.syncKind != syncNone:
 			delete(s.draftChecks, draftID(old))
-			err = s.notify("textDocument/didChange", object{"textDocument": doc, "contentChanges": []object{{"text": f.Text}}})
+			// Only s.files reflects the last update sent. The UI can coalesce
+			// any number of intermediate versions in the worker inbox.
+			change := s.syncKind.change(old.Text, f.Text)
+			err = s.notify("textDocument/didChange", object{"textDocument": doc, "contentChanges": []object{change}})
 		}
 		if err != nil {
 			return err
