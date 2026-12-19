@@ -9,6 +9,7 @@ import (
 	"path"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/cliffom/turbo-go/internal/editor"
 )
@@ -19,15 +20,17 @@ type syntaxCache struct {
 	spans, names map[int]span
 	lines        []int
 	pairs        map[int]int
+	edit         *lineScan
 }
 
 type lineColors struct {
 	spans, names map[int]span
 	partner      int
+	edit         *lineScan
 }
 
 func (a *app) sourceColors(d *document, focused bool) lineColors {
-	colors := lineColors{partner: -1}
+	colors := lineColors{partner: noPartner}
 	if !a.highlight {
 		return colors
 	}
@@ -35,7 +38,9 @@ func (a *app) sourceColors(d *document, focused bool) lineColors {
 		if a.parsing.doc == d {
 			a.parsing.cancel()
 		}
-		d.syntax.scan(src, d.Len())
+		if !d.syntax.rescan(d, src) {
+			d.syntax.scan(src, d.Len())
+		}
 		if len(src) < backgroundParseSize {
 			highlightNames(context.Background(), src, d.syntax.spans)
 		}
@@ -43,16 +48,14 @@ func (a *app) sourceColors(d *document, focused bool) lineColors {
 	if len(d.syntax.source) >= backgroundParseSize && d.syntax.names == nil {
 		a.parsing.request(d)
 	}
-	colors.spans, colors.names = d.syntax.spans, d.syntax.names
-	if focused && len(d.syntax.pairs) != 0 {
+	colors.spans, colors.names, colors.edit = d.syntax.spans, d.syntax.names, d.syntax.edit
+	if focused && (len(d.syntax.pairs) != 0 || colors.edit != nil) {
 		// Convert the cursor's rune column to a physical byte offset. An
 		// empty trailing line has no entry in the scanner's line table.
 		col := d.Col()
 		for i := range d.Line(d.Row()) {
 			if col == 0 {
-				if other, ok := d.syntax.pairs[d.syntax.lines[d.Row()]+i]; ok {
-					colors.partner = other
-				}
+				colors.partner = d.syntax.partner(d.Row(), i)
 				break
 			}
 			col--
@@ -66,8 +69,113 @@ type span struct {
 	role role
 }
 
-// Rebuild the maps when the source shrinks to half its peak size.
-const syntaxShrinkFactor = 2
+const (
+	noPartner = -1
+	// Rebuild the maps when the source shrinks to half its peak size.
+	syntaxShrinkFactor = 2
+	// Bound the second set of tokens even on generated, single-line files.
+	maxRescanLineBytes = 4096
+)
+
+// Keep one independent line in local coordinates. The full scan stays
+// indexed by its original byte offsets. Later lines move together by delta.
+type lineScan struct {
+	start, delta int
+	tokens       syntaxCache
+}
+
+func (c *syntaxCache) rescan(d *document, src string) bool {
+	if len(c.source) < backgroundParseSize || len(src) < backgroundParseSize || d.Row() >= len(c.lines) {
+		return false
+	}
+	start := c.lines[d.Row()]
+	edit := c.edit
+	if edit != nil && edit.start != start {
+		return false
+	}
+	// The cursor is only a hint. Prove that the entire prefix and suffix
+	// (including the line breaks) survived paste, undo or formatting.
+	line := d.Line(d.Row())
+	end := start + len(line)
+	delta := len(src) - len(c.source)
+	oldEnd := end - delta
+	if len(line) > maxRescanLineBytes || oldEnd < start || oldEnd-start > maxRescanLineBytes ||
+		end > len(src) || src[:start] != c.source[:start] || src[end:] != c.source[oldEnd:] {
+		return false
+	}
+	if edit != nil {
+		// A join can keep both ends identical but consume additional rows.
+		if oldEnd-start != len(edit.tokens.source) {
+			return false
+		}
+	} else {
+		// A span at column zero may continue from a preceding line. The
+		// scanner strips CRs in multiline tokens, invalidating that test.
+		first := c.spans[start].role
+		old := c.source[start:oldEnd]
+		if first == comment || first == literal || strings.Contains(c.source, "\r") ||
+			!c.independent(old, start) {
+			return false
+		}
+		edit = &lineScan{start: start}
+	}
+	edit.tokens.scan(line, 1)
+	if !edit.tokens.independent(line, 0) {
+		return false
+	}
+	edit.delta += delta
+	c.edit, c.source, c.names = edit, src, nil
+	return true
+}
+
+// Reject potential multiline openers and any delimiter we cannot prove
+// pairs inside this line. Even a mismatched closer can reset the outer stack.
+func (c *syntaxCache) independent(line string, start int) bool {
+	if strings.ContainsAny(line, "`\r\n") || strings.Contains(line, "/*") {
+		return false
+	}
+	for i, r := range line {
+		switch r {
+		case '(', ')', '[', ']', '{', '}':
+			if other, ok := c.pairs[start+i]; !ok || other < start || other >= start+len(line) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func (c *syntaxCache) partner(row, col int) int {
+	start := c.lines[row]
+	if e := c.edit; e != nil && start == e.start {
+		if other, ok := e.tokens.pairs[col]; ok {
+			return start + other
+		}
+		return noPartner
+	}
+	other, ok := c.pairs[start+col]
+	if !ok {
+		return noPartner
+	}
+	if e := c.edit; e != nil && other > e.start {
+		other += e.delta
+	}
+	return other
+}
+
+// Only lexical spans use the old offsets. Name colors, diagnostic positions
+// and the matching bracket always refer to the current document.
+func (c lineColors) lexical(offset int) (map[int]span, int) {
+	if e := c.edit; e != nil {
+		if offset == e.start {
+			return e.tokens.spans, offset
+		}
+		if offset > e.start {
+			return c.spans, e.delta
+		}
+	}
+	return c.spans, 0
+}
 
 // Scan the complete source so multiline strings and comments survive scrolling.
 func (c *syntaxCache) scan(src string, lineCount int) {
@@ -82,7 +190,7 @@ func (c *syntaxCache) scan(src string, lineCount int) {
 		clear(c.pairs)
 		c.peakBytes = max(c.peakBytes, len(src))
 	}
-	c.source, c.names = src, nil
+	c.source, c.names, c.edit = src, nil, nil
 	var stack editor.BracketStack
 	f := token.NewFileSet().AddFile("", -1, len(src))
 	// Let the scanner append physical offsets without growing the table.
