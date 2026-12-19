@@ -34,13 +34,11 @@ func main() {
 		"  +  #  +  ",
 		"  ++   ++  ",
 	}
+	// Build one sprite per shell color and reuse it at every scale.
 	for row, shell := range []graphics.Color{graphics.LightGreen, graphics.LightMagenta} {
-		bug, err := graphics.NewSprite(art, map[rune]graphics.Color{
+		bug := graphics.MustNewSprite(art, map[rune]graphics.Color{
 			'+': shell, '*': graphics.White, '#': graphics.Black,
 		})
-		if err != nil {
-			log.Fatal(err)
-		}
 		for column, scale := range []int{1, 2, 4, 8} {
 			screen.DrawSprite(32+column*144, 48+row*144, bug, scale)
 		}
