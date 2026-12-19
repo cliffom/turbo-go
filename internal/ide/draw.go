@@ -518,6 +518,7 @@ func (a *app) paintRows(x, y, width, start, n int, rows []string, list bool, sel
 }
 
 func (a *app) draw() {
+	defer a.scheduleParse()
 	a.validateInput()
 	s := a.screen
 	w, h := s.Size()

@@ -210,6 +210,10 @@ func TestLargeSyntaxRefresh(t *testing.T) {
 	d.Move(1, 10)
 	waitNames := func() map[int]span {
 		t.Helper()
+		if wake := a.parsing.wakeup(); wake != nil {
+			<-wake
+			a.draw()
+		}
 		select {
 		case names := <-a.parsing.done:
 			return names
@@ -240,10 +244,12 @@ func TestLargeSyntaxRefresh(t *testing.T) {
 	}
 	d.Undo()
 	a.draw()
-	a.execute("colors")
-	a.finishParse(waitNames())
+	a.execute(cmdColors)
+	if a.parsing.done != nil {
+		a.finishParse(waitNames())
+	}
 	check(0, sourceText)
-	a.execute("colors")
+	a.execute(cmdColors)
 	a.draw()
 	a.finishParse(waitNames())
 	check(5, callName)
