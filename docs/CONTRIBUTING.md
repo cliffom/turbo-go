@@ -335,6 +335,8 @@ Keep the exact saved source revision separate from the editor's LF text. Carry i
 
 Keep the versioned metadata in `internal/project` separate from loaded source. Resolve the launch scope using the same rules as target discovery. The UI owns the document stack and snapshots it only after unsaved-file review succeeds on switch or exit. Stage the incoming workspace before saving the outgoing layout. Keep the original windows until both steps succeed. Save requested bounds, keeping automatic geometry responsive. Revalidate a saved target on both startup and the early Build or Run path.
 
+On directory launch, restore usable windows before considering a root program. For a standalone module without an overlay, the launch worker may narrow Go’s query to the root package only after ruling out nested commands. Fall back to full discovery for ambiguous headers, unreadable files or other possible commands. Keep this shortcut out of explicit target selection and builds, which must consider unsaved sources.
+
 Use disposable projects with isolated `HOME` and `XDG_CONFIG_HOME` for restoration tests. Exercise fresh app instances, cancellation, two writers, malformed state and a smaller terminal. For a packaged check, launch `tgo .` from a disposable checkout, verify Quick Open and the workspace title, press Esc and open files with Ctrl+O. Select a command, tile multiple packages and exit with Ctrl+Q, Q. Compare the reopened screen with `tgo .` and File → Open Workspace. Check that `tgo --clean .` returns to Quick Open without a saved target. Keep the offline scratch smoke test independent.
 
 ## Terminal review

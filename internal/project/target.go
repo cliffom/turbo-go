@@ -100,12 +100,7 @@ var ErrNoCommand = errors.New("no main package found")
 type WorkspaceScope struct {
 	base     Target
 	patterns []string
-}
-
-// ResolveWorkspace finds the Go workspace, standalone module or folder for path.
-func ResolveWorkspace(ctx context.Context, path string, run GoCommand) (WorkspaceScope, error) {
-	base, patterns, err := scope(ctx, path, run)
-	return WorkspaceScope{base: base, patterns: patterns}, err
+	overlay  bool
 }
 
 // Root identifies the shared desktop even when the user opens a nested file.
@@ -118,7 +113,7 @@ func Discover(ctx context.Context, path string, run GoCommand, sources ...Source
 	if err != nil {
 		return nil, err
 	}
-	targets, _, err := w.Commands(ctx, run, sources...)
+	targets, _, err := w.commands(ctx, run, sources)
 	return targets, err
 }
 
@@ -131,9 +126,9 @@ func RootMain(dir string) string {
 	return ""
 }
 
-// Commands also reports the active main.go of a sole command, if present.
+// commands also reports the active main.go of a sole command, if present.
 // Use Go's file list so a build-excluded main.go cannot become the entry.
-func (w WorkspaceScope) Commands(ctx context.Context, run GoCommand, sources ...Source) ([]Target, string, error) {
+func (w WorkspaceScope) commands(ctx context.Context, run GoCommand, sources []Source) ([]Target, string, error) {
 	files, err := w.base.buildSources(ctx, sources)
 	if err != nil {
 		return nil, "", err
@@ -174,14 +169,14 @@ func (w WorkspaceScope) Commands(ctx context.Context, run GoCommand, sources ...
 	return targets, main, ctx.Err()
 }
 
-func resolveScope(ctx context.Context, dir, path string, run GoCommand) (Target, []string, error) {
-	data, err := run(ctx, dir, nil, "env", "-json", "GOWORK", "GOMOD")
+func resolveScope(ctx context.Context, dir, path string, run GoCommand) (WorkspaceScope, error) {
+	data, err := run(ctx, dir, nil, "env", "-json", "GOWORK", "GOMOD", "GOFLAGS")
 	if err != nil {
-		return Target{}, nil, err
+		return WorkspaceScope{}, err
 	}
-	var env struct{ GOWORK, GOMOD string }
+	var env struct{ GOWORK, GOMOD, GOFLAGS string }
 	if err := json.Unmarshal(data, &env); err != nil {
-		return Target{}, nil, fmt.Errorf("reading go env: %w", err)
+		return WorkspaceScope{}, fmt.Errorf("reading go env: %w", err)
 	}
 
 	if env.GOMOD == os.DevNull {
@@ -195,11 +190,11 @@ func resolveScope(ctx context.Context, dir, path string, run GoCommand) (Target,
 		base.Root = filepath.Dir(base.Work)
 		data, err = run(ctx, base.Root, nil, "list", "-m", "-json")
 		if err != nil {
-			return Target{}, nil, err
+			return WorkspaceScope{}, err
 		}
 		modules, err := decodeList[module](ctx, data)
 		if err != nil {
-			return Target{}, nil, err
+			return WorkspaceScope{}, err
 		}
 		// An ancestor workspace can omit the module being opened. Keep
 		// that module independent, just like a newly created program.
@@ -213,10 +208,11 @@ func resolveScope(ctx context.Context, dir, path string, run GoCommand) (Target,
 			}
 		}
 		if !useWorkspace {
-			return Target{Root: filepath.Dir(env.GOMOD), Mod: env.GOMOD}, []string{"./..."}, nil
+			base = Target{Root: filepath.Dir(env.GOMOD), Mod: env.GOMOD}
+			patterns = []string{"./..."}
 		}
 		if len(patterns) == 0 {
-			return Target{}, nil, errors.New("go.work has no modules")
+			return WorkspaceScope{}, errors.New("go.work has no modules")
 		}
 	case env.GOMOD != "":
 		base.Mod = env.GOMOD
@@ -225,24 +221,25 @@ func resolveScope(ctx context.Context, dir, path string, run GoCommand) (Target,
 	default:
 		patterns = []string{"."}
 	}
-	return base, patterns, nil
+	return WorkspaceScope{base: base, patterns: patterns, overlay: strings.Contains(env.GOFLAGS, "-overlay")}, nil
 }
 
-func scope(ctx context.Context, path string, run GoCommand) (Target, []string, error) {
+// ResolveWorkspace finds the Go workspace, standalone module or folder for path.
+func ResolveWorkspace(ctx context.Context, path string, run GoCommand) (WorkspaceScope, error) {
 	if err := ctx.Err(); err != nil {
-		return Target{}, nil, err
+		return WorkspaceScope{}, err
 	}
 	path, err := Resolve(path)
 	if err != nil {
-		return Target{}, nil, err
+		return WorkspaceScope{}, err
 	}
 	path, err = filepath.EvalSymlinks(path)
 	if err != nil {
-		return Target{}, nil, err
+		return WorkspaceScope{}, err
 	}
 	info, err := os.Stat(path)
 	if err != nil {
-		return Target{}, nil, err
+		return WorkspaceScope{}, err
 	}
 	dir := path
 	if !info.IsDir() {

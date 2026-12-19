@@ -22,15 +22,15 @@ type SearchArea struct {
 
 // ResolveSearchArea follows the same workspace membership rules as discovery.
 func ResolveSearchArea(ctx context.Context, path string, run GoCommand) (SearchArea, error) {
-	base, patterns, err := scope(ctx, path, run)
+	w, err := ResolveWorkspace(ctx, path, run)
 	if err != nil {
 		return SearchArea{}, err
 	}
-	area := SearchArea{Root: base.Root}
-	if base.Work == "" {
-		area.dirs = []string{base.Root}
+	area := SearchArea{Root: w.Root()}
+	if w.base.Work == "" {
+		area.dirs = []string{w.Root()}
 	} else {
-		for _, p := range patterns {
+		for _, p := range w.patterns {
 			area.dirs = append(area.dirs, filepath.Dir(p))
 		}
 	}

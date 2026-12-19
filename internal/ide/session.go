@@ -73,7 +73,7 @@ func (r *startup) openDirectory(ctx context.Context) {
 		r.unopened = &saved
 	}
 	if main := project.RootMain(r.path); main != "" && r.scope.Root() != "" {
-		targets, entry, err := r.scope.Commands(ctx, runner.Go)
+		targets, entry, err := r.scope.LaunchCommands(ctx, filepath.Dir(main), runner.Go)
 		selection := matchSelection(targets, err, r.state.Target)
 		// Saved commands outside this scope still need their own scan.
 		if r.state.Target.Dir == "" || selection.err == nil {
