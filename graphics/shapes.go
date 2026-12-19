@@ -1,10 +1,6 @@
 package graphics
 
-import (
-	"image"
-	"image/draw"
-	"math"
-)
+import "math"
 
 // MaxCoordinate bounds the absolute value of line endpoints, ellipse
 // centers and radii. Larger values are ignored to keep arithmetic bounded.
@@ -67,8 +63,21 @@ func (c *Canvas) FillRectangle(x0, y0, x1, y1 int, ink Color) {
 		return
 	}
 	c.state.dirty = true
-	c.state.ink = ink.rgba()
-	draw.Draw(c.pixels, image.Rect(left, top, right+1, bottom+1), &c.state.uniform, image.Point{}, draw.Src)
+
+	// Double the filled prefix of the first row. The final copy stops
+	// at the right edge even when the width isn't a power of two.
+	p := c.pixels
+	start := p.PixOffset(left, top)
+	row := p.Pix[start : start+(right-left+1)*pixelBytes]
+	v := ink.rgba()
+	row[0], row[1], row[2], row[3] = v.R, v.G, v.B, v.A
+	for n := pixelBytes; n < len(row); n *= 2 {
+		copy(row[n:], row[:n])
+	}
+	for y := top + 1; y <= bottom; y++ {
+		start += p.Stride
+		copy(p.Pix[start:start+len(row)], row)
+	}
 }
 
 // Circle outlines a circle. Radius zero draws a pixel. See Ellipse for limits.
