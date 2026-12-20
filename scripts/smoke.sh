@@ -68,20 +68,20 @@ check_language() {
   expect 'fmt.('
   expect 'Errorf  func' 150
   keys Escape
-  expect 'Ctrl+B Build'
+  expect 'Ctrl+R Run'
   keys C-k m
   expect '›Append ' 150
   # Reopen the list with both legacy and extended Ctrl+Space encodings.
   keys Escape
-  expect 'Ctrl+B Build'
+  expect 'Ctrl+R Run'
   keys C-Space
   expect '›Append ' 150
   keys Escape
-  expect 'Ctrl+B Build'
+  expect 'Ctrl+R Run'
   keys -l $'\033[32;5u'
   expect '›Append ' 150
   keys Escape
-  expect 'Ctrl+B Build'
+  expect 'Ctrl+R Run'
   keys -l $'\033[27;5;32~'
   expect '›Append ' 150
   keys P r i n t l
@@ -115,7 +115,7 @@ keys Escape
 sleep 0.15
 keys C-k z
 expect 'Unknown Ctrl+K command' 50 24
-expect 'Ctrl+B Build' 50 24
+expect 'Ctrl+R Run' 50 24
 # Replay the control bytes and CSI-u sequences observed in Terminal.app and Kitty.
 for encoding in legacy extended; do
   if [[ $encoding == legacy ]]; then
@@ -126,15 +126,15 @@ for encoding in legacy extended; do
   keys -l "$q"
   expect 'Ctrl+Q, Q Exit'
   keys -l "$q"
-  expect 'Ctrl+B Build'
+  expect 'Ctrl+R Run'
   keys -l "$k"
   expect 'Ctrl+K, P Live Problems'
   keys -l "$k"
-  expect 'Ctrl+B Build'
+  expect 'Ctrl+R Run'
   keys -l "$k$p"
   expect ' Live Problems '
   keys Escape
-  expect 'Ctrl+B Build'
+  expect 'Ctrl+R Run'
   keys -l "$p"
   expect 'Enter Open' 50 24
   keys f
@@ -144,7 +144,7 @@ for encoding in legacy extended; do
   keys Escape
   expect 'Enter Open' 50 24
   keys Escape
-  expect 'Ctrl+B Build'
+  expect 'Ctrl+R Run'
   keys -l 'ß©'
   expect '1│ß© ' 50 2
   keys C-z

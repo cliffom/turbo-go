@@ -220,15 +220,15 @@ func TestFooterFitsAndUsesBindings(t *testing.T) {
 	a := setup(t, 80, 25)
 	for _, w := range []int{40, 80, 132} {
 		a.screen.(tcell.SimulationScreen).SetSize(w, 25)
-		lines := strings.Split(screenText(a), "\n")
-		strip := lines[24]
-		for _, id := range []commandID{cmdHelp, cmdRun, cmdSave, cmdOpen, cmdBuild, cmdExit} {
-			c := commandByID(id)
-			if w < 80 && id != "run" && id != "build" || w < 132 && (id == "exit" || id == "open") {
-				continue
-			}
-			if !strings.Contains(strip, commandHint(c.id).key+" "+commandHint(id).label) {
+		strip := footerText(a)
+		for _, id := range []commandID{cmdPalette, cmdRun} {
+			if !strings.Contains(strip, commandByID(id).shortcut()) {
 				t.Errorf("%d missing %s in %q", w, id, strip)
+			}
+		}
+		for _, id := range []commandID{cmdBuild, cmdSave, cmdOpen, cmdNextWindow, cmdExit} {
+			if strings.Contains(strip, commandByID(id).shortcut()) {
+				t.Errorf("%d unexpected %s in %q", w, id, strip)
 			}
 		}
 	}

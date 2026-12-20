@@ -751,7 +751,9 @@ On a first visit, with `--clean` or when no saved files can be opened, Turbo Go 
 - For a library, several commands or other files, **Quick Open** lists files relative to that directory. Type part of a name and press **Enter**. **Esc** leaves a blank draft in the workspace. You can edit without choosing a build target.
 - If there are no files to browse, the editor starts blank. **Ctrl+O** and **Save As** start in the requested directory.
 
-The active window title shows the workspace name beside the filename. It stays with you when you open another file, create a draft or change the build target. Long names shorten to fit.
+The desktop footer shows the workspace name on the right, followed by a divider and the build target. For example, `turbo-graphics│./examples/bounce` means Run starts the bounce example even if you’re editing another file. The workspace name stays in the footer when you switch files, create a draft or select another target. Each editor keeps its filename centered in the top border as focus changes.
+
+While editing, use **Ctrl+P** for menus, **Ctrl+/** for the Command Palette and **Ctrl+R** to run. You can also click these hints. On narrow screens the footer shortens labels and long names. During a run, the footer shows **Ctrl+C Stop**. If the program can read input, **Ctrl+Q, U** opens the User Screen even when the hint doesn’t fit. When paused, stepping, Continue and Stop take priority. Dialogs and other views show their own controls until you return to the editor.
 
 **Ctrl+C** while a workspace is loading at startup cancels the launch and returns to a blank editor.
 

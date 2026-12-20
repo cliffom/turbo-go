@@ -25,10 +25,24 @@ type hint struct {
 	binding    command
 }
 
+// Most footer text is printable ASCII. Measure it without breaking it into
+// graphemes on every layout pass, including the retries at compact widths.
+func hintCells(s string) int {
+	for i := 0; i < len(s); i++ {
+		if s[i] < ' ' || s[i] > '~' {
+			return uniseg.StringWidth(s)
+		}
+	}
+	return len(s)
+}
+
 func (h hint) width() int {
-	n := uniseg.StringWidth(h.label)
+	n := hintCells(h.label)
 	if h.key != "" {
-		n += uniseg.StringWidth(h.key) + 1
+		n += hintCells(h.key)
+		if h.label != "" {
+			n++
+		}
 	}
 	return n
 }
@@ -45,6 +59,10 @@ func hintWidth(gap int, items ...hint) int {
 
 func keyHint(key tcell.Key, name, label string) hint {
 	return hint{name, label, command{key: key}}
+}
+
+func menuHint() hint {
+	return keyHint(tcell.KeyCtrlP, keyName(tcell.KeyCtrlP), "Menu")
 }
 
 func commandHint(id commandID) hint {
@@ -84,7 +102,7 @@ func scratchHint(available int) string {
 
 func (a *app) hints(available int) []hint {
 	back := keyHint(tcell.KeyEsc, "Esc", "Back")
-	menuKey := keyHint(tcell.KeyCtrlP, "Ctrl+P", "Menu")
+	menuKey := menuHint()
 	lookup := hint{"/", "Search", command{key: tcell.KeyRune, mnemonic: '/'}}
 	if a.topic != nil && a.topic.lookup != nil {
 		return []hint{back, {key: "↑↓", label: "Match"}, keyHint(tcell.KeyCtrlU, "Ctrl+U", "Clear"), {key: "PgUp/Dn", label: "More"}}
@@ -212,48 +230,88 @@ func (a *app) hints(available int) []hint {
 		return []hint{back, lookup, keyHint(tcell.KeyTab, "Tab", "Index"), {key: "↑↓", label: "Scroll"}, menuKey}
 	case a.lang.preview != nil:
 		return []hint{back, commandHint(cmdFind), menuKey, commandHint(cmdDefinition), commandHint(cmdHover)}
-	case a.paused != nil:
-		run := commandHint(cmdRun)
+	}
+	return nil
+}
+
+// Reserve seven cells each for a shortened workspace and a target like Choose….
+const (
+	minSourceName   = 7
+	minSourceStatus = minSourceName*2 + 1
+)
+
+func (a *app) sourceHints(w int) ([]hint, int) {
+	full := func(items ...hint) bool {
+		return hintWidth(hintGap, items...)+hintGap+minSourceStatus <= w
+	}
+	if a.paused != nil {
+		step, next := commandHint(cmdStepIn), commandHint(cmdNext)
+		run, stop := commandHint(cmdRun), commandHint(cmdStop)
 		run.label = "Continue"
-		step, next, stop := commandHint(cmdStepIn), commandHint(cmdNext), commandHint(cmdStop)
-		if available < hintWidth(1, step, next, run, stop, menuKey) {
-			step.label = "In"
-			next.label = "Over"
-			run.label = "Cont"
-			return []hint{step, next, run, stop, menuKey}
+		if full(step, next, run, stop) {
+			return []hint{step, next, run, stop}, hintGap
 		}
-		return []hint{step, next, run, stop, menuKey}
-	case a.job != nil:
+		step.label, next.label, run.label = "In", "Over", "Cont"
+		return []hint{step, next, run, stop}, 1
+	}
+	menu := menuHint()
+	if a.job != nil {
 		stop := commandHint(cmdStop)
 		if reason := a.disabled(cmdStop); reason != "" {
 			stop = hint{label: reason}
 		}
-		screen := commandHint(cmdScreen)
-		if available < hintWidth(1, stop, menuKey, screen) {
-			screen.label = "Output"
+		// A step can block on a read without producing any output.
+		if a.acceptingInputIn(viewUserScreen) {
+			screen := commandHint(cmdScreen)
+			if full(menu, stop, screen) {
+				return []hint{menu, stop, screen}, hintGap
+			}
 		}
-		h := []hint{stop, menuKey, screen}
-		if a.disabled(cmdFind) == "" {
-			h = append(h, commandHint(cmdFind))
+		if full(menu, stop) {
+			return []hint{menu, stop}, hintGap
 		}
-		return append(h, hint{label: "Source read only"})
-	default:
-		h := []hint{menuKey}
-		if a.current().currentProblem() >= 0 {
-			details := commandHint(cmdProblemDetails)
-			details.label = "Details" // Keep Build visible at 80 columns.
-			h = append(h, details)
-		}
-		if a.discovery != nil {
-			h = append(h, commandHint(cmdStop))
-		}
-		h = append(h, commandHint(cmdRun), commandHint(cmdBuild))
-		if len(a.windows) > 1 {
-			h = append(h, commandHint(cmdNextWindow))
-		}
-		h = append(h, commandHint(cmdHelp), commandHint(cmdSave), commandHint(cmdOpen))
-		return append(h, commandHint(cmdExit), commandHint(cmdTarget), commandHint(cmdFind), commandHint(cmdBreak))
+		return []hint{menu, stop}, 1
 	}
+
+	palette := commandHint(cmdPalette)
+	palette.label = "Commands"
+	items := []hint{menu, palette, commandHint(cmdRun)}
+	if a.discovery != nil {
+		items = append(items, commandHint(cmdStop))
+	}
+	if a.current().currentProblem() >= 0 {
+		details := commandHint(cmdProblemDetails)
+		details.label = "Details"
+		items = append(items, details)
+	}
+	if full(items...) {
+		return items, hintGap
+	}
+	items[0].label, items[1].label = "", ""
+	// Keep Run, Stop and Details intact if a scan or diagnostic needs the space.
+	if hintWidth(1, items...)+1+minSourceStatus > w {
+		items = slices.Delete(items, 1, 2)
+		if hintWidth(1, items...) > w {
+			items = items[1:]
+		}
+	}
+	return items, 1
+}
+
+func (a *app) sourceStatus(space int) string {
+	if space < minSourceStatus {
+		if space >= minSourceName && a.job == nil {
+			return middleName(a.workspaceName, space)
+		}
+		return ""
+	}
+	// Split the available cells, giving either side any unused room.
+	available := space - 1 // separator
+	name := a.workspaceName
+	target := a.targetStatus(available - min(available/2, hintCells(name)))
+	// Keep the workspace stable when switching between compact targets.
+	room := available - max(minSourceName, hintCells(target))
+	return middleName(name, room) + "│" + target
 }
 
 func (a *app) footer(w, y int) {
@@ -288,6 +346,15 @@ func (a *app) footer(w, y int) {
 	if a.prefixFooter(w, y) {
 		return
 	}
+	if a.sourceFocused() && a.draft == nil && !a.lang.popup.visible() && a.lang.preview == nil {
+		items, gap := a.sourceHints(w)
+		x := gap - 1
+		status := a.sourceStatus(w - x - hintWidth(gap, items...) - 1)
+		limit := w - uniseg.StringWidth(status)
+		a.put(limit, y, w-limit, status, a.palette[menuText])
+		a.drawHints(x, y, limit, gap, items)
+		return
+	}
 	x, gap := 1, hintGap
 	if a.menu >= 0 || a.paused != nil {
 		x = 0
@@ -300,9 +367,6 @@ func (a *app) footer(w, y int) {
 	// any desktop controls, so hidden hints cannot receive pointer events.
 	if w >= 65 && a.prompt == "" && a.topic == nil && !a.lang.popup.visible() {
 		space := max(12, min(30, w-61))
-		if a.paused != nil && a.menu < 0 {
-			space = max(12, w-68)
-		}
 		label := a.targetStatus(space)
 		limit = w - 1 - uniseg.StringWidth(label)
 		a.put(limit, y, w-limit, "│"+label, a.palette[menuText])
@@ -324,17 +388,24 @@ func (a *app) footer(w, y int) {
 	if w <= 90 && (a.paused == nil || w < 80) {
 		gap = 1
 	}
+	a.drawHints(x, y, limit, gap, items)
+}
+
+func (a *app) drawHints(x, y, limit, gap int, items []hint) {
 	for _, item := range items {
 		size := item.width()
 		if x+size > limit {
 			continue
 		}
 		a.hintControl(x, y, size, item)
-		if n := uniseg.StringWidth(item.key); n > 0 {
+		left := x
+		if n := hintCells(item.key); n > 0 {
 			a.put(x, y, n, item.key, a.palette[mnemonicText].Bold(true))
-			x += n + 1
+			left += n + 1
 		}
-		a.put(x, y, limit-x, item.label, a.palette[menuText])
-		x += uniseg.StringWidth(item.label) + gap
+		if item.label != "" {
+			a.put(left, y, x+size-left, item.label, a.palette[menuText])
+		}
+		x += size + gap
 	}
 }

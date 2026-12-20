@@ -342,7 +342,7 @@ Keep the versioned metadata in `internal/project` separate from loaded source. R
 
 On directory launch, restore usable windows before considering a root program. For a standalone module without an overlay, the launch worker may narrow Go’s query to the root package only after ruling out nested commands. Fall back to full discovery for ambiguous headers, unreadable files or other possible commands. Keep this shortcut out of explicit target selection and builds, which must consider unsaved sources.
 
-Use disposable projects with isolated `HOME` and `XDG_CONFIG_HOME` for restoration tests. Exercise fresh app instances, cancellation, two writers, malformed state and a smaller terminal. For a packaged check, launch `tgo .` from a disposable checkout, verify Quick Open and the workspace title, press Esc and open files with Ctrl+O. Select a command, tile multiple packages and exit with Ctrl+Q, Q. Compare the reopened screen with `tgo .` and File → Open Workspace. Check that `tgo --clean .` returns to Quick Open without a saved target. Keep the offline scratch smoke test independent.
+Use disposable projects with isolated `HOME` and `XDG_CONFIG_HOME` for restoration tests. Exercise fresh app instances, cancellation, two writers, malformed state and a smaller terminal. For a packaged check, launch `tgo .` from a disposable checkout, verify the Quick Open folder and press Esc. Check the workspace name in the footer, then open files with Ctrl+O. Select a command, tile multiple packages and exit with Ctrl+Q, Q. Compare the reopened screen with `tgo .` and File → Open Workspace. Check that `tgo --clean .` returns to Quick Open without a saved target. Keep the offline scratch smoke test independent.
 
 ## Terminal review
 

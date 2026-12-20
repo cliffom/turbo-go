@@ -537,7 +537,7 @@ func TestDirectoryEntryChoices(t *testing.T) {
 				t.Fatal(screenText(a))
 			}
 			dismissQuickOpen(t, a)
-			if !strings.Contains(screenText(a), "turbo-graphics • NONAME.GO") {
+			if !strings.Contains(screenText(a), "═ NONAME.GO ═") || !strings.Contains(footerText(a), "turbo-graphics│") {
 				t.Fatal(screenText(a))
 			}
 			exitSession(t, a)
@@ -598,16 +598,16 @@ func TestDirectoryInput(t *testing.T) {
 	waitPicker(t, a)
 	waitDiscovery(t, a)
 	if a.current().path != canvas || a.current().dirty() || a.target.Dir != "" ||
-		!strings.Contains(screenText(a), "turbo-graphics • canvas.go") {
+		!strings.Contains(screenText(a), "═ canvas.go ═") || !strings.Contains(footerText(a), "turbo-graphics│") {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyCtrlP, "ct", tcell.KeyEnd, tcell.KeyEnter)
 	waitPicker(t, a)
-	if a.target.Label() != "./examples/b" || !strings.Contains(screenText(a), "turbo-graphics • canvas.go") {
+	if a.target.Label() != "./examples/b" || !strings.Contains(screenText(a), "═ canvas.go ═") || !strings.Contains(footerText(a), "turbo-graphics│") {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyCtrlN)
-	if !strings.Contains(screenText(a), "turbo-graphics • NONAME.GO") {
+	if !strings.Contains(screenText(a), "═ NONAME.GO ═") || !strings.Contains(footerText(a), "turbo-graphics│") {
 		t.Fatal(screenText(a))
 	}
 	exitSession(t, a)
@@ -623,7 +623,7 @@ func TestDirectoryInput(t *testing.T) {
 	}
 }
 
-func TestWorkspaceTitle(t *testing.T) {
+func TestWorkspaceFooter(t *testing.T) {
 	isolateState(t)
 	root := filepath.Join(t.TempDir(), "graphics-"+strings.Repeat("界", 30)+"-demo")
 	writeFixture(t, root, "go.mod", "module example.org/graphics\n")
@@ -633,7 +633,9 @@ func TestWorkspaceTitle(t *testing.T) {
 	for _, size := range [][2]int{{80, 25}, {40, 14}, {132, 43}} {
 		a.screen.(tcell.SimulationScreen).SetSize(size[0], size[1])
 		s := screenText(a)
-		if !strings.Contains(s, "graph") || !strings.Contains(s, "demo • canvas.go") || !strings.Contains(s, "Ctrl+P Menu") {
+		row := footerText(a)
+		if !strings.Contains(s, "═ canvas.go ═") || !strings.Contains(row, "Ctrl+R Run") ||
+			!strings.Contains(row, "│No command") || !strings.Contains(row, "gr") || !strings.Contains(row, "o│") {
 			t.Fatal(s)
 		}
 	}
@@ -641,7 +643,7 @@ func TestWorkspaceTitle(t *testing.T) {
 	writeFixture(t, other, "main.go", "package main\nfunc main() {}\n")
 	submitName(a, "fw", other)
 	finishSwitch(t, a)
-	if !strings.Contains(screenText(a), "second • main.go") {
+	if !strings.Contains(screenText(a), "═ main.go ═") || !strings.Contains(footerText(a), "second│") {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyCtrlP, "fp")
