@@ -73,7 +73,12 @@ func (b *Buffer) WantsFunctionValue(e Edit, field bool, signature string) bool {
 	case strings.HasPrefix(after, "("):
 		return false // Keep the existing arguments and move inside the call.
 	case strings.HasPrefix(after, "=="), strings.HasPrefix(after, "!="):
-		return startsWithNil(skipCallSpace(after[2:]))
+		// The comparison operator allows a line break before its operand.
+		operand := skipCallSpace(after[2:])
+		for row := e.End.Row + 1; row < b.Len() && (operand == "" || strings.HasPrefix(operand, "//")); row++ {
+			operand = skipCallSpace(b.Line(row))
+		}
+		return startsWithNil(operand)
 	case strings.HasPrefix(after, "="), strings.HasPrefix(after, ":="):
 		return true
 	case strings.HasPrefix(after, ",") && b.assignmentAhead(e.End.Row, after):
@@ -95,13 +100,17 @@ func (b *Buffer) WantsFunctionValue(e Edit, field bool, signature string) bool {
 
 func continuesFunctionReference(line string) bool {
 	if !strings.Contains(line, "/") {
-		return strings.HasSuffix(line, "=") || strings.HasSuffix(line, ".")
+		return strings.HasSuffix(line, "=") || strings.HasSuffix(line, ".") || strings.HasSuffix(line, ",")
 	}
 	last := token.ILLEGAL
 	for _, tok := range codeTokens(line) {
 		last = tok
 	}
-	return last == token.ASSIGN || last == token.DEFINE || last == token.EQL || last == token.NEQ || last == token.PERIOD
+	switch last {
+	case token.ASSIGN, token.DEFINE, token.EQL, token.NEQ, token.PERIOD, token.COMMA:
+		return true
+	}
+	return false
 }
 
 func startsWithNil(s string) bool {
@@ -110,21 +119,28 @@ func startsWithNil(s string) bool {
 	return ok && !WordRune(next)
 }
 
-// Look past a selector chain to the operator immediately before it.
+// A comma can start another assigned value. Comparisons apply only
+// to the current operand, including selectors and their index expressions.
 func functionReference(prefix, signature string) bool {
-	var op token.Token
-	var nilOperand, nilComparison bool
+	var assigned, nilOperand, nilComparison bool
 	for i, tok := range codeTokens(prefix) {
-		if tok != token.IDENT && tok != token.PERIOD {
-			op = tok
-			nilComparison = nilOperand && (tok == token.EQL || tok == token.NEQ)
+		switch tok {
+		case token.ASSIGN, token.DEFINE:
+			assigned = true
+			nilComparison = false
+		case token.SEMICOLON, token.LBRACE, token.RBRACE, token.COLON:
+			assigned, nilComparison = false, false
+		case token.EQL, token.NEQ:
+			nilComparison = nilOperand
+		case token.LAND, token.LOR, token.COMMA:
+			nilComparison = false
 		}
 		nilOperand = tok == token.IDENT && startsWithNil(prefix[i:])
 	}
 	if nilComparison {
 		return true
 	}
-	if op != token.ASSIGN && op != token.DEFINE {
+	if !assigned {
 		return false
 	}
 	// A call with no results cannot be the right side of an assignment.
