@@ -515,7 +515,8 @@ func (a *app) contextForm() form {
 	if h.lookup != nil {
 		return a.lookupForm(w, height)
 	}
-	page := max(1, height-6)
+	// Keep the full body for shortcuts, including Run and Stop on short screens.
+	page := max(1, formBodyRows(height))
 	title, body := a.helpTopic()
 	var rows []string
 	for _, line := range strings.Split(body, "\n") {
@@ -544,7 +545,7 @@ func (a *app) contextForm() form {
 	end := min(len(rows), h.scroll+page)
 	f.lines = rows[h.scroll:end]
 	if len(rows) > page {
-		f.lines = append(f.lines, fmt.Sprintf("%d–%d / %d", h.scroll+1, end, len(rows)))
+		f.notice = fmt.Sprintf("%d–%d / %d", h.scroll+1, end, len(rows))
 	}
 	f.shortcut = func(key tcell.Key) bool {
 		switch key {

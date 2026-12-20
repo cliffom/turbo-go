@@ -24,14 +24,15 @@ type formList struct {
 	open                 func()
 }
 
-// Leave two rows for each frame, one each for the notice, buttons and
-// shadows, and two for IDE chrome. Compact screens can omit button shadows.
+// Reserve both frames, a notice and the buttons. Keep both scroll arrows
+// visible before spending a row on button shadows or a separate notice.
 func listPage(height, contextRows, requested int) int {
-	available := height - 8 - contextRows
+	available := formBodyRows(height) - 3 - contextRows
+	const minScrollRows = 2
 	if height > 14 {
 		available--
 	}
-	return max(1, min(available, requested))
+	return min(max(minScrollRows, available), max(1, requested))
 }
 
 func (l *formList) hints(h []hint, verb string) []hint {
@@ -132,6 +133,8 @@ func (a *app) drawFormList(l *formList, x, y, width int, f form, stop int) {
 			a.put(x, y, end-x, label+" ", st.Bold(true))
 		}
 		y++
+	} else if l.count > l.page {
+		width-- // An unframed list needs its own scrollbar column.
 	}
 	// Keep a clicked row under the pointer for the second click.
 	viewport := &f.listTop

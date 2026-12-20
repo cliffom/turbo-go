@@ -109,7 +109,7 @@ func TestOpenFilenameGroups(t *testing.T) {
 
 func TestOpenVisibleCollisions(t *testing.T) {
 	isolateState(t)
-	a := setup(t, 40, 14)
+	a := setup(t, 40, 17) // Fit all four colliding rows on one page.
 	p := &picker{root: "/repo"}
 	a.dialogState = dialogState{prompt: "open", picker: p}
 	// The group name falls between the visible prefix and the stage.
@@ -203,14 +203,19 @@ func TestDoubleClickHistory(t *testing.T) {
 
 func TestCompactShortcutsFirstPage(t *testing.T) {
 	isolateState(t)
-	a := setup(t, 40, 14)
-	a.dialogState = dialogState{prompt: "open", picker: &picker{root: "/repo"}}
-	typeText(a, "draft")
-	press(a, tcell.KeyCtrlP, "??")
-	first := strings.Join(a.contextForm().lines, "\n")
-	for _, key := range []string{"Ctrl+B Browse", "Run", "Stop", "Ctrl+C"} {
-		if !strings.Contains(first, key) {
-			t.Errorf("missing %s on first page", key)
+	for _, count := range []int{0, 20} {
+		a := setup(t, 40, 14)
+		a.dialogState = dialogState{prompt: promptOpen, picker: &picker{root: "/repo", rows: make([]project.Item, count)}}
+		if count > 0 {
+			a.openHistory = []string{"prior"}
+		}
+		typeText(a, "draft")
+		press(a, tcell.KeyCtrlP, "??")
+		first := strings.Join(a.contextForm().lines, "\n")
+		for _, key := range []string{"Ctrl+B Browse", "Run", "Stop", "Ctrl+C"} {
+			if !strings.Contains(first, key) {
+				t.Errorf("missing %s on first page\n%s", key, first)
+			}
 		}
 	}
 }

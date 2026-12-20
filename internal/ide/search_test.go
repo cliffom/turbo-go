@@ -357,6 +357,10 @@ func TestReviewPlacement(t *testing.T) {
 	check(80, 25, 10)
 	typeText(a, "s")
 	check(80, 25, 6) // Keep both button and frame shadows above line 15.
+	d.top = 3
+	check(80, 25, 4) // Only the frame shadow fits above visible line 12.
+	d.top = 4
+	check(80, 25, 13) // Likewise below visible line 11.
 	d.top = 7
 	check(80, 25, 10) // The same line now appears near the top.
 	press(a, tcell.KeyEsc)
@@ -594,12 +598,14 @@ func TestSearchFormKeyboard(t *testing.T) {
 		t.Fatal(d.Text())
 	}
 	press(a, tcell.KeyCtrlQ, "a")
-	click(a, 68, 5)
+	x, y := modalPosition(t, a, "▼")
+	click(a, x, y)
 	if a.history == nil {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyEnter)
-	click(a, 68, 7)
+	_, y = modalPosition(t, a, "New text")
+	click(a, x, y)
 	if a.history == nil {
 		t.Fatal(screenText(a))
 	}

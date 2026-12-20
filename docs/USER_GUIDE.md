@@ -703,6 +703,8 @@ After Ctrl+P, use these letters. A blank shortcut column in a menu means the men
 
 ### Dialog routes
 
+Dialogs normally leave three rows above and below the frame, including space for the drop shadow. Short terminals keep at least one row on each side. On short screens, lists such as Quick Open and Bookmarks show fewer rows. Use **↑/↓** or **PgUp/PgDn** to reach the other entries. Find and Replace group their options in two columns without headings when space is tight.
+
 In dialogs, **▶** marks focus and **« »** marks the action Enter will run. The marks follow button focus and return to the default when you leave the buttons. **Tab** and **Shift+Tab** cycle through enabled controls. **Enter** runs the focused button or the default. Use arrows within a list or option group and **Space** to toggle a checkbox. In a field, letters and pasted text enter the draft. Outside fields, use underlined letters for quick actions. Only the focused option group shows its letter shortcuts. **Esc** or the **[■]** close box backs out one level.
 
 Ctrl+P shows local destinations. In Find and Replace use T for text, N for replacement, O for options, D for direction, S for scope or R for origin. In Open use P for path or F for files. In Quick Open use F for find or P for project files. In Window Selector use F for Filter or W for Windows. Find in Files offers T and O. A letter moves focus once. Esc or Ctrl+P cancels. Esc from help returns to the pending destinations. Use Ctrl+U to clear fields.

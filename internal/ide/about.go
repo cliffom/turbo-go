@@ -46,7 +46,7 @@ func (a *app) aboutForm() form {
 		}
 		return fmt.Sprintf("%-16s%s", label, version)
 	}
-	return form{
+	f := form{
 		formState: &a.formState, title: commandByID(cmdAbout).label, width: width,
 		lines: []string{
 			center("Turbo Go"),
@@ -61,4 +61,9 @@ func (a *app) aboutForm() form {
 		},
 		buttons: []formButton{{markedLabel("&OK"), a.cancelDialog}, a.helpButton()},
 	}
+	if _, h := a.screen.Size(); len(f.lines) > formBodyRows(h) {
+		f.title += " Turbo Go"
+		f.lines = append(f.lines[1:3], f.lines[4:]...)
+	}
+	return f
 }

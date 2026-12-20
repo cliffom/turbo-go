@@ -66,7 +66,7 @@ func TestWindowSelectorLongList(t *testing.T) {
 		a.add(newDocument(fmt.Sprintf("/src/界%d.go", i), ""))
 	}
 	a.raise(a.windows[0])
-	press(a, tcell.KeyCtrlP, "ww", tcell.KeyPgDn, tcell.KeyPgDn, tcell.KeyDown)
+	press(a, tcell.KeyCtrlP, "ww", tcell.KeyPgDn, tcell.KeyPgDn, tcell.KeyPgDn, tcell.KeyDown, tcell.KeyDown)
 	s := screenText(a)
 	if !strings.Contains(s, "12  界12.go") || a.listTop == 0 || a.current() != a.windows[0] {
 		t.Fatal(s)

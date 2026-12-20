@@ -135,7 +135,7 @@ func (a *app) lookupForm(w, height int) form {
 	}
 	rows := wrapDoc(text, formContent(f.width))
 	// Keep the field and Back button still as the description changes.
-	page := max(1, min(height-6, 10))
+	page := max(1, min(formBodyRows(height)-1, 10))
 	last := max(0, len(rows)-page)
 	l.scroll = min(l.scroll, last)
 	f.lines = make([]string, page)

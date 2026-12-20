@@ -55,6 +55,10 @@ func TestBookmarkDialog(t *testing.T) {
 					if strings.Contains(s, "Empty") || tc.keys == "s9" && (!strings.Contains(s, "To    ") || !strings.Contains(s, "helper/main.go *:2")) {
 						t.Fatal(s)
 					}
+				} else if sz[1] == 14 {
+					if strings.Count(s, "  Empty") != 6 || !strings.Contains(s, "▼") {
+						t.Fatal(s)
+					}
 				} else if !strings.Contains(s, "helper/main.go *:2") || strings.Count(s, "  Empty") != 8 {
 					t.Fatal(s)
 				}
@@ -190,7 +194,7 @@ func TestBookmarkClippedLineNumber(t *testing.T) {
 	a.add(d)
 	d.Move(122, 0)
 	a.setBookmark(9)
-	press(a, tcell.KeyCtrlD)
+	press(a, tcell.KeyCtrlD, tcell.KeyEnd)
 	for _, size := range [][2]int{{80, 25}, {40, 14}, {132, 43}} {
 		a.screen.SetSize(size[0], size[1])
 		if s := screenText(a); !strings.Contains(s, "9  #2 …") || !strings.Contains(s, " tail.go:123") {

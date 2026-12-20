@@ -66,7 +66,9 @@ func (a *app) bookmarkForm() form {
 		return f
 	}
 	f.buttons[0] = formButton{markedLabel("&OK"), a.chooseBookmark}
-	f.list = &formList{index: &a.bookmarkDigit, count: 10, page: 10, row: a.bookmarkRow,
+	_, h := a.screen.Size()
+	page := max(1, min(len(a.bookmarks), formBodyRows(h)))
+	f.list = &formList{index: &a.bookmarkDigit, count: len(a.bookmarks), page: page, row: a.bookmarkRow,
 		selectRow: func(i int) { a.focus, a.bookmarkDigit, a.problem = 0, i, "" },
 		navigate: func(key tcell.Key) bool {
 			switch key {

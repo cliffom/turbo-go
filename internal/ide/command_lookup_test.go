@@ -45,7 +45,7 @@ func TestCommandLookup(t *testing.T) {
 				}
 			}
 		}
-		press(a, tcell.KeyCtrlU, "arguments", tcell.KeyPgDn, tcell.KeyPgDn)
+		press(a, tcell.KeyCtrlU, "arguments", tcell.KeyPgDn, tcell.KeyPgDn, tcell.KeyPgDn)
 		if !strings.Contains(screenText(a), "forget") {
 			t.Fatal(screenText(a))
 		}

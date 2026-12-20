@@ -82,11 +82,11 @@ func TestThumbFollowsDrag(t *testing.T) {
 	a.dialogState = dialogState{prompt: "open", picker: p}
 	x, y := modalPosition(t, a, "█")
 	mouse(a, x, y+1, tcell.Button1)
-	// Twenty entries and fourteen visible rows leave six rows of travel.
+	// Eight visible rows leave twelve hidden rows and four cells of thumb travel.
 	for _, d := range []int{2, 4, 2, 0} {
 		mouse(a, x, y+1+d, tcell.Button1)
 		_, top := modalPosition(t, a, "█")
-		if top != y+d || a.listTop != 3*d/2 || p.index < a.listTop || p.index >= a.listTop+a.pickerPage() {
+		if top != y+d || a.listTop != 3*d || p.index < a.listTop || p.index >= a.listTop+a.pickerPage() {
 			t.Errorf("offset %d: thumb %d, first %d, selection %d", d, top-y, a.listTop, p.index)
 		}
 	}

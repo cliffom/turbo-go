@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"weak"
 
 	"github.com/gdamore/tcell/v2"
 
@@ -34,6 +35,9 @@ type app struct {
 	priorView      string
 	priorScroll    int
 	screen         tcell.Screen
+	cells          cellSurface
+	modalCells     *tcell.CellBuffer
+	lastModalCells weak.Pointer[tcell.CellBuffer]
 	palette        palette
 	mouse          pointer
 	workspace
@@ -96,6 +100,7 @@ type app struct {
 func create(screen tcell.Screen) *app {
 	a := &app{
 		screen:         screen,
+		cells:          screen,
 		clip:           clipboard{access: runner.Clipboard},
 		palette:        classicPalette(),
 		menu:           -1,

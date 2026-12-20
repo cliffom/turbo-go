@@ -7,6 +7,11 @@ A user must be able to go from a new program to a real breakpoint with the
 keyboard alone. This guide applies to human and agent contributions alike.
 Coding agents should also read `AGENTS.md` at the repository root.
 
+Use **Turbo Go** as the project name in documentation, examples and screenshots.
+The GitHub repository is [cliffom/turbo-go](https://github.com/cliffom/turbo-go)
+and the website domain is `turbogo.dev`. For screenshots that show the workspace
+name, use a checkout named `turbo-go`.
+
 ## Plan a change
 
 Start new work on a topic branch from current `main`. Check for local changes

@@ -42,7 +42,7 @@ func TestPausedLocals(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyHome, tcell.KeyPgDn)
-	if !strings.Contains(screenText(a), "item16 = 16") {
+	if !strings.Contains(screenText(a), "› item10 = 10") {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyHome, tcell.KeyEnd)
