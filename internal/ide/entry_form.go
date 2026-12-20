@@ -23,7 +23,7 @@ func (a *app) cancelDialog() {
 		return
 	}
 	if a.prompt == promptTarget && a.results != nil && a.target.Dir == "" && a.targetHint == "" {
-		a.targetHint = "Scan stopped"
+		a.targetHint = scanStopped
 	}
 	a.interruptNavigation()
 	a.stopScan()

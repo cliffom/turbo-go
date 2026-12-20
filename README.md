@@ -161,8 +161,8 @@ Projects created in Turbo Go already include the library and work offline.
 To reopen the example, run `tgo ~/turbo-hello/main.go` with Homebrew
 or `./turbo-go/tgo ~/turbo-hello/main.go` from the archive's parent folder.
 
-Run `tgo .` to reopen the current workspace. The active window shows the
-workspace name beside the filename. On a first visit, Turbo Go opens a sole
+Run `tgo .` to reopen the current workspace. The desktop footer shows the
+workspace name beside the build target. On a first visit, Turbo Go opens a sole
 program’s root `main.go` or shows **Quick Open** so you can choose a file.
 An empty folder starts with a blank editor. Use `tgo --clean .` to skip the
 [saved layout and command](docs/USER_GUIDE.md#opening-and-switching-workspaces).

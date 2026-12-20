@@ -79,7 +79,7 @@ func TestSaveDirectoryDraft(t *testing.T) {
 	requireBlankEditor(t, a)
 	const draft = "package greeting"
 	press(a, draft)
-	clickHint(t, a, "Ctrl+S Save")
+	press(a, tcell.KeyCtrlS)
 	if a.prompt != "save" || len(a.input) != 0 || !strings.Contains(screenText(a), "Choose a file name") {
 		t.Fatal(screenText(a))
 	}

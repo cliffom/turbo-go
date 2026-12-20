@@ -20,7 +20,7 @@ func TestProblemDetails(t *testing.T) {
 	d.problems = []lsp.Diagnostic{{Range: lsp.Range{Start: lsp.Position{Line: line}}, Message: msg}}
 	before := screenText(a)
 	position := a.bookmark()
-	if !strings.Contains(before, "! ") || !strings.Contains(before, "deprecated ") || !strings.Contains(before, "…") || !strings.Contains(before, "Ctrl+U Details") || !strings.Contains(before, "Ctrl+B Build") {
+	if !strings.Contains(before, "! ") || !strings.Contains(before, "deprecated ") || !strings.Contains(before, "…") || !strings.Contains(before, "Ctrl+U Details") || !strings.Contains(before, "Ctrl+R Run") {
 		t.Fatal(before)
 	}
 	press(a, tcell.KeyCtrlU)

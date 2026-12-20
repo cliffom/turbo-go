@@ -235,7 +235,7 @@ func TestTargetFooterStates(t *testing.T) {
 	for _, index := range []int{1, 4} {
 		a.setTarget(list[index])
 		a.targetList = list
-		if s := footerText(a); !strings.HasSuffix(s, fmt.Sprintf("Ctrl+P Menu│telemetr… #%d", index+1)) {
+		if s := footerText(a); !strings.HasSuffix(s, fmt.Sprintf("… #%d", index+1)) {
 			t.Fatal(s)
 		}
 	}
@@ -374,7 +374,7 @@ func TestSameNameTargetAcrossWindows(t *testing.T) {
 	}
 	press(a, tcell.KeyCtrlP, "ct", tcell.KeyEsc)
 	a.screen.SetSize(40, 14)
-	if strings.Contains(footerText(a), "│") {
+	if !strings.Contains(footerText(a), "│") || !strings.HasSuffix(footerText(a), "/server") {
 		t.Fatal(footerText(a))
 	}
 	a.screen.SetSize(132, 43)
@@ -410,7 +410,8 @@ func TestFrameOverflowUsesPaintedCells(t *testing.T) {
 }
 
 func TestTargetFooterDistinctDirectoryGroups(t *testing.T) {
-	a := setup(t, 80, 25)
+	a := setup(t, 40, 14)
+	a.workspaceName = "turbo-graphics"
 	var targets []project.Target
 	for _, prefix := range []string{"servicegroup", "zzservicegroup"} {
 		for _, digit := range []string{"1", "2"} {
@@ -422,7 +423,7 @@ func TestTargetFooterDistinctDirectoryGroups(t *testing.T) {
 		a.setTarget(target)
 		a.targetList = targets
 		row := footerText(a)
-		if !strings.HasSuffix(row, fmt.Sprintf("… #%d", i+1)) {
+		if !strings.Contains(row, "tur…ics│") || !strings.HasSuffix(row, fmt.Sprintf("… #%d", i+1)) {
 			t.Errorf("%s lacks its discovery number: %q", target.Dir, row)
 		}
 	}
@@ -441,7 +442,7 @@ func TestDiagnosticBuildWithLongTarget(t *testing.T) {
 	if !strings.Contains(row, "Ctrl+U Details") || !strings.HasSuffix(row, "│./long-command-name") {
 		t.Fatal(row)
 	}
-	clickHint(t, a, "Ctrl+B Build")
+	press(a, tcell.KeyCtrlB)
 	if a.job == nil || a.job.action != "build" {
 		t.Fatal("Build did not start")
 	}
@@ -524,9 +525,182 @@ func TestDiagnosticBuildDuringDiscovery(t *testing.T) {
 	for _, label := range []string{"Ctrl+U Details", "Ctrl+C Stop", "Ctrl+R Run", "│Finding…"} {
 		requireHint(t, a, label)
 	}
-	clickHint(t, a, "Ctrl+B Build")
+	press(a, tcell.KeyCtrlB)
 	wait(t, a)
 	if a.discovery != nil || a.status != "Build successful" {
 		t.Fatal(screenText(a))
+	}
+}
+
+func TestDesktopFooter(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	a.workspaceName = "turbo-graphics"
+	a.setTarget(project.Target{Root: "/work", Dir: "/work/examples/bounce"})
+	for _, tc := range []struct {
+		w, h         int
+		hints, names string
+	}{
+		{80, 25, " Ctrl+P Menu  Ctrl+/ Commands  Ctrl+R Run", "turbo-graphics│./examples/bounce"},
+		{60, 25, "Ctrl+P Ctrl+/ Ctrl+R Run", "turbo-graphics│./examples/bounce"},
+		{40, 14, "Ctrl+P Ctrl+/ Ctrl+R Run", "tur…ics│bounce"},
+		{132, 43, " Ctrl+P Menu  Ctrl+/ Commands  Ctrl+R Run", "turbo-graphics│./examples/bounce"},
+	} {
+		a.screen.SetSize(tc.w, tc.h)
+		row := footerText(a)
+		if !strings.HasPrefix(row, tc.hints) || strings.TrimSpace(row[len(tc.hints):]) != tc.names {
+			t.Fatalf("%d columns: %q", tc.w, row)
+		}
+		clickHint(t, a, "Ctrl+/")
+		if a.prompt != promptPalette || strings.Contains(footerText(a), "turbo") {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyEsc)
+		if footerText(a) != row {
+			t.Fatal(screenText(a))
+		}
+	}
+	a.screen.SetSize(40, 14)
+	a.setTarget(project.Target{})
+	a.discovered(discovery{})
+	requireHint(t, a, "Ctrl+R Run tur…ics│Choose…")
+}
+
+func TestCompactDiagnosticFooter(t *testing.T) {
+	isolateState(t)
+	a := setupWithProgram(t, 40, 14)
+	a.workspaceName = "app"
+	a.setTarget(project.Target{Root: "/app", Dir: "/app/a"})
+	a.current().problems = []lsp.Diagnostic{{Message: "check"}}
+	requireHint(t, a, "Ctrl+R Run Ctrl+U Details app│./a")
+	a.workspaceName = "apps"
+	if row := footerText(a); !strings.Contains(row, "Ctrl+U Details") || !strings.HasSuffix(row, "apps") {
+		t.Fatal(row)
+	}
+	a.setTarget(project.Target{})
+	a.workspaceName = "go"
+	a.discovery = make(chan discovery)
+	requireHint(t, a, "Ctrl+C Stop Ctrl+U Details go")
+}
+
+func TestCompactScanFooter(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 40, 14)
+	a.workspaceName = "東京"
+	a.discovery = make(chan discovery)
+	press(a, tcell.KeyCtrlC)
+	requireHint(t, a, "東京│Stopped")
+	a.discovered(discovery{err: errors.New("failed")})
+	requireHint(t, a, "│Failed")
+	a.screen.SetSize(80, 25)
+	requireHint(t, a, "東京│Scan failed")
+}
+
+func TestTargetLabelCache(t *testing.T) {
+	isolateState(t)
+	a := setupWithProgram(t, 80, 25)
+	a.workspaceName = "turbo-graphics"
+	targets := []project.Target{
+		{Root: "/repo", Dir: "/repo/services/one/telemetry-collection-command"},
+		{Root: "/repo", Dir: "/repo/services/two/telemetry-collection-command"},
+	}
+	a.setTarget(targets[0])
+	a.targetList = targets
+	d := a.current()
+	d.problems = []lsp.Diagnostic{{Message: "check"}}
+	d.Move(0, 0)
+	requireHint(t, a, "Ctrl+U Details")
+	d.Move(1, 0)
+	a.draw()
+	warm := a.targetLabels
+	if warm[0].width == warm[1].width || warm[1].text == "" {
+		t.Fatalf("missing diagnostic or editing label: %+v", warm)
+	}
+	d.Move(0, 0)
+	a.draw()
+	if a.targetLabels[0] != warm[1] || a.targetLabels[1] != warm[0] {
+		t.Fatalf("lost a recurring width: %+v", a.targetLabels)
+	}
+	// The same target can acquire a new discovery number after another scan.
+	a.setTarget(targets[0])
+	a.targetList = []project.Target{targets[1], targets[0]}
+	requireHint(t, a, "… #2")
+	a.setTarget(project.Target{})
+	if a.targetLabels != (targetLabels{}) {
+		t.Fatal("retained target labels after closing the workspace")
+	}
+}
+
+func TestWorkspaceFooterCellWidths(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	for _, space := range []string{"\t", "\u200b"} {
+		a.workspaceName = "one" + space + "two"
+		for _, name := range []string{"a", "b"} {
+			a.setTarget(project.Target{Root: "/repo", Dir: "/repo/cmd/" + name})
+			for _, w := range []int{80, 40} {
+				a.screen.SetSize(w, 25)
+				if row := footerText(a); !strings.HasSuffix(row, "one two│./cmd/"+name) {
+					t.Errorf("%d columns: %q", w, row)
+				}
+			}
+		}
+	}
+}
+
+func TestSourceFooterActions(t *testing.T) {
+	isolateState(t)
+	a := setupWithProgram(t, 40, 14)
+	before := footerText(a)
+	clickHint(t, a, "Ctrl+R Run")
+	if a.prompt != promptProject || a.pending != cmdRun {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc)
+	if footerText(a) != before {
+		t.Fatal(screenText(a))
+	}
+
+	a.workspaceName = "turbo-graphics"
+	a.setTarget(project.Target{Root: "/work", Dir: "/work/examples/bounce"})
+	j := simulatedJob(t, a)
+	requireHint(t, a, "Ctrl+P Menu Ctrl+C Stop")
+	requireHint(t, a, "│bounce")
+	a.screen.SetSize(80, 25)
+	clickHint(t, a, "Ctrl+Q, U User Screen")
+	if !a.acceptingInput() {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc)
+	clickHint(t, a, "Ctrl+C Stop")
+	if !j.stopping || strings.Contains(footerText(a), "Ctrl+C Stop") {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestStableWindowTitles(t *testing.T) {
+	isolateState(t)
+	a := layoutApp(t, 80, 25, 2)
+	waitDiscovery(t, a)
+	a.workspaceName = "turbo-graphics"
+	for _, layout := range []commandID{cmdTile, cmdCascade} {
+		a.execute(layout)
+		for range 2 {
+			before := screenText(a)
+			if strings.Count(before, a.workspaceName) != 1 || !strings.Contains(footerText(a), a.workspaceName) {
+				t.Fatal(before)
+			}
+			press(a, tcell.KeyCtrlQ, tcell.KeyDown, tcell.KeyEsc)
+			after := screenText(a)
+			for _, d := range a.windows {
+				// Raising the first cascade window covers the second title.
+				if layout == cmdCascade && d == a.windows[1] {
+					continue
+				}
+				if pos := strings.Index(before, d.name()); pos < 0 || strings.Index(after, d.name()) != pos {
+					t.Fatalf("%s moved on focus change\n%s\n%s", d.name(), before, after)
+				}
+			}
+		}
 	}
 }

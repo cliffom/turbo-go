@@ -94,15 +94,7 @@ func (a *app) windowTitle(d *document, r image.Rectangle, st tcell.Style) {
 	}
 	limit := right - r.Min.X - 2
 	room := limit - 2 - len(suffix)
-	prefix := ""
-	if d == a.active() && a.workspaceName != "" {
-		const separator = " • "
-		// Reserve at least half of a narrow title for the source name.
-		if available := (room - widthOf(separator)) / 2; available > 0 {
-			prefix = middleName(a.workspaceName, available) + separator
-		}
-	}
-	title := " " + prefix + a.windowLabel(d, room-widthOf(prefix)) + suffix + " "
+	title := " " + a.windowLabel(d, room) + suffix + " "
 	width := uniseg.StringWidth(title)
 	a.put(min(r.Min.X+(r.Dx()-width)/2, right-width), r.Min.Y, limit, title, st)
 }
@@ -113,25 +105,24 @@ func prefixCells(s string, n int) string {
 }
 
 func middleName(s string, n int) string {
-	if uniseg.StringWidth(s) <= n {
+	// The common case needs no grapheme walks on every compact redraw.
+	if n > 0 && len(s) > n && printableASCII(s) {
+		return s[:n/2] + "…" + s[len(s)-(n-1)/2:]
+	}
+	if displayCells(s) <= n {
 		return s
 	}
-	head := prefixCells(s, n/2)
-	return head + shortName(s, n-uniseg.StringWidth(head))
+	end, cells := leadingCells(s, n/2)
+	return s[:end] + shortName(s, n-cells)
 }
 
 // Trim directories before the filename, preserving complete display cells.
 func shortName(name string, limit int) string {
-	// put renders zero-width clusters (including tabs) as one space.
-	g := uniseg.NewGraphemes(name)
-	width := 0
-	for g.Next() {
-		width += max(1, g.Width())
-	}
+	width := displayCells(name)
 	if width <= limit {
 		return name
 	}
-	g.Reset()
+	g := uniseg.NewGraphemes(name)
 	for width >= limit && g.Next() {
 		width -= max(1, g.Width())
 		name = name[len(g.Str()):]

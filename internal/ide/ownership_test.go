@@ -94,6 +94,75 @@ func TestStoppingOwnership(t *testing.T) {
 	}
 }
 
+func TestQueuedFooterPress(t *testing.T) {
+	isolateState(t)
+	for _, tc := range []struct {
+		name   string
+		w, h   int
+		label  string
+		change func(*testing.T, *app) func()
+	}{
+		{"build finishes", 40, 14, "Stop", func(t *testing.T, a *app) func() {
+			j := simulatedJob(t, a)
+			j.action, j.running = cmdBuild, false
+			return func() { a.update(update{done: true}) }
+		}},
+		{"diagnostic arrives", 80, 25, "Commands", func(_ *testing.T, a *app) func() {
+			a.workspaceName = "example-project-name"
+			file := a.lang.snapshotFile(a.current())
+			return func() {
+				a.languageEvent(lsp.Event{Path: file.Path, Version: file.Version, Problems: []lsp.Diagnostic{{Message: "problem"}}})
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := setupWithProgram(t, tc.w, tc.h)
+			change := tc.change(t, a)
+			before := footerText(a)
+			x := strings.Index(before, tc.label)
+			if x < 0 {
+				t.Fatal(before)
+			}
+			down := tcell.NewEventMouse(x, tc.h-1, tcell.Button1, 0)
+			up := tcell.NewEventMouse(x, tc.h-1, tcell.ButtonNone, 0)
+			change()
+			after := footerText(a)
+			run := strings.Index(after, "Ctrl+R Run")
+			if run < 0 || x < run || x >= run+len("Ctrl+R Run") {
+				t.Fatalf("expected Run under the queued click: %q -> %q", before, after)
+			}
+			a.inputEvent(down)
+			a.draw()
+			a.inputEvent(up)
+			if a.prompt != "" || a.job != nil || a.mouse.held {
+				t.Fatal("stale click invoked Run", screenText(a))
+			}
+			click(a, x, tc.h-1)
+			if a.prompt != promptProject || a.pending != cmdRun {
+				t.Fatal("fresh click lost", screenText(a))
+			}
+		})
+	}
+}
+
+func TestQueuedFooterPressOnUnchangedCommand(t *testing.T) {
+	isolateState(t)
+	a := setupWithProgram(t, 132, 43)
+	before := footerText(a)
+	x := strings.Index(before, "Commands")
+	if x < 0 {
+		t.Fatal(before)
+	}
+	down := tcell.NewEventMouse(x, 42, tcell.Button1, 0)
+	a.current().problems = []lsp.Diagnostic{{Message: "problem"}}
+	requireHint(t, a, "Ctrl+U Details")
+	a.inputEvent(down)
+	mouse(a, x, 42, tcell.ButtonNone)
+	if a.prompt != promptPalette {
+		t.Fatal("diagnostic canceled an unchanged command", screenText(a))
+	}
+}
+
 func requireHint(t *testing.T, a *app, label string) {
 	t.Helper()
 	if row := footerText(a); !strings.Contains(row, label) {
@@ -110,7 +179,7 @@ func TestInputOwnership(t *testing.T) {
 		exercise func(*testing.T, *app)
 	}{
 		{"editor", false, func(t *testing.T, a *app) {
-			requireHint(t, a, "Ctrl+P, ? Help")
+			requireHint(t, a, "Ctrl+/ Commands")
 			if a.disabled("clipCopy") == "" || a.disabled("stop") == "" {
 				t.Fatal("unexpected Copy or Stop")
 			}
@@ -135,7 +204,7 @@ func TestInputOwnership(t *testing.T) {
 			a.discovery = ch
 			calls := 0
 			a.cancelDiscovery = func() { calls++ }
-			requireHint(t, a, "Ctrl+B Build")
+			requireHint(t, a, "Ctrl+R Run")
 			if !strings.Contains(screenText(a), "Ctrl+C Stop") || !strings.Contains(a.disabled("clipCopy"), "discovery") {
 				t.Fatal(screenText(a))
 			}
@@ -363,9 +432,8 @@ func invokeCommand(t *testing.T, a *app, id commandID, route string) {
 		t.Fatalf("missing menu for %s", id)
 	case "footer":
 		label := a.label(c)
-		if id == "help" {
-			clickHint(t, a, "Ctrl+P, ? Help")
-			return
+		if id == cmdPalette {
+			label = "Commands"
 		}
 		clickHint(t, a, c.shortcut()+" "+label)
 	}
@@ -374,7 +442,11 @@ func invokeCommand(t *testing.T, a *app, id commandID, route string) {
 func TestCommandRoutes(t *testing.T) {
 	for _, size := range [][2]int{{80, 25}, {132, 43}} {
 		for _, route := range []string{"shortcut", "menu", "footer"} {
-			for _, id := range []commandID{cmdStepIn, cmdNext, cmdStop, cmdNextWindow, cmdHelp} {
+			ids := []commandID{cmdStepIn, cmdNext, cmdStop, cmdPalette}
+			if route != "footer" {
+				ids = append(ids, cmdNextWindow, cmdHelp)
+			}
+			for _, id := range ids {
 				t.Run(fmt.Sprintf("%dx%d/%s/%s", size[0], size[1], route, id), func(t *testing.T) {
 					isolateState(t)
 					checkCommandRoute(t, setupWithProgram(t, size[0], size[1]), id, route)
@@ -391,9 +463,15 @@ func checkCommandRoute(t *testing.T, a *app, id commandID, route string) {
 	press(a, tcell.KeyCtrlA)
 	before := a.bookmark()
 	switch id {
-	case "help":
+	case cmdPalette:
 		invokeCommand(t, a, id, route)
-		if (route == "footer" && a.topic == nil) || (route != "footer" && a.view != "Help") || a.menu >= 0 {
+		if a.prompt != promptPalette || a.menu >= 0 {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyEsc)
+	case cmdHelp:
+		invokeCommand(t, a, id, route)
+		if a.view != viewHelp || a.menu >= 0 {
 			t.Fatal(screenText(a))
 		}
 		press(a, tcell.KeyEsc)
@@ -465,34 +543,32 @@ func TestCompactOwnership(t *testing.T) {
 	a := setupWithProgram(t, 80, 25)
 	press(a, tcell.KeyCtrlA)
 	before := a.bookmark()
-	beforeOpen, _, found := strings.Cut(footerText(a), "Ctrl+S Save")
+	beforeRun, _, found := strings.Cut(footerText(a), "Ctrl+R Run")
 	if !found {
-		t.Fatal("missing Open before resize")
+		t.Fatal("missing Run before resize")
 	}
-	openX := uniseg.StringWidth(beforeOpen)
+	runX := uniseg.StringWidth(beforeRun)
 	mouse(a, 79, 23, tcell.Button1)
 	mouse(a, 55, 18, tcell.Button1)
 	if a.draft == nil {
 		t.Fatal("resize did not start")
 	}
 	s := a.screen.(tcell.SimulationScreen)
-	// Leave room for the Ctrl+S key but not the full hint.
-	s.SetSize(openX+2, 14)
+	// The old Run position is now in the status area.
+	s.SetSize(40, 14)
 	mouse(a, 1, 13, tcell.Button1)
 	mouse(a, 1, 13, tcell.ButtonNone)
 	if !a.maximized || a.draft != nil || a.view != "" || a.mouse.drag != nil {
 		t.Fatal("gesture transferred to compact footer")
 	}
-	if strings.Contains(footerText(a), "Ctrl+S") {
-		t.Fatal("expected clipped Save")
-	}
-	click(a, openX, 13)
-	if !a.editable() || a.exiting {
-		t.Fatal("clipped hint ran")
+	requireHint(t, a, "Ctrl+P Ctrl+/ Ctrl+R Run")
+	click(a, runX, 13)
+	if !a.editable() || a.exiting || a.job != nil {
+		t.Fatal("stale hint ran")
 	}
 	s.SetSize(132, 43)
-	clickHint(t, a, "Ctrl+P, ? Help")
-	clickHint(t, a, "Esc Back")
+	clickHint(t, a, "Ctrl+/ Commands")
+	clickHint(t, a, "Esc Cancel")
 	if !a.editable() || a.bookmark() != before {
 		t.Fatal(screenText(a))
 	}

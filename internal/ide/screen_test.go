@@ -55,7 +55,7 @@ func TestWorkspaceScreen(t *testing.T) {
 			row(5, strings.Repeat("x", w/2-defaultSourceX-3)+"│║")
 			row(h-2, "┘╚", "2:10")
 			row(h-1, "│./cmd/tgo")
-			row(h-1, "Ctrl+P Menu", "Ctrl+B Build", "Ctrl+Q, ↓ Next Window")
+			row(h-1, "Ctrl+P Menu", "Ctrl+/ Commands", "Ctrl+R Run")
 			cursor(w/2+defaultSourceX+9, 3)
 			before := screenText(a)
 
@@ -133,7 +133,7 @@ func TestWorkspaceScreen(t *testing.T) {
 			a.update(update{done: true, err: context.Canceled})
 			row(1, "┐╔", "app.go *", " 2/2")
 			row(h-2, "Stopped")
-			row(h-1, "Ctrl+B Build", "Ctrl+Q, ↓ Next Window")
+			row(h-1, "Ctrl+/ Commands", "Ctrl+R Run")
 			cursor(w/2+defaultSourceX+9, 3)
 			if !a.editable() || a.current() != helper || !caller.Marked(2) || strings.Contains(screenText(a), " Locals ") {
 				t.Fatal(screenText(a))

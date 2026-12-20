@@ -10,7 +10,28 @@ import (
 	"github.com/cliffom/turbo-go/internal/benchdata"
 	"github.com/cliffom/turbo-go/internal/editor"
 	"github.com/cliffom/turbo-go/internal/lsp"
+	"github.com/cliffom/turbo-go/internal/project"
 )
+
+// Moving across a diagnostic alternates between two target label widths.
+func BenchmarkTargetFooter(b *testing.B) {
+	isolateState(b)
+	a := setupWithProgram(b, 80, 25)
+	a.workspaceName = "turbo-graphics"
+	targets := make([]project.Target, 1000)
+	for i := range targets {
+		targets[i] = project.Target{Root: "/repo", Dir: fmt.Sprintf("/repo/services/%04d/telemetry-collection-command", i)}
+	}
+	a.setTarget(targets[0])
+	a.targetList = targets
+	d := a.current()
+	d.problems = []lsp.Diagnostic{{Message: "check"}}
+	b.ReportAllocs()
+	for b.Loop() {
+		d.Move(1-d.Row(), 0)
+		a.draw()
+	}
+}
 
 func BenchmarkScreen(b *testing.B) {
 	for _, src := range benchdata.Sources() {
