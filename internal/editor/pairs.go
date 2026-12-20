@@ -64,12 +64,12 @@ func scanPrefix(s string, mode byte) (byte, bool) {
 }
 
 // Cache the state entering one line, independent of highlighting and gopls.
-func (b *Buffer) pairMode(prefix string) (byte, bool) {
+func (b *Buffer) pairMode(row int, prefix string) (byte, bool) {
 	p := &b.context
-	if p.row > b.row {
+	if p.row > row {
 		*p = pairContext{}
 	}
-	for p.row < b.row {
+	for p.row < row {
 		mode, _ := scanPrefix(b.lines[p.row], p.mode)
 		if mode != blockMode && mode != '`' {
 			mode = codeMode
@@ -107,7 +107,7 @@ func (b *Buffer) TypeRune(r rune) {
 	line := b.lines[b.row]
 	suffix := b.LineSuffix(Position{b.row, b.col})
 	next, _ := utf8.DecodeRuneInString(suffix)
-	mode, escaped := b.pairMode(line[:len(line)-len(suffix)])
+	mode, escaped := b.pairMode(b.row, line[:len(line)-len(suffix)])
 	switch {
 	case mode != codeMode:
 		if !escaped && r == next && mode == byte(r) && strings.ContainsRune("\"'`", r) {

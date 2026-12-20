@@ -334,27 +334,8 @@ func (a *app) acceptSuggestion() {
 		return
 	}
 	edits := bufferEdits(d, append([]lsp.Edit{*item.TextEdit}, item.AdditionalTextEdits...))
-	if len(edits) == 0 {
+	if len(edits) == 0 || !d.ApplyCompletion(edits[0], edits[1:], item.Callable()) {
 		a.status = "Invalid completion"
-		return
-	}
-	primary := edits[0]
-	step := 0
-	if item.Callable() {
-		suffix := d.LineSuffix(primary.End)
-		trimmed := strings.TrimLeft(suffix, " \t")
-		primary.Text = strings.TrimSuffix(primary.Text, "()")
-		if strings.HasPrefix(trimmed, "(") {
-			step = len(suffix) - len(trimmed) + 1
-		} else {
-			primary.Text += "()"
-			step = -1
-		}
-	}
-	if !d.Apply(primary, edits[1:]) {
-		a.status = "Invalid completion"
-	} else if step != 0 {
-		d.Horizontal(step)
 	}
 }
 

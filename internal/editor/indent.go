@@ -64,7 +64,11 @@ func (b *Buffer) typeBrace(existing bool) {
 		if open >= 0 {
 			line := prefix[strings.LastIndexByte(prefix[:open], '\n')+1 : open]
 			indent := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
-			if b.lines[b.row] != indent+"}" {
+			// Typing the closer on the empty body line consumes the
+			// aligned brace directly below it.
+			if !existing && b.row+1 < b.Len() && strings.HasPrefix(b.lines[b.row+1], indent+"}") {
+				b.DeleteLines()
+			} else if b.lines[b.row] != indent+"}" {
 				b.recordLine()
 				b.lines[b.row] = indent + "}"
 			}

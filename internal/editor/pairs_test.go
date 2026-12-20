@@ -67,3 +67,31 @@ func TestPairedBlock(t *testing.T) {
 		t.Fatal(b.Text(), b.Col())
 	}
 }
+
+func TestSplitBracePair(t *testing.T) {
+	b := New("\tif ok {}")
+	b.Move(0, 8)
+	b.Newline()
+	if b.Text() != "\tif ok {\n\t\t\n\t}" || b.Row() != 1 || b.Col() != 2 {
+		t.Fatal(b.Text(), b.Row(), b.Col())
+	}
+	b.Undo()
+	if b.Text() != "\tif ok {}" || b.Col() != 8 {
+		t.Fatal(b.Text(), b.Col())
+	}
+	b.Redo()
+	b.TypeRune('}')
+	if b.Text() != "\tif ok {\n\t}" || b.Row() != 1 || b.Col() != 2 {
+		t.Fatal(b.Text(), b.Row(), b.Col())
+	}
+}
+
+func BenchmarkSplitBracePair(b *testing.B) {
+	buf := New("\tif ok {}")
+	buf.Move(0, 8)
+	b.ReportAllocs()
+	for b.Loop() {
+		buf.Newline()
+		buf.Undo()
+	}
+}

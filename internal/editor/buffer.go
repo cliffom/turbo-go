@@ -161,6 +161,14 @@ func (b *Buffer) Newline() {
 	start, _ := b.bounds()
 	prefix := string([]rune(b.lines[start.Row])[:start.Col])
 	indent := prefix[:len(prefix)-len(strings.TrimLeft(prefix, " \t"))]
+	// Split an empty pair atomically and keep the cursor on the body line.
+	if !b.Selected() && strings.HasSuffix(prefix, "{") && strings.HasPrefix(b.lines[start.Row][len(prefix):], "}") {
+		if mode, _ := b.pairMode(start.Row, prefix); mode == codeMode {
+			b.Insert("\n" + indent + "\t\n" + indent)
+			b.Move(start.Row+1, len(indent)+1)
+			return
+		}
+	}
 	if strings.Contains(prefix, "{") && b.opensBlock(start.Row, prefix) {
 		indent += "\t"
 	}

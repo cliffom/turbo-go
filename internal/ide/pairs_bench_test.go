@@ -50,3 +50,29 @@ func BenchmarkPair(b *testing.B) {
 		})
 	}
 }
+
+// BenchmarkPairAfterEdit measures the first delimiter after a multiline
+// edit near EOF. Exclude the paste and history restoration from the timing.
+func BenchmarkPairAfterEdit(b *testing.B) {
+	isolateState(b)
+	a := setup(b, 80, 25)
+	d := a.current()
+	*d = *newDocument("", benchdata.ShortLines(50000))
+	d.Move(d.Len()-1, 0)
+	d.Move(d.Row(), d.Length())
+	k := tcell.NewEventKey(tcell.KeyRune, '(', 0)
+	b.ReportAllocs()
+	for b.Loop() {
+		b.StopTimer()
+		d.Insert("\nf")
+		b.StartTimer()
+		a.editorKey(k)
+		b.StopTimer()
+		if d.Line(d.Row()) != "f()" {
+			b.Fatal(d.Line(d.Row()))
+		}
+		d.Undo()
+		d.Undo()
+		b.StartTimer()
+	}
+}

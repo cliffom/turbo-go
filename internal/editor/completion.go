@@ -1,0 +1,104 @@
+package editor
+
+import (
+	"go/token"
+	"strings"
+	"unicode/utf8"
+)
+
+// ApplyCompletion keeps the name, any new parentheses and import edits in
+// one undo step. A function-kind suggestion can also be a declaration or
+// a documentation reference, where the server's text should stand alone.
+func (b *Buffer) ApplyCompletion(primary Edit, extra []Edit, callable bool) bool {
+	if primary.Start.Row < 0 || primary.End.Row < primary.Start.Row || primary.End.Row >= b.Len() {
+		return false
+	}
+	if !callable || !b.callSite(primary) {
+		return b.Apply(primary, extra)
+	}
+	primary.Text = strings.TrimSuffix(primary.Text, "()")
+	args, hasParen, ok := b.callSuffix(primary.End)
+	if !ok {
+		return b.Apply(primary, extra)
+	}
+	// Track the cursor relative to the completed name so import edits
+	// above the call may move it to another line.
+	if !hasParen && args == "" {
+		primary.Text += "()"
+		if !b.Apply(primary, extra) {
+			return false
+		}
+		b.Horizontal(-1)
+		return true
+	}
+	if !hasParen {
+		pos := advancePosition(primary.End, args)
+		extra = append(extra, Edit{Start: pos, End: pos, Text: "()"})
+	}
+	if !b.Apply(primary, extra) {
+		return false
+	}
+	pos := advancePosition(Position{b.row, b.col}, args)
+	b.Move(pos.Row, pos.Col+1)
+	return true
+}
+
+// callSuffix returns the text between the name and the opening
+// parenthesis. Leave an unfinished type argument list alone.
+func (b *Buffer) callSuffix(end Position) (args string, hasParen, ok bool) {
+	suffix := b.LineSuffix(end)
+	after := strings.TrimLeft(suffix, " \t")
+	if strings.HasPrefix(after, "[") {
+		// Match Go tokens so nested types and quoted brackets in struct tags
+		// do not end the type argument list early.
+		closeAt := pairOffset(after, 0)
+		if closeAt < 0 && end.Row+1 < b.Len() {
+			offset := b.lineStart(end.Row) + len(b.Line(end.Row)) - len(suffix)
+			suffix = b.Text()[offset:]
+			after = strings.TrimLeft(suffix, " \t")
+			closeAt = pairOffset(after, 0)
+		}
+		if closeAt < 0 {
+			return "", false, false
+		}
+		args = suffix[:len(suffix)-len(after)+closeAt+1]
+		after = strings.TrimLeft(after[closeAt+1:], " \t")
+	}
+	if strings.HasPrefix(after, "(") {
+		return suffix[:len(suffix)-len(after)], true, true
+	}
+	return args, false, true
+}
+
+func advancePosition(p Position, s string) Position {
+	if last := strings.LastIndexByte(s, '\n'); last >= 0 {
+		p.Row += strings.Count(s, "\n")
+		p.Col = 0
+		s = s[last+1:]
+	}
+	p.Col += utf8.RuneCountInString(s)
+	return p
+}
+
+func (b *Buffer) callSite(e Edit) bool {
+	if strings.Contains(strings.TrimSuffix(e.Text, "()"), "(") {
+		return false
+	}
+	line := b.Line(e.Start.Row)
+	prefix := line[:len(line)-len(b.LineSuffix(e.Start))]
+	mode, _ := b.pairMode(e.Start.Row, prefix)
+	if mode != codeMode {
+		return false
+	}
+	// A name following func or a method receiver declares a function.
+	if strings.HasPrefix(strings.TrimLeft(prefix, " \t"), "func") {
+		last := token.ILLEGAL
+		for _, tok := range codeTokens(prefix) {
+			last = tok
+		}
+		if last == token.FUNC || last == token.RPAREN {
+			return false
+		}
+	}
+	return true
+}
