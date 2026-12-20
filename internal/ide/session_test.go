@@ -634,8 +634,12 @@ func TestWorkspaceFooter(t *testing.T) {
 		a.screen.(tcell.SimulationScreen).SetSize(size[0], size[1])
 		s := screenText(a)
 		row := footerText(a)
+		status := "│No command"
+		if size[0] == 40 {
+			status = "│No cmd"
+		}
 		if !strings.Contains(s, "═ canvas.go ═") || !strings.Contains(row, "Ctrl+R Run") ||
-			!strings.Contains(row, "│No command") || !strings.Contains(row, "gr") || !strings.Contains(row, "o│") {
+			!strings.Contains(row, status) || !strings.Contains(row, "gr") || !strings.Contains(row, "o│") {
 			t.Fatal(s)
 		}
 	}

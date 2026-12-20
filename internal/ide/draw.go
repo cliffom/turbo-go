@@ -3,6 +3,7 @@ package ide
 import (
 	"fmt"
 	"image"
+	"math"
 	"strconv"
 	"strings"
 	"unicode"
@@ -19,6 +20,24 @@ func (a *app) fill(x, y, n int, st tcell.Style) {
 	for i := 0; i < n; i++ {
 		a.cells.Put(x+i, y, " ", st)
 	}
+}
+
+func printableASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < ' ' || s[i] > '~' {
+			return false
+		}
+	}
+	return true
+}
+
+// Match put, which draws zero-width clusters and controls as a space.
+func displayCells(s string) int {
+	if printableASCII(s) {
+		return len(s)
+	}
+	_, cells := leadingCells(s, math.MaxInt)
+	return cells
 }
 
 func (a *app) put(x, y, width int, s string, st tcell.Style) {

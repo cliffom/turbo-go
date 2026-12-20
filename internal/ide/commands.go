@@ -818,7 +818,7 @@ func (a *app) execute(id commandID) {
 	if id == cmdStop {
 		if a.job == nil {
 			a.stopDiscovery()
-			a.targetHint = "Scan stopped"
+			a.targetHint = scanStopped
 			return
 		}
 		a.stopNavigation()

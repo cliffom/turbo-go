@@ -105,25 +105,24 @@ func prefixCells(s string, n int) string {
 }
 
 func middleName(s string, n int) string {
-	if uniseg.StringWidth(s) <= n {
+	// The common case needs no grapheme walks on every compact redraw.
+	if n > 0 && len(s) > n && printableASCII(s) {
+		return s[:n/2] + "…" + s[len(s)-(n-1)/2:]
+	}
+	if displayCells(s) <= n {
 		return s
 	}
-	head := prefixCells(s, n/2)
-	return head + shortName(s, n-uniseg.StringWidth(head))
+	end, cells := leadingCells(s, n/2)
+	return s[:end] + shortName(s, n-cells)
 }
 
 // Trim directories before the filename, preserving complete display cells.
 func shortName(name string, limit int) string {
-	// put renders zero-width clusters (including tabs) as one space.
-	g := uniseg.NewGraphemes(name)
-	width := 0
-	for g.Next() {
-		width += max(1, g.Width())
-	}
+	width := displayCells(name)
 	if width <= limit {
 		return name
 	}
-	g.Reset()
+	g := uniseg.NewGraphemes(name)
 	for width >= limit && g.Next() {
 		width -= max(1, g.Width())
 		name = name[len(g.Str()):]

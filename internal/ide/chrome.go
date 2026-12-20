@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/gdamore/tcell/v2"
-	"github.com/rivo/uniseg"
 )
 
 // mnemonic draws both a color and an underline, including on the selected row.
@@ -25,21 +24,10 @@ type hint struct {
 	binding    command
 }
 
-// Most footer text is printable ASCII. Measure it without breaking it into
-// graphemes on every layout pass, including the retries at compact widths.
-func hintCells(s string) int {
-	for i := 0; i < len(s); i++ {
-		if s[i] < ' ' || s[i] > '~' {
-			return uniseg.StringWidth(s)
-		}
-	}
-	return len(s)
-}
-
 func (h hint) width() int {
-	n := hintCells(h.label)
+	n := displayCells(h.label)
 	if h.key != "" {
-		n += hintCells(h.key)
+		n += displayCells(h.key)
 		if h.label != "" {
 			n++
 		}
@@ -240,7 +228,7 @@ const (
 	minSourceStatus = minSourceName*2 + 1
 )
 
-func (a *app) sourceHints(w int) ([]hint, int) {
+func (a *app) sourceHints(w int, target string) ([]hint, int) {
 	full := func(items ...hint) bool {
 		return hintWidth(hintGap, items...)+hintGap+minSourceStatus <= w
 	}
@@ -284,7 +272,9 @@ func (a *app) sourceHints(w int) ([]hint, int) {
 		details.label = "Details"
 		items = append(items, details)
 	}
-	if full(items...) {
+	// Give the names priority over the optional Menu and Commands labels.
+	names := displayCells(a.workspaceName) + 1 + displayCells(target)
+	if hintWidth(hintGap, items...)+hintGap+max(minSourceStatus, names) <= w {
 		return items, hintGap
 	}
 	items[0].label, items[1].label = "", ""
@@ -298,7 +288,7 @@ func (a *app) sourceHints(w int) ([]hint, int) {
 	return items, 1
 }
 
-func (a *app) sourceStatus(space int) string {
+func (a *app) sourceStatus(space int, label string) string {
 	if space < minSourceStatus {
 		if space >= minSourceName && a.job == nil {
 			return middleName(a.workspaceName, space)
@@ -308,9 +298,13 @@ func (a *app) sourceStatus(space int) string {
 	// Split the available cells, giving either side any unused room.
 	available := space - 1 // separator
 	name := a.workspaceName
-	target := a.targetStatus(available - min(available/2, hintCells(name)))
+	nameWidth := displayCells(name)
+	if nameWidth+displayCells(label) <= available {
+		return name + "│" + label
+	}
+	target := a.fitTarget(label, available-min(available/2, nameWidth))
 	// Keep the workspace stable when switching between compact targets.
-	room := available - max(minSourceName, hintCells(target))
+	room := available - max(minSourceName, displayCells(target))
 	return middleName(name, room) + "│" + target
 }
 
@@ -347,10 +341,11 @@ func (a *app) footer(w, y int) {
 		return
 	}
 	if a.sourceFocused() && a.draft == nil && !a.lang.popup.visible() && a.lang.preview == nil {
-		items, gap := a.sourceHints(w)
+		label := a.targetText()
+		items, gap := a.sourceHints(w, label)
 		x := gap - 1
-		status := a.sourceStatus(w - x - hintWidth(gap, items...) - 1)
-		limit := w - uniseg.StringWidth(status)
+		status := a.sourceStatus(w-x-hintWidth(gap, items...)-1, label)
+		limit := w - displayCells(status)
 		a.put(limit, y, w-limit, status, a.palette[menuText])
 		a.drawHints(x, y, limit, gap, items)
 		return
@@ -368,7 +363,7 @@ func (a *app) footer(w, y int) {
 	if w >= 65 && a.prompt == "" && a.topic == nil && !a.lang.popup.visible() {
 		space := max(12, min(30, w-61))
 		label := a.targetStatus(space)
-		limit = w - 1 - uniseg.StringWidth(label)
+		limit = w - 1 - displayCells(label)
 		a.put(limit, y, w-limit, "│"+label, a.palette[menuText])
 	}
 	items := a.hints(limit - x)
@@ -399,7 +394,7 @@ func (a *app) drawHints(x, y, limit, gap int, items []hint) {
 		}
 		a.hintControl(x, y, size, item)
 		left := x
-		if n := hintCells(item.key); n > 0 {
+		if n := displayCells(item.key); n > 0 {
 			a.put(x, y, n, item.key, a.palette[mnemonicText].Bold(true))
 			left += n + 1
 		}

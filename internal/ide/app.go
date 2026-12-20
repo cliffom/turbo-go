@@ -52,8 +52,7 @@ type app struct {
 	lastExport           string
 	targetHint           string
 	targetList           []project.Target
-	targetWidth          int
-	targetLabel          string
+	targetLabels         targetLabels
 	lineNumbers          bool
 	underlineStyle       tcell.UnderlineStyle
 	tabWidth             int

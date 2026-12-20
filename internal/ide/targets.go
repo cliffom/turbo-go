@@ -10,8 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rivo/uniseg"
-
 	"github.com/cliffom/turbo-go/internal/project"
 	"github.com/cliffom/turbo-go/internal/runner"
 )
@@ -66,18 +64,25 @@ func (a *app) discovered(result discovery) {
 	}
 }
 
+const (
+	scanStopped    = "Scan stopped"
+	scanFailed     = "Scan failed"
+	noCommand      = "No command"
+	findingTargets = "Finding…"
+)
+
 func scanHint(err error) string {
 	switch {
 	case err == nil:
 		return "Choose…"
 	case errors.Is(err, context.Canceled):
-		return "Scan stopped"
+		return scanStopped
 	case errors.Is(err, errMissing):
 		return "Missing"
 	case errors.Is(err, project.ErrNoCommand):
-		return "No command"
+		return noCommand
 	default:
-		return "Scan failed"
+		return scanFailed
 	}
 }
 
@@ -85,28 +90,58 @@ func (a *app) setTarget(t project.Target) {
 	a.stopDiscovery()
 	if t != a.target || t.Dir == "" {
 		a.targetList = nil
-		a.targetWidth = 0
 	}
+	a.targetLabels = targetLabels{}
 	a.savedTarget = project.Target{}
 	a.target, a.targetHint, a.targetOrigin = t, "", ""
 }
 
-func (a *app) targetStatus(limit int) string {
+func (a *app) targetText() string {
 	if a.target.Dir == "" {
 		if a.discovery != nil || a.job != nil && a.job.preparing || a.prompt == promptTarget && a.results != nil {
-			return "Finding…"
+			return findingTargets
 		}
 		return cmp.Or(a.targetHint, "Scratch")
 	}
-	label := a.target.Label()
-	if uniseg.StringWidth(label) <= limit {
+	return a.target.Label()
+}
+
+func (a *app) targetStatus(limit int) string {
+	return a.fitTarget(a.targetText(), limit)
+}
+
+// Keep both widths used when the caret moves on and off a diagnostic.
+// A resize can replace the least recently used width without growing the cache.
+type targetLabels [2]struct {
+	width int
+	text  string
+}
+
+func (a *app) fitTarget(label string, limit int) string {
+	if displayCells(label) <= limit {
 		return label
 	}
-	if a.targetWidth != limit {
-		a.targetWidth = limit
-		a.targetLabel = a.shortTarget(limit)
+	if a.target.Dir == "" {
+		switch label {
+		case scanStopped:
+			return "Stopped"
+		case scanFailed:
+			return "Failed"
+		case noCommand:
+			return "No cmd"
+		case findingTargets:
+			return "Scan…"
+		}
 	}
-	return a.targetLabel
+	cache := &a.targetLabels
+	if cache[0].width != limit {
+		cache[0], cache[1] = cache[1], cache[0]
+		if cache[0].width != limit {
+			cache[0].width = limit
+			cache[0].text = a.shortTarget(limit)
+		}
+	}
+	return cache[0].text
 }
 
 // Each command needs its own first distinguishing directory byte. In sorted
@@ -153,16 +188,16 @@ func (a *app) shortTarget(limit int) string {
 
 func compactTarget(t project.Target, n, at int) string {
 	label := t.Label()
-	if uniseg.StringWidth(label) <= n {
+	if displayCells(label) <= n {
 		return label
 	}
 	path := strings.TrimPrefix(label, "./")
-	if uniseg.StringWidth(path) <= n {
+	if displayCells(path) <= n {
 		return path
 	}
 	if i := strings.LastIndexByte(path, '/'); i >= 0 {
 		base := path[i+1:]
-		if left := n - uniseg.StringWidth(base) - 2; left > 0 {
+		if left := n - displayCells(base) - 2; left > 0 {
 			dir := path[:i]
 			if at > 0 {
 				return excerpt(dir, at, left+1, false) + "/" + base
@@ -223,7 +258,6 @@ func (a *app) chooseTarget() {
 	action := a.pending
 	a.setTarget(a.picker.targets[a.picker.index])
 	a.targetList = a.picker.targets
-	a.targetWidth = 0
 	a.dialogState = dialogState{}
 	a.status = ""
 	if action != "" {
