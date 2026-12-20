@@ -198,10 +198,11 @@ func (a *app) proposalTop(h, height int) int {
 			break
 		}
 		above, below := row-height-1, row+1
-		if below+height < h-2 && (above < 1 || below-center <= center-above) {
+		inset := formInset(h)
+		if below+height <= h-inset && (above < inset || below-center <= center-above) {
 			return below
 		}
-		if above >= 1 {
+		if above >= inset {
 			return above
 		}
 	}

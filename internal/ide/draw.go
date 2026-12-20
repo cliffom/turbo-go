@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+	"weak"
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/uniseg"
@@ -16,7 +17,7 @@ import (
 
 func (a *app) fill(x, y, n int, st tcell.Style) {
 	for i := 0; i < n; i++ {
-		a.screen.Put(x+i, y, " ", st)
+		a.cells.Put(x+i, y, " ", st)
 	}
 }
 
@@ -31,7 +32,7 @@ func (a *app) put(x, y, width int, s string, st tcell.Style) {
 		if w > width {
 			break
 		}
-		a.screen.Put(x, y, glyph, st)
+		a.cells.Put(x, y, glyph, st)
 		x += w
 		width -= w
 	}
@@ -47,8 +48,18 @@ const (
 )
 
 func (a *app) box(x, y, w, h int, title string, st tcell.Style, kind frame) {
-	screenWidth, screenHeight := a.screen.Size()
-	shadow := shadowWidth(screenWidth)
+	raised := kind == raisedFrame || kind == dialogFrame
+	if raised {
+		// Only the right and bottom strips of the shadow are visible.
+		screenWidth, screenHeight := a.screen.Size()
+		shadow := shadowWidth(screenWidth)
+		for row := y + 1; row < min(y+h, screenHeight-2); row++ {
+			a.fill(x+w, row, shadow, a.palette[dropShadow])
+		}
+		if y+h < screenHeight-2 {
+			a.fill(x+shadow, y+h, w, a.palette[dropShadow])
+		}
+	}
 	corners := []rune("╔═╗║╚╝")
 	if kind == singleFrame || kind == raisedFrame {
 		corners = []rune("┌─┐│└┘")
@@ -57,18 +68,18 @@ func (a *app) box(x, y, w, h int, title string, st tcell.Style, kind frame) {
 		// tcell paints a wide glyph from its first cell. Erase a glyph
 		// straddling the left edge before replacing its second cell.
 		if x > 0 {
-			if _, style, width := a.screen.Get(x-1, y+i); width > 1 {
-				a.screen.Put(x-1, y+i, " ", style)
+			if _, style, width := a.cells.Get(x-1, y+i); width > 1 {
+				a.cells.Put(x-1, y+i, " ", style)
 			}
 		}
-		if kind == raisedFrame || kind == dialogFrame {
-			if y+i+1 < screenHeight-2 {
-				a.fill(x+shadow, y+i+1, w, a.palette[dropShadow])
-			}
-			a.fill(x, y+i, w, st)
+		if i == 0 || i == h-1 {
+			continue // The horizontal edges include the corners.
 		}
-		a.screen.Put(x, y+i, string(corners[3]), st)
-		a.screen.Put(x+w-1, y+i, string(corners[3]), st)
+		if raised {
+			a.fill(x+1, y+i, w-2, st)
+		}
+		a.cells.Put(x, y+i, string(corners[3]), st)
+		a.cells.Put(x+w-1, y+i, string(corners[3]), st)
 	}
 	edge := strings.Repeat(string(corners[1]), w-2)
 	a.put(x, y, w, string(corners[0])+edge+string(corners[2]), st)
@@ -389,14 +400,14 @@ func (a *app) sourceLine(b *document, row int, line string, start, y, cols, left
 				if unicode.IsControl(g.Runes()[0]) {
 					glyph = " "
 				}
-				a.screen.Put(start+x-left, y, glyph, st)
+				a.cells.Put(start+x-left, y, glyph, st)
 			}
 		}
 		col = next
 		x = end
 	}
 	if selected && hi > col && x >= left && x < left+cols {
-		a.screen.Put(start+x-left, y, " ", a.palette[selection])
+		a.cells.Put(start+x-left, y, " ", a.palette[selection])
 	}
 	return x > left+cols
 }
@@ -519,6 +530,40 @@ func (a *app) paintRows(x, y, width, start, n int, rows []string, list bool, sel
 	}
 }
 
+// Both the terminal and the modal scratch buffer use tcell's cell semantics.
+type cellSurface interface {
+	Put(int, int, string, tcell.Style) (string, int)
+	Get(int, int) (string, tcell.Style, int)
+}
+
+func (a *app) beginModalFrame(w, h int) {
+	// Keep the buffer alive across redraws and nested dialogs. A quick reopen
+	// can reuse it until the garbage collector reclaims it.
+	if a.modalCells == nil {
+		a.modalCells = a.lastModalCells.Value()
+		if a.modalCells == nil {
+			a.modalCells = new(tcell.CellBuffer)
+			a.lastModalCells = weak.Make(a.modalCells)
+		}
+	}
+	a.modalCells.Resize(w, h)
+	a.cells = a.modalCells
+}
+
+// Clearing the terminal before repainting the editor marks unchanged glyphs
+// dirty. Compose the layers first so tcell sees only the final cell values.
+func (a *app) flushModal(w, h int) {
+	a.cells = a.screen
+	for y := range h {
+		for x := range w {
+			glyph, style, _ := a.modalCells.Get(x, y)
+			a.screen.Put(x, y, glyph, style)
+		}
+	}
+	// Clear source strings while reusing the storage for the next modal frame.
+	a.modalCells.Fill(' ', tcell.StyleDefault)
+}
+
 func (a *app) draw() {
 	defer a.scheduleParse()
 	a.validateInput()
@@ -526,9 +571,16 @@ func (a *app) draw() {
 	w, h := s.Size()
 	a.beginFrame(w, h)
 	s.SetStyle(a.palette[sourceText])
-	s.Clear()
 	s.HideCursor()
-	if w < 40 || h < 14 {
+	tooSmall := w < 40 || h < 14
+	modal := !tooSmall && (a.prompt != "" || a.topic != nil)
+	if modal {
+		a.beginModalFrame(w, h)
+	} else {
+		a.modalCells = nil
+		s.Clear()
+	}
+	if tooSmall {
 		a.put(0, 0, w, "Resize to 40 x 14 or larger", a.palette[sourceText])
 		s.Show()
 		return
@@ -566,5 +618,8 @@ func (a *app) draw() {
 		a.drawForm(w, h, a.contextForm())
 	}
 	a.footer(w, h-1)
+	if modal {
+		a.flushModal(w, h)
+	}
 	s.Show()
 }

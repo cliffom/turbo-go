@@ -594,12 +594,14 @@ func TestSearchFormKeyboard(t *testing.T) {
 		t.Fatal(d.Text())
 	}
 	press(a, tcell.KeyCtrlQ, "a")
-	click(a, 68, 5)
+	x, y := modalPosition(t, a, "▼")
+	click(a, x, y)
 	if a.history == nil {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyEnter)
-	click(a, 68, 7)
+	_, y = modalPosition(t, a, "New text")
+	click(a, x, y)
 	if a.history == nil {
 		t.Fatal(screenText(a))
 	}

@@ -350,6 +350,22 @@ func (a *app) formInner(preferred int) int {
 	return formContent(a.formWidth(preferred))
 }
 
+// Reserve three desktop rows inside each bar, including room for the
+// shadow. On short screens shrink the margins before reducing the page.
+func formHeight(h int) int {
+	const (
+		preferredInset = 4 // bar plus three rows
+		compactInset   = 2 // bar plus one row
+		compactHeight  = 14
+	)
+	return min(h-2*compactInset, max(compactHeight, h-2*preferredInset))
+}
+
+func formInset(h int) int { return (h - formHeight(h)) / 2 }
+
+// A standard form has two borders and one row of buttons.
+func formBodyRows(h int) int { return formHeight(h) - 3 }
+
 func (a *app) closeBox(x, y int) {
 	style := a.palette[dialogText]
 	if a.actionControl(x, y, 3, "close", func() { a.key(tcell.NewEventKey(tcell.KeyEsc, 0, 0)) }, nil) {
@@ -377,18 +393,17 @@ func (a *app) drawForm(w, h int, f form) {
 			rows += 2
 		}
 	}
-	for pair := range slices.Chunk(f.panels, 2) {
-		rows += panelHeight(pair)
-	}
-	// Separate adjacent inputs even when both are empty. Reserve the footer
-	// and use brackets when there isn't room for a blank row between fields.
+	limit := formHeight(h)
+	panelRows, compactPanels := f.panelLayout(limit - rows)
+	rows += panelRows
+	// Bracket adjacent inputs when a blank separator would consume a margin.
 	gaps := max(0, len(f.fields)-1)
-	bracketed := gaps > 0 && rows+gaps >= h
+	bracketed := gaps > 0 && rows+gaps > limit
 	if !bracketed {
 		rows += gaps
 	}
 	extra := 3 + (len(f.panels)+1)/2 // field margins, panel spacing and message
-	roomy := h >= rows+extra+2 && f.list == nil && f.top == nil
+	roomy := rows+extra <= limit && f.list == nil && f.top == nil
 	// Separate instructions from entry fields or fields from option panels.
 	// The message row already separates the last control from the actions.
 	spacer := len(f.panels) > 0 || len(f.fields) > 0 && len(f.lines) > 0
@@ -398,15 +413,15 @@ func (a *app) drawForm(w, h int, f form) {
 			rows--
 		}
 	}
-	messageRow := !roomy && f.list != nil && rows < h-2
+	messageRow := f.list != nil && rows < limit
 	if messageRow {
 		rows++
 	}
-	shadows := len(actions) == 1 && rows+3 <= h && (f.top == nil || h >= 25)
-	x, y := floatingX(w, width, (w-width)/2), (h-rows)/2
+	shadows := len(actions) == 1 && rows < limit && (f.top == nil || h >= 25)
 	if shadows {
 		rows++
 	}
+	x, y := floatingX(w, width, (w-width)/2), (h-rows)/2
 	if f.top != nil {
 		y = f.top(h, rows)
 	}
@@ -463,9 +478,9 @@ func (a *app) drawForm(w, h int, f form) {
 		clippedLeft, clippedRight := a.paintField(left+size, row, fieldWidth, field.value, i == f.focus && !f.inactive)
 		if bracketed {
 			if !clippedLeft {
-				a.screen.Put(left+size, row, "[", a.palette[inputText])
+				a.cells.Put(left+size, row, "[", a.palette[inputText])
 			}
-			a.screen.Put(left+inner-1, row, "]", a.palette[inputText])
+			a.cells.Put(left+inner-1, row, "]", a.palette[inputText])
 		}
 		if clippedLeft {
 			a.control(left+size, row, 1, func() { f.move(i); field.value.caret = 0 })
@@ -481,15 +496,31 @@ func (a *app) drawForm(w, h int, f form) {
 		row++
 	}
 	stop := len(f.fields)
+	column, columnWidth := left, inner*55/100
 	for pair := range slices.Chunk(f.panels, 2) {
+		if compactPanels {
+			y := row
+			for _, p := range pair {
+				a.drawFormPanel(f, p, stop, column, y, narrow)
+				y += len(p.choices)
+				stop++
+			}
+			column += columnWidth
+			continue
+		}
 		for i, p := range pair {
-			a.drawFormPanel(f, p, stop, left+i*inner*55/100, row, narrow)
+			px := left + i*columnWidth
+			a.put(px+2, row, widthOf(p.title), p.title, a.palette[dialogText].Underline(true))
+			a.drawFormPanel(f, p, stop, px, row+1, narrow)
 			stop++
 		}
 		row += panelHeight(pair)
 		if roomy {
 			row++
 		}
+	}
+	if compactPanels {
+		row += panelRows
 	}
 	if f.list != nil {
 		l := f.list
@@ -522,12 +553,28 @@ func (a *app) drawForm(w, h int, f form) {
 	if l := f.history; l != nil {
 		a.mouse.controls = a.mouse.controls[:0]
 		a.mouse.listWheel, a.mouse.listSlide = nil, nil
-		historyY = min(historyY, h-l.page-3)
+		historyY = min(historyY, h-formInset(h)-l.page-2)
 		size := left + inner - historyX
 		a.box(historyX, historyY, size, l.page+2, "", st, raisedFrame)
 		f.inactive = a.topic != nil
 		a.drawFormList(l, historyX, historyY, size, f, f.focus)
 	}
+}
+
+// On short screens stack each pair of search groups in its own column
+// without headings. Tab still visits the groups in declaration order.
+func (f form) panelLayout(available int) (rows int, compact bool) {
+	for pair := range slices.Chunk(f.panels, 2) {
+		rows += panelHeight(pair)
+	}
+	if rows <= available || len(f.panels) != 4 {
+		return rows, false
+	}
+	rows = 0
+	for pair := range slices.Chunk(f.panels, 2) {
+		rows = max(rows, len(pair[0].choices)+len(pair[1].choices))
+	}
+	return rows, true
 }
 
 func panelHeight(pair []formPanel) int {
@@ -539,9 +586,8 @@ func panelHeight(pair []formPanel) int {
 }
 
 func (a *app) drawFormPanel(f form, p formPanel, stop, px, row int, narrow bool) {
-	a.put(px+2, row, widthOf(p.title), p.title, a.palette[dialogText].Underline(true))
 	for j, c := range p.choices {
-		yy := row + 1 + j
+		yy := row + j
 		m := c.full
 		if narrow {
 			m = c.short

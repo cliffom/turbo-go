@@ -140,6 +140,156 @@ func TestModalResizeRecovery(t *testing.T) {
 	}
 }
 
+type modalScreen struct {
+	tcell.SimulationScreen
+	changes int
+}
+
+func (s *modalScreen) Put(x, y int, glyph string, style tcell.Style) (string, int) {
+	if prev, st, _ := s.Get(x, y); prev != glyph || st != style {
+		s.changes++
+	}
+	return s.SimulationScreen.Put(x, y, glyph, style)
+}
+
+func TestRaisedBoxPaintsOnlyVisibleCells(t *testing.T) {
+	isolateState(t)
+	const x, y, width, height = 2, 2, 30, 10
+	for _, size := range [][2]int{{40, 14}, {80, 25}} {
+		w, h := size[0], size[1]
+		a := setup(t, w, h)
+		s := &modalScreen{SimulationScreen: a.screen.(tcell.SimulationScreen)}
+		a.cells = s
+		a.box(x, y, width, height, "", a.palette[dialogText], dialogFrame)
+		// The shadow starts one row down. The compact desktop clips its bottom.
+		want := width*height + shadowWidth(w)*(height-1)
+		if y+height < h-2 {
+			want += width
+		}
+		if s.changes != want {
+			t.Errorf("%dx%d: %d cell changes for %d visible cells", w, h, s.changes, want)
+		}
+	}
+}
+
+func TestModalRedrawLeavesUnchangedCellsAlone(t *testing.T) {
+	isolateState(t)
+	s := &modalScreen{SimulationScreen: tcell.NewSimulationScreen("UTF-8")}
+	if err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Fini()
+	s.SetSize(80, 25)
+	a := create(s)
+	defer a.shutdown()
+	press(a, tcell.KeyCtrlF, "東京")
+	before := screenText(a)
+	s.changes = 0
+	if screenText(a) != before || s.changes != 0 {
+		t.Fatalf("unchanged dialog rewrote %d cells", s.changes)
+	}
+	press(a, tcell.KeyBackspace)
+	if after := screenText(a); !strings.Contains(after, "東") || strings.Contains(after, "京") {
+		t.Fatal(after)
+	}
+	press(a, tcell.KeyEsc)
+	if after := screenText(a); strings.Contains(after, "東") {
+		t.Fatal(after)
+	}
+}
+
+func TestModalBufferLifetime(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 147, 28)
+	checkClosed := func() {
+		t.Helper()
+		a.draw()
+		if a.modalCells != nil || a.cells != a.screen {
+			t.Fatal("editor still holds the modal buffer")
+		}
+	}
+	checkClosed()
+	press(a, tcell.KeyCtrlF)
+	a.draw()
+	first := a.modalCells
+	if first == nil {
+		t.Fatal("Find has no buffer")
+	}
+	press(a, tcell.KeyCtrlP, "?")
+	a.draw()
+	if a.topic == nil || a.modalCells != first {
+		t.Fatal("Help did not reuse the Find buffer")
+	}
+	press(a, tcell.KeyEsc, tcell.KeyEsc)
+	a.draw()
+	if a.topic != nil || a.modalCells != first {
+		t.Fatal("closing Help lost the Find buffer")
+	}
+	press(a, tcell.KeyEsc)
+	checkClosed()
+	press(a, tcell.KeyCtrlJ, "1")
+	a.draw()
+	a.screen.SetSize(80, 25)
+	a.draw()
+	if a.modalCells == nil {
+		t.Fatal("reopened dialog has no buffer")
+	}
+	if w, h := a.modalCells.Size(); w != 80 || h != 25 {
+		t.Fatalf("resized modal buffer is %dx%d", w, h)
+	}
+	press(a, tcell.KeyEnter)
+	checkClosed()
+}
+
+func TestModalVerticalSpacing(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 115, 48)
+	files := make([]project.Item, 78)
+	a.dialogState = dialogState{prompt: promptQuick, picker: &picker{files: files, rows: files, total: len(files)}}
+	check := func(name string) {
+		t.Helper()
+		w, h := a.screen.Size()
+		x, top := modalPosition(t, a, "[■]")
+		for y := top + 1; y < h; y++ {
+			if ch, _, _ := a.screen.Get(x-2, y); ch == "╚" {
+				above, below := top-1, h-y-2
+				gap := 1
+				if h >= 25 {
+					gap = 3
+					if _, style, _ := a.screen.Get(x, y+1); style != a.palette[dropShadow] {
+						t.Errorf("%s at %dx%d: missing bottom shadow", name, w, h)
+					}
+				}
+				if above < gap || below < above || below > above+1 {
+					t.Errorf("%s at %dx%d: %d rows above, %d below", name, w, h, above, below)
+				}
+				return
+			}
+		}
+		t.Fatalf("%s: missing bottom border\n%s", name, screenText(a))
+	}
+	for _, size := range [][2]int{{147, 28}, {115, 48}, {80, 25}, {40, 14}, {132, 43}} {
+		a.screen.SetSize(size[0], size[1])
+		check("Quick Open")
+		press(a, tcell.KeyCtrlP, "??")
+		check("Shortcuts")
+		press(a, tcell.KeyEsc, tcell.KeyEsc, tcell.KeyEsc)
+	}
+	press(a, tcell.KeyEsc)
+	for _, size := range [][2]int{{40, 14}, {60, 15}, {80, 25}, {80, 26}} {
+		a.screen.SetSize(size[0], size[1])
+		press(a, tcell.KeyCtrlF)
+		check("Find")
+		press(a, tcell.KeyEsc, tcell.KeyCtrlQ, "a")
+		check("Replace")
+		press(a, tcell.KeyEsc, tcell.KeyCtrlD)
+		check("Bookmarks")
+		press(a, tcell.KeyEsc, tcell.KeyCtrlP, "ha")
+		check("About")
+		press(a, tcell.KeyEsc)
+	}
+}
+
 func TestPickerUsesAvailableRows(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 132, 43)

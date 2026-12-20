@@ -98,7 +98,7 @@ func (a *app) repeatGuide() string {
 
 func (a *app) helpRows(w int) []string {
 	width := overlayWidth(w) - 4
-	rows := []string{sections[0], "Ctrl+P Menu    Tab Index", "Run Ctrl+R     Stop Ctrl+C", "Ctrl+P, F, N New Project", "Ctrl+P, ? Help   ? All keys", "Ctrl+Q Navigate   Ctrl+K Edit", "Type the two underlined letters.", "In dialogs, [■] works like Esc."}
+	rows := []string{sections[0], "Run Ctrl+R     Stop Ctrl+C", "Ctrl+P Menu    Tab Index", "Ctrl+P, F, N New Project", "Ctrl+P, ? Help   ? All keys", "Ctrl+Q Navigate   Ctrl+K Edit", "Type the two underlined letters.", "In dialogs, [■] works like Esc."}
 	add := func(lines ...string) {
 		for _, line := range lines {
 			rows = append(rows, wrapDoc(line, width)...)

@@ -1457,8 +1457,10 @@ func main() {{
         target = "│. (search)"
         self.start(target)
         self.keys("C-p", "s", "r", "count", "BTab")
-        self.expect("▶« Help »")
-        self.keys("-l", "\033[<0;35;8M\033[<0;35;8m")
+        replace = self.expect("▶« Help »", "New text")
+        y, row = next((i, row) for i, row in enumerate(replace.splitlines(), 1) if "New text" in row)
+        x = row.index("New text") + 1
+        self.keys("-l", f"\033[<0;{x};{y}M\033[<0;{x};{y}m")
         self.keys("total")
         self.expect("▶ New text", "total")
         run(*self.tmux, "resize-window", "-x", "40", "-y", "14")

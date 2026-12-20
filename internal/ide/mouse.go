@@ -551,7 +551,7 @@ func (a *app) scrollbar(v viewport, border tcell.Style) {
 		if y >= thumb.Min.Y && y < thumb.Max.Y {
 			glyph = "█"
 		}
-		a.screen.Put(thumb.Min.X, y, glyph, border)
+		a.cells.Put(thumb.Min.X, y, glyph, border)
 	}
 }
 
