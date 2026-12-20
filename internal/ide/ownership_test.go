@@ -94,6 +94,75 @@ func TestStoppingOwnership(t *testing.T) {
 	}
 }
 
+func TestQueuedFooterPress(t *testing.T) {
+	isolateState(t)
+	for _, tc := range []struct {
+		name   string
+		w, h   int
+		label  string
+		change func(*testing.T, *app) func()
+	}{
+		{"build finishes", 40, 14, "Stop", func(t *testing.T, a *app) func() {
+			j := simulatedJob(t, a)
+			j.action, j.running = cmdBuild, false
+			return func() { a.update(update{done: true}) }
+		}},
+		{"diagnostic arrives", 80, 25, "Commands", func(_ *testing.T, a *app) func() {
+			a.workspaceName = "example-project-name"
+			file := a.lang.snapshotFile(a.current())
+			return func() {
+				a.languageEvent(lsp.Event{Path: file.Path, Version: file.Version, Problems: []lsp.Diagnostic{{Message: "problem"}}})
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := setupWithProgram(t, tc.w, tc.h)
+			change := tc.change(t, a)
+			before := footerText(a)
+			x := strings.Index(before, tc.label)
+			if x < 0 {
+				t.Fatal(before)
+			}
+			down := tcell.NewEventMouse(x, tc.h-1, tcell.Button1, 0)
+			up := tcell.NewEventMouse(x, tc.h-1, tcell.ButtonNone, 0)
+			change()
+			after := footerText(a)
+			run := strings.Index(after, "Ctrl+R Run")
+			if run < 0 || x < run || x >= run+len("Ctrl+R Run") {
+				t.Fatalf("expected Run under the queued click: %q -> %q", before, after)
+			}
+			a.inputEvent(down)
+			a.draw()
+			a.inputEvent(up)
+			if a.prompt != "" || a.job != nil || a.mouse.held {
+				t.Fatal("stale click invoked Run", screenText(a))
+			}
+			click(a, x, tc.h-1)
+			if a.prompt != promptProject || a.pending != cmdRun {
+				t.Fatal("fresh click lost", screenText(a))
+			}
+		})
+	}
+}
+
+func TestQueuedFooterPressOnUnchangedCommand(t *testing.T) {
+	isolateState(t)
+	a := setupWithProgram(t, 132, 43)
+	before := footerText(a)
+	x := strings.Index(before, "Commands")
+	if x < 0 {
+		t.Fatal(before)
+	}
+	down := tcell.NewEventMouse(x, 42, tcell.Button1, 0)
+	a.current().problems = []lsp.Diagnostic{{Message: "problem"}}
+	requireHint(t, a, "Ctrl+U Details")
+	a.inputEvent(down)
+	mouse(a, x, 42, tcell.ButtonNone)
+	if a.prompt != promptPalette {
+		t.Fatal("diagnostic canceled an unchanged command", screenText(a))
+	}
+}
+
 func requireHint(t *testing.T, a *app, label string) {
 	t.Helper()
 	if row := footerText(a); !strings.Contains(row, label) {

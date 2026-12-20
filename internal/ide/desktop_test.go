@@ -566,6 +566,23 @@ func TestDesktopFooter(t *testing.T) {
 	requireHint(t, a, "Ctrl+R Run tur…ics│Choose…")
 }
 
+func TestCompactDiagnosticFooter(t *testing.T) {
+	isolateState(t)
+	a := setupWithProgram(t, 40, 14)
+	a.workspaceName = "app"
+	a.setTarget(project.Target{Root: "/app", Dir: "/app/a"})
+	a.current().problems = []lsp.Diagnostic{{Message: "check"}}
+	requireHint(t, a, "Ctrl+R Run Ctrl+U Details app│./a")
+	a.workspaceName = "apps"
+	if row := footerText(a); !strings.Contains(row, "Ctrl+U Details") || !strings.HasSuffix(row, "apps") {
+		t.Fatal(row)
+	}
+	a.setTarget(project.Target{})
+	a.workspaceName = "go"
+	a.discovery = make(chan discovery)
+	requireHint(t, a, "Ctrl+C Stop Ctrl+U Details go")
+}
+
 func TestCompactScanFooter(t *testing.T) {
 	isolateState(t)
 	a := setup(t, 40, 14)

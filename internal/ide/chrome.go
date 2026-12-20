@@ -289,19 +289,19 @@ func (a *app) sourceHints(w int, target string) ([]hint, int) {
 }
 
 func (a *app) sourceStatus(space int, label string) string {
+	name := a.workspaceName
+	nameWidth := displayCells(name)
+	available := space - 1 // separator
+	if nameWidth+displayCells(label) <= available {
+		return name + "│" + label
+	}
 	if space < minSourceStatus {
-		if space >= minSourceName && a.job == nil {
-			return middleName(a.workspaceName, space)
+		if a.job == nil && (nameWidth <= space || space >= minSourceName) {
+			return middleName(name, space)
 		}
 		return ""
 	}
 	// Split the available cells, giving either side any unused room.
-	available := space - 1 // separator
-	name := a.workspaceName
-	nameWidth := displayCells(name)
-	if nameWidth+displayCells(label) <= available {
-		return name + "│" + label
-	}
 	target := a.fitTarget(label, available-min(available/2, nameWidth))
 	// Keep the workspace stable when switching between compact targets.
 	room := available - max(minSourceName, displayCells(target))

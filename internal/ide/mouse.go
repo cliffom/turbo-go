@@ -18,6 +18,7 @@ type pointer struct {
 	trackingMenu          *menu
 	size                  image.Point
 	controls              []control
+	footer, nextFooter    []footerHit
 	windows               []viewport
 	drag                  *drag
 	selecting             *sourceDrag
@@ -44,6 +45,33 @@ type control struct {
 	actionTarget
 	invoke func()
 	double func()
+}
+
+// A queued mouse-down belongs to the command painted when it was sent.
+// Keep only hit regions and bindings, never callbacks from an older frame.
+type footerHit struct {
+	rect    image.Rectangle
+	binding command
+	since   time.Time
+}
+
+func (m *pointer) commitFooter() {
+	// Timestamp new bindings after Show. An unrelated repaint must leave a
+	// queued press on an unchanged button valid.
+	for i := range m.nextFooter {
+		hit := &m.nextFooter[i]
+		for j := range m.footer {
+			old := &m.footer[j]
+			if old.rect == hit.rect && old.binding == hit.binding {
+				hit.since = old.since
+				break
+			}
+		}
+		if hit.since.IsZero() {
+			hit.since = time.Now()
+		}
+	}
+	m.footer, m.nextFooter = m.nextFooter, m.footer[:0]
 }
 
 func (m *pointer) cancelAction() {
@@ -147,9 +175,10 @@ func (m *pointer) setMenuRows(area image.Rectangle, rows []int) {
 	m.listArea, m.menuRows = area, rows
 }
 
-func (a *app) control(x, y, width int, invoke func()) {
+func (a *app) control(x, y, width int, invoke func()) image.Rectangle {
 	r := image.Rect(x, y, x+width, y+1)
 	a.mouse.controls = append(a.mouse.controls, control{actionTarget: actionTarget{rect: r}, invoke: invoke})
+	return r
 }
 
 // Buttons and actionable rows wait for release. Scrollbars, text fields
@@ -202,6 +231,11 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 	}
 	// Wheel ticks navigate the dropdown. Clicks and hover target its rows.
 	stale := !e.When().After(a.inputInvalidated) || !e.When().After(m.menuChanged)
+	if buttons == tcell.Button1 && !m.held && p.Y == m.size.Y-1 {
+		stale = stale || slices.ContainsFunc(m.footer, func(hit footerHit) bool {
+			return p.In(hit.rect) && !e.When().After(hit.since)
+		})
+	}
 	if buttons != tcell.WheelUp && buttons != tcell.WheelDown {
 		stale = stale || !e.When().After(m.scrolled)
 	}
@@ -506,7 +540,9 @@ func (a *app) hintControl(x, y, size int, h hint) {
 			a.actionControl(x, y, n, "hint:"+h.key+" "+h.label, run, nil)
 			return
 		}
-		a.control(x, y, n, run)
+		rect := a.control(x, y, n, run)
+		m := &a.mouse
+		m.nextFooter = append(m.nextFooter, footerHit{rect: rect, binding: c})
 	}
 	if h.binding.key != 0 || h.binding.id != "" {
 		bind(x, size, h.binding)

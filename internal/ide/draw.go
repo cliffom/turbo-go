@@ -589,6 +589,7 @@ func (a *app) draw() {
 	s := a.screen
 	w, h := s.Size()
 	a.beginFrame(w, h)
+	defer a.mouse.commitFooter()
 	s.SetStyle(a.palette[sourceText])
 	s.HideCursor()
 	tooSmall := w < 40 || h < 14
