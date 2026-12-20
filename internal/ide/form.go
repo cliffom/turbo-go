@@ -29,7 +29,7 @@ type form struct {
 	extra      []hint
 	changed    func()
 	focusField func()
-	top        func(int, int) int
+	top        func(h, height int) (y int, fits bool)
 	notice     string
 	detail     string
 }
@@ -423,7 +423,14 @@ func (a *app) drawForm(w, h int, f form) {
 	}
 	x, y := floatingX(w, width, (w-width)/2), (h-rows)/2
 	if f.top != nil {
-		y = f.top(h, rows)
+		var fits bool
+		y, fits = f.top(h, rows)
+		if !fits && shadows {
+			// Give up the button shadows before covering the source match.
+			shadows = false
+			rows--
+			y, _ = f.top(h, rows)
+		}
 	}
 	st := a.palette[dialogText]
 	border := dialogFrame

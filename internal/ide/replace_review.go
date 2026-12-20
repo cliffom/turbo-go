@@ -187,7 +187,7 @@ func (a *app) allRemaining() {
 // Prefer the center. If the box or its one-row shadow would cover the
 // match, use the nearer clear side of the painted source row. On short
 // screens the dialog's own excerpt may be the only place the match fits.
-func (a *app) proposalTop(h, height int) int {
+func (a *app) proposalTop(h, height int) (int, bool) {
 	center := (h - height) / 2
 	for _, v := range a.mouse.windows {
 		if v.doc != a.current() {
@@ -200,13 +200,14 @@ func (a *app) proposalTop(h, height int) int {
 		above, below := row-height-1, row+1
 		inset := formInset(h)
 		if below+height <= h-inset && (above < inset || below-center <= center-above) {
-			return below
+			return below, true
 		}
 		if above >= inset {
-			return above
+			return above, true
 		}
+		return center, false
 	}
-	return center
+	return center, true
 }
 
 func (a *app) proposalForm() form {
