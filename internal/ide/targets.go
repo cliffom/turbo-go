@@ -67,6 +67,7 @@ func (a *app) discovered(result discovery) {
 const (
 	scanStopped    = "Scan stopped"
 	scanFailed     = "Scan failed"
+	noTarget       = "No target"
 	noCommand      = "No command"
 	findingTargets = "Finding…"
 )
@@ -74,7 +75,7 @@ const (
 func scanHint(err error) string {
 	switch {
 	case err == nil:
-		return "Choose…"
+		return noTarget
 	case errors.Is(err, context.Canceled):
 		return scanStopped
 	case errors.Is(err, errMissing):
@@ -242,7 +243,7 @@ func (a *app) selectTarget() {
 
 func (a *app) showTargets(targets []project.Target) {
 	if a.target.Dir == "" && a.targetHint == "" {
-		a.targetHint = "Choose…"
+		a.targetHint = noTarget
 	}
 	p := a.picker
 	p.root, p.targets, p.total = targets[0].Root, targets, len(targets)

@@ -705,7 +705,11 @@ func TestPausedStopWithTarget(t *testing.T) {
 		a.source = a.current()
 		a.setTarget(project.Target{Root: "/p", Dir: "/p/abcdefghij"})
 		row := footerText(a)
-		if !strings.Contains(row, "Ctrl+C Stop") || w >= 65 && !strings.HasSuffix(row, "│./abcdefghij") {
+		target := "│./abcdefghij"
+		if strings.HasPrefix(row, " ") {
+			target += " "
+		}
+		if !strings.Contains(row, "Ctrl+C Stop") || w >= 65 && !strings.HasSuffix(row, target) {
 			t.Fatalf("%d columns: %q", w, row)
 		}
 		clickHint(t, a, "Ctrl+C Stop")
@@ -736,7 +740,7 @@ func TestProgramInputFeedbackWithTarget(t *testing.T) {
 			if !strings.Contains(row, want) || !strings.Contains(row, "Ctrl+C Stop") {
 				t.Errorf("%d columns: want %q and Stop, got %q", w, want, row)
 			}
-			if w == 80 && !strings.HasSuffix(row, "│./long-command-name") {
+			if w == 80 && !strings.HasSuffix(row, "│./long-command-name ") {
 				t.Errorf("missing target in %q", row)
 			}
 		}

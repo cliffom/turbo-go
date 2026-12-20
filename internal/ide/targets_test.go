@@ -62,16 +62,23 @@ func waitDiscovery(t *testing.T, a *app) {
 }
 
 func TestSelectTarget(t *testing.T) {
+	isolateState(t)
 	root := commandsFixture(t)
 	a := setup(t, 80, 25)
 	shared := openPath(t, a, filepath.Join(root, "shared/value.go"))
 	waitDiscovery(t, a)
-	if a.target.Dir != "" || !strings.Contains(screenText(a), "Choose…") {
+	if a.target.Dir != "" || !strings.Contains(screenText(a), "Ctrl+P, C, T Select Target") {
 		t.Fatal(screenText(a))
 	}
+	requireHint(t, a, "│No target")
 	shared.Insert("// draft\n")
 	press(a, tcell.KeyCtrlB)
 	wait(t, a)
+	press(a, tcell.KeyCtrlP, "?")
+	if _, body := a.helpTopic(); a.topic == nil || !strings.Contains(body, "Choose which program to build, run or debug. Selecting a target resumes a pending build or run.") {
+		t.Fatal(body)
+	}
+	press(a, tcell.KeyEsc)
 	for _, size := range [][2]int{{80, 25}, {132, 43}, {40, 14}, {80, 25}} {
 		a.screen.(tcell.SimulationScreen).SetSize(size[0], size[1])
 		s := screenText(a)
@@ -83,6 +90,7 @@ func TestSelectTarget(t *testing.T) {
 	if !a.editable() || !shared.dirty() || a.job != nil || a.target.Dir != "" || a.current() != shared {
 		t.Fatal(screenText(a))
 	}
+	requireHint(t, a, "│No target")
 	press(a, tcell.KeyCtrlR)
 	wait(t, a)
 	press(a, tcell.KeyDown, tcell.KeyEnter)
@@ -115,9 +123,10 @@ func TestSelectTarget(t *testing.T) {
 	// Queue input before discovery returns. Start at the checked command.
 	press(a, tcell.KeyUp, tcell.KeyEnter)
 	waitPicker(t, a)
-	if a.current() != shared || !a.editable() || a.target.Label() != "./cmd/one" {
+	if a.current() != shared || !a.editable() || a.target.Label() != "./cmd/one" || strings.Contains(screenText(a), "Ctrl+P, C, T Select Target") {
 		t.Fatal(screenText(a))
 	}
+	requireHint(t, a, "│./cmd/one")
 	press(a, tcell.KeyCtrlR)
 	wait(t, a)
 	if a.output != "one 42\n" || one.dirty() {

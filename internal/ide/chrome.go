@@ -222,7 +222,7 @@ func (a *app) hints(available int) []hint {
 	return nil
 }
 
-// Reserve seven cells each for a shortened workspace and a target like Choose….
+// Normally reserve seven cells each for the workspace and target.
 const (
 	minSourceName   = 7
 	minSourceStatus = minSourceName*2 + 1
@@ -301,6 +301,10 @@ func (a *app) sourceStatus(space int, label string) string {
 		}
 		return ""
 	}
+	// Keep the unselected state readable even at 40 columns.
+	if a.target.Dir == "" && label == noTarget {
+		return middleName(name, available-displayCells(label)) + "│" + label
+	}
 	// Split the available cells, giving either side any unused room.
 	target := a.fitTarget(label, available-min(available/2, nameWidth))
 	// Keep the workspace stable when switching between compact targets.
@@ -345,9 +349,7 @@ func (a *app) footer(w, y int) {
 		items, gap := a.sourceHints(w, label)
 		x := gap - 1
 		status := a.sourceStatus(w-x-hintWidth(gap, items...)-1, label)
-		limit := w - displayCells(status)
-		a.put(limit, y, w-limit, status, a.palette[menuText])
-		a.drawHints(x, y, limit, gap, items)
+		a.drawFooterRow(w, y, x, gap, items, status)
 		return
 	}
 	x, gap := 1, hintGap
@@ -357,16 +359,14 @@ func (a *app) footer(w, y int) {
 	if a.menu >= 0 && w < 65 {
 		gap = 1
 	}
-	limit := w
+	status := ""
 	// Modal forms own their entire footer. Reserve the target before registering
 	// any desktop controls, so hidden hints cannot receive pointer events.
 	if w >= 65 && a.prompt == "" && a.topic == nil && !a.lang.popup.visible() {
 		space := max(12, min(30, w-61))
-		label := a.targetStatus(space)
-		limit = w - 1 - displayCells(label)
-		a.put(limit, y, w-limit, "│"+label, a.palette[menuText])
+		status = "│" + a.targetStatus(space)
 	}
-	items := a.hints(limit - x)
+	items := a.hints(w - displayCells(status) - x)
 	if a.job != nil && a.disabled(cmdStop) == "" && !slices.ContainsFunc(items, func(h hint) bool { return h.binding.id == cmdStop }) {
 		items = slices.Insert(items, 0, commandHint(cmdStop))
 	}
@@ -383,10 +383,12 @@ func (a *app) footer(w, y int) {
 	if w <= 90 && (a.paused == nil || w < 80) {
 		gap = 1
 	}
-	a.drawHints(x, y, limit, gap, items)
+	a.drawFooterRow(w, y, x, gap, items, status)
 }
 
-func (a *app) drawHints(x, y, limit, gap int, items []hint) {
+func (a *app) drawFooterRow(w, y, inset, gap int, items []hint, status string) {
+	limit := w - displayCells(status)
+	x, end := inset, 0
 	for _, item := range items {
 		size := item.width()
 		if x+size > limit {
@@ -401,6 +403,15 @@ func (a *app) drawHints(x, y, limit, gap int, items []hint) {
 		if item.label != "" {
 			a.put(left, y, x+size-left, item.label, a.palette[menuText])
 		}
-		x += size + gap
+		end = x + size
+		x = end + gap
+	}
+	// Match the left inset only when a space still separates the last hint
+	// from the status. Never shorten a name or displace a shortcut for padding.
+	if status != "" {
+		if end+inset < limit {
+			limit -= inset
+		}
+		a.put(limit, y, w-limit, status, a.palette[menuText])
 	}
 }
