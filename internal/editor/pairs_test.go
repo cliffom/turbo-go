@@ -209,3 +209,40 @@ func TestSplitAfterChangingLiteral(t *testing.T) {
 		t.Fatal(b.Text())
 	}
 }
+
+func TestSplitAfterWrappingSignature(t *testing.T) {
+	b := New("func f() {}")
+	b.Move(0, 10)
+	b.Newline()
+	b.Move(0, 7)
+	b.Newline()
+	b.Move(2, 1)
+	b.TypeRune('}')
+	if b.Text() != "func f(\n) {\n}" {
+		t.Fatal(b.Text())
+	}
+	b.Undo()
+	b.Undo()
+	b.Move(1, 1)
+	b.TypeRune('}')
+	if b.Text() != "func f() {\n}" {
+		t.Fatal(b.Text())
+	}
+}
+
+func TestSplitAfterReindent(t *testing.T) {
+	b := New("if ok {} // keep")
+	b.Move(0, 7)
+	b.Newline()
+	b.Move(0, 0)
+	b.Indent(false)
+	b.Move(1, 1)
+	b.TypeRune('}')
+	if b.Text() != "\tif ok {\n\t} // keep" || b.Col() != 2 {
+		t.Fatal(b.Text(), b.Col())
+	}
+	b.Undo()
+	if b.Text() != "\tif ok {\n\t\n} // keep" {
+		t.Fatal(b.Text())
+	}
+}

@@ -75,9 +75,23 @@ func lineBraceDepth(beforeBrace string) int {
 	return depth
 }
 
-func (b *Buffer) splitCloser(prefix, beforeBrace, indent string) bool {
+// Line markers stay on the first half of a wrapped line. Openers in
+// the suffix instead follow the text and its new nesting depth.
+func (b *Buffer) wrapOpeners(line, added int, oldPrefix, newPrefix string) {
+	depth := lineBraceDepth(oldPrefix)
+	delta := lineBraceDepth(newPrefix) - depth
+	for i := range b.splits {
+		pair := &b.splits[i]
+		if pair.open == line && pair.depth >= depth {
+			pair.open += added
+			pair.depth += delta
+		}
+	}
+}
+
+func (b *Buffer) splitCloser(prefix, beforeBrace string) bool {
 	next := b.row + 1
-	if len(b.splits) == 0 || next >= b.Len() || !strings.HasPrefix(b.lines[next], indent+"}") {
+	if len(b.splits) == 0 || next >= b.Len() || !strings.HasPrefix(strings.TrimLeft(b.lines[next], " \t"), "}") {
 		return false
 	}
 	pair := splitBlock{
@@ -105,8 +119,11 @@ func (b *Buffer) typeBrace(existing bool) {
 			indent := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
 			// Typing the closer on the empty body line consumes the
 			// aligned brace directly below it.
-			if !existing && b.splitCloser(prefix[:open], line, indent) {
+			if !existing && b.splitCloser(prefix[:open], line) {
 				b.DeleteLines()
+				// DeleteLines recorded the full edit, including the old
+				// indentation. Keep any text following the closer.
+				b.lines[b.row] = indent + strings.TrimLeft(b.lines[b.row], " \t")
 				b.splits = slices.DeleteFunc(b.splits, func(pair splitBlock) bool { return pair.close == b.row+1 })
 			} else if b.lines[b.row] != indent+"}" {
 				b.recordLine()

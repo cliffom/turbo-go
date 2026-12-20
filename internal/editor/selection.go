@@ -131,6 +131,9 @@ func (b *Buffer) replace(text string, record bool) {
 		}
 		if removed > 0 || added > 0 || edit.bookmark != bookmarkDefault {
 			b.spliceLines(edit)
+			if len(b.splits) > 0 && a.Row == z.Row && a.Col > 0 && n > 0 && strings.Contains(suffix, "{") {
+				b.wrapOpeners(a.Row+1, n, strings.TrimSuffix(b.lines[z.Row], suffix), strings.TrimSuffix(parts[n], suffix))
+			}
 		}
 		b.lines = slices.Replace(b.lines, a.Row, z.Row+1, parts...)
 	}
