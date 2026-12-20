@@ -1000,7 +1000,9 @@ Turbo Go starts its search where you opened the project, even if you switch wind
 
 A single command is selected automatically. With several commands, the first Build or Run asks you to choose one. The right end of the desktop footer shows the selected command, even when you switch files. On narrow screens the hints take priority. Highlight Run, Build or Select Target and press **?** for the full package path and module root. A number such as `#2` distinguishes shortened paths in discovery order.
 
-**Scratch** indicates an unnamed buffer. **Finding…** means a scan is running. **Choose…** means several commands are available. **No command** means the scan found no runnable package. **Missing** means the saved command no longer matches. **Scan failed** and **Scan stopped** distinguish errors from cancellation. To retry or choose another command, press **Ctrl+P, C, T** or choose **Compile → Select Target** to rescan from the file or directory you opened in the active window. The scan includes unsaved package declarations.
+**No target** means several commands are available and you haven't chosen one yet. You can keep editing. To choose which program to build, run or debug, press **Ctrl+P, C, T** (**Compile → Select Target**). **No command** means the scan found no runnable package.
+
+**Scratch** indicates an unnamed buffer. **Finding…** means a scan is running. **Missing** means the saved command no longer matches. **Scan failed** and **Scan stopped** distinguish errors from cancellation. Use **Select Target** to rescan from the file or directory you opened in the active window. The scan includes unsaved package declarations.
 
 Use the arrows, Home, End or Page Up/Down. Enter selects the command and resumes a pending Build or Run. Esc cancels. Opening, switching or closing source windows keeps your selection. New Project selects the new module. Closing all files returns to a blank editor. Turbo Go remembers the selected command when you leave a workspace.
 

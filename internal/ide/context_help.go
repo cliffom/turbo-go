@@ -83,7 +83,7 @@ var effects = map[commandID]string{
 	cmdArguments:       argumentsGuide,
 	cmdBuildAs:         "Save relevant edits and build an executable without launching it. Relative paths start in the selected package directory. Ctrl+U clears the proposed name. Existing files require confirmation. Esc cancels. Ctrl+C stops a build. Run always builds a fresh program.",
 	cmdMessages:        "Show the last messages and use this list for error navigation. Enter jumps to a source location.",
-	cmdTarget:          "Choose the command to build and run. Selecting a target resumes a pending build or run.",
+	cmdTarget:          "Choose which program to build, run or debug. Selecting a target resumes a pending build or run.",
 	cmdProblems:        "Show live diagnostics for open files and use them for error navigation. Enter jumps to source. Underlines mark the affected text. The gutter shows ! when the underline cannot be seen.",
 	cmdProblemDetails:  "Read all diagnostics for this line. Scroll with arrows or Page Up and Page Down.",
 	cmdPrevError:       "Jump to the previous usable location in Messages or Live Problems, wrapping at the start.",

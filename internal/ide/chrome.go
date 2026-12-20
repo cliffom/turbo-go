@@ -222,7 +222,7 @@ func (a *app) hints(available int) []hint {
 	return nil
 }
 
-// Reserve seven cells each for a shortened workspace and a target like Choose….
+// Normally reserve seven cells each for the workspace and target.
 const (
 	minSourceName   = 7
 	minSourceStatus = minSourceName*2 + 1
@@ -300,6 +300,10 @@ func (a *app) sourceStatus(space int, label string) string {
 			return middleName(name, space)
 		}
 		return ""
+	}
+	// Keep the unselected state readable even at 40 columns.
+	if a.target.Dir == "" && label == noTarget {
+		return middleName(name, available-displayCells(label)) + "│" + label
 	}
 	// Split the available cells, giving either side any unused room.
 	target := a.fitTarget(label, available-min(available/2, nameWidth))

@@ -220,7 +220,7 @@ func TestMenuBudgets(t *testing.T) {
 
 func TestTargetFooterStates(t *testing.T) {
 	a := setup(t, 80, 25)
-	for err, want := range map[error]string{nil: "Choose…", project.ErrNoCommand: "No command", errMissing: "Missing", context.Canceled: "Scan stopped", errors.New("failure"): "Scan failed"} {
+	for err, want := range map[error]string{nil: "No target", project.ErrNoCommand: "No command", errMissing: "Missing", context.Canceled: "Scan stopped", errors.New("failure"): "Scan failed"} {
 		a.discovered(discovery{err: err})
 		if !strings.HasSuffix(footerText(a), "│"+want) {
 			t.Fatal(footerText(a))
@@ -560,10 +560,33 @@ func TestDesktopFooter(t *testing.T) {
 			t.Fatal(screenText(a))
 		}
 	}
-	a.screen.SetSize(40, 14)
-	a.setTarget(project.Target{})
+}
+
+func TestNoTargetFooter(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
 	a.discovered(discovery{})
-	requireHint(t, a, "Ctrl+R Run tur…ics│Choose…")
+	for _, tc := range []struct {
+		w, h        int
+		name, shown string
+	}{
+		{80, 25, "turbo-golang", "turbo-golang"},
+		{40, 14, "turbo-golang", "tu…ng"},
+		{40, 14, "demo", "demo"},
+		{40, 14, "東京大阪", "東…阪"},
+		{132, 43, "東京大阪", "東京大阪"},
+	} {
+		a.screen.SetSize(tc.w, tc.h)
+		a.workspaceName = tc.name
+		requireHint(t, a, "Ctrl+R Run")
+		suffix := " " + tc.shown + "│No target"
+		if x, y := modalPosition(t, a, suffix); y != tc.h-1 || x+widthOf(suffix) != tc.w {
+			t.Fatal(screenText(a))
+		}
+		if !strings.Contains(screenText(a), "Ctrl+P, C, T Select Target") {
+			t.Fatal(screenText(a))
+		}
+	}
 }
 
 func TestCompactDiagnosticFooter(t *testing.T) {

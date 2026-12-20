@@ -248,7 +248,7 @@ func (a *app) finishJob(u update) {
 			a.items = append(a.items, commandByID(cmdTarget).menuKeys()+" Select Target")
 		}
 	case u.prepared != nil:
-		a.targetHint = "Choose…"
+		a.targetHint = noTarget
 		a.status = j.priorStatus
 		a.dialogState = dialogState{prompt: promptTarget, pending: j.action, picker: &picker{}}
 		a.showTargets(u.prepared.choices)
