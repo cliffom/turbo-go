@@ -39,7 +39,7 @@ func TestTargetSurvivesFrameNotice(t *testing.T) {
 	a := setup(t, 80, 25)
 	a.setTarget(project.Target{Root: "/work", Dir: "/work/cmd/demo"})
 	a.status = strings.Repeat("x", 100)
-	if line := strings.Split(screenText(a), "\n")[24]; !strings.HasSuffix(line, "│./cmd/demo") {
+	if line := strings.Split(screenText(a), "\n")[24]; !strings.HasSuffix(line, "│./cmd/demo ") {
 		t.Fatal(line)
 	}
 }
@@ -222,7 +222,7 @@ func TestTargetFooterStates(t *testing.T) {
 	a := setup(t, 80, 25)
 	for err, want := range map[error]string{nil: "No target", project.ErrNoCommand: "No command", errMissing: "Missing", context.Canceled: "Scan stopped", errors.New("failure"): "Scan failed"} {
 		a.discovered(discovery{err: err})
-		if !strings.HasSuffix(footerText(a), "│"+want) {
+		if !strings.HasSuffix(footerText(a), "│"+want+" ") {
 			t.Fatal(footerText(a))
 		}
 	}
@@ -369,7 +369,7 @@ func TestSameNameTargetAcrossWindows(t *testing.T) {
 	waitPicker(t, a)
 	east.Insert("// unsaved\n")
 	a.status = strings.Repeat("notice", 20)
-	if s := footerText(a); !strings.Contains(s, "w") || !strings.HasSuffix(s, "/server") {
+	if s := footerText(a); !strings.Contains(s, "w") || !strings.HasSuffix(s, "/server ") {
 		t.Fatal(s)
 	}
 	press(a, tcell.KeyCtrlP, "ct", tcell.KeyEsc)
@@ -378,7 +378,7 @@ func TestSameNameTargetAcrossWindows(t *testing.T) {
 		t.Fatal(footerText(a))
 	}
 	a.screen.SetSize(132, 43)
-	if !strings.HasSuffix(footerText(a), "│./commands/west/server") {
+	if !strings.HasSuffix(footerText(a), "│./commands/west/server ") {
 		t.Fatal(footerText(a))
 	}
 	press(a, tcell.KeyCtrlR)
@@ -439,7 +439,7 @@ func TestDiagnosticBuildWithLongTarget(t *testing.T) {
 	waitDiscovery(t, a)
 	a.current().problems = []lsp.Diagnostic{{Message: "check"}}
 	row := footerText(a)
-	if !strings.Contains(row, "Ctrl+U Details") || !strings.HasSuffix(row, "│./long-command-name") {
+	if !strings.Contains(row, "Ctrl+U Details") || !strings.HasSuffix(row, "│./long-command-name ") {
 		t.Fatal(row)
 	}
 	press(a, tcell.KeyCtrlB)
@@ -541,14 +541,16 @@ func TestDesktopFooter(t *testing.T) {
 		w, h         int
 		hints, names string
 	}{
-		{80, 25, " Ctrl+P Menu  Ctrl+/ Commands  Ctrl+R Run", "turbo-graphics│./examples/bounce"},
+		{80, 25, " Ctrl+P Menu  Ctrl+/ Commands  Ctrl+R Run", "turbo-graphics│./examples/bounce "},
+		{75, 25, " Ctrl+P Menu  Ctrl+/ Commands  Ctrl+R Run", "turbo-graphics│./examples/bounce "},
+		{74, 25, " Ctrl+P Menu  Ctrl+/ Commands  Ctrl+R Run", "turbo-graphics│./examples/bounce"},
 		{60, 25, "Ctrl+P Ctrl+/ Ctrl+R Run", "turbo-graphics│./examples/bounce"},
 		{40, 14, "Ctrl+P Ctrl+/ Ctrl+R Run", "tur…ics│bounce"},
-		{132, 43, " Ctrl+P Menu  Ctrl+/ Commands  Ctrl+R Run", "turbo-graphics│./examples/bounce"},
+		{132, 43, " Ctrl+P Menu  Ctrl+/ Commands  Ctrl+R Run", "turbo-graphics│./examples/bounce "},
 	} {
 		a.screen.SetSize(tc.w, tc.h)
 		row := footerText(a)
-		if !strings.HasPrefix(row, tc.hints) || strings.TrimSpace(row[len(tc.hints):]) != tc.names {
+		if !strings.HasPrefix(row, tc.hints+" ") || strings.TrimLeft(row[len(tc.hints):], " ") != tc.names {
 			t.Fatalf("%d columns: %q", tc.w, row)
 		}
 		clickHint(t, a, "Ctrl+/")
@@ -570,16 +572,18 @@ func TestNoTargetFooter(t *testing.T) {
 		w, h        int
 		name, shown string
 	}{
-		{80, 25, "turbo-golang", "turbo-golang"},
-		{40, 14, "turbo-golang", "tu…ng"},
-		{40, 14, "demo", "demo"},
-		{40, 14, "東京大阪", "東…阪"},
-		{132, 43, "東京大阪", "東京大阪"},
+		{80, 25, "turbo-golang", "turbo-golang│No target "},
+		{65, 25, "turbo-golang", "turbo-golang│No target "},
+		{64, 25, "turbo-golang", "turbo-golang│No target"},
+		{40, 14, "turbo-golang", "tu…ng│No target"},
+		{40, 14, "demo", "demo│No target"},
+		{40, 14, "東京大阪", "東…阪│No target"},
+		{132, 43, "東京大阪", "東京大阪│No target "},
 	} {
 		a.screen.SetSize(tc.w, tc.h)
 		a.workspaceName = tc.name
 		requireHint(t, a, "Ctrl+R Run")
-		suffix := " " + tc.shown + "│No target"
+		suffix := " " + tc.shown
 		if x, y := modalPosition(t, a, suffix); y != tc.h-1 || x+widthOf(suffix) != tc.w {
 			t.Fatal(screenText(a))
 		}
@@ -663,7 +667,11 @@ func TestWorkspaceFooterCellWidths(t *testing.T) {
 			a.setTarget(project.Target{Root: "/repo", Dir: "/repo/cmd/" + name})
 			for _, w := range []int{80, 40} {
 				a.screen.SetSize(w, 25)
-				if row := footerText(a); !strings.HasSuffix(row, "one two│./cmd/"+name) {
+				want := "one two│./cmd/" + name
+				if w == 80 {
+					want += " "
+				}
+				if row := footerText(a); !strings.HasSuffix(row, want) {
 					t.Errorf("%d columns: %q", w, row)
 				}
 			}
