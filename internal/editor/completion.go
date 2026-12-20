@@ -62,17 +62,52 @@ func skipCallSpace(s string) string {
 
 // WantsFunctionValue recognizes assignment targets, keyed fields and nil
 // checks where inserting a call would replace a reference to the function.
-func (b *Buffer) WantsFunctionValue(end Position) bool {
-	after := skipCallSpace(b.LineSuffix(end))
+func (b *Buffer) WantsFunctionValue(e Edit, field bool) bool {
+	// A bare field suggestion in a struct literal is a key, even before
+	// the colon is typed. A selector may be part of a deep completion.
+	if field && !strings.Contains(e.Text, ".") && !b.afterSelector(e.Start) {
+		return true
+	}
+	after := skipCallSpace(b.LineSuffix(e.End))
 	switch {
 	case strings.HasPrefix(after, "=="), strings.HasPrefix(after, "!="):
 		rest, ok := strings.CutPrefix(skipCallSpace(after[2:]), "nil")
 		next, _ := utf8.DecodeRuneInString(rest)
 		return ok && !WordRune(next)
+	case strings.HasPrefix(after, ","):
+		// A later target may carry the assignment operator. Stop at
+		// the end of this expression list or statement.
+		for _, tok := range codeTokens(after) {
+			switch tok {
+			case token.ASSIGN, token.DEFINE:
+				return true
+			case token.SEMICOLON, token.RPAREN, token.RBRACE, token.LBRACE:
+				return false
+			}
+		}
 	case strings.HasPrefix(after, "="), strings.HasPrefix(after, ":"):
 		return true
 	}
 	return false
+}
+
+func (b *Buffer) afterSelector(start Position) bool {
+	line := b.Line(start.Row)
+	prefix := line[:len(line)-len(b.LineSuffix(start))]
+	if strings.HasSuffix(prefix, ".") {
+		return true
+	}
+	// Go permits comments and line breaks after the dot.
+	for row := start.Row; ; row-- {
+		last := token.ILLEGAL
+		for _, tok := range codeTokens(prefix) {
+			last = tok
+		}
+		if last != token.ILLEGAL || row == 0 {
+			return last == token.PERIOD
+		}
+		prefix = b.Line(row - 1)
+	}
 }
 
 // callSuffix returns the text between the name and the opening

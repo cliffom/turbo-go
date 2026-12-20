@@ -521,8 +521,11 @@ func TestLiveLanguageWorkspace(t *testing.T) {
 	}
 	const flags = "package main\nimport \"flag\"\nfunc main(){ flags := flag.NewFlagSet(\"test\", 0); "
 	complete(flags+"flags.Us| }", "Usage", flags+"flags.Usage(|) }")
+	complete(flags+"flags. /* field */\n Us| }", "Usage", flags+"flags. /* field */\n Usage(|) }")
 	complete(flags+"flags.Us| = func(){} }", "Usage", flags+"flags.Usage| = func(){} }")
 	complete(flags+"flag.Us| }", "Usage", flags+"flag.Usage(|) }")
+	const config = "package main\ntype Config struct{ Handle func() }\nvar _ = Config{"
+	complete(config+"Han|}", "Handle", config+"Handle|}")
 	const local = "package main\nfunc main(){ handle := func(n int){}; "
 	complete(local+"han| }", "handle", local+"handle(|) }")
 	complete("package main\n// Pri|\nfunc Print() {}\n", "Print", "package main\n// Print|\nfunc Print() {}\n")
@@ -1139,6 +1142,8 @@ func TestCallCompletion(t *testing.T) {
 		{lsp.CompletionVariable, "func(n int) error", "", "Fn", "Fn(|)"},
 		{lsp.CompletionVariable, "func(int)", " /* keep */(42)", "Fn", "Fn /* keep */(|42)"},
 		{lsp.CompletionField, "func()", " /* keep */ = fn", "Fn", "Fn| /* keep */ = fn"},
+		{lsp.CompletionField, "func()", ", other = f, g", "Fn", "Fn|, other = f, g"},
+		{lsp.CompletionVariable, "func() int", ", x); y = 1", "Fn", "Fn(|), x); y = 1"},
 		{lsp.CompletionVariable, "func()", " := fn", "Fn", "Fn| := fn"},
 		{lsp.CompletionField, "func()", " != nil", "Fn", "Fn| != nil"},
 		{lsp.CompletionVariable, "func()", " == nil", "Fn", "Fn| == nil"},

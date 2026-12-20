@@ -335,7 +335,10 @@ func (a *app) acceptSuggestion() {
 	}
 	edits := bufferEdits(d, append([]lsp.Edit{*item.TextEdit}, item.AdditionalTextEdits...))
 	if len(edits) > 0 {
-		call := item.Callable() && (!item.FieldOrVariable() || !d.WantsFunctionValue(edits[0].End))
+		call := item.Callable()
+		if call && item.FieldOrVariable() {
+			call = !d.WantsFunctionValue(edits[0], item.Kind == lsp.CompletionField)
+		}
 		if d.ApplyCompletion(edits[0], edits[1:], call) {
 			return
 		}
