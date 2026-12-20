@@ -262,8 +262,12 @@ func TestGraphicsExamples(t *testing.T) {
 	if a.prompt != promptDrawExamples {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyEnd, tcell.KeyUp, tcell.KeyUp, tcell.KeyUp, tcell.KeyCtrlP, "?")
-	if _, text := a.helpTopic(); !strings.Contains(text, "paddle") || !strings.Contains(text, "Ctrl+K, M") {
+	press(a, tcell.KeyCtrlP, "?")
+	if text := screenText(a); !strings.Contains(text, "screen.Circle") || !strings.Contains(text, "radius") {
+		t.Fatal(text)
+	}
+	press(a, tcell.KeyEsc, tcell.KeyEnd, tcell.KeyUp, tcell.KeyUp, tcell.KeyUp, tcell.KeyCtrlP, "?")
+	if _, text := a.helpTopic(); !strings.Contains(text, "paddleWidth") || !strings.Contains(text, "Ctrl+K, M") {
 		t.Fatal(text)
 	}
 	press(a, tcell.KeyEsc, tcell.KeyDown, tcell.KeyCtrlP, "?")
