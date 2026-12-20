@@ -63,11 +63,6 @@ func skipCallSpace(s string) string {
 // WantsFunctionValue recognizes references where adding a call would change
 // the meaning of a field or variable completion.
 func (b *Buffer) WantsFunctionValue(e Edit, field bool, signature string) bool {
-	// Only a bare field can be a struct key. A colon alone also occurs
-	// after a switch predicate, so it does not identify a key.
-	if field && !strings.Contains(e.Text, ".") && !b.afterSelector(e.Start) {
-		return true
-	}
 	after := skipCallSpace(b.LineSuffix(e.End))
 	switch {
 	case strings.HasPrefix(after, "("):
@@ -85,29 +80,53 @@ func (b *Buffer) WantsFunctionValue(e Edit, field bool, signature string) bool {
 		return true
 	}
 
-	line := b.Line(e.Start.Row)
-	prefix := line[:len(line)-len(b.LineSuffix(e.Start))]
-	if !strings.Contains(prefix, "=") && e.Start.Row > 0 {
-		// Include a continued assignment or comparison without accepting
-		// an operator from a completed statement on the preceding line.
-		prev := strings.TrimRight(b.Line(e.Start.Row-1), " \t")
-		if strings.Contains(prev, "=") && continuesFunctionReference(prev) {
-			prefix = prev + "\n" + prefix
-		}
+	prefix := b.expressionPrefix(e.Start)
+	ctx := expressionContext(prefix)
+	// A bare field names a struct key. A deep completion can supply
+	// the selector as part of the edit instead of the existing source.
+	if field && !ctx.selector && !strings.Contains(e.Text, ".") {
+		return true
 	}
-	return strings.Contains(prefix, "=") && functionReference(prefix, signature)
+	if ctx.nilComparison {
+		return true
+	}
+	// A call with no results cannot supply a value. For functions with
+	// results, default to inserting a call as in an ordinary expression.
+	return ctx.value && pairOffset(signature, len("func")) == len(signature)-1
 }
 
-func continuesFunctionReference(line string) bool {
-	if !strings.Contains(line, "/") {
-		return strings.HasSuffix(line, "=") || strings.HasSuffix(line, ".") || strings.HasSuffix(line, ",")
+// Follow the current expression across continuation lines, stopping at a
+// statement boundary. A comma may be arbitrarily far from the assignment
+// or opening parenthesis that started its list.
+func (b *Buffer) expressionPrefix(start Position) string {
+	line := b.Line(start.Row)
+	end := len(line) - len(b.LineSuffix(start))
+	first := start.Row
+	for first > 0 && continuesExpression(b.Line(first-1)) {
+		first--
+	}
+	if first == start.Row {
+		return line[:end]
+	}
+	return strings.Join(b.lines[first:start.Row], "\n") + "\n" + line[:end]
+}
+
+func continuesExpression(line string) bool {
+	line = strings.TrimSpace(line)
+	if line == "" {
+		return true
+	}
+	// Avoid tokenizing an ordinary preceding statement.
+	r, _ := utf8.DecodeLastRuneInString(line)
+	if (WordRune(r) || strings.ContainsRune(")]};", r)) && !strings.Contains(line, "/") {
+		return false
 	}
 	last := token.ILLEGAL
 	for _, tok := range codeTokens(line) {
 		last = tok
 	}
 	switch last {
-	case token.ASSIGN, token.DEFINE, token.EQL, token.NEQ, token.PERIOD, token.COMMA:
+	case token.ILLEGAL, token.ASSIGN, token.DEFINE, token.EQL, token.NEQ, token.PERIOD, token.COMMA, token.LPAREN, token.LBRACK, token.LBRACE, token.COLON:
 		return true
 	}
 	return false
@@ -119,33 +138,60 @@ func startsWithNil(s string) bool {
 	return ok && !WordRune(next)
 }
 
-// A comma can start another assigned value. Comparisons apply only
-// to the current operand, including selectors and their index expressions.
-func functionReference(prefix, signature string) bool {
-	var assigned, nilOperand, nilComparison bool
+// Each delimiter starts an independent expression. Closing it restores
+// the surrounding list and comparison, even while the source is incomplete.
+type functionContext struct {
+	value, nilComparison, selector bool
+	inCase, blockHeader            bool
+}
+
+func expressionContext(prefix string) functionContext {
+	// The common standalone selector needs no scanner.
+	if !strings.ContainsAny(prefix, "=([{:\n/;") && !strings.Contains(prefix, "return") {
+		return functionContext{selector: strings.HasSuffix(strings.TrimSpace(prefix), ".")}
+	}
+	var ctx functionContext
+	var outer []functionContext
+	var nilOperand bool
+	previous := token.ILLEGAL
 	for i, tok := range codeTokens(prefix) {
 		switch tok {
-		case token.ASSIGN, token.DEFINE:
-			assigned = true
-			nilComparison = false
-		case token.SEMICOLON, token.LBRACE, token.RBRACE, token.COLON:
-			assigned, nilComparison = false, false
+		case token.IF, token.FOR, token.SWITCH, token.FUNC:
+			ctx.blockHeader = true
+		case token.LPAREN, token.LBRACK, token.LBRACE:
+			// A named literal takes field values. A block after a
+			// condition or named return type starts fresh statements.
+			literal := tok == token.LBRACE && previous == token.IDENT && !ctx.blockHeader
+			if tok == token.LBRACE {
+				ctx.blockHeader = false
+			}
+			outer = append(outer, ctx)
+			ctx = functionContext{value: tok == token.LPAREN || literal}
+		case token.RPAREN, token.RBRACK, token.RBRACE:
+			if n := len(outer); n > 0 {
+				ctx, outer = outer[n-1], outer[:n-1]
+			} else {
+				ctx = functionContext{}
+			}
+		case token.SEMICOLON:
+			ctx = functionContext{blockHeader: ctx.blockHeader}
+		case token.CASE, token.DEFAULT:
+			ctx = functionContext{inCase: true}
+		case token.COLON:
+			ctx = functionContext{value: !ctx.inCase}
+		case token.ASSIGN, token.DEFINE, token.RETURN:
+			ctx.value = true
+			ctx.nilComparison = false
 		case token.EQL, token.NEQ:
-			nilComparison = nilOperand
+			ctx.nilComparison = nilOperand
 		case token.LAND, token.LOR, token.COMMA:
-			nilComparison = false
+			ctx.nilComparison = false
 		}
+		previous = tok
 		nilOperand = tok == token.IDENT && startsWithNil(prefix[i:])
 	}
-	if nilComparison {
-		return true
-	}
-	if !assigned {
-		return false
-	}
-	// A call with no results cannot be the right side of an assignment.
-	closeAt := pairOffset(signature, len("func"))
-	return closeAt >= 0 && closeAt == len(signature)-1
+	ctx.selector = previous == token.PERIOD
+	return ctx
 }
 
 // Follow a comma-separated list across lines. An assignment must be at
@@ -175,25 +221,6 @@ func (b *Buffer) assignmentAhead(row int, suffix string) bool {
 			return false
 		}
 		suffix = b.Line(row)
-	}
-}
-
-func (b *Buffer) afterSelector(start Position) bool {
-	line := b.Line(start.Row)
-	prefix := line[:len(line)-len(b.LineSuffix(start))]
-	if strings.HasSuffix(prefix, ".") {
-		return true
-	}
-	// Go permits comments and line breaks after the dot.
-	for row := start.Row; ; row-- {
-		last := token.ILLEGAL
-		for _, tok := range codeTokens(prefix) {
-			last = tok
-		}
-		if last != token.ILLEGAL || row == 0 {
-			return last == token.PERIOD
-		}
-		prefix = b.Line(row - 1)
 	}
 }
 

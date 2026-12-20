@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gdamore/tcell/v2"
 
@@ -535,6 +536,13 @@ func TestLiveLanguageWorkspace(t *testing.T) {
 	const config = "package main\ntype Config struct{ Handle func() }\nvar _ = Config{"
 	complete(config+"Han|}", "Handle", config+"Handle|}")
 	complete(config+"Han|: nil}", "Handle", config+"Handle|: nil}")
+	const callbacks = "package main\ntype Config struct{ Handle func() }\nfunc register(f func()) {}\nfunc main(){ cleanup := func(){}; "
+	complete(callbacks+"register(clea|) }", "cleanup", callbacks+"register(cleanup|) }")
+	complete(callbacks+"_ = Config{clea|} }", "cleanup", callbacks+"_ = Config{cleanup|} }")
+	complete(callbacks+"_ = Config{Handle: clea|} }", "cleanup", callbacks+"_ = Config{Handle: cleanup|} }")
+	complete(callbacks+"a, b, c := cleanup,\n cleanup,\n clea| }", "cleanup", callbacks+"a, b, c := cleanup,\n cleanup,\n cleanup| }")
+	const indexed = callbacks + "handlers := []Config{}; nextIndex := func() int {return 0}; if nil != handlers["
+	complete(indexed+"nextInd|].Handle {} }", "nextIndex", indexed+"nextIndex(|)].Handle {} }")
 	const local = "package main\nfunc main(){ handle := func(n int){}; "
 	complete(local+"han| }", "handle", local+"handle(|) }")
 	complete("package main\n// Pri|\nfunc Print() {}\n", "Print", "package main\n// Print|\nfunc Print() {}\n")
@@ -1187,6 +1195,28 @@ func TestFunctionValueContexts(t *testing.T) {
 		detail         string
 		call           bool
 	}{
+		{"t.Cleanup(", ")", lsp.CompletionVariable, "func()", false},
+		{"register(ctx, flags.", ")", lsp.CompletionField, "func()", false},
+		{"register(", "", lsp.CompletionVariable, "func()", false},
+		{"register(\n // callback\n ", ",\n)", lsp.CompletionVariable, "func()", false},
+		{"Config{", "}", lsp.CompletionVariable, "func()", false},
+		{"_ = Config{\n ", ",\n}", lsp.CompletionVariable, "func()", false},
+		{"if active { ", " }", lsp.CompletionVariable, "func()", true},
+		{"func run() error { ", " }", lsp.CompletionVariable, "func()", true},
+		{"return ", "", lsp.CompletionVariable, "func()", false},
+		{"defer ", "", lsp.CompletionVariable, "func()", true},
+		{"登録(値, ", ")", lsp.CompletionVariable, "func()", false},
+		{"Config{Handle: ", "}", lsp.CompletionVariable, "func()", false},
+		{"Config{Handle: flags.", "}", lsp.CompletionField, "func()", false},
+		{"Config{Handle: func(){ ", " }}", lsp.CompletionVariable, "func()", true},
+		{"case ok: ", "", lsp.CompletionVariable, "func()", true},
+		{"if nil != handlers[", "].Handle {}", lsp.CompletionVariable, "func() int", true},
+		{"if nil != lookup(", ") {}", lsp.CompletionVariable, "func() int", true},
+		{"if nil != handlers[index(a,b)].", " {}", lsp.CompletionField, "func()", false},
+		{"a, b, c = first,\n second,\n ", "", lsp.CompletionVariable, "func()", false},
+		{"a, b, c = first,\n second,\n third\n", "", lsp.CompletionVariable, "func()", true},
+		{"use(", ")", lsp.CompletionVariable, "func() int", true},
+		{"register(", "(1))", lsp.CompletionVariable, "func(int)", true},
 		{"flags.Usage = ", "", lsp.CompletionVariable, "func()", false},
 		{"saved := ", "", lsp.CompletionVariable, `func() (from "flag")`, false},
 		{"saved := ", "", lsp.CompletionVariable, "func(fn func(int))", false},
@@ -1215,10 +1245,11 @@ func TestFunctionValueContexts(t *testing.T) {
 			a := setup(t, 80, 25)
 			d := a.current()
 			d.Insert(tc.prefix + "F" + tc.suffix)
-			col := len(tc.prefix)
-			d.Move(0, col+1)
+			row := strings.Count(tc.prefix, "\n")
+			col := utf8.RuneCountInString(tc.prefix[strings.LastIndexByte(tc.prefix, '\n')+1:])
+			d.Move(row, col+1)
 			a.lang.version = a.lang.snapshotFile(d).Version
-			edit := lsp.Edit{Range: lsp.Range{Start: lsp.Position{Character: col}, End: lsp.Position{Character: col + 1}}, NewText: "Fn"}
+			edit := lsp.Edit{Range: lsp.Range{Start: lsp.At(row, col, d.Line(row)), End: lsp.At(row, col+1, d.Line(row))}, NewText: "Fn"}
 			a.lang.popup = popup{items: []lsp.Suggestion{{Kind: tc.kind, Detail: tc.detail, TextEdit: &edit}}}
 			press(a, tcell.KeyEnter)
 			want := "Fn|" + tc.suffix
