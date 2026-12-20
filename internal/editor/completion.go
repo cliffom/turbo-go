@@ -126,7 +126,7 @@ func continuesExpression(line string) bool {
 		last = tok
 	}
 	switch last {
-	case token.ILLEGAL, token.ASSIGN, token.DEFINE, token.EQL, token.NEQ, token.PERIOD, token.COMMA, token.LPAREN, token.LBRACK, token.LBRACE, token.COLON:
+	case token.ILLEGAL, token.ASSIGN, token.DEFINE, token.ARROW, token.EQL, token.NEQ, token.PERIOD, token.COMMA, token.LPAREN, token.LBRACK, token.LBRACE, token.COLON:
 		return true
 	}
 	return false
@@ -147,7 +147,7 @@ type functionContext struct {
 
 func expressionContext(prefix string) functionContext {
 	// The common standalone selector needs no scanner.
-	if !strings.ContainsAny(prefix, "=([{:\n/;") && !strings.Contains(prefix, "return") {
+	if !strings.ContainsAny(prefix, "=([{:<\n/;") && !strings.Contains(prefix, "return") {
 		return functionContext{selector: strings.HasSuffix(strings.TrimSpace(prefix), ".")}
 	}
 	var ctx functionContext
@@ -156,17 +156,23 @@ func expressionContext(prefix string) functionContext {
 	previous := token.ILLEGAL
 	for i, tok := range codeTokens(prefix) {
 		switch tok {
-		case token.IF, token.FOR, token.SWITCH, token.FUNC:
+		case token.IF, token.FOR, token.SWITCH:
 			ctx.blockHeader = true
+		case token.FUNC:
+			// In []func(){...} the brace opens a collection.
+			ctx.blockHeader = ctx.blockHeader || previous != token.RBRACK
 		case token.LPAREN, token.LBRACK, token.LBRACE:
-			// A named literal takes field values. A block after a
-			// condition or named return type starts fresh statements.
-			literal := tok == token.LBRACE && previous == token.IDENT && !ctx.blockHeader
+			// A composite literal may omit its type inside another literal.
+			// A statement block starts fresh even inside a value expression.
+			literal := tok == token.LBRACE && !ctx.blockHeader &&
+				(previous == token.IDENT || previous == token.RPAREN || previous == token.RBRACK || previous == token.RBRACE || ctx.value)
+			groupedNil := tok == token.LPAREN && ctx.nilComparison &&
+				(previous == token.EQL || previous == token.NEQ || previous == token.LPAREN)
 			if tok == token.LBRACE {
 				ctx.blockHeader = false
 			}
 			outer = append(outer, ctx)
-			ctx = functionContext{value: tok == token.LPAREN || literal}
+			ctx = functionContext{value: tok == token.LPAREN || literal, nilComparison: groupedNil}
 		case token.RPAREN, token.RBRACK, token.RBRACE:
 			if n := len(outer); n > 0 {
 				ctx, outer = outer[n-1], outer[:n-1]
@@ -178,8 +184,9 @@ func expressionContext(prefix string) functionContext {
 		case token.CASE, token.DEFAULT:
 			ctx = functionContext{inCase: true}
 		case token.COLON:
-			ctx = functionContext{value: !ctx.inCase}
-		case token.ASSIGN, token.DEFINE, token.RETURN:
+			// Keep literal values distinct from labels and case bodies.
+			ctx = functionContext{value: ctx.value && !ctx.inCase}
+		case token.ASSIGN, token.DEFINE, token.RETURN, token.ARROW:
 			ctx.value = true
 			ctx.nilComparison = false
 		case token.EQL, token.NEQ:

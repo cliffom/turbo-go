@@ -538,6 +538,9 @@ func TestLiveLanguageWorkspace(t *testing.T) {
 	complete(config+"Han|: nil}", "Handle", config+"Handle|: nil}")
 	const callbacks = "package main\ntype Config struct{ Handle func() }\nfunc register(f func()) {}\nfunc main(){ cleanup := func(){}; "
 	complete(callbacks+"register(clea|) }", "cleanup", callbacks+"register(cleanup|) }")
+	complete(callbacks+"_ = []func(){clea|} }", "cleanup", callbacks+"_ = []func(){cleanup|} }")
+	const send = callbacks + "ch := make(chan func(), 1); ch <- "
+	complete(send+"clea| }", "cleanup", send+"cleanup| }")
 	complete(callbacks+"_ = Config{clea|} }", "cleanup", callbacks+"_ = Config{cleanup|} }")
 	complete(callbacks+"_ = Config{Handle: clea|} }", "cleanup", callbacks+"_ = Config{Handle: cleanup|} }")
 	complete(callbacks+"a, b, c := cleanup,\n cleanup,\n clea| }", "cleanup", callbacks+"a, b, c := cleanup,\n cleanup,\n cleanup| }")
@@ -1200,6 +1203,15 @@ func TestFunctionValueContexts(t *testing.T) {
 		{"register(", "", lsp.CompletionVariable, "func()", false},
 		{"register(\n // callback\n ", ",\n)", lsp.CompletionVariable, "func()", false},
 		{"Config{", "}", lsp.CompletionVariable, "func()", false},
+		{"[]func(){", "}", lsp.CompletionVariable, "func()", false},
+		{"[2]func(int){nil, ", "}", lsp.CompletionVariable, "func(int)", false},
+		{"ch <- ", "", lsp.CompletionVariable, "func()", false},
+		{"ch <-\n flags.", "", lsp.CompletionField, "func()", false},
+		{"ch <- ", "", lsp.CompletionVariable, "func() int", true},
+		{"done: ", "", lsp.CompletionVariable, "func()", true},
+		{"select { case <-ch: ", " }", lsp.CompletionVariable, "func()", true},
+		{"[]Config{{Handle: ", "}}", lsp.CompletionVariable, "func()", false},
+		{"if nil != (", ") {}", lsp.CompletionVariable, "func() int", false},
 		{"_ = Config{\n ", ",\n}", lsp.CompletionVariable, "func()", false},
 		{"if active { ", " }", lsp.CompletionVariable, "func()", true},
 		{"func run() error { ", " }", lsp.CompletionVariable, "func()", true},
