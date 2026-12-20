@@ -524,8 +524,17 @@ func TestLiveLanguageWorkspace(t *testing.T) {
 	complete(flags+"flags. /* field */\n Us| }", "Usage", flags+"flags. /* field */\n Usage(|) }")
 	complete(flags+"flags.Us| = func(){} }", "Usage", flags+"flags.Usage| = func(){} }")
 	complete(flags+"flag.Us| }", "Usage", flags+"flag.Usage(|) }")
+	const callback = flags + "customUsage := func(){}; flags.Usage = "
+	complete(callback+"customUs| }", "customUsage", callback+"customUsage| }")
+	complete(flags+"if nil != flags.Us| {} }", "Usage", flags+"if nil != flags.Usage| {} }")
+	complete(flags+"if nil ==\n flags.Us| {} }", "Usage", flags+"if nil ==\n flags.Usage| {} }")
+	complete(flags+"flags.Us|,\n flag.Usage = nil, nil }", "Usage", flags+"flags.Usage|,\n flag.Usage = nil, nil }")
+	const ready = "package main\nfunc main(){ isReady := func() bool { return true }; switch { case "
+	complete(ready+"isRea|: } }", "isReady", ready+"isReady(|): } }")
+	complete(ready+"\n isRea|: } }", "isReady", ready+"\n isReady(|): } }")
 	const config = "package main\ntype Config struct{ Handle func() }\nvar _ = Config{"
 	complete(config+"Han|}", "Handle", config+"Handle|}")
+	complete(config+"Han|: nil}", "Handle", config+"Handle|: nil}")
 	const local = "package main\nfunc main(){ handle := func(n int){}; "
 	complete(local+"han| }", "handle", local+"handle(|) }")
 	complete("package main\n// Pri|\nfunc Print() {}\n", "Print", "package main\n// Print|\nfunc Print() {}\n")
@@ -1148,7 +1157,7 @@ func TestCallCompletion(t *testing.T) {
 		{lsp.CompletionField, "func()", " != nil", "Fn", "Fn| != nil"},
 		{lsp.CompletionVariable, "func()", " == nil", "Fn", "Fn| == nil"},
 		{lsp.CompletionVariable, "func() int", " == nilCount", "Fn", "Fn(|) == nilCount"},
-		{lsp.CompletionField, "func()", ": fn", "Fn", "Fn|: fn"},
+		{lsp.CompletionField, "func() int", ": fn", "Fn", "Fn(|): fn"},
 		{lsp.CompletionField, "[]func()", "", "Fns", "Fns|"},
 		{lsp.CompletionVariable, "int", "", "Flag", "Flag|"},
 	} {
@@ -1167,6 +1176,61 @@ func TestCallCompletion(t *testing.T) {
 		if got := textWithCursor(d); got != "pkg.F|"+tc.suffix {
 			t.Fatal(got)
 		}
+	}
+}
+
+func TestFunctionValueContexts(t *testing.T) {
+	isolateState(t)
+	for _, tc := range []struct {
+		prefix, suffix string
+		kind           int
+		detail         string
+		call           bool
+	}{
+		{"flags.Usage = ", "", lsp.CompletionVariable, "func()", false},
+		{"saved := ", "", lsp.CompletionVariable, `func() (from "flag")`, false},
+		{"saved := ", "", lsp.CompletionVariable, "func(fn func(int))", false},
+		{"flags.Usage = other.", "", lsp.CompletionField, "func()", false},
+		{"if nil != flags.", " {}", lsp.CompletionField, "func()", false},
+		{"if nil == /* check */ ", " {}", lsp.CompletionVariable, "func()", false},
+		{"if nilCount == ", " {}", lsp.CompletionVariable, "func() int", true},
+		{"if notnil == ", " {}", lsp.CompletionVariable, "func() int", true},
+		{"flags.", ", // next target\n other = f, g", lsp.CompletionField, "func()", false},
+		{"flags.", ",\n a[index()] = f, g", lsp.CompletionField, "func()", false},
+		{"use(", ",\n other)\nx = y", lsp.CompletionVariable, "func() bool", true},
+		{"Config{", ": fn}", lsp.CompletionField, "func()", false},
+		{"case ", ":", lsp.CompletionVariable, "func() bool", true},
+		{"case flags.", " /* check */:", lsp.CompletionField, "func() bool", true},
+		{"x := ", "", lsp.CompletionVariable, "func() int", true},
+		{"x = ", "(1)", lsp.CompletionVariable, "func(int) int", true},
+		{"x = ", "", lsp.CompletionVariable, "func() (int, error)", true},
+		{"x := fn; ", "", lsp.CompletionVariable, "func()", true},
+	} {
+		t.Run(tc.prefix+"Fn"+tc.suffix, func(t *testing.T) {
+			a := setup(t, 80, 25)
+			d := a.current()
+			d.Insert(tc.prefix + "F" + tc.suffix)
+			col := len(tc.prefix)
+			d.Move(0, col+1)
+			a.lang.version = a.lang.snapshotFile(d).Version
+			edit := lsp.Edit{Range: lsp.Range{Start: lsp.Position{Character: col}, End: lsp.Position{Character: col + 1}}, NewText: "Fn"}
+			a.lang.popup = popup{items: []lsp.Suggestion{{Kind: tc.kind, Detail: tc.detail, TextEdit: &edit}}}
+			press(a, tcell.KeyEnter)
+			want := "Fn|" + tc.suffix
+			if tc.call {
+				want = "Fn(|)" + tc.suffix
+			}
+			if args, ok := strings.CutPrefix(tc.suffix, "("); ok && tc.call {
+				want = "Fn(|" + args
+			}
+			if got := textWithCursor(d); got != tc.prefix+want {
+				t.Errorf("got %q, want %q", got, tc.prefix+want)
+			}
+			press(a, tcell.KeyCtrlZ)
+			if got := textWithCursor(d); got != tc.prefix+"F|"+tc.suffix {
+				t.Fatal(got)
+			}
+		})
 	}
 }
 

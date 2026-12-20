@@ -337,7 +337,7 @@ func (a *app) acceptSuggestion() {
 	if len(edits) > 0 {
 		call := item.Callable()
 		if call && item.FieldOrVariable() {
-			call = !d.WantsFunctionValue(edits[0], item.Kind == lsp.CompletionField)
+			call = !d.WantsFunctionValue(edits[0], item.Kind == lsp.CompletionField, item.Signature())
 		}
 		if d.ApplyCompletion(edits[0], edits[1:], call) {
 			return

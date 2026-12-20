@@ -82,6 +82,12 @@ const (
 // HasSignature reports whether gopls supplied a Go function signature.
 func (s Suggestion) HasSignature() bool { return strings.HasPrefix(s.Detail, "func(") }
 
+// Signature omits the import annotation gopls can append to a signature.
+func (s Suggestion) Signature() string {
+	signature, _, _ := strings.Cut(s.Detail, ` (from "`)
+	return signature
+}
+
 // FieldOrVariable reports whether the completion names a field or variable.
 func (s Suggestion) FieldOrVariable() bool {
 	return s.Kind == CompletionField || s.Kind == CompletionVariable

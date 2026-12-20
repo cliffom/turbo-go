@@ -60,35 +60,106 @@ func skipCallSpace(s string) string {
 	}
 }
 
-// WantsFunctionValue recognizes assignment targets, keyed fields and nil
-// checks where inserting a call would replace a reference to the function.
-func (b *Buffer) WantsFunctionValue(e Edit, field bool) bool {
-	// A bare field suggestion in a struct literal is a key, even before
-	// the colon is typed. A selector may be part of a deep completion.
+// WantsFunctionValue recognizes references where adding a call would change
+// the meaning of a field or variable completion.
+func (b *Buffer) WantsFunctionValue(e Edit, field bool, signature string) bool {
+	// Only a bare field can be a struct key. A colon alone also occurs
+	// after a switch predicate, so it does not identify a key.
 	if field && !strings.Contains(e.Text, ".") && !b.afterSelector(e.Start) {
 		return true
 	}
 	after := skipCallSpace(b.LineSuffix(e.End))
 	switch {
+	case strings.HasPrefix(after, "("):
+		return false // Keep the existing arguments and move inside the call.
 	case strings.HasPrefix(after, "=="), strings.HasPrefix(after, "!="):
-		rest, ok := strings.CutPrefix(skipCallSpace(after[2:]), "nil")
-		next, _ := utf8.DecodeRuneInString(rest)
-		return ok && !WordRune(next)
-	case strings.HasPrefix(after, ","):
-		// A later target may carry the assignment operator. Stop at
-		// the end of this expression list or statement.
-		for _, tok := range codeTokens(after) {
+		return startsWithNil(skipCallSpace(after[2:]))
+	case strings.HasPrefix(after, "="), strings.HasPrefix(after, ":="):
+		return true
+	case strings.HasPrefix(after, ",") && b.assignmentAhead(e.End.Row, after):
+		return true
+	}
+
+	line := b.Line(e.Start.Row)
+	prefix := line[:len(line)-len(b.LineSuffix(e.Start))]
+	if !strings.Contains(prefix, "=") && e.Start.Row > 0 {
+		// Include a continued assignment or comparison without accepting
+		// an operator from a completed statement on the preceding line.
+		prev := strings.TrimRight(b.Line(e.Start.Row-1), " \t")
+		if strings.Contains(prev, "=") && continuesFunctionReference(prev) {
+			prefix = prev + "\n" + prefix
+		}
+	}
+	return strings.Contains(prefix, "=") && functionReference(prefix, signature)
+}
+
+func continuesFunctionReference(line string) bool {
+	if !strings.Contains(line, "/") {
+		return strings.HasSuffix(line, "=") || strings.HasSuffix(line, ".")
+	}
+	last := token.ILLEGAL
+	for _, tok := range codeTokens(line) {
+		last = tok
+	}
+	return last == token.ASSIGN || last == token.DEFINE || last == token.EQL || last == token.NEQ || last == token.PERIOD
+}
+
+func startsWithNil(s string) bool {
+	rest, ok := strings.CutPrefix(s, "nil")
+	next, _ := utf8.DecodeRuneInString(rest)
+	return ok && !WordRune(next)
+}
+
+// Look past a selector chain to the operator immediately before it.
+func functionReference(prefix, signature string) bool {
+	var op token.Token
+	var nilOperand, nilComparison bool
+	for i, tok := range codeTokens(prefix) {
+		if tok != token.IDENT && tok != token.PERIOD {
+			op = tok
+			nilComparison = nilOperand && (tok == token.EQL || tok == token.NEQ)
+		}
+		nilOperand = tok == token.IDENT && startsWithNil(prefix[i:])
+	}
+	if nilComparison {
+		return true
+	}
+	if op != token.ASSIGN && op != token.DEFINE {
+		return false
+	}
+	// A call with no results cannot be the right side of an assignment.
+	closeAt := pairOffset(signature, len("func"))
+	return closeAt >= 0 && closeAt == len(signature)-1
+}
+
+// Follow a comma-separated list across lines. An assignment must be at
+// the original nesting level, outside index expressions and calls.
+func (b *Buffer) assignmentAhead(row int, suffix string) bool {
+	depth := 0
+	for {
+		last := token.ILLEGAL
+		for _, tok := range codeTokens(suffix) {
+			last = tok
 			switch tok {
+			case token.LPAREN, token.LBRACK:
+				depth++
+			case token.RPAREN, token.RBRACK:
+				if depth == 0 {
+					return false
+				}
+				depth--
 			case token.ASSIGN, token.DEFINE:
-				return true
-			case token.SEMICOLON, token.RPAREN, token.RBRACE, token.LBRACE:
+				return depth == 0
+			case token.SEMICOLON, token.RBRACE, token.LBRACE:
 				return false
 			}
 		}
-	case strings.HasPrefix(after, "="), strings.HasPrefix(after, ":"):
-		return true
+		row++
+		if row >= b.Len() || (depth == 0 && last != token.COMMA && last != token.ILLEGAL) {
+			return false
+		}
+		suffix = b.Line(row)
 	}
-	return false
 }
 
 func (b *Buffer) afterSelector(start Position) bool {
