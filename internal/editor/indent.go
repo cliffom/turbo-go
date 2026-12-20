@@ -52,17 +52,29 @@ func (b *Buffer) opensBlock(row int, prefix string) bool {
 // TypeBrace aligns a typed closing brace with the opener on a blank
 // line. Paste and other bulk insertions always use Insert verbatim.
 func (b *Buffer) TypeBrace() {
-	if !b.Selected() && strings.Trim(b.lines[b.row], " \t") == "" {
+	b.typeBrace(!b.Selected() && strings.HasPrefix(b.LineSuffix(Position{b.row, b.col}), "}"))
+}
+
+func (b *Buffer) typeBrace(existing bool) {
+	line := b.lines[b.row]
+	alone := existing && strings.TrimLeft(line, " \t") == "}"
+	if !b.Selected() && (alone || strings.Trim(line, " \t") == "") {
 		prefix := b.Text()[:b.lineStart(b.row)]
 		open := pairOffset(prefix+"}", len(prefix))
 		if open >= 0 {
 			line := prefix[strings.LastIndexByte(prefix[:open], '\n')+1 : open]
 			indent := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
-			b.record()
-			b.lines[b.row] = indent + "}"
+			if b.lines[b.row] != indent+"}" {
+				b.recordLine()
+				b.lines[b.row] = indent + "}"
+			}
 			b.Move(b.row, len(indent)+1)
 			return
 		}
+	}
+	if existing {
+		b.Horizontal(1)
+		return
 	}
 	b.Insert("}")
 }

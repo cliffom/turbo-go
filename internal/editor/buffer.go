@@ -36,6 +36,7 @@ type lineShift struct {
 // Use New to create a buffer with at least one editable line.
 type Buffer struct {
 	snapshot
+	context    pairContext
 	version    uint64
 	undo, redo []snapshot
 	source     string
@@ -61,6 +62,18 @@ func (b *Buffer) Col() int { return b.col }
 
 // Line returns an immutable line without its newline.
 func (b *Buffer) Line(i int) string { return b.lines[i] }
+
+// LineSuffix returns the rest of a line starting at a rune position.
+func (b *Buffer) LineSuffix(pos Position) string {
+	line := b.lines[pos.Row]
+	for i := range line {
+		if pos.Col == 0 {
+			return line[i:]
+		}
+		pos.Col--
+	}
+	return ""
+}
 
 // Len reports the number of lines, including a trailing empty line.
 func (b *Buffer) Len() int { return len(b.lines) }
@@ -221,6 +234,7 @@ func (b *Buffer) recordLine() {
 }
 
 func (b *Buffer) remember(previous snapshot) []string {
+	b.context.invalidate(&previous)
 	b.version++
 	b.cached = false
 	b.undo = append(b.undo, previous)
@@ -252,6 +266,7 @@ func (b *Buffer) history(back bool) {
 		b.version++
 		b.cached = false
 		last := &(*from)[n-1]
+		b.context.invalidate(last)
 		inverse := b.snapshot
 		if last.lines == nil {
 			inverse = inverse.singleLine(last.editedRow)

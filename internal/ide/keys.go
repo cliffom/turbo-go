@@ -409,8 +409,8 @@ func (a *app) editorKey(k *tcell.EventKey) {
 			b.Indent(key == tcell.KeyBacktab)
 		case tcell.KeyRune:
 			if k.Modifiers()&(tcell.ModCtrl|tcell.ModAlt) == 0 {
-				if k.Rune() == '}' {
-					b.TypeBrace()
+				if goSource(b) {
+					b.TypeRune(k.Rune())
 				} else {
 					b.Insert(string(k.Rune()))
 				}

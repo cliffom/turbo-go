@@ -494,11 +494,29 @@ func TestLiveLanguageWorkspace(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyCtrlP, "?", tcell.KeyEnter)
-	if !strings.Contains(scratch.Text(), "\"strings\"") || !strings.Contains(scratch.Text(), "strings.ToUpper") {
+	if !strings.Contains(scratch.Text(), "\"strings\"") || !strings.Contains(scratch.Text(), "strings.ToUpper()") {
 		t.Fatal(scratch.Text())
 	}
 	press(a, tcell.KeyCtrlZ)
 	if scratch.Text() != "package main\n\nfunc main(){ strings.ToU }\n" {
+		t.Fatal(scratch.Text())
+	}
+	scratch.ReplaceText("package main\nimport \"fmt\"\nfunc main(){ fmt.Fpr }\n")
+	scratch.Move(2, 20)
+	press(a, tcell.KeyCtrlSpace)
+	await(func() bool { return a.lang.popup.visible() })
+	for i, item := range a.lang.popup.items {
+		if item.Label == "Fprintln" {
+			a.lang.popup.index = i
+			press(a, tcell.KeyEnter)
+			break
+		}
+	}
+	if scratch.Line(2) != "func main(){ fmt.Fprintln() }" || scratch.Col() != 26 {
+		t.Fatalf("completion at %d: %s", scratch.Col(), screenText(a))
+	}
+	press(a, "w)")
+	if scratch.Line(2) != "func main(){ fmt.Fprintln(w) }" || scratch.Col() != 28 {
 		t.Fatal(scratch.Text())
 	}
 	// Verify diagnostics from a fresh server before opening the saved modules.
@@ -1088,6 +1106,59 @@ func TestLiveDefinitionNavigation(t *testing.T) {
 		press(a, tcell.KeyEsc)
 		if a.bookmark() != origin || a.lang.preview != nil || d.Text() != src || !d.dirty() || !d.CanUndo() {
 			t.Fatal("lost unsaved caller", screenText(a))
+		}
+	}
+}
+
+func TestCallCompletion(t *testing.T) {
+	isolateState(t)
+	for _, tc := range []struct {
+		kind               int
+		suffix, text, want string
+		col                int
+	}{
+		{lsp.CompletionFunction, "", "Fprintln", "fmt.Fprintln()", 13},
+		{lsp.CompletionFunction, "(w, x)", "Fprintln", "fmt.Fprintln(w, x)", 13},
+		{lsp.CompletionMethod, " (x)", "Foo", "fmt.Foo (x)", 9},
+		{lsp.CompletionMethod, "", "Foo()", "fmt.Foo()", 8},
+		{lsp.CompletionField, "", "Field", "fmt.Field", 9},
+	} {
+		a := setup(t, 80, 25)
+		d := a.current()
+		before := "fmt.F" + tc.suffix
+		d.Insert(before)
+		d.Move(0, 5)
+		a.lang.version = a.lang.snapshotFile(d).Version
+		edit := lsp.Edit{Range: lsp.Range{Start: lsp.Position{Character: 4}, End: lsp.Position{Character: 5}}, NewText: tc.text}
+		a.lang.popup = popup{items: []lsp.Suggestion{{Kind: tc.kind, TextEdit: &edit}}}
+		press(a, tcell.KeyEnter)
+		if d.Text() != tc.want || d.Col() != tc.col {
+			t.Errorf("got %q at %d, want %q at %d", d.Text(), d.Col(), tc.want, tc.col)
+		}
+		press(a, tcell.KeyCtrlZ)
+		if d.Text() != before || d.Col() != 5 {
+			t.Fatal(d.Text(), d.Col())
+		}
+	}
+}
+
+func TestPairInput(t *testing.T) {
+	isolateState(t)
+	for _, size := range [][2]int{{40, 14}, {80, 25}, {132, 43}} {
+		a := setup(t, size[0], size[1])
+		d := a.current()
+		press(a, "f([")
+		if d.Text() != "f([])" || d.Col() != 3 {
+			t.Fatal(screenText(a))
+		}
+		press(a, "i])")
+		if d.Text() != "f([i])" || d.Col() != 6 {
+			t.Fatal(screenText(a))
+		}
+		d.path = "notes.txt"
+		press(a, "(")
+		if d.Text() != "f([i])(" {
+			t.Fatal(d.Text())
 		}
 	}
 }
