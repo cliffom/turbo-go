@@ -75,12 +75,27 @@ const (
 	CompletionMethod   = 2
 	CompletionFunction = 3
 	CompletionField    = 5
+	CompletionVariable = 6
 	insertSnippet      = 2
 )
 
-// Callable identifies function and method completions.
+// HasSignature reports whether gopls supplied a Go function signature.
+func (s Suggestion) HasSignature() bool { return strings.HasPrefix(s.Detail, "func(") }
+
+// Signature omits the import annotation gopls can append to a signature.
+func (s Suggestion) Signature() string {
+	signature, _, _ := strings.Cut(s.Detail, ` (from "`)
+	return signature
+}
+
+// FieldOrVariable reports whether the completion names a field or variable.
+func (s Suggestion) FieldOrVariable() bool {
+	return s.Kind == CompletionField || s.Kind == CompletionVariable
+}
+
+// Callable includes function-valued fields and variables such as flag.FlagSet.Usage.
 func (s Suggestion) Callable() bool {
-	return s.Kind == CompletionFunction || s.Kind == CompletionMethod
+	return s.Kind == CompletionFunction || s.Kind == CompletionMethod || (s.FieldOrVariable() && s.HasSignature())
 }
 
 // Member reports whether gopls identified a method or field.

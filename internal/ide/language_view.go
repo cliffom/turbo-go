@@ -54,7 +54,7 @@ func completionEdit(d *document, k *tcell.EventKey) bool {
 
 func completionHelp(item lsp.Suggestion) string {
 	signature := strings.TrimSpace(item.Label + " " + item.Detail)
-	if strings.HasPrefix(item.Detail, "func(") {
+	if item.HasSignature() {
 		signature = "func " + item.Label + strings.TrimPrefix(item.Detail, "func")
 	}
 	doc := strings.TrimSpace(item.Documentation)

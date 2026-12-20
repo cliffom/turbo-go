@@ -334,9 +334,16 @@ func (a *app) acceptSuggestion() {
 		return
 	}
 	edits := bufferEdits(d, append([]lsp.Edit{*item.TextEdit}, item.AdditionalTextEdits...))
-	if len(edits) == 0 || !d.ApplyCompletion(edits[0], edits[1:], item.Callable()) {
-		a.status = "Invalid completion"
+	if len(edits) > 0 {
+		call := item.Callable()
+		if call && item.FieldOrVariable() {
+			call = !d.WantsFunctionValue(edits[0], item.Kind == lsp.CompletionField, item.Signature())
+		}
+		if d.ApplyCompletion(edits[0], edits[1:], call) {
+			return
+		}
 	}
+	a.status = "Invalid completion"
 }
 
 func (a *app) applyImports(d *document, changes []lsp.Edit) {

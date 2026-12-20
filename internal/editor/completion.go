@@ -60,6 +60,177 @@ func skipCallSpace(s string) string {
 	}
 }
 
+// WantsFunctionValue recognizes references where adding a call would change
+// the meaning of a field or variable completion.
+func (b *Buffer) WantsFunctionValue(e Edit, field bool, signature string) bool {
+	after := skipCallSpace(b.LineSuffix(e.End))
+	switch {
+	case strings.HasPrefix(after, "("):
+		return false // Keep the existing arguments and move inside the call.
+	case strings.HasPrefix(after, "=="), strings.HasPrefix(after, "!="):
+		// The comparison operator allows a line break before its operand.
+		operand := skipCallSpace(after[2:])
+		for row := e.End.Row + 1; row < b.Len() && (operand == "" || strings.HasPrefix(operand, "//")); row++ {
+			operand = skipCallSpace(b.Line(row))
+		}
+		return startsWithNil(operand)
+	case strings.HasPrefix(after, "="), strings.HasPrefix(after, ":="):
+		return true
+	case strings.HasPrefix(after, ",") && b.assignmentAhead(e.End.Row, after):
+		return true
+	}
+
+	prefix := b.expressionPrefix(e.Start)
+	ctx := expressionContext(prefix)
+	// A bare field names a struct key. A deep completion can supply
+	// the selector as part of the edit instead of the existing source.
+	if field && !ctx.selector && !strings.Contains(e.Text, ".") {
+		return true
+	}
+	if ctx.nilComparison {
+		return true
+	}
+	// A call with no results cannot supply a value. For functions with
+	// results, default to inserting a call as in an ordinary expression.
+	return ctx.value && pairOffset(signature, len("func")) == len(signature)-1
+}
+
+// Follow the current expression across continuation lines, stopping at a
+// statement boundary. A comma may be arbitrarily far from the assignment
+// or opening parenthesis that started its list.
+func (b *Buffer) expressionPrefix(start Position) string {
+	line := b.Line(start.Row)
+	end := len(line) - len(b.LineSuffix(start))
+	first := start.Row
+	for first > 0 && continuesExpression(b.Line(first-1)) {
+		first--
+	}
+	if first == start.Row {
+		return line[:end]
+	}
+	return strings.Join(b.lines[first:start.Row], "\n") + "\n" + line[:end]
+}
+
+func continuesExpression(line string) bool {
+	line = strings.TrimSpace(line)
+	if line == "" {
+		return true
+	}
+	// Avoid tokenizing an ordinary preceding statement.
+	r, _ := utf8.DecodeLastRuneInString(line)
+	if (WordRune(r) || strings.ContainsRune(")]};", r)) && !strings.Contains(line, "/") {
+		return false
+	}
+	last := token.ILLEGAL
+	for _, tok := range codeTokens(line) {
+		last = tok
+	}
+	switch last {
+	case token.ILLEGAL, token.ASSIGN, token.DEFINE, token.ARROW, token.EQL, token.NEQ, token.PERIOD, token.COMMA, token.LPAREN, token.LBRACK, token.LBRACE, token.COLON:
+		return true
+	}
+	return false
+}
+
+func startsWithNil(s string) bool {
+	rest, ok := strings.CutPrefix(s, "nil")
+	next, _ := utf8.DecodeRuneInString(rest)
+	return ok && !WordRune(next)
+}
+
+// Each delimiter starts an independent expression. Closing it restores
+// the surrounding list and comparison, even while the source is incomplete.
+type functionContext struct {
+	value, nilComparison, selector bool
+	inCase, blockHeader            bool
+}
+
+func expressionContext(prefix string) functionContext {
+	// The common standalone selector needs no scanner.
+	if !strings.ContainsAny(prefix, "=([{:<\n/;") && !strings.Contains(prefix, "return") {
+		return functionContext{selector: strings.HasSuffix(strings.TrimSpace(prefix), ".")}
+	}
+	var ctx functionContext
+	var outer []functionContext
+	var nilOperand bool
+	previous := token.ILLEGAL
+	for i, tok := range codeTokens(prefix) {
+		switch tok {
+		case token.IF, token.FOR, token.SWITCH:
+			ctx.blockHeader = true
+		case token.FUNC:
+			// In []func(){...} the brace opens a collection.
+			ctx.blockHeader = ctx.blockHeader || previous != token.RBRACK
+		case token.LPAREN, token.LBRACK, token.LBRACE:
+			// A composite literal may omit its type inside another literal.
+			// A statement block starts fresh even inside a value expression.
+			literal := tok == token.LBRACE && !ctx.blockHeader &&
+				(previous == token.IDENT || previous == token.RPAREN || previous == token.RBRACK || previous == token.RBRACE || ctx.value)
+			groupedNil := tok == token.LPAREN && ctx.nilComparison &&
+				(previous == token.EQL || previous == token.NEQ || previous == token.LPAREN)
+			if tok == token.LBRACE {
+				ctx.blockHeader = false
+			}
+			outer = append(outer, ctx)
+			ctx = functionContext{value: tok == token.LPAREN || literal, nilComparison: groupedNil}
+		case token.RPAREN, token.RBRACK, token.RBRACE:
+			if n := len(outer); n > 0 {
+				ctx, outer = outer[n-1], outer[:n-1]
+			} else {
+				ctx = functionContext{}
+			}
+		case token.SEMICOLON:
+			ctx = functionContext{blockHeader: ctx.blockHeader}
+		case token.CASE, token.DEFAULT:
+			ctx = functionContext{inCase: true}
+		case token.COLON:
+			// Keep literal values distinct from labels and case bodies.
+			ctx = functionContext{value: ctx.value && !ctx.inCase}
+		case token.ASSIGN, token.DEFINE, token.RETURN, token.ARROW:
+			ctx.value = true
+			ctx.nilComparison = false
+		case token.EQL, token.NEQ:
+			ctx.nilComparison = nilOperand
+		case token.LAND, token.LOR, token.COMMA:
+			ctx.nilComparison = false
+		}
+		previous = tok
+		nilOperand = tok == token.IDENT && startsWithNil(prefix[i:])
+	}
+	ctx.selector = previous == token.PERIOD
+	return ctx
+}
+
+// Follow a comma-separated list across lines. An assignment must be at
+// the original nesting level, outside index expressions and calls.
+func (b *Buffer) assignmentAhead(row int, suffix string) bool {
+	depth := 0
+	for {
+		last := token.ILLEGAL
+		for _, tok := range codeTokens(suffix) {
+			last = tok
+			switch tok {
+			case token.LPAREN, token.LBRACK:
+				depth++
+			case token.RPAREN, token.RBRACK:
+				if depth == 0 {
+					return false
+				}
+				depth--
+			case token.ASSIGN, token.DEFINE:
+				return depth == 0
+			case token.SEMICOLON, token.RBRACE, token.LBRACE:
+				return false
+			}
+		}
+		row++
+		if row >= b.Len() || (depth == 0 && last != token.COMMA && last != token.ILLEGAL) {
+			return false
+		}
+		suffix = b.Line(row)
+	}
+}
+
 // callSuffix returns the text between the name and the opening
 // parenthesis. Leave an unfinished type argument list alone.
 func (b *Buffer) callSuffix(end Position) (args string, hasParen, ok bool) {
