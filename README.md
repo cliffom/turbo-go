@@ -35,7 +35,8 @@ The whole workflow fits in an 80×25 terminal.
 
 The Apple Silicon release includes **Go 1.27.5**, **gopls v0.25.0** for
 completion and live diagnostics, and **Delve 1.27.2** for debugging.
-The console and graphics starters run offline, even if you don't have Go installed.
+The console starter, **Turbo Graphics v0.11.3** starter and all 11 graphics
+examples run offline. You don't need to install Go or Python.
 
 Run `tgo --version` or `tgo -v` to check your installation. In the IDE,
 open **Help → About** (**Ctrl+P, H, A**) to see the bundled versions too.
@@ -150,7 +151,7 @@ Press **Ctrl+P, ?** on any example for controls and an experiment to try.
 
 [Turbo Graphics](https://github.com/cliffom/turbo-graphics) is a standalone Go library.
 To use the same version in your own module, run
-`go get github.com/cliffom/turbo-graphics@v0.11.0` and
+`go get github.com/cliffom/turbo-graphics@v0.11.3` and
 [draw your first circle](docs/USER_GUIDE.md#use-turbo-graphics-without-the-ide).
 Projects created in Turbo Go already include the library and work offline.
 [Upgrading an existing drawing](docs/USER_GUIDE.md#upgrade-an-existing-drawing) is optional.

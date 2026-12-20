@@ -45,7 +45,7 @@ graphics package too. [Build As](#saving-an-executable) produces a
 standalone Mac executable. To move the source, copy the entire project,
 including `go.mod`, `go.sum` and `vendor/`. With a compatible Go SDK you
 can run `GOWORK=off go build .` there offline. New projects import
-`github.com/cliffom/turbo-graphics`. Go reads Turbo Graphics v0.11.0 from
+`github.com/cliffom/turbo-graphics`. Go reads Turbo Graphics v0.11.3 from
 `vendor/` even when disconnected. Older projects with a local `graphics/`
 folder still work. Keep that folder and their original imports together.
 
@@ -84,7 +84,7 @@ directory. The initial download needs a network connection.
 
 ```sh
 go mod init drawing
-go get github.com/cliffom/turbo-graphics@v0.11.0
+go get github.com/cliffom/turbo-graphics@v0.11.3
 ```
 
 Save this as `main.go`.
@@ -124,14 +124,14 @@ still import `github.com/cliffom/turbo-go/graphics`, change that path to
 `github.com/cliffom/turbo-graphics`. Keep any existing alias and calls
 such as `graphics.New`.
 
-Version 0.11.0 adds `MaxFPS` to `graphics.WindowOptions`. If you set the
+Version 0.11.0 added `MaxFPS` to `graphics.WindowOptions`. If you set the
 options by position, switch to named fields as shown in
 [Pixel art windows](#pixel-art-windows).
 
 From the project directory, run these commands while online.
 
 ```sh
-go get github.com/cliffom/turbo-graphics@v0.11.0
+go get github.com/cliffom/turbo-graphics@v0.11.3
 go mod tidy
 go mod vendor
 go build ./...
@@ -573,7 +573,8 @@ Press **Esc** in the directory dialog or during copying to return to the
 list with your choice highlighted.
 Press **Esc** again to return to your work. A successful copy opens
 `main.go` and selects the new project. Press **Ctrl+R** when ready.
-In each example **Esc** closes the focused drawing.
+Each window uses the example name as its title. Press **Esc** to close
+the focused drawing.
 
 | Example | What to try |
 | --- | --- |
@@ -583,8 +584,8 @@ In each example **Esc** closes the focused drawing.
 | Mandelbrot | Increase `limit` to see more detail along the fractal boundary. |
 | Bouncing Ball | Increase `dx` to move faster between the side walls. |
 | Starfield | Increase `speed` to fly faster through the stars. |
-| Paint | Drag with the left button or hold arrows. Space changes color and C clears. Increase the radius in `FillCircle`. |
-| Brick Breaker | Move with ←/→. Space serves or restarts after a miss or win. Increase `paddleWidth` to make catches easier. |
+| Paint | Drag with the left button or hold arrows. Space changes color and C clears. Increase `radius` in `newBrush` for a larger dot. The brush skips drawing when idle. |
+| Brick Breaker | Move with ←/→. Space serves or restarts after a miss or win. Increase `paddleWidth` to make catches easier. The [fixed-rate simulation](#fixed-rate-animation) runs at 60 ticks per second. |
 | Pixel Sprites | Change a palette color. Add a space to the beginning of every row and compare the shift at 1×, 2×, 4× and 8×. |
 | Drawing Sprites | Change the outline color before the first snapshot. Then change the fill color and compare the two rows. |
 | [Drawing Layers](#drawing-layers) | Change `LightRed` to `LightBlue` after the snapshot. Which flowers change when you run the program? |
@@ -595,11 +596,12 @@ Ordinary drawing works offline with the package alone. For breakpoints,
 install Xcode or Command Line Tools for Apple's debugserver and allow
 developer tools access for your terminal if prompted.
 
-1. In **Hello Graphics**, put the cursor on `radius += 20`. Press
+1. In **Hello Graphics**, put the cursor on the `screen.Circle` call. Press
    **Ctrl+K, T** then **Ctrl+R**. The program pauses before it opens a
    window. **Locals** shows `radius = 20`. Press **O** to step over the
-   addition and see `40`. Press **Ctrl+R** at each remaining stop until
-   the ten rings appear.
+   call and return to the loop header. Press **Ctrl+R** to stop at the
+   next circle with `radius = 40`. Continue with **Ctrl+R** at each stop
+   until the ten rings appear.
 2. In **Bouncing Ball**, mark `x, dx = step(x, dx, width)` and run.
    Give the drawing focus to start the animation. While Delve is paused,
    the window can stop repainting or appear blank. Switch back to the

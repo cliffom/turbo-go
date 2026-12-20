@@ -678,7 +678,7 @@ class Terminal:
 
     def debug_graphics(self, project, target, moving):
         source = (project / "main.go").read_text().splitlines()
-        statement = "x, dx = step" if moving else "radius += 20"
+        statement = "x, dx = step" if moving else "screen.Circle("
         line = next(i for i, row in enumerate(source, 1) if statement in row)
         before, after = ("x = 320", "x = 323") if moving else ("radius = 20", "radius = 40")
 
@@ -710,6 +710,10 @@ class Terminal:
         check(any("dlv dap --client-addr=unix:" in p for p in self.processes()), "No Delve")
         self.keys("o")
         self.expect("step  main.go:", " Locals ")
+        if not moving:
+            # Step Over returns to the loop header. Inspect radius in the next iteration.
+            self.keys("C-r")
+            self.expect("▶●", after)
         stepped = locals_value(after)
         capture("moving-step" if moving else "drawing-step", stepped)
         self.keys("C-r")
@@ -717,7 +721,7 @@ class Terminal:
             self.expect(f"▶● {end:3}│", " Locals ")
             locals_value("y = 242")
         else:
-            for radius in range(40, 201, 20):
+            for radius in range(60, 201, 20):
                 self.expect("▶●", f"radius = {radius}")
                 self.keys("C-r")
             self.expect("Enter Send", "Ctrl+D EOF")

@@ -79,14 +79,14 @@ type graphicsExample struct {
 }
 
 var graphicsExamples = []graphicsExample{
-	{project.HelloGraphics, "Hello Graphics", "Draw ten yellow rings.", "Change Yellow to LightCyan. Break on radius += 20 and step with O."},
+	{project.HelloGraphics, "Hello Graphics", "Draw ten yellow rings.", "Change Yellow to LightCyan. Break on screen.Circle and press Ctrl+R at each stop to watch radius grow."},
 	{project.ColorPalette, "Color Palette", "Compare the 16 VGA colors.", "Change the gap between swatches."},
 	{project.RandomLines, "Random Lines", "Scatter colorful lines.", "Change the number of lines."},
 	{project.Mandelbrot, "Mandelbrot", "Explore a fractal boundary.", "Raise the iteration limit to see more detail."},
 	{project.BouncingBall, "Bouncing Ball", "Bounce a ball off four walls.", "Change dx for a faster ball. Break on x, dx = step and step with O."},
 	{project.Starfield, "Starfield", "Fly through a field of stars.", "Increase the speed to fly faster."},
-	{project.Paint, "Paint", "Drag or draw with arrow keys.", "Left drag or hold arrows. Space changes color and C clears. Try a larger brush radius."},
-	{project.BrickBreaker, "Brick Breaker", "Clear bricks with a paddle.", "Left and Right move. Space serves or restarts. Try a wider paddle."},
+	{project.Paint, "Paint", "Drag or draw with arrow keys.", "Left drag or hold arrows. Space changes color and C clears. Increase radius in newBrush for a larger dot."},
+	{project.BrickBreaker, "Brick Breaker", "Clear bricks with a paddle.", "Left and Right move. Space serves or restarts. Increase paddleWidth for easier catches. AnimateFixed runs the game at 60 ticks per second."},
 	{project.PixelSprites, "Pixel Sprites", "Draw one creature at four scales.", "MustNewSprite panics if the built-in artwork is invalid.\nUse NewSprite for art from a file so you can handle errors.\nSwap a + for a * or change a palette color and run again.\nAdd a space at the start of every row. How far does each copy move at its scale?"},
 	{project.DrawingSprites, "Drawing Sprites", "Capture hollow and shaded tiles.", "Change the outline color before the first Sprite(). Run again to see every copy change. Now change only the fill color. Which row changes?"},
 	{project.DrawingLayers, "Drawing Layers", "Reuse a changing flower.", "After taking the snapshot with art.Sprite(), change LightRed to LightBlue and run again.\nWhich flowers change? Compare DrawSprite and DrawCanvas."},
@@ -102,7 +102,7 @@ Type screen. then Ctrl+K, M for completion. Ctrl+Q, H on a method name opens its
 
 Pixels start at (0,0) in the upper left. X grows right and Y down. Drawing clips at the edges. Try 16 VGA colors or RGB(40,120,160).
 
-Call Show once for a picture or Animate once for moving frames. Clear each frame to avoid trails. Only the focused window takes graphics input. Switch to the terminal for Ctrl+C Stop.
+Call one display method per program. Use Show for a picture or Animate for moving frames. The examples set titles with ShowWithOptions, AnimateWithOptions or AnimateFixed. Only the focused window takes graphics input. Switch to the terminal for Ctrl+C Stop.
 
 For optional debugging use Ctrl+K, T to mark a line, Ctrl+R to run, O to step and Ctrl+R to continue. Ctrl+P, D, L shows all Locals. A paused window may stop repainting.`
 
