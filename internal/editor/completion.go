@@ -60,6 +60,21 @@ func skipCallSpace(s string) string {
 	}
 }
 
+// WantsFunctionValue recognizes assignment targets, keyed fields and nil
+// checks where inserting a call would replace a reference to the function.
+func (b *Buffer) WantsFunctionValue(end Position) bool {
+	after := skipCallSpace(b.LineSuffix(end))
+	switch {
+	case strings.HasPrefix(after, "=="), strings.HasPrefix(after, "!="):
+		rest, ok := strings.CutPrefix(skipCallSpace(after[2:]), "nil")
+		next, _ := utf8.DecodeRuneInString(rest)
+		return ok && !WordRune(next)
+	case strings.HasPrefix(after, "="), strings.HasPrefix(after, ":"):
+		return true
+	}
+	return false
+}
+
 // callSuffix returns the text between the name and the opening
 // parenthesis. Leave an unfinished type argument list alone.
 func (b *Buffer) callSuffix(end Position) (args string, hasParen, ok bool) {

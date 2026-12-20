@@ -519,6 +519,12 @@ func TestLiveLanguageWorkspace(t *testing.T) {
 			t.Fatalf("%s: got %q, want %q\n%s", label, got, want, screenText(a))
 		}
 	}
+	const flags = "package main\nimport \"flag\"\nfunc main(){ flags := flag.NewFlagSet(\"test\", 0); "
+	complete(flags+"flags.Us| }", "Usage", flags+"flags.Usage(|) }")
+	complete(flags+"flags.Us| = func(){} }", "Usage", flags+"flags.Usage| = func(){} }")
+	complete(flags+"flag.Us| }", "Usage", flags+"flag.Usage(|) }")
+	const local = "package main\nfunc main(){ handle := func(n int){}; "
+	complete(local+"han| }", "handle", local+"handle(|) }")
 	complete("package main\n// Pri|\nfunc Print() {}\n", "Print", "package main\n// Print|\nfunc Print() {}\n")
 	complete("package main\nfunc Clone[T any](v T) T { return v }\nfunc main(){ Clo|[int](1) }\n", "Clone", "package main\nfunc Clone[T any](v T) T { return v }\nfunc main(){ Clone[int](|1) }\n")
 	complete("package main\nimport \"fmt\"\nfunc main(){ fmt.Pr| /* log */(1) }\n", "Print", "package main\nimport \"fmt\"\nfunc main(){ fmt.Print /* log */(|1) }\n")
@@ -1121,31 +1127,79 @@ func TestLiveDefinitionNavigation(t *testing.T) {
 func TestCallCompletion(t *testing.T) {
 	isolateState(t)
 	for _, tc := range []struct {
-		kind               int
-		suffix, text, want string
-		col                int
+		kind                       int
+		detail, suffix, text, want string
 	}{
-		{lsp.CompletionFunction, "", "Fprintln", "fmt.Fprintln()", 13},
-		{lsp.CompletionFunction, "(w, x)", "Fprintln", "fmt.Fprintln(w, x)", 13},
-		{lsp.CompletionMethod, " (x)", "Foo", "fmt.Foo (x)", 9},
-		{lsp.CompletionMethod, "", "Foo()", "fmt.Foo()", 8},
-		{lsp.CompletionField, "", "Field", "fmt.Field", 9},
+		{lsp.CompletionFunction, "", "", "Fprintln", "Fprintln(|)"},
+		{lsp.CompletionFunction, "", "(w, x)", "Fprintln", "Fprintln(|w, x)"},
+		{lsp.CompletionMethod, "", " (x)", "Foo", "Foo (|x)"},
+		{lsp.CompletionMethod, "", "", "Foo()", "Foo(|)"},
+		{lsp.CompletionField, "", "", "Field", "Field|"},
+		{lsp.CompletionField, "func()", "", "Fn", "Fn(|)"},
+		{lsp.CompletionVariable, "func(n int) error", "", "Fn", "Fn(|)"},
+		{lsp.CompletionVariable, "func(int)", " /* keep */(42)", "Fn", "Fn /* keep */(|42)"},
+		{lsp.CompletionField, "func()", " /* keep */ = fn", "Fn", "Fn| /* keep */ = fn"},
+		{lsp.CompletionVariable, "func()", " := fn", "Fn", "Fn| := fn"},
+		{lsp.CompletionField, "func()", " != nil", "Fn", "Fn| != nil"},
+		{lsp.CompletionVariable, "func()", " == nil", "Fn", "Fn| == nil"},
+		{lsp.CompletionVariable, "func() int", " == nilCount", "Fn", "Fn(|) == nilCount"},
+		{lsp.CompletionField, "func()", ": fn", "Fn", "Fn|: fn"},
+		{lsp.CompletionField, "[]func()", "", "Fns", "Fns|"},
+		{lsp.CompletionVariable, "int", "", "Flag", "Flag|"},
 	} {
 		a := setup(t, 80, 25)
 		d := a.current()
-		before := "fmt.F" + tc.suffix
-		d.Insert(before)
+		d.Insert("pkg.F" + tc.suffix)
 		d.Move(0, 5)
 		a.lang.version = a.lang.snapshotFile(d).Version
 		edit := lsp.Edit{Range: lsp.Range{Start: lsp.Position{Character: 4}, End: lsp.Position{Character: 5}}, NewText: tc.text}
-		a.lang.popup = popup{items: []lsp.Suggestion{{Kind: tc.kind, TextEdit: &edit}}}
+		a.lang.popup = popup{items: []lsp.Suggestion{{Kind: tc.kind, Detail: tc.detail, TextEdit: &edit}}}
 		press(a, tcell.KeyEnter)
-		if d.Text() != tc.want || d.Col() != tc.col {
-			t.Errorf("got %q at %d, want %q at %d", d.Text(), d.Col(), tc.want, tc.col)
+		if got := textWithCursor(d); got != "pkg."+tc.want {
+			t.Errorf("%q %q: got %q, want %q", tc.detail, tc.suffix, got, "pkg."+tc.want)
 		}
 		press(a, tcell.KeyCtrlZ)
-		if d.Text() != before || d.Col() != 5 {
-			t.Fatal(d.Text(), d.Col())
+		if got := textWithCursor(d); got != "pkg.F|"+tc.suffix {
+			t.Fatal(got)
+		}
+	}
+}
+
+func TestVariableCompletionWithImport(t *testing.T) {
+	isolateState(t)
+	// Before import, gopls sometimes knows only that the symbol is a variable.
+	for _, tc := range []struct{ detail, want string }{
+		{`var (from "flag")`, "Usage|"},
+		{`func() (from "flag")`, "Usage(|)"},
+	} {
+		a := setup(t, 80, 25)
+		d := a.current()
+		d.Insert("package main\n\nfunc main(){ flag.Us }")
+		d.Move(2, 20)
+		before := textWithCursor(d)
+		pos := lsp.Position{Line: 1}
+		item := lsp.Suggestion{
+			Kind: lsp.CompletionVariable, Detail: tc.detail,
+			TextEdit:            &lsp.Edit{Range: lsp.Range{Start: lsp.Position{Line: 2, Character: 18}, End: lsp.Position{Line: 2, Character: 20}}, NewText: "Usage"},
+			AdditionalTextEdits: []lsp.Edit{{Range: lsp.Range{Start: pos, End: pos}, NewText: "\nimport \"flag\"\n"}},
+		}
+		show := func() {
+			a.lang.version = a.lang.snapshotFile(d).Version
+			a.lang.popup = popup{items: []lsp.Suggestion{item}}
+		}
+		show()
+		press(a, tcell.KeyEsc)
+		if got := textWithCursor(d); got != before {
+			t.Fatal(got)
+		}
+		show()
+		press(a, tcell.KeyEnter)
+		if got := textWithCursor(d); got != "package main\n\nimport \"flag\"\n\nfunc main(){ flag."+tc.want+" }" {
+			t.Fatal(got)
+		}
+		press(a, tcell.KeyCtrlZ)
+		if got := textWithCursor(d); got != before {
+			t.Fatal(got)
 		}
 	}
 }
