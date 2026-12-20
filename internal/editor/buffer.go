@@ -22,6 +22,7 @@ type snapshot struct {
 	points    map[int]bool
 	bookmarks map[BookmarkID]int
 	shifts    []lineShift
+	splits    []splitBlock
 }
 
 type lineShift struct {
@@ -36,6 +37,7 @@ type lineShift struct {
 // Use New to create a buffer with at least one editable line.
 type Buffer struct {
 	snapshot
+	context    pairContext
 	version    uint64
 	undo, redo []snapshot
 	source     string
@@ -61,6 +63,18 @@ func (b *Buffer) Col() int { return b.col }
 
 // Line returns an immutable line without its newline.
 func (b *Buffer) Line(i int) string { return b.lines[i] }
+
+// LineSuffix returns the rest of a line starting at a rune position.
+func (b *Buffer) LineSuffix(pos Position) string {
+	line := b.lines[pos.Row]
+	for i := range line {
+		if pos.Col == 0 {
+			return line[i:]
+		}
+		pos.Col--
+	}
+	return ""
+}
 
 // Len reports the number of lines, including a trailing empty line.
 func (b *Buffer) Len() int { return len(b.lines) }
@@ -143,11 +157,32 @@ func (b *Buffer) Undo() { b.history(true) }
 // Redo reapplies one edit.
 func (b *Buffer) Redo() { b.history(false) }
 
+// PlainNewline copies leading whitespace without interpreting Go syntax.
+func (b *Buffer) PlainNewline() {
+	start, _ := b.bounds()
+	line := b.lines[start.Row]
+	indent := len(line) - len(strings.TrimLeft(line, " \t"))
+	b.Insert("\n" + line[:min(start.Col, indent)])
+}
+
 // Newline inserts a line break with Go-style indentation.
 func (b *Buffer) Newline() {
 	start, _ := b.bounds()
 	prefix := string([]rune(b.lines[start.Row])[:start.Col])
 	indent := prefix[:len(prefix)-len(strings.TrimLeft(prefix, " \t"))]
+	// Split an empty pair atomically and keep the cursor on the body line.
+	if !b.Selected() && strings.HasSuffix(prefix, "{") && strings.HasPrefix(b.lines[start.Row][len(prefix):], "}") {
+		if mode, _ := b.pairMode(start.Row, prefix); mode == codeMode {
+			b.Insert("\n" + indent + "\t\n" + indent)
+			// The insertion has already detached the line markers from history.
+			if len(b.splits) == historyLimit {
+				b.splits = b.splits[1:]
+			}
+			b.splits = append(b.splits, splitBlock{open: start.Row + 1, close: b.row + 1, depth: lineBraceDepth(strings.TrimSuffix(prefix, "{"))})
+			b.Move(start.Row+1, len(indent)+1)
+			return
+		}
+	}
 	if strings.Contains(prefix, "{") && b.opensBlock(start.Row, prefix) {
 		indent += "\t"
 	}
@@ -221,6 +256,7 @@ func (b *Buffer) recordLine() {
 }
 
 func (b *Buffer) remember(previous snapshot) []string {
+	b.context.invalidate(&previous)
 	b.version++
 	b.cached = false
 	b.undo = append(b.undo, previous)
@@ -252,6 +288,7 @@ func (b *Buffer) history(back bool) {
 		b.version++
 		b.cached = false
 		last := &(*from)[n-1]
+		b.context.invalidate(last)
 		inverse := b.snapshot
 		if last.lines == nil {
 			inverse = inverse.singleLine(last.editedRow)
@@ -324,6 +361,7 @@ func (b *Buffer) ReplaceText(src string) {
 		return
 	}
 	b.record()
+	b.splits = nil
 	b.lines = strings.Split(src, "\n")
 	b.Move(b.row, b.col)
 	b.shifts = []lineShift{{shiftAfter: -1}}

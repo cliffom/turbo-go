@@ -334,7 +334,7 @@ func (a *app) acceptSuggestion() {
 		return
 	}
 	edits := bufferEdits(d, append([]lsp.Edit{*item.TextEdit}, item.AdditionalTextEdits...))
-	if len(edits) == 0 || !d.Apply(edits[0], edits[1:]) {
+	if len(edits) == 0 || !d.ApplyCompletion(edits[0], edits[1:], item.Callable()) {
 		a.status = "Invalid completion"
 	}
 }

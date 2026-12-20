@@ -131,6 +131,9 @@ func (b *Buffer) replace(text string, record bool) {
 		}
 		if removed > 0 || added > 0 || edit.bookmark != bookmarkDefault {
 			b.spliceLines(edit)
+			if len(b.splits) > 0 && a.Row == z.Row && a.Col > 0 && n > 0 && strings.Contains(suffix, "{") {
+				b.wrapOpeners(a.Row+1, n, strings.TrimSuffix(b.lines[z.Row], suffix), strings.TrimSuffix(parts[n], suffix))
+			}
 		}
 		b.lines = slices.Replace(b.lines, a.Row, z.Row+1, parts...)
 	}
@@ -139,6 +142,19 @@ func (b *Buffer) replace(text string, record bool) {
 
 func (b *Buffer) spliceLines(edit lineShift) {
 	b.shifts = append(b.shifts, edit)
+	// Keep the old positions in the undo snapshot. A removed endpoint
+	// or a join that collapses the pair ends automatic closer reuse.
+	if len(b.splits) > 0 {
+		shifted := make([]splitBlock, 0, len(b.splits))
+		for _, pair := range b.splits {
+			first, last := edit.forward(pair.open), edit.forward(pair.close)
+			if first > 0 && last > first {
+				pair.open, pair.close = first, last
+				shifted = append(shifted, pair)
+			}
+		}
+		b.splits = shifted
+	}
 	points := map[int]bool{}
 	for line := range b.points {
 		if dest := edit.forward(line); dest != 0 {

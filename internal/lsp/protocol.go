@@ -72,13 +72,19 @@ type Suggestion struct {
 
 // LSP CompletionItemKind and InsertTextFormat values.
 const (
-	completionMethod = 2
-	completionField  = 5
-	insertSnippet    = 2
+	CompletionMethod   = 2
+	CompletionFunction = 3
+	CompletionField    = 5
+	insertSnippet      = 2
 )
 
+// Callable identifies function and method completions.
+func (s Suggestion) Callable() bool {
+	return s.Kind == CompletionFunction || s.Kind == CompletionMethod
+}
+
 // Member reports whether gopls identified a method or field.
-func (s Suggestion) Member() bool { return s.Kind == completionMethod || s.Kind == completionField }
+func (s Suggestion) Member() bool { return s.Kind == CompletionMethod || s.Kind == CompletionField }
 
 // DiagnosticCode retains symbolic gopls codes. Numeric codes from other
 // producers have no matching local topics and must not drop the report.

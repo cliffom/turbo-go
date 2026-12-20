@@ -860,7 +860,9 @@ Press **Ctrl+P**, then **E** for Edit. Use these local letters.
 
 Toggle Comment, Delete Line, Indent and Unindent leave the last line alone if the selection ends at its first column. These editing commands leave the clipboard untouched. Each change takes one **Ctrl+Z** to undo. **Ctrl+Y** redoes it.
 
-**Enter** copies leading whitespace and adds a tab after a Go opening brace, even with trailing spaces or a comment. Typing a closing brace on a blank line aligns it with the matching opener. Pasted text keeps its indentation. **Ctrl+G** still formats the file explicitly.
+In Go source, type `(`, `[`, `{`, a double or single quote, or a backtick to insert both halves and leave the cursor between them. For example, typing `func test(` gives `func test()` with the cursor between the parentheses. Type the closing character to move past it. **Ctrl+Z** removes a newly inserted pair in one step. Pairing works before gopls starts. It leaves pasted text, comments and the contents of literals alone.
+
+In Go source, **Enter** between `{` and `}` creates an indented blank line for the body and aligns the closing brace with the opening line. **Ctrl+Z** returns to the inline pair. Typing `}` on the blank line reuses the closing brace from the split. In other files, **Enter** copies the indentation without expanding braces. Elsewhere in Go source, **Enter** copies leading whitespace and adds a tab after a Go opening brace, even with trailing spaces or a comment. Typing a closing brace on a blank line aligns it with the matching opener. Pasted text keeps its indentation. **Ctrl+G** still formats the file explicitly.
 
 **Options → Syntax Colors** (**Ctrl+P, O, S**) toggles Go colors and bracket highlighting for the session. On the classic blue desktop, type names are mint and function and method declarations and calls are pink. In `b.Text() != b.saved.Text`, only the first `Text` is pink. The colors use the current buffer and work without gopls. In large files, keywords and bracket matches update as you type. During rapid edits or window switches, name colors catch up after a brief pause. Incomplete code and ambiguous calls such as type conversions can affect how names are colored.
 
@@ -962,7 +964,7 @@ Live Problems underlines the affected text. On supported terminals, errors use r
 ### Completion and imports
 
 - Type a dot after a package or value, or press **Ctrl+K, M** or **Ctrl+Space**. Keep typing to narrow the list. **Backspace** broadens it again, even after a typo leaves no matches. For example, erase `app` from `fmt.app` to see all of `fmt.` again. Deleting the dot or pressing **Esc** closes the list. Press **Ctrl+Space** or choose **Edit → Complete** to reopen it.
-- Use ↑/↓ to highlight a suggestion and **Enter** to accept it. **Tab** still indents. When gopls supplies a missing import, Turbo Go applies it with the completion. One undo removes both. Accepting a suggestion neither saves the file nor installs a package.
+- Use ↑/↓ to highlight a suggestion and **Enter** to accept it. Accepting a function or method such as `fmt.Fprintln` places the cursor inside `()` so you can type arguments immediately. Turbo Go keeps existing type arguments and call arguments, including inline comments before the parentheses. Completing a name in a documentation comment or a function declaration leaves the suggested text intact. **Tab** still indents. When gopls supplies a missing import, Turbo Go applies it with the completion. One undo removes both. Accepting a suggestion neither saves the file nor installs a package.
 - **Edit → Organize Imports** (**Ctrl+P, E, Z**) asks gopls to remove unused imports and add missing imports it can resolve in the current Go file, including unsaved changes. **Esc** cancels a pending request. Typing also cancels it. **Ctrl+Z** reverses the whole change. The command leaves files on disk untouched and does not install packages. **Format Go** remains separate.
 
 ### Symbols and references

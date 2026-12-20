@@ -494,11 +494,37 @@ func TestLiveLanguageWorkspace(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyCtrlP, "?", tcell.KeyEnter)
-	if !strings.Contains(scratch.Text(), "\"strings\"") || !strings.Contains(scratch.Text(), "strings.ToUpper") {
+	if !strings.Contains(scratch.Text(), "\"strings\"") || !strings.Contains(scratch.Text(), "strings.ToUpper()") {
 		t.Fatal(scratch.Text())
 	}
 	press(a, tcell.KeyCtrlZ)
 	if scratch.Text() != "package main\n\nfunc main(){ strings.ToU }\n" {
+		t.Fatal(scratch.Text())
+	}
+	complete := func(source, label, want string) {
+		t.Helper()
+		before, after, _ := strings.Cut(source, "|")
+		scratch.ReplaceText(before + after)
+		scratch.Move(strings.Count(before, "\n"), len(before)-strings.LastIndexByte(before, '\n')-1)
+		press(a, tcell.KeyCtrlSpace)
+		await(func() bool { return a.lang.popup.visible() })
+		for i, item := range a.lang.popup.items {
+			if item.Label == label {
+				a.lang.popup.index = i
+				press(a, tcell.KeyEnter)
+				break
+			}
+		}
+		if got := textWithCursor(scratch); got != want {
+			t.Fatalf("%s: got %q, want %q\n%s", label, got, want, screenText(a))
+		}
+	}
+	complete("package main\n// Pri|\nfunc Print() {}\n", "Print", "package main\n// Print|\nfunc Print() {}\n")
+	complete("package main\nfunc Clone[T any](v T) T { return v }\nfunc main(){ Clo|[int](1) }\n", "Clone", "package main\nfunc Clone[T any](v T) T { return v }\nfunc main(){ Clone[int](|1) }\n")
+	complete("package main\nimport \"fmt\"\nfunc main(){ fmt.Pr| /* log */(1) }\n", "Print", "package main\nimport \"fmt\"\nfunc main(){ fmt.Print /* log */(|1) }\n")
+	complete("package main\nimport \"fmt\"\nfunc main(){ fmt.Fpr| }\n", "Fprintln", "package main\nimport \"fmt\"\nfunc main(){ fmt.Fprintln(|) }\n")
+	press(a, "w)")
+	if scratch.Line(2) != "func main(){ fmt.Fprintln(w) }" || scratch.Col() != 28 {
 		t.Fatal(scratch.Text())
 	}
 	// Verify diagnostics from a fresh server before opening the saved modules.
@@ -1089,5 +1115,147 @@ func TestLiveDefinitionNavigation(t *testing.T) {
 		if a.bookmark() != origin || a.lang.preview != nil || d.Text() != src || !d.dirty() || !d.CanUndo() {
 			t.Fatal("lost unsaved caller", screenText(a))
 		}
+	}
+}
+
+func TestCallCompletion(t *testing.T) {
+	isolateState(t)
+	for _, tc := range []struct {
+		kind               int
+		suffix, text, want string
+		col                int
+	}{
+		{lsp.CompletionFunction, "", "Fprintln", "fmt.Fprintln()", 13},
+		{lsp.CompletionFunction, "(w, x)", "Fprintln", "fmt.Fprintln(w, x)", 13},
+		{lsp.CompletionMethod, " (x)", "Foo", "fmt.Foo (x)", 9},
+		{lsp.CompletionMethod, "", "Foo()", "fmt.Foo()", 8},
+		{lsp.CompletionField, "", "Field", "fmt.Field", 9},
+	} {
+		a := setup(t, 80, 25)
+		d := a.current()
+		before := "fmt.F" + tc.suffix
+		d.Insert(before)
+		d.Move(0, 5)
+		a.lang.version = a.lang.snapshotFile(d).Version
+		edit := lsp.Edit{Range: lsp.Range{Start: lsp.Position{Character: 4}, End: lsp.Position{Character: 5}}, NewText: tc.text}
+		a.lang.popup = popup{items: []lsp.Suggestion{{Kind: tc.kind, TextEdit: &edit}}}
+		press(a, tcell.KeyEnter)
+		if d.Text() != tc.want || d.Col() != tc.col {
+			t.Errorf("got %q at %d, want %q at %d", d.Text(), d.Col(), tc.want, tc.col)
+		}
+		press(a, tcell.KeyCtrlZ)
+		if d.Text() != before || d.Col() != 5 {
+			t.Fatal(d.Text(), d.Col())
+		}
+	}
+}
+
+func TestPairInput(t *testing.T) {
+	isolateState(t)
+	for _, size := range [][2]int{{40, 14}, {80, 25}, {132, 43}} {
+		a := setup(t, size[0], size[1])
+		d := a.current()
+		press(a, "f([")
+		if d.Text() != "f([])" || d.Col() != 3 {
+			t.Fatal(screenText(a))
+		}
+		press(a, "i])")
+		if d.Text() != "f([i])" || d.Col() != 6 {
+			t.Fatal(screenText(a))
+		}
+		d.path = "notes.txt"
+		press(a, "(")
+		if d.Text() != "f([i])(" {
+			t.Fatal(d.Text())
+		}
+	}
+}
+
+func TestCallableContexts(t *testing.T) {
+	isolateState(t)
+	for _, tc := range []struct{ before, completion, want string }{
+		{"fmt.Pr| /* log */(x)", "Print", "fmt.Print /* log */(|x)"},
+		{"fmt.Pr|/* first */ /* ( */ (x)", "Print", "fmt.Print/* first */ /* ( */ (|x)"},
+		{"pkg.F| /* ü */ [int] /* call */ (x)", "Foo", "pkg.Foo /* ü */ [int] /* call */ (|x)"},
+		{"pkg.F|[int] /* note */", "Foo", "pkg.Foo[int](|) /* note */"},
+		{"fmt.Pr| // (", "Print", "fmt.Print(|) // ("},
+		{"fmt.Pr| /* unfinished (", "Print", "fmt.Print(|) /* unfinished ("},
+		{"slices.Clo|[[]int](values)", "Clone", "slices.Clone[[]int](|values)"},
+		{"pkg.F|[map[string]界] (x)", "Foo", "pkg.Foo[map[string]界] (|x)"},
+		{"pkg.F|[\n []int,\n](x)", "Foo", "pkg.Foo[\n []int,\n](|x)"},
+		{"pkg.F|[struct{ X int `json:\"]\"` }](x)", "Foo", "pkg.Foo[struct{ X int `json:\"]\"` }](|x)"},
+		{"pkg.F|[int]", "Foo", "pkg.Foo[int](|)"},
+		{"pkg.F|[int", "Foo", "pkg.Foo|[int"},
+		{"// Pri|", "Print", "// Print|"},
+		{"/* docs\n Pri| */", "Print", "/* docs\n Print| */"},
+		{"func TestM|", "TestMain(m *testing.M)", "func TestMain(m *testing.M)|"},
+		{"func TestM|", "TestMain", "func TestMain|"},
+		{"func (r R) Pri|", "Print", "func (r R) Print|"},
+	} {
+		t.Run(tc.before, func(t *testing.T) {
+			a := setup(t, 80, 25)
+			d := a.current()
+			before, after, _ := strings.Cut(tc.before, "|")
+			d.Insert(before + after)
+			row := strings.Count(before, "\n")
+			col := len(before) - strings.LastIndexByte(before, '\n') - 1
+			d.Move(row, col)
+			start := strings.LastIndexAny(d.Line(row)[:col], " .") + 1
+			a.lang.version = a.lang.snapshotFile(d).Version
+			edit := lsp.Edit{Range: lsp.Range{Start: lsp.Position{Line: row, Character: start}, End: lsp.Position{Line: row, Character: col}}, NewText: tc.completion}
+			a.lang.popup = popup{items: []lsp.Suggestion{{Kind: lsp.CompletionFunction, TextEdit: &edit}}}
+			press(a, tcell.KeyEnter)
+			if got := textWithCursor(d); got != tc.want {
+				t.Errorf("got %q, want %q", got, tc.want)
+			}
+			press(a, tcell.KeyCtrlZ)
+			if d.Text() != before+after || d.Row() != row || d.Col() != col {
+				t.Fatal(d.Text(), d.Row(), d.Col())
+			}
+		})
+	}
+}
+
+func TestFunctionPair(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := a.current()
+	press(a, "func test(")
+	if d.Text() != "func test()" || d.Col() != 10 {
+		t.Fatal(d.Text(), d.Col())
+	}
+	press(a, ") {")
+	if d.Text() != "func test() {}" || d.Col() != 13 {
+		t.Fatal(d.Text(), d.Col())
+	}
+	press(a, tcell.KeyEnter)
+	if d.Text() != "func test() {\n\t\n}" || d.Row() != 1 || d.Col() != 1 {
+		t.Fatal(d.Text(), d.Row(), d.Col())
+	}
+	press(a, "if ok {", tcell.KeyEnter)
+	if d.Text() != "func test() {\n\tif ok {\n\t\t\n\t}\n}" || d.Row() != 2 || d.Col() != 2 {
+		t.Fatal(d.Text(), d.Row(), d.Col())
+	}
+}
+
+func textWithCursor(d *document) string {
+	lines := strings.Split(d.Text(), "\n")
+	line := []rune(lines[d.Row()])
+	lines[d.Row()] = string(line[:d.Col()]) + "|" + string(line[d.Col():])
+	return strings.Join(lines, "\n")
+}
+
+func TestPlainTextEnter(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := a.current()
+	d.path = "notes.txt"
+	press(a, "  {}", tcell.KeyLeft, tcell.KeyEnter)
+	if got := textWithCursor(d); got != "  {\n  |}" {
+		t.Fatalf("got %q", got)
+	}
+	press(a, tcell.KeyCtrlZ)
+	if got := textWithCursor(d); got != "  {|}" {
+		t.Fatalf("undo got %q", got)
 	}
 }

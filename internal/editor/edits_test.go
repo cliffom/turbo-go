@@ -73,3 +73,18 @@ func TestApplyEditsTracksCursor(t *testing.T) {
 		}
 	}
 }
+
+func TestGenericCompletionWithImport(t *testing.T) {
+	const src = "package p\n\nfunc f(){ slices.Clo[[]int] }"
+	b := New(src)
+	b.Move(2, 20)
+	name := Edit{Position{2, 17}, Position{2, 20}, "Clone"}
+	imp := Edit{Position{1, 0}, Position{1, 0}, "\nimport \"slices\"\n"}
+	if !b.ApplyCompletion(name, []Edit{imp}, true) || b.Text() != "package p\n\nimport \"slices\"\n\nfunc f(){ slices.Clone[[]int]() }" || b.Row() != 4 || b.Col() != 30 {
+		t.Fatal(b.Text(), b.Row(), b.Col())
+	}
+	b.Undo()
+	if b.Text() != src || b.CanUndo() || b.Row() != 2 || b.Col() != 20 {
+		t.Fatal(b.Text(), b.Row(), b.Col())
+	}
+}
