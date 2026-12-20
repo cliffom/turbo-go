@@ -43,11 +43,28 @@ func (b *Buffer) ApplyCompletion(primary Edit, extra []Edit, callable bool) bool
 	return true
 }
 
+// A block comment without a newline acts like a space in Go. Stop at
+// line breaks, which may terminate the statement, and incomplete comments.
+func skipCallSpace(s string) string {
+	for {
+		s = strings.TrimLeft(s, " \t")
+		rest, ok := strings.CutPrefix(s, "/*")
+		if !ok {
+			return s
+		}
+		comment, tail, closed := strings.Cut(rest, "*/")
+		if !closed || strings.Contains(comment, "\n") {
+			return s
+		}
+		s = tail
+	}
+}
+
 // callSuffix returns the text between the name and the opening
 // parenthesis. Leave an unfinished type argument list alone.
 func (b *Buffer) callSuffix(end Position) (args string, hasParen, ok bool) {
 	suffix := b.LineSuffix(end)
-	after := strings.TrimLeft(suffix, " \t")
+	after := skipCallSpace(suffix)
 	if strings.HasPrefix(after, "[") {
 		// Match Go tokens so nested types and quoted brackets in struct tags
 		// do not end the type argument list early.
@@ -55,14 +72,14 @@ func (b *Buffer) callSuffix(end Position) (args string, hasParen, ok bool) {
 		if closeAt < 0 && end.Row+1 < b.Len() {
 			offset := b.lineStart(end.Row) + len(b.Line(end.Row)) - len(suffix)
 			suffix = b.Text()[offset:]
-			after = strings.TrimLeft(suffix, " \t")
+			after = skipCallSpace(suffix)
 			closeAt = pairOffset(after, 0)
 		}
 		if closeAt < 0 {
 			return "", false, false
 		}
 		args = suffix[:len(suffix)-len(after)+closeAt+1]
-		after = strings.TrimLeft(after[closeAt+1:], " \t")
+		after = skipCallSpace(after[closeAt+1:])
 	}
 	if strings.HasPrefix(after, "(") {
 		return suffix[:len(suffix)-len(after)], true, true

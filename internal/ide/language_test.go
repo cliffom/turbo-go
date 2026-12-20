@@ -521,6 +521,7 @@ func TestLiveLanguageWorkspace(t *testing.T) {
 	}
 	complete("package main\n// Pri|\nfunc Print() {}\n", "Print", "package main\n// Print|\nfunc Print() {}\n")
 	complete("package main\nfunc Clone[T any](v T) T { return v }\nfunc main(){ Clo|[int](1) }\n", "Clone", "package main\nfunc Clone[T any](v T) T { return v }\nfunc main(){ Clone[int](|1) }\n")
+	complete("package main\nimport \"fmt\"\nfunc main(){ fmt.Pr| /* log */(1) }\n", "Print", "package main\nimport \"fmt\"\nfunc main(){ fmt.Print /* log */(|1) }\n")
 	complete("package main\nimport \"fmt\"\nfunc main(){ fmt.Fpr| }\n", "Fprintln", "package main\nimport \"fmt\"\nfunc main(){ fmt.Fprintln(|) }\n")
 	press(a, "w)")
 	if scratch.Line(2) != "func main(){ fmt.Fprintln(w) }" || scratch.Col() != 28 {
@@ -1173,6 +1174,12 @@ func TestPairInput(t *testing.T) {
 func TestCallableContexts(t *testing.T) {
 	isolateState(t)
 	for _, tc := range []struct{ before, completion, want string }{
+		{"fmt.Pr| /* log */(x)", "Print", "fmt.Print /* log */(|x)"},
+		{"fmt.Pr|/* first */ /* ( */ (x)", "Print", "fmt.Print/* first */ /* ( */ (|x)"},
+		{"pkg.F| /* ü */ [int] /* call */ (x)", "Foo", "pkg.Foo /* ü */ [int] /* call */ (|x)"},
+		{"pkg.F|[int] /* note */", "Foo", "pkg.Foo[int](|) /* note */"},
+		{"fmt.Pr| // (", "Print", "fmt.Print(|) // ("},
+		{"fmt.Pr| /* unfinished (", "Print", "fmt.Print(|) /* unfinished ("},
 		{"slices.Clo|[[]int](values)", "Clone", "slices.Clone[[]int](|values)"},
 		{"pkg.F|[map[string]界] (x)", "Foo", "pkg.Foo[map[string]界] (|x)"},
 		{"pkg.F|[\n []int,\n](x)", "Foo", "pkg.Foo[\n []int,\n](|x)"},
@@ -1236,4 +1243,19 @@ func textWithCursor(d *document) string {
 	line := []rune(lines[d.Row()])
 	lines[d.Row()] = string(line[:d.Col()]) + "|" + string(line[d.Col():])
 	return strings.Join(lines, "\n")
+}
+
+func TestPlainTextEnter(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := a.current()
+	d.path = "notes.txt"
+	press(a, "  {}", tcell.KeyLeft, tcell.KeyEnter)
+	if got := textWithCursor(d); got != "  {\n  |}" {
+		t.Fatalf("got %q", got)
+	}
+	press(a, tcell.KeyCtrlZ)
+	if got := textWithCursor(d); got != "  {|}" {
+		t.Fatalf("undo got %q", got)
+	}
 }

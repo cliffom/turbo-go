@@ -403,7 +403,11 @@ func (a *app) editorKey(k *tcell.EventKey) {
 		case tcell.KeyDelete:
 			b.Erase(false)
 		case tcell.KeyEnter:
-			b.Newline()
+			if goSource(b) {
+				b.Newline()
+			} else {
+				b.PlainNewline()
+			}
 		case tcell.KeyTab, tcell.KeyBacktab:
 			// Queued clipboard edits replay here without dispatching commands.
 			b.Indent(key == tcell.KeyBacktab)

@@ -22,6 +22,7 @@ type snapshot struct {
 	points    map[int]bool
 	bookmarks map[BookmarkID]int
 	shifts    []lineShift
+	splits    []splitBlock
 }
 
 type lineShift struct {
@@ -156,6 +157,14 @@ func (b *Buffer) Undo() { b.history(true) }
 // Redo reapplies one edit.
 func (b *Buffer) Redo() { b.history(false) }
 
+// PlainNewline copies leading whitespace without interpreting Go syntax.
+func (b *Buffer) PlainNewline() {
+	start, _ := b.bounds()
+	line := b.lines[start.Row]
+	indent := len(line) - len(strings.TrimLeft(line, " \t"))
+	b.Insert("\n" + line[:min(start.Col, indent)])
+}
+
 // Newline inserts a line break with Go-style indentation.
 func (b *Buffer) Newline() {
 	start, _ := b.bounds()
@@ -165,6 +174,11 @@ func (b *Buffer) Newline() {
 	if !b.Selected() && strings.HasSuffix(prefix, "{") && strings.HasPrefix(b.lines[start.Row][len(prefix):], "}") {
 		if mode, _ := b.pairMode(start.Row, prefix); mode == codeMode {
 			b.Insert("\n" + indent + "\t\n" + indent)
+			// The insertion has already detached the line markers from history.
+			if len(b.splits) == historyLimit {
+				b.splits = b.splits[1:]
+			}
+			b.splits = append(b.splits, splitBlock{open: start.Row + 1, close: b.row + 1, depth: lineBraceDepth(strings.TrimSuffix(prefix, "{"))})
 			b.Move(start.Row+1, len(indent)+1)
 			return
 		}
@@ -347,6 +361,7 @@ func (b *Buffer) ReplaceText(src string) {
 		return
 	}
 	b.record()
+	b.splits = nil
 	b.lines = strings.Split(src, "\n")
 	b.Move(b.row, b.col)
 	b.shifts = []lineShift{{shiftAfter: -1}}

@@ -4,6 +4,7 @@ import (
 	"go/scanner"
 	"go/token"
 	"iter"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -49,6 +50,44 @@ func (b *Buffer) opensBlock(row int, prefix string) bool {
 	return last == token.LBRACE
 }
 
+// splitBlock tracks one-based lines like breakpoints. Only reuse a
+// closing brace when Enter split it from this particular opener.
+type splitBlock struct {
+	open, close int
+	depth       int // Distinguish nested openers on one line, even after a rename.
+}
+
+// Count only unmatched openers preceding the brace on its line. Skip
+// tokenization for the common case of one opening brace.
+func lineBraceDepth(beforeBrace string) int {
+	if !strings.Contains(beforeBrace, "{") {
+		return 0
+	}
+	depth := 0
+	for _, tok := range codeTokens(beforeBrace) {
+		switch tok {
+		case token.LBRACE:
+			depth++
+		case token.RBRACE:
+			depth = max(0, depth-1)
+		}
+	}
+	return depth
+}
+
+func (b *Buffer) splitCloser(prefix, beforeBrace, indent string) bool {
+	next := b.row + 1
+	if len(b.splits) == 0 || next >= b.Len() || !strings.HasPrefix(b.lines[next], indent+"}") {
+		return false
+	}
+	pair := splitBlock{
+		open:  strings.Count(prefix, "\n") + 1,
+		close: next + 1,
+		depth: lineBraceDepth(beforeBrace),
+	}
+	return slices.Contains(b.splits, pair)
+}
+
 // TypeBrace aligns a typed closing brace with the opener on a blank
 // line. Paste and other bulk insertions always use Insert verbatim.
 func (b *Buffer) TypeBrace() {
@@ -66,8 +105,9 @@ func (b *Buffer) typeBrace(existing bool) {
 			indent := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
 			// Typing the closer on the empty body line consumes the
 			// aligned brace directly below it.
-			if !existing && b.row+1 < b.Len() && strings.HasPrefix(b.lines[b.row+1], indent+"}") {
+			if !existing && b.splitCloser(prefix[:open], line, indent) {
 				b.DeleteLines()
+				b.splits = slices.DeleteFunc(b.splits, func(pair splitBlock) bool { return pair.close == b.row+1 })
 			} else if b.lines[b.row] != indent+"}" {
 				b.recordLine()
 				b.lines[b.row] = indent + "}"
