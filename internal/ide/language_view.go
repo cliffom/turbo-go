@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/uniseg"
@@ -125,12 +126,21 @@ func (p *docPage) selectLink(reverse bool) {
 func (a *app) languageKey(k *tcell.EventKey) bool {
 	l := &a.lang
 	p := &l.popup
-	if !p.visible() && l.query.ID == 0 {
+	identifier := a.identifiers.doc != nil
+	if identifier && !a.identifierCurrent() {
+		a.dismissLanguage()
+		return false
+	}
+	if !identifier && !p.visible() && l.query.ID == 0 {
 		return false
 	}
 	if k.Key() == tcell.KeyEsc {
 		if l.query.Method == lsp.OrganizeImports {
 			a.status = "Import update cancelled"
+		}
+		if identifier && p.doc == "" {
+			i := &a.identifiers
+			i.doc.dismissed = identifierDismissal{version: i.version, row: i.cursor.Row, start: i.cursor.Col - utf8.RuneCountInString(i.name), end: i.cursor.Col}
 		}
 		a.docBack()
 		return true
@@ -165,6 +175,11 @@ func (a *app) languageKey(k *tcell.EventKey) bool {
 			}
 			return true
 		case tcell.KeyEnter:
+			// A queued newline can lose the event-loop race to a reply.
+			if identifier && (a.identifiers.shown.IsZero() || k.When().Before(a.identifiers.shown)) {
+				a.dismissLanguage()
+				return false
+			}
 			if l.query.Target.Label != "" {
 				return true
 			}
@@ -183,7 +198,7 @@ func (a *app) languageKey(k *tcell.EventKey) bool {
 	}
 	more := len(p.items) > 0 || p.message != "" || l.query.Method == lsp.Completion
 	a.dismissLanguage()
-	if more && a.editable() && completionEdit(a.current(), k) {
+	if !identifier && more && a.editable() && completionEdit(a.current(), k) {
 		a.editorKey(k)
 		a.askLanguage(lsp.Completion, true)
 		// Old text edits are invalid as soon as the prefix changes.

@@ -54,6 +54,8 @@ type app struct {
 	targetList           []project.Target
 	targetLabels         targetLabels
 	lineNumbers          bool
+	autoIdentifiers      bool
+	identifiers          identifierCompletion
 	underlineStyle       tcell.UnderlineStyle
 	tabWidth             int
 	targetOrigin         string
@@ -98,17 +100,18 @@ type app struct {
 
 func create(screen tcell.Screen) *app {
 	a := &app{
-		screen:         screen,
-		cells:          screen,
-		clip:           clipboard{access: runner.Clipboard},
-		palette:        classicPalette(),
-		menu:           -1,
-		highlight:      true,
-		lineNumbers:    true,
-		underlineStyle: tcell.UnderlineStyleCurly,
-		tabWidth:       defaultTabWidth,
-		updates:        make(chan update, 32),
-		quit:           make(chan struct{}),
+		screen:          screen,
+		cells:           screen,
+		clip:            clipboard{access: runner.Clipboard},
+		palette:         classicPalette(),
+		menu:            -1,
+		highlight:       true,
+		lineNumbers:     true,
+		autoIdentifiers: true,
+		underlineStyle:  tcell.UnderlineStyleCurly,
+		tabWidth:        defaultTabWidth,
+		updates:         make(chan update, 32),
+		quit:            make(chan struct{}),
 	}
 	a.reset()
 	return a
@@ -244,6 +247,10 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, 
 			a.copied(err)
 		case result := <-a.clip.reading:
 			a.pasted(result)
+		case <-a.identifiers.due:
+			a.checkIdentifier()
+		case declaration := <-a.identifiers.checked:
+			a.finishIdentifier(declaration)
 		case <-a.parsing.wakeup():
 			// The next draw rechecks visibility before starting work.
 		case names := <-a.parsing.done:
@@ -299,6 +306,7 @@ func (a *app) editable() bool {
 // shutdown joins the worker before the terminal is restored.
 func (a *app) shutdown() {
 	close(a.quit)
+	a.identifiers.stop()
 	a.parsing.stop()
 	if a.lang.cancel != nil {
 		a.lang.cancel()

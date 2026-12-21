@@ -77,6 +77,7 @@ var briefEffects = map[commandID]string{
 	cmdNext:            "Step over a call",
 	cmdColors:          "Toggle highlighting",
 	cmdTabWidth:        "Set source tab stops",
+	cmdAutoIdentifiers: "Suggest Go names",
 	cmdNumbers:         "Toggle line numbers",
 	cmdRestart:         "Restart Go analysis",
 	cmdWindowSelector:  "Filter open windows",

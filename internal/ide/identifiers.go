@@ -88,10 +88,11 @@ const (
 	cmdNext   commandID = "next"
 	cmdLocals commandID = "locals"
 
-	cmdColors   commandID = "colors"
-	cmdNumbers  commandID = "numbers"
-	cmdTabWidth commandID = "tabWidth"
-	cmdRestart  commandID = "restart"
+	cmdColors          commandID = "colors"
+	cmdAutoIdentifiers commandID = "automaticIdentifiers"
+	cmdNumbers         commandID = "numbers"
+	cmdTabWidth        commandID = "tabWidth"
+	cmdRestart         commandID = "restart"
 
 	cmdNextWindow     commandID = "nextWindow"
 	cmdPrevWindow     commandID = "prevWindow"

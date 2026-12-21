@@ -38,6 +38,7 @@ type language struct {
 }
 
 func (a *app) startLanguage(exe string) {
+	a.identifiers.stop()
 	l := &a.lang
 	previous := l.done
 	if l.cancel != nil {
@@ -150,6 +151,9 @@ func (a *app) syncLanguage() {
 		}
 		a.dismissLanguage()
 	}
+	if a.identifiers.doc != nil && !a.identifierCurrent() {
+		a.dismissLanguage()
+	}
 	state.Query = l.query
 	if !l.firstSync && state.Query == l.sent.Query && slices.Equal(state.Files, l.sent.Files) {
 		return
@@ -166,6 +170,7 @@ func (a *app) syncLanguage() {
 }
 
 func (a *app) dismissLanguage() {
+	a.identifiers.stop()
 	if a.browse != nil && a.lang.query.ID != 0 {
 		a.problem = "Lookup interrupted • Esc to close"
 	}
@@ -193,6 +198,11 @@ func (a *app) askLanguage(method lsp.Method, automatic bool) {
 		return
 	}
 	a.dismissLanguage()
+	a.beginLanguage(method, automatic)
+}
+
+func (a *app) beginLanguage(method lsp.Method, automatic bool) {
+	d, l := a.active(), &a.lang
 	l.version = l.snapshotFile(d).Version
 	l.serial++
 	l.query = lsp.Request{ID: l.serial, Method: method, Path: d.languagePath(), Position: lsp.At(d.Row(), d.Col(), d.Line(d.Row()))}
@@ -257,6 +267,10 @@ func (a *app) languageEvent(e lsp.Event) {
 		case q.Method == lsp.OrganizeImports:
 			if a.editable() {
 				a.applyImports(d, e.ImportEdits)
+			}
+		case a.identifiers.doc != nil:
+			if a.identifierCurrent() {
+				l.popup = popup{items: identifierSuggestions(e.Suggestions, a.identifiers.name)}
 			}
 		case len(e.Suggestions) > 0:
 			l.popup = popup{items: e.Suggestions}

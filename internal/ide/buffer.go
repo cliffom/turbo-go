@@ -18,6 +18,7 @@ type document struct {
 	openedFrom          string // May be a directory containing a nested module.
 	top, left, digits   int
 	syntax              syntaxCache
+	dismissed           identifierDismissal
 }
 
 func newDocument(path, src string) *document {
