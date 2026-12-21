@@ -660,7 +660,20 @@ tar -xzf dist/turbo-go-darwin-arm64.tar.gz -C "$demo"
 ```
 
 `scripts/package.sh` downloads and verifies the pinned SDK and builds
-the binaries. The archive includes the README, top-level Markdown files in
+the binaries. During extraction it skips Go's API history, compiler tests,
+package tests, test fixtures and sources for commands already shipped as
+binaries. Keep the standard library implementation, embedded data, headers
+and platform files for offline builds, source navigation and Delve.
+Go builds some commands from source the first time you run them. Removing
+all of `go/src/cmd` breaks tools such as `go tool nm` and `go tool pprof`.
+
+When updating the SDK, compare the command exclusions with `go/bin` and
+`go/pkg/tool/darwin_arm64` in the verified download. Packaged acceptance
+checks the exclusions, builds `std` and runs `go tool nm` offline using
+separate empty caches. The starter checks also exercise completion and
+opening and stepping into `fmt.Println`.
+
+The archive includes the README, top-level Markdown files in
 `docs/`, the logo, the billboard, the Hello World demo and the Turbo
 Graphics drawing in `docs/assets/`.
 The archive's `licenses/<module>@<version>/` directories cover the bundled

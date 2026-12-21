@@ -74,7 +74,11 @@ Keep the extracted folder together.
 ### Toolchain and debugging
 
 Both installations use the bundled SDK only for Turbo Go and its child
-processes. **Debugging** requires Apple's `debugserver` from
+processes. It includes the standard library source for browsing and
+debugging. It omits Go's own tests, API history and the source for
+prebuilt commands such as the compiler.
+
+**Debugging** requires Apple's `debugserver` from
 Xcode or Command Line Tools. If macOS asks for developer tools access,
 allow the terminal you use for debugging.
 

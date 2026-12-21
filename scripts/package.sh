@@ -15,7 +15,12 @@ stage=$(mktemp -d "$PWD/dist/.build.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
 app="$stage/turbo-go"
 mkdir -p "$app/licenses"
-tar -xzf .cache/go.tar.gz -C "$app"
+# Omit Go's own tests and API history. Keep the standard library sources
+# and the commands that go tool builds on demand, including nm and pprof.
+tar -xzf .cache/go.tar.gz -C "$app" \
+  --exclude=go/test --exclude=go/api \
+  --exclude='go/src/*_test.go' --exclude=go/src/testdata --exclude='go/src/*/testdata' \
+  --exclude=go/src/cmd/{asm,cgo,compile,cover,fix,go,gofmt,link,preprofile,vet}
 export GOROOT="$app/go" GOTOOLCHAIN=local
 export PATH="$GOROOT/bin:$PATH"
 python3 scripts/graphics.py "$app" --licenses "$app/licenses"
