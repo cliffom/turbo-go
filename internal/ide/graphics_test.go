@@ -254,6 +254,9 @@ func TestGraphicsExampleHelp(t *testing.T) {
 						t.Fatalf("missing %q in example help\n%s", want, screen)
 					}
 				}
+				if strings.Contains(screen, `\n`) {
+					t.Fatal("literal newline escape in example help", screen)
+				}
 				if strings.Contains(screen, "Ctrl+P, F, G") || strings.Contains(screen, "graphics.LightCyan") {
 					t.Fatal("starter help in the gallery", screen)
 				}

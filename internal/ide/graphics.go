@@ -96,7 +96,7 @@ var graphicsExamples = []graphicsExample{
 	{project.RoadMap, "Road Map", "Draw a road and a dotted trail.", "Change the road width from 9 to 5.\nReplace LineDashed with LineDotted on the center line. Compare it with the trail."},
 	{project.PatchworkQuilt, "Patchwork Quilt", "Fill patches with patterns.", "Change the first row of the diamond to 0b00111100. Where does the change repeat?\nTurn the stripes by replacing FillHorizontal with FillVertical."},
 	{project.Skyline, "Skyline", "Use pens for walls and lights.", "Change the first height from 48 to 72. Restore 48 and set gap to 16.\nCompare LineBy and MoveBy. Which one leaves a gap between buildings?"},
-	{project.Dashboard, "Split-Screen Dashboard", "Plot two graphs with View.", "Change leftPeak from 24 to 48 to lower the yellow peak.\\nRestore 24. Change rightTop from 44 to 56 to move the cyan graph down."},
+	{project.Dashboard, "Split-Screen Dashboard", "Plot two graphs with View.", "Change leftPeak from 24 to 48 to lower the yellow peak.\nRestore 24. Change rightTop from 44 to 56 to move the cyan graph down."},
 }
 
 func (e graphicsExample) help() string {
