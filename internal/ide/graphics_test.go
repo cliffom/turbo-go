@@ -213,36 +213,58 @@ func TestLiveGraphicsTools(t *testing.T) {
 	checkFile(t, shape.path, "// external\n")
 }
 
-func TestDrawingLayersHelp(t *testing.T) {
-	isolateState(t)
-	a := setup(t, 80, 25)
-	press(a, tcell.KeyCtrlP, "fmg", tcell.KeyEnd)
-	if e := graphicsExamples[a.exampleIndex]; e.name != "Drawing Layers" || e.source != project.DrawingLayers {
-		t.Fatal("wrong gallery selection", e)
+func selectGraphicsExample(t *testing.T, a *app, source project.GraphicsExample) {
+	t.Helper()
+	press(a, tcell.KeyHome)
+	for range graphicsExamples {
+		if graphicsExamples[a.exampleIndex].source == source {
+			return
+		}
+		press(a, tcell.KeyDown)
 	}
-	checkHelp := func() {
-		t.Helper()
-		press(a, tcell.KeyCtrlP, "?")
-		screen := screenText(a)
-		for _, want := range []string{"Drawing Layers", "LightRed", "LightBlue", "DrawSprite", "DrawCanvas", "Ctrl+P, F, M, G"} {
-			if !strings.Contains(screen, want) {
-				t.Fatalf("missing %q in example help\n%s", want, screen)
+	t.Fatal("missing gallery example", source)
+}
+
+func TestGraphicsExampleHelp(t *testing.T) {
+	for _, test := range []struct {
+		source project.GraphicsExample
+		name   string
+		want   []string
+	}{
+		{project.DrawingLayers, "Drawing Layers", []string{"LightRed", "LightBlue", "DrawSprite", "DrawCanvas"}},
+		{project.DrawHouse, "Draw a House", []string{"roof peak", "{280, 90}", "FillPolygon", "window radius"}},
+		{project.PieChart, "Pie Chart", []string{"90 to 60", "PieSlice", "Sector", "white arcs"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			isolateState(t)
+			a := setup(t, 80, 25)
+			press(a, tcell.KeyCtrlP, "fmg")
+			selectGraphicsExample(t, a, test.source)
+			checkHelp := func() {
+				t.Helper()
+				press(a, tcell.KeyCtrlP, "?")
+				screen := screenText(a)
+				for _, want := range append([]string{test.name, "Ctrl+P, F, M, G"}, test.want...) {
+					if !strings.Contains(screen, want) {
+						t.Fatalf("missing %q in example help\n%s", want, screen)
+					}
+				}
+				if strings.Contains(screen, "Ctrl+P, F, G") || strings.Contains(screen, "graphics.LightCyan") {
+					t.Fatal("starter help in the gallery", screen)
+				}
+				press(a, tcell.KeyEsc)
 			}
-		}
-		if strings.Contains(screen, "Ctrl+P, F, G") || strings.Contains(screen, "graphics.LightCyan") {
-			t.Fatal("starter help in the gallery", screen)
-		}
-		press(a, tcell.KeyEsc)
-	}
-	checkHelp()
-	press(a, tcell.KeyEnter, "garden")
-	checkHelp()
-	if a.prompt != promptNewGraphics || string(a.input) != "garden" {
-		t.Fatal(screenText(a))
-	}
-	press(a, tcell.KeyEsc, tcell.KeyEsc, tcell.KeyCtrlP, "fg", tcell.KeyCtrlP, "?")
-	if screen := screenText(a); !strings.Contains(screen, "Ctrl+P, F, G") || !strings.Contains(screen, "graphics.LightCyan") || strings.Contains(screen, "Drawing Layers") {
-		t.Fatal(screen)
+			checkHelp()
+			press(a, tcell.KeyEnter, "drawing")
+			checkHelp()
+			if a.prompt != promptNewGraphics || string(a.input) != "drawing" {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyEsc, tcell.KeyEsc, tcell.KeyCtrlP, "fg", tcell.KeyCtrlP, "?")
+			if screen := screenText(a); !strings.Contains(screen, "Ctrl+P, F, G") || !strings.Contains(screen, "graphics.LightCyan") || strings.Contains(screen, test.name) {
+				t.Fatal(screen)
+			}
+		})
 	}
 }
 
@@ -266,7 +288,9 @@ func TestGraphicsExamples(t *testing.T) {
 	if text := screenText(a); !strings.Contains(text, "screen.Circle") || !strings.Contains(text, "radius") {
 		t.Fatal(text)
 	}
-	press(a, tcell.KeyEsc, tcell.KeyEnd, tcell.KeyUp, tcell.KeyUp, tcell.KeyUp, tcell.KeyCtrlP, "?")
+	press(a, tcell.KeyEsc)
+	selectGraphicsExample(t, a, project.BrickBreaker)
+	press(a, tcell.KeyCtrlP, "?")
 	if _, text := a.helpTopic(); !strings.Contains(text, "paddleWidth") || !strings.Contains(text, "Ctrl+K, M") {
 		t.Fatal(text)
 	}
@@ -285,7 +309,7 @@ func TestGraphicsExamples(t *testing.T) {
 	if _, text := a.helpTopic(); !strings.Contains(text, "taking the snapshot") || !strings.Contains(text, "Which flowers change") {
 		t.Fatal(text)
 	}
-	press(a, tcell.KeyEsc, tcell.KeyEnter, root, tcell.KeyEnter)
+	press(a, tcell.KeyEsc, tcell.KeyEnd, tcell.KeyEnter, root, tcell.KeyEnter)
 	waitPicker(t, a)
 	if a.problem == "" || a.current() != draft || a.target.Dir != "" {
 		t.Fatal(screenText(a))
@@ -296,7 +320,7 @@ func TestGraphicsExamples(t *testing.T) {
 	}
 	screen := a.screen.(tcell.SimulationScreen)
 	screen.SetSize(40, 14)
-	if !strings.Contains(screenText(a), "Drawing Layers") {
+	if !strings.Contains(screenText(a), "› Pie Chart") {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyEnter, filepath.Join(root, "cancel"), tcell.KeyEnter, tcell.KeyEsc)
@@ -335,7 +359,8 @@ func TestGraphicsExamples(t *testing.T) {
 		if a.current().Text() != string(src) {
 			t.Fatal(e.name, "wrong source")
 		}
-		if e.source == project.PixelSprites || e.source == project.DrawingSprites || e.source == project.DrawingLayers {
+		switch e.source {
+		case project.PixelSprites, project.DrawingSprites, project.DrawingLayers, project.DrawHouse, project.PieChart:
 			press(a, tcell.KeyCtrlB)
 			wait(t, a)
 			if !strings.Contains(screenText(a), "Build successful") {
