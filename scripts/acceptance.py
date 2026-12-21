@@ -61,6 +61,7 @@ def prepare(tmp):
 
 TARGET = "│./cmd/tgo"
 EDITING = "Ctrl+R Run"
+DEBUG_HINT = "Ctrl+P, R, D Debug"
 
 
 def check(ok, message):
@@ -273,9 +274,10 @@ class Terminal:
         for width, height, original in [(80, 25, before), (132, 43, wide)]:
             self.resize(width, height)
             actual = self.expect(*parts)
-            # The two breakpoint dots are deliberately session-only.
+            # The two breakpoint dots and their footer hint are session-only.
             check(original.count("●") == 2, "Expected both breakpoints")
-            expected = original.replace("●", " ")
+            check(DEBUG_HINT in original.splitlines()[-1], "Expected Debug in footer")
+            expected = original.replace("●", " ").replace(DEBUG_HINT, " " * len(DEBUG_HINT))
             check(
                 actual == expected,
                 "\n".join(
@@ -361,7 +363,7 @@ class Terminal:
             self.keys("Escape")
             self.expect("8:9 ", EDITING)
             self.keys("Up", "C-p", "d", "b")
-            capture(f"run-debug-{width}", self.expect("●", EDITING, "Ctrl+P, R, D Debug"))
+            capture(f"run-debug-{width}", self.expect("●", EDITING, DEBUG_HINT))
             self.keys("C-r")
             self.expect("Hello, Turbo Go! 42", "Program finished", timeout=120)
             self.keys("Escape", "C-p", "r", "d")
