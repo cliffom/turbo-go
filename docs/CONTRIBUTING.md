@@ -219,9 +219,17 @@ shared dependencies. Check selection with `TestGraphicsExamples` and
 build every example offline.
 
 The IDE verifies the adjacent template before copying it into a private
-sibling directory. A worker owns cleanup until the event loop accepts its
-result. Only a successful publish selects the new command. The template
+sibling directory. The staging worker joins all file copies before checking
+the project or removing the directory. It owns cleanup until the event loop
+accepts its result. Only a successful publish selects the new command. The template
 checksum detects damage. Verify the distribution checksum before use.
+
+To measure staging with the real vendor tree, run `make graphics-bundle` and
+then run this benchmark from the repository root. It excludes cleanup.
+
+```sh
+TGO_TEST_GRAPHICS_DIR="$PWD/bin" go test -run '^$' -bench '^BenchmarkStageGraphics$' -benchmem -count=5 ./internal/project
+```
 
 `make test` exercises the generated template. `make integration` also checks
 offline completion, documentation, navigation, restart and dependency
