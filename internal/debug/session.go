@@ -183,6 +183,9 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 	pending := s.Breakpoints
 	var request int
 	var initialized bool
+	const entryFunction = "main.main"
+	var entryRequest int
+	var enteringMain bool
 	configure := func() error {
 		if len(pending) == 0 {
 			return send("configurationDone", args{})
@@ -229,6 +232,19 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 					return errors.New("duplicate initialization from Delve")
 				}
 				initialized = true
+				if len(pending) == 0 {
+					// Stop once, even if main calls itself recursively.
+					err = send("setFunctionBreakpoints", args{"breakpoints": []dap.FunctionBreakpoint{{Name: entryFunction, HitCondition: "== 1"}}})
+					entryRequest = seq
+				} else {
+					err = configure()
+				}
+			case *dap.SetFunctionBreakpointsResponse:
+				if entryRequest == 0 || m.RequestSeq != entryRequest || len(m.Body.Breakpoints) != 1 || !m.Body.Breakpoints[0].Verified {
+					return errors.New("could not set the Delve entry breakpoint in main.main")
+				}
+				enteringMain = true
+				entryRequest = 0
 				err = configure()
 			case *dap.SetBreakpointsResponse:
 				if request == 0 || request != m.RequestSeq {
@@ -257,6 +273,13 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 					stop.Path = frame.Source.Path
 				}
 				stop.Line = frame.Line
+				if enteringMain && frame.Name == entryFunction {
+					enteringMain = false
+					if declarationOnly(ctx, s.Dir, stop.Path, stop.Line) {
+						err = send(string(StepOver), args{"threadId": thread})
+						continue
+					}
+				}
 				err = send("scopes", args{"frameId": frame.Id})
 			case *dap.ScopesResponse:
 				ref := 0

@@ -118,7 +118,7 @@ func TestCrossFileDelve(t *testing.T) {
 	commands <- debug.Continue
 	commands <- debug.Continue
 	close(commands)
-	req := runner.Request{Dir: dir, Commands: commands, Breakpoints: []debug.Breakpoints{
+	req := runner.Request{Debug: true, Dir: dir, Commands: commands, Breakpoints: []debug.Breakpoints{
 		{Path: main, Lines: []int{4}},
 		{Path: helper, Lines: []int{4}},
 	}}

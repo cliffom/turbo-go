@@ -212,7 +212,7 @@ keys C-z C-b
 expect 'Build successful'
 keys Up C-k t
 expect '●'
-keys C-r
+keys C-p r d
 expect 'answer = 40' 450
 keys C-p o g
 expect 'gopls ready' 150

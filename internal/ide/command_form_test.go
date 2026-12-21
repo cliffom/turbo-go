@@ -122,7 +122,11 @@ func main(){
 			}
 			openPath(t, a, filepath.Join(root, "shared/value.go"))
 			for _, stop := range []bool{true, false} {
-				press(a, tcell.KeyCtrlR)
+				if debugging {
+					press(a, tcell.KeyCtrlP, "rd")
+				} else {
+					press(a, tcell.KeyCtrlR)
+				}
 				if debugging {
 					wait(t, a)
 					waitSource(t, a)

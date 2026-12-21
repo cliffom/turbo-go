@@ -61,6 +61,7 @@ def prepare(tmp):
 
 TARGET = "│./cmd/tgo"
 EDITING = "Ctrl+R Run"
+DEBUG_HINT = "Ctrl+P, R, D Debug"
 
 
 def check(ok, message):
@@ -193,7 +194,7 @@ class Terminal:
             self.expect(hint, size=(width, height))
 
     def debug(self, line, window):
-        self.keys("C-r")
+        self.keys("C-p", "r", "d")
         first = self.expect(
             f"▶● {line:3}│",
             "clean := flags.Bool",
@@ -273,9 +274,10 @@ class Terminal:
         for width, height, original in [(80, 25, before), (132, 43, wide)]:
             self.resize(width, height)
             actual = self.expect(*parts)
-            # The two breakpoint dots are deliberately session-only.
+            # The two breakpoint dots and their footer hint are session-only.
             check(original.count("●") == 2, "Expected both breakpoints")
-            expected = original.replace("●", " ")
+            check(DEBUG_HINT in original.splitlines()[-1], "Expected Debug in footer")
+            expected = original.replace("●", " ").replace(DEBUG_HINT, " " * len(DEBUG_HINT))
             check(
                 actual == expected,
                 "\n".join(
@@ -360,7 +362,11 @@ class Terminal:
             self.expect("func Println(", "print.go [read only]", "Esc Back")
             self.keys("Escape")
             self.expect("8:9 ", EDITING)
-            self.keys("Up", "C-p", "d", "b", "C-r")
+            self.keys("Up", "C-p", "d", "b")
+            capture(f"run-debug-{width}", self.expect("●", EDITING, DEBUG_HINT))
+            self.keys("C-r")
+            self.expect("Hello, Turbo Go! 42", "Program finished", timeout=120)
+            self.keys("Escape", "C-p", "r", "d")
             capture(f"desktop-{width}", self.expect("▶●", "answer = 40", "Ctrl+C Stop", *target, timeout=120))
             self.keys("C-q", "f", "answer", "Enter", "C-q", ",", "Up", "Down")
             capture(f"inspect-{width}", self.expect("6:5 ", "▶●", "answer = 40", "Esc Finish", "Ctrl+C Stop"))
@@ -378,6 +384,11 @@ class Terminal:
             self.expect("Help • Find", "Ctrl+C Stop")
             self.keys("C-c")
             self.expect("Stopped")
+            self.keys("C-k", "t", "C-p", "r", "d")
+            self.expect("▶    6│", "answer := 40", "Ctrl+C Stop", timeout=120)
+            self.keys("C-r")
+            self.expect("Hello, Turbo Go! 42", "Program finished")
+            self.keys("Escape")
             self.exit()
             print(f"PASS New Project, repair and Delve at {width}×{height}", flush=True)
 
@@ -471,7 +482,7 @@ class Terminal:
             '    println(a, b, c, d, e, f)\n}\n'
         )
         self.start("│. (locals)")
-        self.keys("C-j", "5", "Enter", "C-k", "t", "C-r")
+        self.keys("C-j", "5", "Enter", "C-k", "t", "C-p", "r", "d")
         self.expect("▶●", "1–4 of 6", timeout=120)
         self.keys("C-p", "d", "l", "End")
         capture("locals-80", self.expect("Variables", "6 / 6", 'f = "0123'))
@@ -551,7 +562,7 @@ class Terminal:
         self.resize(80, 25)
         self.keys("C-z", "Up", "C-k", "t")
         self.expect("Breakpoint set", "┐╔", " Live Problems ", "No problems reported", timeout=45)
-        self.keys("C-r")
+        self.keys("C-p", "r", "d")
         paused = self.expect("▶●", "answer = 40", "Ctrl+C Stop", timeout=120)
         check("Live Problems" not in paused, "Panel covered Locals")
         self.keys("o")
@@ -705,7 +716,7 @@ class Terminal:
             end = next(i for i, row in enumerate(source, 1) if "return true" in row)
             toggle(end, "set")
         toggle(line, "set")
-        self.keys("C-r")
+        self.keys("C-p", "r", "d")
         self.expect("▶●", " Locals ", timeout=120)
         locals_value(before)
         check(any("dlv dap --client-addr=unix:" in p for p in self.processes()), "No Delve")
@@ -1177,7 +1188,7 @@ func main() {{
         capture("marks-list", self.expect("1  #1 main.go:3", "2  #2 helper.go *:4", "3  Empty"))
         self.keys("Escape")
         capture("marks-tiled", self.expect(EDITING, "●   4│  fmt.Printf", "Bookmark 3 cleared", underline="%d"))
-        self.keys("C-r")
+        self.keys("C-p", "r", "d")
         capture("marks-paused", self.expect("▶●   4│  fmt.Printf", " Locals ", target, underline="%d", timeout=120))
         self.keys("C-r")
         self.expect("Program finished", "%!d(string=x)")
@@ -1535,7 +1546,7 @@ func main() {{
         self.start("│. (status)")
         for debug in (False, True):
             if debug:
-                self.keys("C-j", "5", "Enter", "C-k", "t", "C-r")
+                self.keys("C-j", "5", "Enter", "C-k", "t", "C-p", "r", "d")
                 self.expect("▶●", " Locals ", timeout=120)
             self.keys("C-r")
             self.expect(" Messages ", "exit status 7", "Failed", timeout=120)
@@ -1579,7 +1590,7 @@ func main() {
         self.expect("8:2")
 
         for stop in (True, False):
-            self.keys("C-r")
+            self.keys("C-p", "r", "d")
             self.expect("Enter Send", "Ctrl+D EOF", timeout=120)
             self.keys("C-q", "q", "C-k", "s", "M-x")
             self.expect("qs", "Enter Send")
@@ -1906,7 +1917,7 @@ func main() {
         output = 'one v2 ["flag" "Ada Lovelace" "" "*" "$HOME"]'
         self.expect("Program finished", output, timeout=120)
         check("version++ // edit" in helper.read_text(), "Helper edit was not saved")
-        self.keys("Escape", "C-k", "t", "C-r")
+        self.keys("Escape", "C-k", "t", "C-p", "r", "d")
         self.expect("▶●", " Locals ", "version = 1", target, timeout=120)
         self.keys("o")
         self.expect("version = 2", "step  show.go:6")

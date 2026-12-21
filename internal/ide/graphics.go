@@ -104,7 +104,7 @@ Pixels start at (0,0) in the upper left. X grows right and Y down. Drawing clips
 
 Call one display method per program. Use Show for a picture or Animate for moving frames. The examples set titles with ShowWithOptions, AnimateWithOptions or AnimateFixed. Only the focused window takes graphics input. Switch to the terminal for Ctrl+C Stop.
 
-For optional debugging use Ctrl+K, T to mark a line, Ctrl+R to run, O to step and Ctrl+R to continue. Ctrl+P, D, L shows all Locals. A paused window may stop repainting.`
+For optional debugging use Ctrl+K, T to mark a line, Ctrl+P, R, D to debug, O to step and Ctrl+R to continue. Ctrl+P, D, L shows all Locals. A paused window may stop repainting.`
 
 func (a *app) graphicsExamplesForm() form {
 	_, h := a.screen.Size()

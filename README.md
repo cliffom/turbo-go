@@ -110,10 +110,13 @@ release Ctrl, then press **F** and **N**.
 4. **Set a breakpoint.** On line 7 (`answer += 2`), press **Ctrl+/** to open
    the Command Palette. Type `brkp` and press **Enter** on **Toggle Breakpoint**.
    A red dot appears beside line 7.
-5. **Watch a value change.** Press **Ctrl+R** to run to the breakpoint.
+5. **Watch a value change.** Choose **Run → Debug** (**Ctrl+P, R, D**)
+   to stop at the breakpoint.
    Locals shows `answer = 40`. Press **O** to step over the addition and see
    `answer = 42`, then **Ctrl+R** to finish.
 
+From the editor, **Ctrl+R** always runs normally and keeps your breakpoints.
+**Run → Debug** with no applicable breakpoints stops at the first statement in `main()`.
 Press **Ctrl+C** to stop a running job. From the editor, **Ctrl+Q, U**
 recalls the output and **Ctrl+Q, Q** exits.
 
@@ -170,7 +173,7 @@ An empty folder starts with a blank editor. Use `tgo --clean .` to skip the
 Press **Ctrl+N** for a new blank file. **Ctrl+S** opens Save As so you can
 name your draft.
 
-If a project has several commands, the first Build or Run asks which one to
+If a project has several commands, the first Build, Run or Debug asks which one to
 use. Switching files keeps that choice.
 
 Open only projects you trust. Build and Run [automatically save edits](docs/USER_GUIDE.md#choosing-what-to-build)
@@ -197,7 +200,7 @@ Press **Ctrl+P, H, H** then **/** to [look up a command](docs/USER_GUIDE.md#keyb
 | [Trace a symbol](docs/USER_GUIDE.md#symbols-and-references) | **Ctrl+P, B, R** to find references, **Ctrl+P, B, L** to reopen the list |
 | [Use Go language tools](docs/USER_GUIDE.md#go-language-tools) | **Ctrl+K, M** to complete, **Ctrl+Q, G** for a definition |
 | [Inspect diagnostics](docs/USER_GUIDE.md#following-errors-and-execution) | **Ctrl+K, P** for live problems, **Ctrl+P, C, M** for build messages |
-| [Debug a program](docs/USER_GUIDE.md#debugging-with-delve) | **I** to step into a call, **O** to step over it while paused |
+| [Debug a program](docs/USER_GUIDE.md#debugging-with-delve) | **Ctrl+P, R, D** to debug, **I** to step into a call, **O** to step over it while paused |
 
 ## Contributing
 

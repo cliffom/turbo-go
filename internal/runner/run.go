@@ -18,6 +18,7 @@ type Request struct {
 	Env         []string
 	Args        []string // Passed only to the compiled program.
 	BuildOnly   bool
+	Debug       bool
 	Breakpoints []debug.Breakpoints
 	Commands    <-chan debug.Command
 	Input       <-chan string // Each submission includes its newline. Close for EOF.
@@ -48,7 +49,7 @@ func (r Request) Run(ctx context.Context, emit func(Event)) error {
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
 	exe := filepath.Join(tmp, "program")
-	debugging := len(points) > 0
+	debugging := r.Debug
 	if err := Build(ctx, dir, exe, debugging, r.Env...); err != nil {
 		return err
 	}

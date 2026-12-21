@@ -93,9 +93,13 @@ func Add(x int) int {
 			t.Fatal("lost workspace", screenText(a))
 		}
 	}
-	stopAt := func(key tcell.Key, doc *document, line int, local string) {
+	stopAt := func(doc *document, line int, local string) {
 		t.Helper()
-		press(a, key)
+		if a.job == nil {
+			press(a, tcell.KeyCtrlP, "rd")
+		} else {
+			press(a, tcell.KeyCtrlR)
+		}
 		wait(t, a)
 		waitSource(t, a)
 		checkLaunch()
@@ -103,7 +107,7 @@ func Add(x int) int {
 			t.Fatal(screenText(a), a.items, a.paused)
 		}
 	}
-	stopAt(tcell.KeyCtrlR, caller, 5, "n = 40")
+	stopAt(caller, 5, "n = 40")
 	press(a, tcell.KeyCtrlF, "println", tcell.KeyEnter, tcell.KeyCtrlJ, "3", tcell.KeyEnter, tcell.KeyEnd, tcell.KeyCtrlRightSq)
 	if caller.Row() != 6 || a.paused.Line != 5 || !strings.Contains(screenText(a), "▶●") || a.disabled("findNext") != "" {
 		t.Fatal(screenText(a))
@@ -123,7 +127,7 @@ func Add(x int) int {
 	if helper.Row() != 3 || a.paused.Line != execution {
 		t.Fatal(screenText(a))
 	}
-	stopAt(tcell.KeyCtrlR, helper, 4, "y = 41")
+	stopAt(helper, 4, "y = 41")
 	if a.disabled("findNext") == "" {
 		t.Fatal("continued into stale search")
 	}
@@ -142,8 +146,8 @@ func Add(x int) int {
 	}
 	typeText(a, "x")
 	press(a, tcell.KeyCtrlZ)
-	stopAt(tcell.KeyCtrlR, caller, 5, "n = 40")
-	stopAt(tcell.KeyCtrlR, helper, 4, "y = 41")
+	stopAt(caller, 5, "n = 40")
+	stopAt(helper, 4, "y = 41")
 	press(a, tcell.KeyCtrlR)
 	wait(t, a)
 	if a.status != "Program finished" || !strings.Contains(a.output, "42") {
@@ -157,7 +161,7 @@ func Add(x int) int {
 	helper.Move(0, 0)
 	press(a, tcell.KeyCtrlK, "t")
 	a.raise(launch)
-	press(a, tcell.KeyCtrlR)
+	press(a, tcell.KeyCtrlP, "rd")
 	wait(t, a)
 	if a.view != "Messages" || !strings.Contains(strings.Join(a.items, "\n"), "add.go:1: unverified breakpoint") {
 		t.Fatal(screenText(a), a.items)
@@ -170,7 +174,7 @@ func Add(x int) int {
 	press(a, tcell.KeyCtrlK, "t", tcell.KeyCtrlW)
 	a.raise(launch)
 	count := len(a.windows)
-	stopAt(tcell.KeyCtrlR, caller, 5, "n = 40")
+	stopAt(caller, 5, "n = 40")
 	press(a, "i")
 	wait(t, a)
 	waitSource(t, a)
@@ -308,7 +312,7 @@ func main() {
 	a := launch(t, file, false, 80, 25)
 	main := a.current()
 	main.Move(4, 0)
-	press(a, tcell.KeyCtrlK, "t", tcell.KeyCtrlR)
+	press(a, tcell.KeyCtrlK, "t", tcell.KeyCtrlP, "rd")
 	wait(t, a)
 	if a.active() != main || a.paused == nil {
 		t.Fatal(screenText(a))
@@ -457,7 +461,7 @@ func TestDebugLinkedSource(t *testing.T) {
 	linked.Move(2, 7)
 	linked.Insert("2")
 	linked.Move(3, 0)
-	press(a, tcell.KeyCtrlK, "t", tcell.KeyCtrlQ, tcell.KeyDown, tcell.KeyCtrlR)
+	press(a, tcell.KeyCtrlK, "t", tcell.KeyCtrlQ, tcell.KeyDown, tcell.KeyCtrlP, "rd")
 	wait(t, a)
 	waitSource(t, a)
 	if a.source != linked || linked.dirty() || !strings.Contains(screenText(a), "n = 42") || a.current() != caller {
