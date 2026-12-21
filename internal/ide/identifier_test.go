@@ -3,6 +3,7 @@ package ide
 import (
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -50,26 +51,30 @@ func helper(text string) {
 	}
 	d := a.current()
 	a.startLanguage(exe)
-	complete := func(name string) {
+	await := func(name string) {
 		t.Helper()
-		d.Move(7, 0)
-		press(a, "    hel")
 		a.syncLanguage()
 		timeout := time.After(45 * time.Second)
 		for !a.lang.popup.visible() {
 			select {
-			case <-a.identifiers.wakeup():
+			case <-a.identifiers.due:
 				a.checkIdentifier()
 			case declaration := <-a.identifiers.checked:
 				a.finishIdentifier(declaration)
 			case e := <-a.lang.events:
 				a.languageEvent(e)
 			case <-timeout:
-				t.Fatalf("missing %s after hel\n%s", name, screenText(a))
+				t.Fatalf("missing %s\n%s", name, screenText(a))
 			}
 			a.syncLanguage()
 		}
 		a.draw()
+	}
+	complete := func(name string) {
+		t.Helper()
+		d.Move(7, 0)
+		press(a, "    hel")
+		await(name)
 		if a.lang.popup.items[0].Label != name {
 			t.Fatal(screenText(a))
 		}
@@ -93,6 +98,81 @@ func helper(text string) {
 	complete("helpUnsaved")
 	a.startLanguage(exe)
 	complete("helpUnsaved")
+
+	const scope = `package main
+import "strings"
+var globalName int
+const fixedName = 1
+type customType int
+type namedInterface interface{}
+func f(parameterName int) {
+ localName := 1
+ _ = strings.Clone("")
+ _ =
+}
+`
+	for _, name := range []string{"localName", "parameterName", "globalName", "fixedName", "customType", "namedInterface", "strings"} {
+		d.ReplaceText(scope)
+		d.Move(9, 4)
+		press(a, name[:3])
+		await(name)
+		if !slices.ContainsFunc(a.lang.popup.items, func(s lsp.Suggestion) bool { return s.Label == name }) {
+			t.Fatalf("missing %s\n%s", name, screenText(a))
+		}
+		press(a, tcell.KeyEsc)
+	}
+}
+
+func TestIdentifierDismissal(t *testing.T) {
+	isolateState(t)
+	a := identifierApp(t)
+	press(a, "ret", tcell.KeyEsc, "urnV")
+	if a.identifiers.doc != nil {
+		t.Error("keyword in the middle of a dismissed identifier")
+	}
+	press(a, " hel", tcell.KeyEsc, tcell.KeyCtrlK, tcell.KeyLeft, "hel")
+	if a.identifiers.doc == nil {
+		t.Error("new identifier after deleting the dismissed word")
+	}
+	press(a, tcell.KeyEsc, tcell.KeyCtrlA, "hel")
+	if a.identifiers.doc == nil {
+		t.Error("replacing the selection failed to start completion")
+	}
+}
+
+func TestIdentifierCancellation(t *testing.T) {
+	isolateState(t)
+	synctest.Test(t, func(t *testing.T) {
+		a := identifierApp(t)
+		press(a, "hel")
+		<-a.identifiers.due
+		a.checkIdentifier()
+		obsolete := a.identifiers.checked
+		press(a, "p")
+		<-a.identifiers.due
+		a.checkIdentifier()
+		if obsolete != a.identifiers.checked {
+			t.Fatal("overlapping scans")
+		}
+		a.finishIdentifier(<-obsolete)
+		if a.lang.query.ID != 0 || a.identifiers.checked == nil {
+			t.Fatal("obsolete parse sent a request")
+		}
+		a.finishIdentifier(<-a.identifiers.checked)
+		if a.lang.query.Position.Character != 4 {
+			t.Fatal("latest request lost")
+		}
+		press(a, tcell.KeyCtrlP, "oa")
+		if a.autoIdentifiers || a.lang.query.ID != 0 {
+			t.Fatal("toggle left an active request")
+		}
+		a.execute(cmdAutoIdentifiers)
+		a.add(newDocument("plain.txt", ""))
+		press(a, "hel")
+		if a.identifiers.doc != nil {
+			t.Fatal("completion outside Go")
+		}
+	})
 }
 
 func identifierApp(t *testing.T) *app {
@@ -113,10 +193,10 @@ func identifierReply(id int, names ...string) lsp.Event {
 
 func settleIdentifier(t *testing.T, a *app) int {
 	t.Helper()
-	if a.identifiers.timer == nil {
+	if a.identifiers.due == nil {
 		t.Fatal("missing debounce")
 	}
-	<-a.identifiers.wakeup()
+	<-a.identifiers.due
 	a.checkIdentifier()
 	if a.identifiers.checked != nil {
 		a.finishIdentifier(<-a.identifiers.checked)
@@ -130,7 +210,7 @@ func TestIdentifierBurst(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		a := identifierApp(t)
 		press(a, "hé")
-		if a.identifiers.timer != nil {
+		if a.identifiers.due != nil {
 			t.Fatal("two runes")
 		}
 		for _, r := range "lπ42" {
@@ -138,7 +218,7 @@ func TestIdentifierBurst(t *testing.T) {
 			a.syncLanguage()
 			time.Sleep(149 * time.Millisecond)
 			select {
-			case <-a.identifiers.wakeup():
+			case <-a.identifiers.due:
 				t.Fatal("early wakeup")
 			default:
 			}
@@ -166,7 +246,7 @@ func TestIdentifierBurst(t *testing.T) {
 			t.Fatal("no matches must be silent")
 		}
 		press(a, tcell.KeyBackspace, tcell.KeyBackspace, tcell.KeyBackspace)
-		if a.identifiers.timer != nil || a.current().Text() != "hé" {
+		if a.identifiers.due != nil || a.current().Text() != "hé" {
 			t.Fatal(a.current().Text())
 		}
 	})
@@ -200,11 +280,11 @@ func TestIdentifierSelection(t *testing.T) {
 			t.Fatal("lost selection")
 		}
 		press(a, tcell.KeyEsc, "p", tcell.KeyBackspace, "p")
-		if a.identifiers.timer != nil {
+		if a.identifiers.due != nil {
 			t.Fatal("reopened after Esc")
 		}
 		press(a, " hel", tcell.KeyEsc, "p")
-		if a.identifiers.timer != nil {
+		if a.identifiers.due != nil {
 			t.Fatal("Esc during delay")
 		}
 		press(a, " hel")
@@ -331,7 +411,7 @@ func TestIdentifierOptions(t *testing.T) {
 		press(a, tcell.KeyEsc)
 	}
 	press(a, tcell.KeyCtrlP, "oa", tcell.KeyEnter, "hel")
-	if a.identifiers.timer == nil {
+	if a.identifiers.due == nil {
 		t.Fatal("not enabled")
 	}
 }

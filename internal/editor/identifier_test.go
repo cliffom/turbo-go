@@ -11,6 +11,8 @@ func TestIdentifierContext(t *testing.T) {
 		src      string
 		eligible bool
 	}{
+		{"func hel|", false}, {"var hel|", false}, {"const hel|", false}, {"type hel|", false}, {"hel|", true},
+		{"package p\nfunc f(args ...Cus|) {}", true},
 		{"package hel|", false}, {"package p\nfunc hel|", false}, {"package p\nfunc (r T) hel|()", false},
 		{"package p\nvar (\nhel| int\n)", false}, {"package p\nconst hel|=1", false}, {"package p\ntype hel| struct{}", false},
 		{"package p\nimport hel| \"fmt\"", false}, {"package p\nfunc f(hel| int) {}", false}, {"package p\ntype T struct{hel| int}", false},

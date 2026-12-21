@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/uniseg"
@@ -138,7 +139,8 @@ func (a *app) languageKey(k *tcell.EventKey) bool {
 			a.status = "Import update cancelled"
 		}
 		if identifier && p.doc == "" {
-			a.identifiers.dismissed = a.identifiers.start
+			i := &a.identifiers
+			i.doc.dismissed = identifierDismissal{version: i.version, row: i.cursor.Row, start: i.cursor.Col - utf8.RuneCountInString(i.name), end: i.cursor.Col}
 		}
 		a.docBack()
 		return true

@@ -27,7 +27,8 @@ func (b *Buffer) IdentifierPrefix() string {
 		start -= n
 	}
 	name := line[start:end]
-	if !token.IsIdentifier(name) || strings.HasSuffix(strings.TrimSpace(line[:start]), ".") {
+	before := strings.TrimSpace(line[:start])
+	if !token.IsIdentifier(name) || strings.HasSuffix(before, ".") && !strings.HasSuffix(before, "...") {
 		return ""
 	}
 	return name
@@ -48,6 +49,19 @@ func (b *Buffer) IdentifierOffset(name string) (int, bool) {
 // DeclarationName checks known bindings in a partial syntax tree. In
 // particular, an unfinished expression statement is still a completion site.
 func DeclarationName(ctx context.Context, src string, offset int) bool {
+	// A missing or malformed package clause can prevent parser recovery.
+	// Check the immediately preceding token even in a scratch fragment.
+	last := token.ILLEGAL
+	for _, tok := range codeTokens(src[strings.LastIndexByte(src[:offset], '\n')+1 : offset]) {
+		last = tok
+	}
+	switch last {
+	case token.PACKAGE, token.IMPORT, token.FUNC, token.TYPE, token.CONST, token.VAR:
+		return true
+	}
+	if ctx.Err() != nil {
+		return false
+	}
 	files := token.NewFileSet()
 	tree, _ := parser.ParseFile(files, "", src, parser.SkipObjectResolution|parser.AllErrors)
 	if tree == nil || !tree.Package.IsValid() {

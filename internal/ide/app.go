@@ -247,7 +247,7 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, 
 			a.copied(err)
 		case result := <-a.clip.reading:
 			a.pasted(result)
-		case <-a.identifiers.wakeup():
+		case <-a.identifiers.due:
 			a.checkIdentifier()
 		case declaration := <-a.identifiers.checked:
 			a.finishIdentifier(declaration)

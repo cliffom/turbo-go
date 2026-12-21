@@ -5,7 +5,8 @@ import (
 	"go/token"
 	"time"
 	"unicode/utf8"
-	"weak"
+
+	"github.com/gdamore/tcell/v2"
 
 	"github.com/cliffom/turbo-go/internal/editor"
 	"github.com/cliffom/turbo-go/internal/lsp"
@@ -16,60 +17,61 @@ const (
 	identifierDelay   = 150 * time.Millisecond
 )
 
-type identifierStart struct {
-	doc weak.Pointer[document]
-	pos editor.Position
+// Follow edits within a dismissed name even if it temporarily spells a
+// keyword. A different edit (including deletion of the word) expires it.
+type identifierDismissal struct {
+	version         uint64
+	row, start, end int
+}
+
+func (a *app) editIdentifier(k *tcell.EventKey) {
+	d := a.current()
+	region := &d.dismissed
+	col := d.Col()
+	inside := region.end > region.start && region.version == d.Version() && !d.Selected() &&
+		d.Row() == region.row && col >= region.start && col <= region.end
+	a.editorKey(k)
+	if inside && d.Col() >= region.start {
+		region.end += d.Col() - col
+		region.version = d.Version()
+		return
+	}
+	i := &a.identifiers
+	name := d.IdentifierPrefix()
+	if utf8.RuneCountInString(name) < identifierMinimum {
+		return
+	}
+	i.doc, i.version, i.cursor, i.name = d, d.Version(), d.Anchor(), name
+	if i.timer == nil {
+		i.timer = time.NewTimer(identifierDelay)
+	} else {
+		i.timer.Reset(identifierDelay)
+	}
+	i.due = i.timer.C
 }
 
 type identifierCompletion struct {
-	doc              *document
-	version          uint64
-	cursor           editor.Position
-	start, dismissed identifierStart
-	name             string
-	timer            *time.Timer
-	checked          <-chan bool
-	cancel           context.CancelFunc
-	waiting          bool
-	shown            time.Time
-}
-
-func (i *identifierCompletion) wakeup() <-chan time.Time {
-	if i.timer == nil {
-		return nil
-	}
-	return i.timer.C
+	doc     *document
+	version uint64
+	cursor  editor.Position
+	name    string
+	timer   *time.Timer
+	due     <-chan time.Time
+	checked <-chan bool
+	cancel  context.CancelFunc
+	waiting bool
+	shown   time.Time
 }
 
 func (i *identifierCompletion) stop() {
-	if i.timer != nil {
+	if i.due != nil {
 		i.timer.Stop()
 	}
 	if i.cancel != nil {
 		i.cancel()
 	}
 	// Keep draining the previous parse so at most one can be in flight.
-	*i = identifierCompletion{checked: i.checked, dismissed: i.dismissed}
-}
-
-func (a *app) scheduleIdentifier() {
-	i := &a.identifiers
-	if !goSource(a.current()) {
-		return
-	}
-	d := a.current()
-	name := d.IdentifierPrefix()
-	length := utf8.RuneCountInString(name)
-	start := identifierStart{weak.Make(d), editor.Position{Row: d.Row(), Col: d.Col() - length}}
-	if name != "" && start == i.dismissed {
-		return
-	}
-	i.dismissed = identifierStart{}
-	if length < identifierMinimum {
-		return
-	}
-	i.doc, i.version, i.cursor, i.name, i.start = d, d.Version(), d.Anchor(), name, start
-	i.timer = time.NewTimer(identifierDelay)
+	*i = identifierCompletion{checked: i.checked, timer: i.timer}
 }
 
 func (a *app) identifierCurrent() bool {
@@ -86,7 +88,7 @@ func (a *app) identifierCurrent() bool {
 // be interrupted, so coalesce further checks behind the running parse.
 func (a *app) checkIdentifier() {
 	i := &a.identifiers
-	i.timer = nil
+	i.due = nil
 	if !a.identifierCurrent() {
 		i.stop()
 		return

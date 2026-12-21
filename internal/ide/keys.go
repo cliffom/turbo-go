@@ -308,11 +308,11 @@ func (a *app) key(k *tcell.EventKey) {
 		a.viewKey(key)
 		return
 	}
-	refresh := a.autoIdentifiers && a.editable() && a.lang.inbox != nil && completionEdit(a.current(), k)
-	a.editorKey(k)
-	if refresh {
-		a.scheduleIdentifier()
+	if a.autoIdentifiers && a.editable() && a.lang.inbox != nil && goSource(a.current()) && completionEdit(a.current(), k) {
+		a.editIdentifier(k)
+		return
 	}
+	a.editorKey(k)
 }
 
 func (a *app) closeView() {
