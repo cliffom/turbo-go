@@ -13,13 +13,13 @@ import (
 func BenchmarkBuffer(b *testing.B) {
 	for _, src := range benchdata.Sources() {
 		b.Run(src.Name+"/Start", func(b *testing.B) {
-			benchmarkEdit(b, New(src.Text))
+			benchmarkEdit(b, New(src.Text), false)
 		})
 		b.Run(src.Name+"/End", func(b *testing.B) {
 			buf := New(src.Text)
 			buf.Move(buf.Len()-1, 0)
 			buf.Move(buf.Row(), buf.Length())
-			benchmarkEdit(b, buf)
+			benchmarkEdit(b, buf, false)
 		})
 		b.Run(src.Name+"/Paste", func(b *testing.B) {
 			buf := New(src.Text)
@@ -46,7 +46,7 @@ func BenchmarkBuffer(b *testing.B) {
 	}
 }
 
-func benchmarkEdit(b *testing.B, buf *Buffer) {
+func benchmarkEdit(b *testing.B, buf *Buffer, snapshot bool) {
 	insert := true
 	b.ReportAllocs()
 	for b.Loop() {
@@ -55,7 +55,20 @@ func benchmarkEdit(b *testing.B, buf *Buffer) {
 		} else {
 			buf.Erase(true)
 		}
+		if snapshot {
+			_ = buf.Text()
+		}
 		insert = !insert
+	}
+}
+
+// BenchmarkEditSnapshot isolates the text handed to language and syntax
+// workers from the cost of drawing a screen.
+func BenchmarkEditSnapshot(b *testing.B) {
+	for _, src := range benchdata.Sources() {
+		b.Run(src.Name, func(b *testing.B) {
+			benchmarkEdit(b, New(src.Text), true)
+		})
 	}
 }
 

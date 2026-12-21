@@ -619,6 +619,10 @@ with an 80 KiB string. Setup and initial draws precede `b.Loop`.
   and backspace to bound the input. Paste replaces a selected 2,048-line
   block with a different 30 KiB block, including selection time. UndoRedo
   measures one undo followed by one redo.
+- `BenchmarkEditSnapshot` alternates the same insertion and backspace at
+  the start of each document, requesting the complete source after every
+  edit. Compare it with `BenchmarkBuffer` and `BenchmarkScreen` to isolate
+  snapshot construction from editing and drawing.
 - `BenchmarkScreen` uses tcell at 80×25 and 132×43. Each edit dispatches one
   alternating space or backspace at the start, queues a language snapshot
   and draws with highlighting on or off. Cached draws reuse highlighting at

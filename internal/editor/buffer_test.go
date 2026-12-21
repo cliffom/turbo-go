@@ -34,6 +34,49 @@ func TestEditAndHistory(t *testing.T) {
 	}
 }
 
+func TestTextAfterLocalEdits(t *testing.T) {
+	b := New("αβ\n猫\n")
+	b.Move(1, 1)
+	b.Insert("🌊")
+	b.Insert("!")
+	b.Move(0, 0)
+	first := b.Text()
+	if first != "αβ\n猫🌊!\n" {
+		t.Fatal(first)
+	}
+	// The cached source is already correct when edits on one line cancel
+	// out before the next snapshot. Warm up the history stacks first.
+	if allocs := testing.AllocsPerRun(10, func() {
+		b.Undo()
+		b.Redo()
+		_ = b.Text()
+	}); allocs != 0 {
+		t.Errorf("rebuilt unchanged source: %g allocations", allocs)
+	}
+	b.Move(2, 0)
+	b.Insert("尾")
+	b.Move(0, 0)
+	b.Erase(false)
+	if got := b.Text(); got != "β\n猫🌊!\n尾" {
+		t.Fatal(got)
+	}
+	b.Undo()
+	b.Undo()
+	if b.Text() != first || first != "αβ\n猫🌊!\n" {
+		t.Fatal("history or retained snapshot changed")
+	}
+	b.Redo()
+	if got := b.Text(); got != first+"尾" {
+		t.Fatal(got)
+	}
+	b.Move(2, 1)
+	b.Insert("\n")
+	b.Insert("z")
+	if got := b.Text(); got != first+"尾\nz" {
+		t.Fatal(got)
+	}
+}
+
 func TestHistoryReleasesDiscardedSnapshots(t *testing.T) {
 	checkReleased := func(stack string, s snapshot) {
 		t.Helper()
@@ -177,6 +220,9 @@ func FuzzBuffer(f *testing.F) {
 				b.Newline()
 			case 17:
 				b.TypeBrace()
+			}
+			if got, want := b.Text(), strings.Join(b.lines, "\n"); got != want {
+				t.Fatalf("source %q, want %q", got, want)
 			}
 			if b.Row() < 0 || b.Row() >= b.Len() || b.Col() < 0 || b.Col() > b.Length() {
 				t.Fatal("cursor left document")
