@@ -79,6 +79,9 @@ func (b *Buffer) LineSuffix(pos Position) string {
 // Len reports the number of lines, including a trailing empty line.
 func (b *Buffer) Len() int { return len(b.lines) }
 
+// HasBreakpoints reports whether any lines are marked without copying them.
+func (b *Buffer) HasBreakpoints() bool { return len(b.points) > 0 }
+
 // Breakpoints returns a sorted copy for the debugger.
 func (b *Buffer) Breakpoints() []int { return slices.Sorted(maps.Keys(b.points)) }
 

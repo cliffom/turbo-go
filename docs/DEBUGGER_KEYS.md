@@ -8,11 +8,15 @@ usable with default terminal settings. Do not assign function or Alt keys.
 | --- | --- | --- |
 | Toggle Breakpoint | Ctrl+K, T | D, B |
 | Build | Ctrl+B | C, B |
+| Debug | Menu or Command Palette | R, D |
 | Run or Continue | Ctrl+R | R, R |
 | Step Into / Step Over | I / O in paused source | D, I / O |
 | Locals | While paused | D, L |
 | User Screen | Ctrl+Q, U from source | W, U |
 | Stop | Ctrl+C during a job | R, S |
+
+Run ignores breakpoints. Debug starts Delve and stops at the first executable
+line of `main()` when no breakpoints apply. While paused, Ctrl+R continues.
 
 Both cases of I and O work in paused source, including temporary library
 frames and unavailable source. Dispatch one request per pause. Clear the

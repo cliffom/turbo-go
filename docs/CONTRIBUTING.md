@@ -465,7 +465,7 @@ Record the build revision and actual result for each chord you try. Verify
 a fallback with Ctrl+P, arrows and Enter. Check Ctrl+K, T for breakpoints,
 Ctrl+K, M for completion, Ctrl+L for Find Next and Ctrl+P, C, M for Messages. Check word
 selection, Find and Replace, a failed build and diagnostic jump, repair,
-Run, breakpoint, both steps, Continue, Stop and unsaved review at 80×25 and
+Run, breakpoint, Debug (Ctrl+P, R, D), both steps, Continue, Stop and unsaved review at 80×25 and
 40×14. Record remaining gaps for [#128](https://github.com/cliffom/turbo-go/issues/128)
 and [#72](https://github.com/cliffom/turbo-go/issues/72).
 
@@ -728,7 +728,7 @@ Edit menu and Save As help captures. The self-hosting debugger check opens
 help for a disabled command at a real breakpoint and verifies Stop stays visible.
 Keep the short footer descriptions in `internal/ide/command_hints.go` and
 the contextual effects in `internal/ide/context_help.go` in sync with the catalog.
-Check `acceptance-desktop-*.txt` for the starter breakpoint at all three
+Check `acceptance-run-debug-*.txt` for both launch hints and `acceptance-desktop-*.txt` for the starter breakpoint at all three
 sizes. Compare `acceptance-preview-find-*.txt` for the single-file scope and
 `acceptance-inspect-*.txt` for the inspection cursor on line 6 with execution
 on line 7. Check `acceptance-find-destinations-*.txt` for Stop beside the

@@ -68,6 +68,7 @@ const (
 	cmdReferences       commandID = "references"
 	cmdReferenceResults commandID = "referenceResults"
 
+	cmdDebug     commandID = "debug"
 	cmdRun       commandID = "run"
 	cmdStop      commandID = "stop"
 	cmdArguments commandID = "arguments"

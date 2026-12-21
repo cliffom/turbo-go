@@ -83,7 +83,8 @@ func (a *app) start(action commandID, dest *project.Destination) {
 		preparing:   true,
 		priorStatus: a.status,
 	}
-	if action == cmdRun {
+	launch := action == cmdRun || action == cmdDebug
+	if launch {
 		j.input = make(chan string, 16)
 		for _, d := range a.windows {
 			j.positions = append(j.positions, cursorState{d, d.Row(), d.Col(), d.top, d.left, d.Anchor()})
@@ -91,7 +92,7 @@ func (a *app) start(action commandID, dest *project.Destination) {
 	}
 	a.job = j
 	a.status = "Checking target…"
-	req := runner.Request{BuildOnly: action != cmdRun, Commands: j.commands, Input: j.input}
+	req := runner.Request{BuildOnly: !launch, Debug: action == cmdDebug, Commands: j.commands, Input: j.input}
 	// Snapshot on the UI goroutine. The worker matches these copies to the
 	// selected build after resolving unsaved imports and build constraints.
 	var arguments map[project.Target]programArguments
@@ -100,6 +101,8 @@ func (a *app) start(action commandID, dest *project.Destination) {
 		// Run can beat discovery. Match immutable argument lists only
 		// after preparation resolves the actual command.
 		arguments = maps.Clone(a.arguments)
+	}
+	if req.Debug {
 		for _, d := range a.windows {
 			if lines := d.Breakpoints(); len(lines) > 0 {
 				points[d.path] = lines
@@ -177,7 +180,7 @@ func (a *app) update(u update) {
 		}
 		if len(p.choices) == 0 && !errors.Is(u.err, context.Canceled) {
 			a.view = ""
-			if a.job.action == cmdRun {
+			if a.job.input != nil {
 				a.output, a.scroll = "", 0
 			}
 			a.status = "Building…"

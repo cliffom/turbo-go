@@ -77,13 +77,14 @@ var effects = map[commandID]string{
 	cmdSetBookmark:     "Choose a digit for this line. Moving a used digit needs confirmation.",
 	cmdClearBookmark:   "Choose a digit to clear, then confirm with Enter.",
 	cmdMatchBracket:    "Jump to the partner of the Go delimiter under the cursor or immediately before it.",
-	cmdRun:             "Save relevant edits, build and run the selected command. Breakpoints start Delve. When paused, continue execution.",
+	cmdDebug:           "Start Delve with the selected command. Stop at breakpoints or at the first executable line of main if none apply.",
+	cmdRun:             "Save relevant edits, build and run the selected command. Run ignores breakpoints. When paused, continue execution.",
 	cmdStop:            "Cancel discovery, building, running or debugging.",
 	cmdBuild:           "Save relevant edits and compile the selected command without running it.",
 	cmdArguments:       argumentsGuide,
 	cmdBuildAs:         "Save relevant edits and build an executable without launching it. Relative paths start in the selected package directory. Ctrl+U clears the proposed name. Existing files require confirmation. Esc cancels. Ctrl+C stops a build. Run always builds a fresh program.",
 	cmdMessages:        "Show the last messages and use this list for error navigation. Enter jumps to a source location.",
-	cmdTarget:          "Choose which program to build, run or debug. Selecting a target resumes a pending build or run.",
+	cmdTarget:          "Choose which program to build, run or debug. Selecting a target resumes the pending command.",
 	cmdProblems:        "Show live diagnostics for open files and use them for error navigation. Enter jumps to source. Underlines mark the affected text. The gutter shows ! when the underline cannot be seen.",
 	cmdProblemDetails:  "Read all diagnostics for this line. Scroll with arrows or Page Up and Page Down.",
 	cmdPrevError:       "Jump to the previous usable location in Messages or Live Problems, wrapping at the start.",
@@ -357,7 +358,7 @@ func (a *app) helpContent() (string, string) {
 	if id == cmdBuildAs && a.lastExport != "" {
 		text += "\n\nLast executable built in this workspace\n" + a.lastExport
 	}
-	if id == cmdRun || id == cmdTarget || id == cmdBuild || id == cmdArguments || id == cmdBuildAs {
+	if id == cmdRun || id == cmdDebug || id == cmdTarget || id == cmdBuild || id == cmdArguments || id == cmdBuildAs {
 		text += "\n\n" + a.targetHelp()
 	}
 	if !menu && id == cmdReload {

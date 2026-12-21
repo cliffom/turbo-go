@@ -75,7 +75,7 @@ func TestSelectTarget(t *testing.T) {
 	press(a, tcell.KeyCtrlB)
 	wait(t, a)
 	press(a, tcell.KeyCtrlP, "?")
-	if _, body := a.helpTopic(); a.topic == nil || !strings.Contains(body, "Choose which program to build, run or debug. Selecting a target resumes a pending build or run.") {
+	if _, body := a.helpTopic(); a.topic == nil || !strings.Contains(body, "Choose which program to build, run or debug. Selecting a target resumes the pending command.") {
 		t.Fatal(body)
 	}
 	press(a, tcell.KeyEsc)
@@ -210,7 +210,7 @@ func TestTargetDebug(t *testing.T) {
 	waitPicker(t, a)
 	press(a, tcell.KeyEnd, tcell.KeyEnter)
 	shared.Move(3, 0)
-	press(a, tcell.KeyCtrlK, "t", tcell.KeyCtrlR)
+	press(a, tcell.KeyCtrlK, "t", tcell.KeyCtrlP, "rd")
 	wait(t, a)
 	if a.paused == nil || a.paused.Path != shared.path || !strings.Contains(screenText(a), "n = 40") {
 		t.Fatal(screenText(a), a.items)
@@ -465,5 +465,43 @@ func TestDiscoveryAfterLibrary(t *testing.T) {
 	waitDiscovery(t, a)
 	if a.target.Dir != cmd {
 		t.Fatal(a.target, a.targetHint)
+	}
+}
+
+func TestDebugPickerWithoutDelve(t *testing.T) {
+	isolateState(t)
+	sdk, err := exec.LookPath("go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tools := t.TempDir()
+	if err := os.Symlink(sdk, filepath.Join(tools, "go")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", tools)
+	root := commandsFixture(t)
+	a := setup(t, 80, 25)
+	d := openPath(t, a, filepath.Join(root, "shared/value.go"))
+	waitDiscovery(t, a)
+	press(a, tcell.KeyCtrlK, "t", tcell.KeyCtrlP, "rd")
+	wait(t, a)
+	if a.prompt != promptTarget || a.pending != cmdDebug {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc)
+	if a.target.Dir != "" || a.job != nil || !d.Marked(1) {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyCtrlP, "rd")
+	wait(t, a)
+	press(a, tcell.KeyHome, tcell.KeyEnter)
+	wait(t, a)
+	if a.view != viewMessages || !strings.Contains(strings.Join(a.items, " "), "starting Delve") || a.output != "" {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyEsc, tcell.KeyCtrlR)
+	wait(t, a)
+	if a.output != "one 42\n" || !d.Marked(1) {
+		t.Fatal(screenText(a))
 	}
 }

@@ -264,6 +264,16 @@ func (a *app) sourceHints(w int, target string) ([]hint, int) {
 	palette := commandHint(cmdPalette)
 	palette.label = "Commands"
 	items := []hint{menu, palette, commandHint(cmdRun)}
+	runIndex := len(items) - 1
+	debugIndex := len(items)
+	for _, d := range a.windows {
+		if d.HasBreakpoints() {
+			debugHint := commandHint(cmdDebug)
+			debugHint.key = debugHint.binding.menuKeys()
+			items = append(items, debugHint)
+			break
+		}
+	}
 	if a.discovery != nil {
 		items = append(items, commandHint(cmdStop))
 	}
@@ -271,6 +281,10 @@ func (a *app) sourceHints(w int, target string) ([]hint, int) {
 		details := commandHint(cmdProblemDetails)
 		details.label = "Details"
 		items = append(items, details)
+	}
+	if len(items) > debugIndex && items[debugIndex].binding.id == cmdDebug && hintWidth(1, items[runIndex:]...) > w {
+		// Preserve Stop and Details at compact widths.
+		items = slices.Delete(items, debugIndex, debugIndex+1)
 	}
 	// Give the names priority over the optional Menu and Commands labels.
 	names := displayCells(a.workspaceName) + 1 + displayCells(target)

@@ -597,12 +597,12 @@ install Xcode or Command Line Tools for Apple's debugserver and allow
 developer tools access for your terminal if prompted.
 
 1. In **Hello Graphics**, put the cursor on the `screen.Circle` call. Press
-   **Ctrl+K, T** then **Ctrl+R**. The program pauses before it opens a
+   **Ctrl+K, T** then **Ctrl+P, R, D**. The program pauses before it opens a
    window. **Locals** shows `radius = 20`. Press **O** to step over the
    call and return to the loop header. Press **Ctrl+R** to stop at the
    next circle with `radius = 40`. Continue with **Ctrl+R** at each stop
    until the ten rings appear.
-2. In **Bouncing Ball**, mark `x, dx = step(x, dx, width)` and run.
+2. In **Bouncing Ball**, mark `x, dx = step(x, dx, width)` and choose **Run → Debug**.
    Give the drawing focus to start the animation. While Delve is paused,
    the window can stop repainting or appear blank. Switch back to the
    terminal using the macOS app switcher. Open **Ctrl+P, D, L** for the
@@ -611,8 +611,7 @@ developer tools access for your terminal if prompted.
 3. Press **Esc**, then **Ctrl+R** to continue. Focus the drawing to
    advance to the next frame. In the terminal **Ctrl+C** stops even at
    a breakpoint. Locals closes and the editor keeps your breakpoint.
-   Toggle it off with **Ctrl+K, T** on the marked line and rerun to watch
-   the ball move freely.
+   Press **Ctrl+R** to watch the ball move freely with the breakpoint still set.
 
 ## Keyboard guide
 
@@ -696,7 +695,7 @@ After Ctrl+P, use these letters. A blank shortcut column in a menu means the men
 | E Edit | U Undo, R Redo, T Cut, C Copy, P Paste, A Select All, M Complete, F Format, Z Organize Imports, V/W previous/next word, S/X select by word, L/G delete word, E Delete Line, D Duplicate, I/N Indent/Unindent, O Toggle Comment |
 | S Search | F Find, N Next, P Previous, R Replace, I Find in Files, K Command Palette, L Line, M Bracket, D Definition, B/O Back/Forward, J/S/C jump/set/clear bookmark, T/E line start/end, A/X file start/end, V/W viewport top/bottom |
 | B Browse | P Package Symbols, W Workspace Symbols, R Find References, L Reference Results |
-| R Run | R Run or Continue, S Stop, A Arguments |
+| R Run | R Run or Continue, D Debug, S Stop, A Arguments |
 | C Compile | B Build, T Select Target, M Messages, P Live Problems, D Problem Details, V/N previous/next error, A Build As, L Diagnostic Panel |
 | D Debug | B Breakpoint, I Step Into, O Step Over, L Locals |
 | O Options | S Syntax Colors, L Line Numbers, T Tab Width, G Restart gopls |
@@ -1002,15 +1001,15 @@ Open a project with `tgo .` or **Ctrl+O**. Running a scratch buffer without a pr
 
 Turbo Go starts its search where you opened the project, even if you switch windows while it scans. It asks Go for commands in the enclosing module or the modules listed in `go.work`. If the workspace omits your module, Turbo Go uses that module on its own. Outside a module it checks just the current package.
 
-A single command is selected automatically. With several commands, the first Build or Run asks you to choose one. The right end of the desktop footer shows the selected command, even when you switch files. On narrow screens the hints take priority. Highlight Run, Build or Select Target and press **?** for the full package path and module root. A number such as `#2` distinguishes shortened paths in discovery order.
+A single command is selected automatically. With several commands, the first Build, Run or Debug asks you to choose one. The right end of the desktop footer shows the selected command, even when you switch files. On narrow screens the hints take priority. Highlight Run, Build or Select Target and press **?** for the full package path and module root. A number such as `#2` distinguishes shortened paths in discovery order.
 
 **No target** means several commands are available and you haven't chosen one yet. You can keep editing. To choose which program to build, run or debug, press **Ctrl+P, C, T** (**Compile → Select Target**). **No command** means the scan found no runnable package.
 
 **Scratch** indicates an unnamed buffer. **Finding…** means a scan is running. **Missing** means the saved command no longer matches. **Scan failed** and **Scan stopped** distinguish errors from cancellation. Use **Select Target** to rescan from the file or directory you opened in the active window. The scan includes unsaved package declarations.
 
-Use the arrows, Home, End or Page Up/Down. Enter selects the command and resumes a pending Build or Run. Esc cancels. Opening, switching or closing source windows keeps your selection. New Project selects the new module. Closing all files returns to a blank editor. Turbo Go remembers the selected command when you leave a workspace.
+Use the arrows, Home, End or Page Up/Down. Enter selects the command and resumes a pending Build, Run or Debug. Esc cancels. Opening, switching or closing source windows keeps your selection. New Project selects the new module. Closing all files returns to a blank editor. Turbo Go remembers the selected command when you leave a workspace.
 
-For example, launch `tgo .` in this repository. Open `internal/ide/jobs.go` in Quick Open (**Ctrl+T** if you restored saved windows) and edit it. Press **Ctrl+B** and choose `./cmd/tgo` when prompted to build Turbo Go while you stay in that file. **Ctrl+R** runs the same command from its package directory, under Delve if any open file compiled into the command has breakpoints.
+For example, launch `tgo .` in this repository. Open `internal/ide/jobs.go` in Quick Open (**Ctrl+T** if you restored saved windows) and edit it. Press **Ctrl+B** and choose `./cmd/tgo` when prompted to build Turbo Go while you stay in that file. **Ctrl+R** runs the same command from its package directory. **Ctrl+P, R, D** debugs that same command.
 
 Before a build, Turbo Go checks open Go sources in the command and its dependency packages for external changes, then saves edits in those packages. Unsaved imports count. Automatic saves skip tests, names starting with a dot or underscore and unrelated packages. Use Ctrl+S or Save All for other files, including module and workspace files. A conflict or an unsaved edit to a dependency in the Go module cache stops the build. If a command disappears, select another one explicitly. **Ctrl+C** stops discovery, a build or a running job.
 
@@ -1020,7 +1019,7 @@ Press **Ctrl+P, R, A** for **Run → Arguments**. If the project has no selected
 
 Separate arguments with spaces. Single or double quotes group text. Outside single quotes, a backslash makes the next character literal. For example, `a\"b` passes `a"b` and `'a\b'` passes `a\b`. Pasted tabs and line breaks become spaces. Turbo Go passes arguments directly, so `$HOME` and wildcards stay literal.
 
-**Enter** confirms without running. **Esc** keeps the previous arguments. **Ctrl+U**, then **Enter**, clears them. **Ctrl+R** uses the same arguments for ordinary runs and debugging. Continue resumes the current process. Each command keeps its own arguments until you switch or close the workspace or exit. They stay out of saved layouts and recent history.
+**Enter** confirms without running. **Esc** keeps the previous arguments. **Ctrl+U**, then **Enter**, clears them. **Run** and **Debug** use the same arguments. Continue resumes the current process. Each command keeps its own arguments until you switch or close the workspace or exit. They stay out of saved layouts and recent history.
 
 ### Saving an executable
 
@@ -1046,7 +1045,9 @@ The status line shows the list, row number and whether the jump wrapped. Turbo G
 
 ### Debugging with Delve
 
-Press **Ctrl+K, T** to toggle breakpoints on executable lines in the command and its imported packages. **Ctrl+R** starts debugging from any source window. Breakpoints in other commands, tests and files excluded by build constraints stay in their windows. If Delve rejects a breakpoint, execution stops before the program runs. Press Enter on the message, clear the breakpoint with Ctrl+K, T, choose an executable line and run again.
+Press **Ctrl+K, T** to toggle breakpoints on executable lines in the command and its imported packages. Choose **Run → Debug** (**Ctrl+P, R, D**) from any source window. With no applicable breakpoints, Delve pauses at the first executable line of `main()`. While editing with breakpoints, you can also click **Debug** in the footer. **Ctrl+R** from the editor runs normally and preserves all breakpoints.
+
+Breakpoints in other commands, tests and files excluded by build constraints stay in their windows. If Delve rejects a breakpoint, execution stops before the program runs. Press Enter on the message, clear the breakpoint with Ctrl+K, T, choose an executable line and choose **Debug** again.
 
 The **Locals** panel shows up to four variables and the total count. While paused, press **Ctrl+P, D, L** or choose **Debug → Locals** to inspect all the values Delve supplied for the current frame. Use ↑↓, Page Up/Down, Home or End to select a row and ←→ to scroll a long value. You can also click a row or use the wheel in long lists. Delve may shorten a value before sending it. **Esc** returns to the same pause. **Ctrl+C** stops the program even from Locals help.
 
@@ -1058,7 +1059,7 @@ A pause expands the source above Locals. **●** marks a breakpoint, **▶** mar
 
 The User Screen keeps the last 64 KiB of output and submitted lines. Input is line based. Programs that require a raw terminal need a separate terminal.
 
-**Ctrl+R** opens the User Screen when a program starts or continues, even before it prints. Edit the bottom line with arrows, Home, End, Backspace and Delete. Ctrl+U clears it. Paste inserts text without submitting it and drops control characters, including newlines. **Enter** sends a line and echoes it into the output. **Ctrl+D** on an empty line closes input while the program keeps running. **Ctrl+C** stops it.
+The User Screen opens when a program starts or continues, even before it prints. Edit the bottom line with arrows, Home, End, Backspace and Delete. Ctrl+U clears it. Paste inserts text without submitting it and drops control characters, including newlines. **Enter** sends a line and echoes it into the output. **Ctrl+D** on an empty line closes input while the program keeps running. **Ctrl+C** stops it.
 
 If a clipboard read fails, is interrupted or yields no usable input, the User Screen keeps your draft and adds only the characters you typed while waiting. Queued Enter and Ctrl+D have no effect. Check the draft before pressing Enter again, especially if Turbo Go used an internal copy.
 

@@ -137,7 +137,7 @@ func (a *app) helpRows(w int) []string {
 	add("Start blank with tgo. Use tgo . to restore the workspace, open a single root main.go or choose a file in Quick Open. Ctrl+N starts a new file, Ctrl+O opens a file and Ctrl+S lets you name a draft.",
 		"Enter opens a menu. Esc backs up one level. Ctrl+P closes menus.",
 		"On ► use Enter, Right or the underlined letter. Letters act only in the open menu.",
-		"Left or Esc returns to the parent. Use ↑↓, Home or End to select and ? for help.", "Build and Run save your changes first.", sections[1])
+		"Left or Esc returns to the parent. Use ↑↓, Home or End to select and ? for help.", "Build, Run and Debug save your changes first.", sections[1])
 	group("File")
 	add("Quick Open matches letters in order. Delete removes a Recent entry. Reopen restores positions, never discarded edits.", sections[2])
 	group("Edit")
@@ -165,7 +165,7 @@ func (a *app) helpRows(w int) []string {
 	add("Select Target applies across windows. Error jumps wrap in Messages or Live Problems. A failed build selects Messages. Enter jumps.", sections[7])
 	group("Run")
 	group("Debug")
-	add("I and O step only in paused source. Run uses breakpoints across the target. Try line 7 in a new project created with Ctrl+P, F, N.", "● Breakpoint   ▶ Execution", "Navigation leaves ▶ in place. Without source you can still step, continue, stop or use Ctrl+Q, U for the User Screen.", "Enter sends a line. Ctrl+D ends input. During input use File → Exit.", sections[8])
+	add("I and O step only in paused source. Run ignores breakpoints. "+commandByID(cmdDebug).menuKeys()+" starts Delve. Try line 7 in a new project created with Ctrl+P, F, N.", "● Breakpoint   ▶ Execution", "Navigation leaves ▶ in place. Without source you can still step, continue, stop or use Ctrl+Q, U for the User Screen.", "Enter sends a line. Ctrl+D ends input. During input use File → Exit.", sections[8])
 	group("Window")
 	add("Window Selector also opens with " + commandByID(cmdWindowSelector).menuKeys() + ". Type to filter, then use 1–9 or ↑↓ and Enter.")
 	add("Use Ctrl+P, W then 1–9. Size / Move uses arrows and Tab. Shift+arrows resize. Enter accepts. Esc cancels. Drag a title or lower corner.", sections[9])
