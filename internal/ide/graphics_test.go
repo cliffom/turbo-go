@@ -234,6 +234,10 @@ func TestGraphicsExampleHelp(t *testing.T) {
 		{project.DrawingLayers, "Drawing Layers", []string{"LightRed", "LightBlue", "DrawSprite", "DrawCanvas"}},
 		{project.DrawHouse, "Draw a House", []string{"roof peak", "{280, 90}", "FillPolygon", "window radius"}},
 		{project.PieChart, "Pie Chart", []string{"90 to 60", "PieSlice", "Sector", "white arcs"}},
+		{project.TextScoreboard, "Text Scoreboard", []string{"TOP SCORES", "1000", "TextSize"}},
+		{project.RoadMap, "Road Map", []string{"9 to 5", "LineDashed", "LineDotted"}},
+		{project.PatchworkQuilt, "Patchwork Quilt", []string{"0b00111100", "FillHorizontal", "FillVertical"}},
+		{project.Skyline, "Skyline", []string{"48 to 72", "gap", "LineBy", "MoveBy"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			isolateState(t)
@@ -320,7 +324,7 @@ func TestGraphicsExamples(t *testing.T) {
 	}
 	screen := a.screen.(tcell.SimulationScreen)
 	screen.SetSize(40, 14)
-	if !strings.Contains(screenText(a), "› Pie Chart") {
+	if !strings.Contains(screenText(a), "› Skyline") {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyEnter, filepath.Join(root, "cancel"), tcell.KeyEnter, tcell.KeyEsc)
@@ -360,7 +364,8 @@ func TestGraphicsExamples(t *testing.T) {
 			t.Fatal(e.name, "wrong source")
 		}
 		switch e.source {
-		case project.PixelSprites, project.DrawingSprites, project.DrawingLayers, project.DrawHouse, project.PieChart:
+		case project.PixelSprites, project.DrawingSprites, project.DrawingLayers, project.DrawHouse, project.PieChart,
+			project.TextScoreboard, project.RoadMap, project.PatchworkQuilt, project.Skyline:
 			press(a, tcell.KeyCtrlB)
 			wait(t, a)
 			if !strings.Contains(screenText(a), "Build successful") {

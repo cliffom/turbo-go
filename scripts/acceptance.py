@@ -639,6 +639,14 @@ class Terminal:
         self.expect("NONAME.GO")
         self.keys("// keep draft", "C-p", "f", "m", "g")
         self.expect("Graphics Examples", "Hello Graphics", "Brick Breaker")
+        drawings = [
+            ("house", "Draw a House", "Shape a roof and a window.", ("roof peak", "FillPolygon", "window radius")),
+            ("pie", "Pie Chart", "Compare a circle and an oval.", ("90 to 60", "PieSlice", "Sector", "white arcs")),
+            ("scoreboard", "Text Scoreboard", "Align scores with TextSize.", ("TOP SCORES", "1000", "TextSize")),
+            ("roadmap", "Road Map", "Draw a road and a dotted trail.", ("9 to 5", "LineDashed", "LineDotted")),
+            ("quilt", "Patchwork Quilt", "Fill patches with patterns.", ("0b00111100", "FillHorizontal", "FillVertical")),
+            ("skyline", "Skyline", "Use pens for walls and lights.", ("48 to 72", "gap", "LineBy", "MoveBy")),
+        ]
         for width, height in [(132, 43), (40, 14), (80, 25)]:
             self.keys("Home")
             run(*self.tmux, "resize-window", "-x", str(width), "-y", str(height))
@@ -646,10 +654,9 @@ class Terminal:
             pane = self.expect("› Hello Graphics", "Graphics Examples")
             capture(f"examples-{width}", pane)
             self.keys("End")
-            capture(f"pie-{width}", self.expect("› Pie Chart", "Compare a circle and an oval."))
-            self.keys("Up")
-            capture(f"house-{width}", self.expect("› Draw a House", "Shape a roof and a window."))
-            self.keys("Up")
+            for slug, name, description, _ in reversed(drawings):
+                capture(f"{slug}-{width}", self.expect("› " + name, description))
+                self.keys("Up")
             capture(f"drawing-layers-{width}", self.expect("› Drawing Layers", "Reuse a changing flower."))
             self.keys("Up")
             capture(f"drawing-sprites-{width}", self.expect("› Drawing Sprites", "Capture hollow and shaded tiles."))
@@ -670,14 +677,11 @@ class Terminal:
         self.expect("already exists")
         self.keys("Escape")
         self.expect("› Drawing Layers")
-        for slug, name, hints in [
-            ("house", "Draw a House", ("roof peak", "FillPolygon", "window radius")),
-            ("pie", "Pie Chart", ("90 to 60", "PieSlice", "Sector", "white arcs")),
-        ]:
+        for slug, name, _, hints in drawings:
             self.keys("Down", "C-p", "?")
             capture(f"{slug}-help-80", self.expect(name, *hints, "Ctrl+P, F, M, G"))
             self.keys("Escape", "Enter", slug, "C-p", "?")
-            capture(f"{slug}-directory-help-80", self.expect("Help • New Graphics Project", name, *hints))
+            capture(f"{slug}-directory-help-80", self.expect("Help • New Graphics Project", name, *hints, "Ctrl+P, F, M, G"))
             self.keys("Escape")
             self.expect("Example • " + name, slug)
             self.keys("Escape")
@@ -687,7 +691,8 @@ class Terminal:
 
         names = ["Hello Graphics", "Color Palette", "Random Lines", "Mandelbrot",
                  "Bouncing Ball", "Starfield", "Paint", "Brick Breaker", "Pixel Sprites", "Drawing Sprites",
-                 "Drawing Layers", "Draw a House", "Pie Chart"]
+                 "Drawing Layers"]
+        names.extend(name for _, name, _, _ in drawings)
         for index, name in enumerate(names):
             self.keys("C-p", "f", "m", "g", *(["Down"] * index), "Enter")
             self.expect("Example • " + name)
