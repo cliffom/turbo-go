@@ -45,7 +45,7 @@ graphics package too. [Build As](#saving-an-executable) produces a
 standalone Mac executable. To move the source, copy the entire project,
 including `go.mod`, `go.sum` and `vendor/`. With a compatible Go SDK you
 can run `GOWORK=off go build .` there offline. New projects import
-`github.com/cliffom/turbo-graphics`. Go reads Turbo Graphics v0.11.3 from
+`github.com/cliffom/turbo-graphics`. Go reads Turbo Graphics v0.12.0 from
 `vendor/` even when disconnected. Older projects with a local `graphics/`
 folder still work. Keep that folder and their original imports together.
 
@@ -84,7 +84,7 @@ directory. The initial download needs a network connection.
 
 ```sh
 go mod init drawing
-go get github.com/cliffom/turbo-graphics@v0.11.3
+go get github.com/cliffom/turbo-graphics@v0.12.0
 ```
 
 Save this as `main.go`.
@@ -131,7 +131,7 @@ options by position, switch to named fields as shown in
 From the project directory, run these commands while online.
 
 ```sh
-go get github.com/cliffom/turbo-graphics@v0.11.3
+go get github.com/cliffom/turbo-graphics@v0.12.0
 go mod tidy
 go mod vendor
 go build ./...
@@ -589,6 +589,8 @@ the focused drawing.
 | Pixel Sprites | Change a palette color. Add a space to the beginning of every row and compare the shift at 1×, 2×, 4× and 8×. |
 | Drawing Sprites | Change the outline color before the first snapshot. Then change the fill color and compare the two rows. |
 | [Drawing Layers](#drawing-layers) | Change `LightRed` to `LightBlue` after the snapshot. Which flowers change when you run the program? |
+| Draw a House | Move the middle point of `roof` from `{320, 110}` to `{280, 90}`. The fill and outline share the same points. Try `radius := 0` and `radius := 40` for the window corners. |
+| Pie Chart | Change `angle := 90` to `angle := 60`. The red slice grows as the yellow one shrinks. Compare the white arcs on the circle and the oval. |
 
 ### Step through a drawing
 

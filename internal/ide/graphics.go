@@ -90,6 +90,8 @@ var graphicsExamples = []graphicsExample{
 	{project.PixelSprites, "Pixel Sprites", "Draw one creature at four scales.", "MustNewSprite panics if the built-in artwork is invalid.\nUse NewSprite for art from a file so you can handle errors.\nSwap a + for a * or change a palette color and run again.\nAdd a space at the start of every row. How far does each copy move at its scale?"},
 	{project.DrawingSprites, "Drawing Sprites", "Capture hollow and shaded tiles.", "Change the outline color before the first Sprite(). Run again to see every copy change. Now change only the fill color. Which row changes?"},
 	{project.DrawingLayers, "Drawing Layers", "Reuse a changing flower.", "After taking the snapshot with art.Sprite(), change LightRed to LightBlue and run again.\nWhich flowers change? Compare DrawSprite and DrawCanvas."},
+	{project.DrawHouse, "Draw a House", "Shape a roof and a window.", "Move the roof peak from {320, 110} to {280, 90}. How do FillPolygon and Polygon keep the fill and outline together?\nTry 0 and 40 for the window radius."},
+	{project.PieChart, "Pie Chart", "Compare a circle and an oval.", "Change angle from 90 to 60. Which slice grows?\nCompare the yellow PieSlice on the circle with the Sector on the oval. Watch the white arcs."},
 }
 
 func (e graphicsExample) help() string {

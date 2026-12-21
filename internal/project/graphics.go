@@ -34,6 +34,8 @@ const (
 	PixelSprites    GraphicsExample = "sprites"
 	DrawingSprites  GraphicsExample = "drawsprites"
 	DrawingLayers   GraphicsExample = "layers"
+	DrawHouse       GraphicsExample = "house"
+	PieChart        GraphicsExample = "pie"
 )
 
 const (
@@ -41,6 +43,9 @@ const (
 	graphicsModule         = "github.com/cliffom/turbo-graphics"
 	graphicsVendor         = "vendor/" + graphicsModule + "/"
 	graphicsSpriteSource   = graphicsVendor + "sprite.go"
+	graphicsPolygonSource  = graphicsVendor + "polygon.go"
+	graphicsRoundedSource  = graphicsVendor + "rounded.go"
+	graphicsArcSource      = graphicsVendor + "arc.go"
 	graphicsBlitSource     = graphicsVendor + "internal/blit/blit.go"
 	graphicsViewportSource = graphicsVendor + "internal/viewport/viewport.go"
 	maxBundleBytes         = 16 << 20
@@ -165,6 +170,7 @@ func (p *GraphicsProject) unpack(ctx context.Context, archive *zip.Reader, dir s
 		mainFile, "go.sum", graphicsManifest, graphicsVendor + "LICENSE",
 		graphicsVendor + "canvas.go", graphicsVendor + "input.go",
 		graphicsVendor + "shapes.go", graphicsSpriteSource, graphicsVendor + "window.go",
+		graphicsPolygonSource, graphicsRoundedSource, graphicsArcSource,
 		graphicsBlitSource, graphicsViewportSource,
 	} {
 		if info, err := root.Stat(name); err != nil || !info.Mode().IsRegular() {

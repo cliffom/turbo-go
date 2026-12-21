@@ -640,17 +640,20 @@ class Terminal:
         self.keys("// keep draft", "C-p", "f", "m", "g")
         self.expect("Graphics Examples", "Hello Graphics", "Brick Breaker")
         for width, height in [(132, 43), (40, 14), (80, 25)]:
+            self.keys("Home")
             run(*self.tmux, "resize-window", "-x", str(width), "-y", str(height))
             self.expect("Choose", row=height - 1)
             pane = self.expect("› Hello Graphics", "Graphics Examples")
             capture(f"examples-{width}", pane)
             self.keys("End")
+            capture(f"pie-{width}", self.expect("› Pie Chart", "Compare a circle and an oval."))
+            self.keys("Up")
+            capture(f"house-{width}", self.expect("› Draw a House", "Shape a roof and a window."))
+            self.keys("Up")
             capture(f"drawing-layers-{width}", self.expect("› Drawing Layers", "Reuse a changing flower."))
             self.keys("Up")
             capture(f"drawing-sprites-{width}", self.expect("› Drawing Sprites", "Capture hollow and shaded tiles."))
-            self.keys("Home")
-            self.expect("› Hello Graphics")
-        self.keys("End", "Up", "Up")
+        self.keys("Up")
         capture("sprites-80", self.expect("› Pixel Sprites", "Graphics Examples"))
         self.keys("Up", "C-p", "?")
         self.expect("paddle", "Space")
@@ -665,12 +668,26 @@ class Terminal:
                                                               "LightRed", "LightBlue", "Ctrl+P, F, M, G"))
         self.keys("Escape", "Enter")
         self.expect("already exists")
-        self.keys("Escape", "Escape")
+        self.keys("Escape")
+        self.expect("› Drawing Layers")
+        for slug, name, hints in [
+            ("house", "Draw a House", ("roof peak", "FillPolygon", "window radius")),
+            ("pie", "Pie Chart", ("90 to 60", "PieSlice", "Sector", "white arcs")),
+        ]:
+            self.keys("Down", "C-p", "?")
+            capture(f"{slug}-help-80", self.expect(name, *hints, "Ctrl+P, F, M, G"))
+            self.keys("Escape", "Enter", slug, "C-p", "?")
+            capture(f"{slug}-directory-help-80", self.expect("Help • New Graphics Project", name, *hints))
+            self.keys("Escape")
+            self.expect("Example • " + name, slug)
+            self.keys("Escape")
+            self.expect("› " + name)
+        self.keys("Escape")
         self.expect("// keep draft", "NONAME.GO *")
 
         names = ["Hello Graphics", "Color Palette", "Random Lines", "Mandelbrot",
                  "Bouncing Ball", "Starfield", "Paint", "Brick Breaker", "Pixel Sprites", "Drawing Sprites",
-                 "Drawing Layers"]
+                 "Drawing Layers", "Draw a House", "Pie Chart"]
         for index, name in enumerate(names):
             self.keys("C-p", "f", "m", "g", *(["Down"] * index), "Enter")
             self.expect("Example • " + name)
