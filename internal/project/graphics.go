@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 // GraphicsBundle lives next to the executable in development and release builds.
@@ -56,6 +57,7 @@ const (
 	graphicsPenSource       = graphicsVendor + "pen.go"
 	graphicsBlitSource      = graphicsVendor + "internal/blit/blit.go"
 	graphicsViewportSource  = graphicsVendor + "internal/viewport/viewport.go"
+	graphicsCopyWorkers     = 4
 	maxBundleBytes          = 16 << 20
 	maxChecksumBytes        = 2*sha256.Size + 1 // Hex digest and optional newline.
 	maxProjectBytes         = 64 << 20
@@ -150,29 +152,8 @@ func (p *GraphicsProject) unpack(ctx context.Context, archive *zip.Reader, dir s
 		return err
 	}
 	defer func() { _ = root.Close() }()
-	remaining := int64(maxProjectBytes)
-	const examples = "examples/"
-	source := mainFile
-	if example != GraphicsStarter {
-		source = examples + string(example) + "/" + mainFile
-	}
-	for _, file := range archive.File {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if !fs.ValidPath(file.Name) || !file.Mode().IsRegular() || file.UncompressedSize64 > uint64(remaining) {
-			return errors.New("invalid graphics template entry")
-		}
-		remaining -= int64(file.UncompressedSize64)
-		name := file.Name
-		if name == source {
-			name = mainFile
-		} else if name == mainFile || strings.HasPrefix(name, examples) {
-			continue
-		}
-		if err := copyGraphicsFile(root, file, name); err != nil {
-			return err
-		}
+	if err := copyGraphicsFiles(ctx, root, archive, example); err != nil {
+		return err
 	}
 	for _, name := range []string{
 		mainFile, "go.sum", graphicsManifest, graphicsVendor + "LICENSE",
@@ -200,7 +181,67 @@ func (p *GraphicsProject) unpack(ctx context.Context, archive *zip.Reader, dir s
 	return err
 }
 
-func copyGraphicsFile(root *os.Root, file *zip.File, name string) error {
+// Overlap filesystem latency across the many small vendored files. Keep the
+// queue unbuffered and join all writers before validating or discarding the tree.
+func copyGraphicsFiles(ctx context.Context, root *os.Root, archive *zip.Reader, example GraphicsExample) error {
+	const copyBufferBytes = 32 << 10
+	type entry struct {
+		file *zip.File
+		name string
+	}
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	files := make(chan entry)
+	var wg sync.WaitGroup
+	for range graphicsCopyWorkers {
+		wg.Go(func() {
+			buf := make([]byte, copyBufferBytes)
+			for item := range files {
+				if ctx.Err() != nil {
+					return
+				}
+				if err := copyGraphicsFile(root, item.file, item.name, buf); err != nil {
+					cancel(err)
+					return
+				}
+			}
+		})
+	}
+
+	remaining := int64(maxProjectBytes)
+	const examples = "examples/"
+	source := mainFile
+	if example != GraphicsStarter {
+		source = examples + string(example) + "/" + mainFile
+	}
+dispatch:
+	for _, file := range archive.File {
+		if ctx.Err() != nil {
+			break
+		}
+		if !fs.ValidPath(file.Name) || !file.Mode().IsRegular() || file.UncompressedSize64 > uint64(remaining) {
+			cancel(errors.New("invalid graphics template entry"))
+			break
+		}
+		remaining -= int64(file.UncompressedSize64)
+		name := file.Name
+		if name == source {
+			name = mainFile
+		} else if name == mainFile || strings.HasPrefix(name, examples) {
+			continue
+		}
+		select {
+		case files <- entry{file, name}:
+		case <-ctx.Done():
+			break dispatch
+		}
+	}
+	close(files)
+	wg.Wait()
+	return context.Cause(ctx)
+}
+
+func copyGraphicsFile(root *os.Root, file *zip.File, name string, buf []byte) error {
 	src, err := file.Open()
 	if err != nil {
 		return err
@@ -213,7 +254,8 @@ func copyGraphicsFile(root *os.Root, file *zip.File, name string) error {
 	if err != nil {
 		return err
 	}
-	_, writeErr := io.Copy(dst, src)
+	// Hide File.ReadFrom so CopyBuffer reuses the worker buffer for every entry.
+	_, writeErr := io.CopyBuffer(struct{ io.Writer }{dst}, src, buf)
 	return errors.Join(writeErr, dst.Close())
 }
 

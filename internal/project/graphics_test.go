@@ -3,14 +3,17 @@ package project
 import (
 	"archive/zip"
 	"bytes"
+	"compress/flate"
 	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 )
 
 func testBundle(t *testing.T, extra string) string {
@@ -167,5 +170,64 @@ func TestMissingGraphicsExample(t *testing.T) {
 	}
 	if entries, err := os.ReadDir(root); err != nil || len(entries) > 0 {
 		t.Fatal(entries, err)
+	}
+}
+
+func TestGraphicsCopyOverlapAndCancellation(t *testing.T) {
+	archive, err := graphicsArchive(testBundle(t, ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &GraphicsProject{stage: t.TempDir()}
+	synctest.Test(t, func(t *testing.T) {
+		// Hold each entry open until all available workers are busy. A slow
+		// entry must not stop unrelated files from making progress.
+		started := make(chan struct{}, len(archive.File))
+		release := make(chan struct{})
+		archive.RegisterDecompressor(zip.Deflate, func(r io.Reader) io.ReadCloser {
+			started <- struct{}{}
+			<-release
+			return flate.NewReader(r)
+		})
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan error, 1)
+		go func() { done <- p.unpack(ctx, archive, "drawing", GraphicsStarter) }()
+		synctest.Wait()
+		active := len(started)
+		cancel()
+		synctest.Wait()
+		if len(done) != 0 {
+			t.Error("returned while copies were still in flight")
+		}
+		close(release)
+		if err := <-done; !errors.Is(err, context.Canceled) {
+			t.Fatalf("unpack after cancellation: %v", err)
+		}
+		if len(started) != active {
+			t.Error("started more copies after cancellation")
+		}
+		if active != graphicsCopyWorkers || active < 2 {
+			t.Fatalf("blocked %d copies, want %d concurrent workers", active, graphicsCopyWorkers)
+		}
+	})
+}
+
+// BenchmarkStageGraphics measures creation up to the handoff to the editor.
+// Discard the private tree outside the measurement.
+func BenchmarkStageGraphics(b *testing.B) {
+	tools := os.Getenv("TGO_TEST_GRAPHICS_DIR")
+	if tools == "" {
+		b.Skip("make graphics-bundle builds the graphics bundle")
+	}
+	bundle := filepath.Join(tools, GraphicsBundle)
+	dir := filepath.Join(b.TempDir(), "example")
+	for b.Loop() {
+		p, err := StageGraphics(b.Context(), bundle, dir, nil, DrawHouse)
+		if err != nil {
+			b.Fatal(err)
+		}
+		b.StopTimer()
+		p.Discard()
+		b.StartTimer()
 	}
 }
