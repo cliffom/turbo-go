@@ -69,6 +69,22 @@ def check(ok, message):
         raise RuntimeError(message)
 
 
+def check_sdk(tmp, env):
+    app = tmp / "turbo-go"
+    root = app / "go"
+    sdk = root / "bin/go"
+    for path in ("api", "test", "src/cmd/compile", "src/fmt/fmt_test.go", "src/runtime/testdata"):
+        check(not (root / path).exists(), f"Unexpected SDK content: {path}")
+
+    # Keep this build separate from the IDE's cold caches and self-hosting module.
+    offline = dict(env, GOCACHE=str(tmp / "sdk-cache"), GOMODCACHE=str(tmp / "sdk-modules"))
+    run(sdk, "build", "std", cwd=tmp, env=offline)
+    # Go builds nm from src/cmd on first use. A blanket exclusion breaks it.
+    symbols = run(sdk, "tool", "nm", app / "tgo", cwd=tmp, env=offline)
+    check(" T main.main" in symbols, "Missing IDE entry point in go tool nm output")
+    print("PASS offline standard library build and on-demand go tool nm", flush=True)
+
+
 class Terminal:
     def __init__(self, tmp, env):
         self.tmp = tmp
@@ -2013,6 +2029,7 @@ if __name__ == "__main__":
         root = Path(folder)
         terminal = Terminal(root, prepare(root))
         try:
+            check_sdk(root, terminal.env)
             terminal.about()
             terminal.submenus()
             terminal.workflow()
