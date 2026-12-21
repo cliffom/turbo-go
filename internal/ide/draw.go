@@ -6,6 +6,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 	"weak"
@@ -647,4 +648,7 @@ func (a *app) draw() {
 		a.flushModal(w, h)
 	}
 	s.Show()
+	if i := &a.identifiers; i.doc != nil && i.shown.IsZero() && a.sourceFocused() && len(a.lang.popup.items) > 0 {
+		i.shown = time.Now()
+	}
 }

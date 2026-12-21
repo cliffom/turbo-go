@@ -257,6 +257,9 @@ func (a *app) key(k *tcell.EventKey) {
 		if a.menu >= 0 {
 			a.closeMenus()
 		} else {
+			if a.identifiers.doc != nil && !a.lang.popup.visible() {
+				a.dismissLanguage()
+			}
 			a.focusMenu(0, headingOnly)
 			a.menuOrigin = true
 			// Keep completed suggestions and documentation for ?, but never
@@ -305,7 +308,11 @@ func (a *app) key(k *tcell.EventKey) {
 		a.viewKey(key)
 		return
 	}
+	refresh := a.autoIdentifiers && a.editable() && a.lang.inbox != nil && completionEdit(a.current(), k)
 	a.editorKey(k)
+	if refresh {
+		a.scheduleIdentifier()
+	}
 }
 
 func (a *app) closeView() {

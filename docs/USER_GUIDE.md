@@ -704,7 +704,7 @@ After Ctrl+P, use these letters. A blank shortcut column in a menu means the men
 | R Run | R Run or Continue, D Debug, S Stop, A Arguments |
 | C Compile | B Build, T Select Target, M Messages, P Live Problems, D Problem Details, V/N previous/next error, A Build As, L Diagnostic Panel |
 | D Debug | B Breakpoint, I Step Into, O Step Over, L Locals |
-| O Options | S Syntax Colors, L Line Numbers, T Tab Width, G Restart gopls |
+| O Options | S Syntax Colors, L Line Numbers, A Automatic Identifier Completion, T Tab Width, G Restart gopls |
 | W Window | N/P Next/Previous, W Window Selector, T Tile, A Cascade, M Maximize or Restore, S Size/Move, C Close, O Close All, U User Screen, 1–9 select a window |
 | H Help | H Keyboard Help, G Go Documentation, A About |
 
@@ -967,6 +967,22 @@ Live Problems underlines the affected text. On supported terminals, errors use r
 - An ellipsis in the status line means the problem preview is incomplete. Press **Ctrl+U** or click **Details** in the footer to read the full message. If several problems share a line, the one you jumped to appears first. Scroll with ↑/↓ or Page Up/Down and press **Esc** to return to the same spot.
 
 ### Completion and imports
+
+In Go source, type three characters of a name and pause for 150 ms. For example,
+if another file in the same package defines `func helper(text string)`, type
+`hel` inside `main`. The first suggestion is selected. Type `p` to narrow the
+list or press **Backspace** to broaden it. Below three characters the list
+closes. **Enter** accepts the visible selection and puts you inside `helper()`.
+While waiting or when there are no suggestions, **Enter** starts a new line.
+
+**Esc** silences suggestions for the rest of that name. The next name is
+eligible again. Automatic suggestions skip comments, literals, known declaration
+names, complete keywords, exact matches and pasted text. They include names
+already in scope. For names that require a new import, request completion explicitly.
+
+**Options → Automatic Identifier Completion** (**Ctrl+P, O, A**) starts
+checked. Turn it off for this session to stop these suggestions. Dot and
+manual completion still work immediately, even after **Esc**.
 
 - Type a dot after a package or value, or press **Ctrl+K, M** or **Ctrl+Space**. Keep typing to narrow the list. **Backspace** broadens it again, even after a typo leaves no matches. For example, erase `app` from `fmt.app` to see all of `fmt.` again. Deleting the dot or pressing **Esc** closes the list. Press **Ctrl+Space** or choose **Edit → Complete** to reopen it.
 - Use ↑/↓ to highlight a suggestion and **Enter** to accept it. Accepting a function or method such as `fmt.Fprintln` places the cursor inside `()` so you can type arguments immediately. This also works for fields and variables that gopls shows with a function signature, such as `flags.Usage`. Completion keeps the name alone in assignment targets, struct field keys and comparisons with `nil` on either side. A predicate in a switch case gets parentheses, as in `case isReady():`.

@@ -172,6 +172,7 @@ var menus = []menu{
 	{"Options", []command{
 		bind(cmdColors, "&Syntax Colors", 0),
 		bind(cmdNumbers, "&Line Numbers", 0),
+		bind(cmdAutoIdentifiers, "&Automatic Identifier Completion", 0),
 		bind(cmdTabWidth, "&Tab Width", 0),
 		bind(cmdRestart, "Restart &gopls", 0),
 	}},
@@ -474,7 +475,7 @@ func (a *app) disabledIn(id commandID, view string) string {
 	}
 	if a.lang.preview != nil {
 		switch id {
-		case cmdBack, cmdForward, cmdDefinition, cmdHover, cmdHelp, cmdAbout, cmdRestart, cmdExit, cmdColors, cmdNumbers, cmdTabWidth, cmdRun, cmdDebug, cmdBuild, cmdStop, cmdProblems, cmdMessages, cmdNextWindow, cmdPrevWindow, cmdWindowSelector:
+		case cmdBack, cmdForward, cmdDefinition, cmdHover, cmdHelp, cmdAbout, cmdRestart, cmdExit, cmdColors, cmdNumbers, cmdAutoIdentifiers, cmdTabWidth, cmdRun, cmdDebug, cmdBuild, cmdStop, cmdProblems, cmdMessages, cmdNextWindow, cmdPrevWindow, cmdWindowSelector:
 		default:
 			return "Read only • return with Esc"
 		}
@@ -533,7 +534,7 @@ func (a *app) disabledIn(id commandID, view string) string {
 		if a.active().currentProblem() < 0 {
 			return "No problems on this line"
 		}
-	case cmdHelp, cmdAbout, cmdNumbers, cmdColors, cmdTabWidth, cmdScreen, cmdExit:
+	case cmdHelp, cmdAbout, cmdNumbers, cmdAutoIdentifiers, cmdColors, cmdTabWidth, cmdScreen, cmdExit:
 		return ""
 	case cmdStop:
 		if a.job != nil && a.job.stopping {
@@ -586,7 +587,7 @@ func (a *app) label(c command) string {
 	if c.id == cmdRun && a.paused != nil {
 		return "Run / Continue"
 	}
-	if c.id == cmdNumbers && a.lineNumbers || c.id == cmdColors && a.highlight {
+	if c.id == cmdAutoIdentifiers && a.autoIdentifiers || c.id == cmdNumbers && a.lineNumbers || c.id == cmdColors && a.highlight {
 		return c.label + " ✓"
 	}
 	if c.id == cmdBreak && a.current().Marked(a.current().Row()+1) {
@@ -622,7 +623,7 @@ func (a *app) execute(id commandID) {
 	}
 	a.closeMenus()
 	switch id {
-	case cmdNumbers, cmdColors, cmdTabWidth, cmdAbout:
+	case cmdNumbers, cmdAutoIdentifiers, cmdColors, cmdTabWidth, cmdAbout:
 		// Display options and About leave the diagnostic preview in place.
 	default:
 		a.stopPreview()
@@ -674,6 +675,9 @@ func (a *app) execute(id commandID) {
 		return
 	case cmdTabWidth:
 		a.dialogState = dialogState{prompt: promptID(id), tabDraft: a.tabWidth, navigationOwner: a.inputOwner()}
+		return
+	case cmdAutoIdentifiers:
+		a.autoIdentifiers = !a.autoIdentifiers
 		return
 	case cmdNumbers:
 		a.lineNumbers = !a.lineNumbers

@@ -12,6 +12,7 @@ import (
 var commandTerms = map[commandID]string{
 	cmdArguments:       "args argv flags parameters command line",
 	cmdBreak:           "break point debug pause",
+	cmdAutoIdentifiers: "autocomplete suggestions gopls typing",
 	cmdNumbers:         "gutter margin numbering",
 	cmdFindFiles:       "grep project search",
 	cmdWindowSelector:  "switch windows open files",
