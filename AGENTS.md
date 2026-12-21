@@ -10,6 +10,7 @@ These instructions apply throughout the repository. Start with the
 | [User guide](docs/USER_GUIDE.md) | Check current behavior, keyboard and mouse controls, and workflows from editing through debugging. |
 | [Contribution guide](docs/CONTRIBUTING.md) | Read before editing. Humans and agents share the same package boundaries, conventions, tests and review process. |
 | [Performance requirements](docs/CONTRIBUTING.md#performance-requirements) | Assess every change, measure affected workflows and compare the combined release candidate with the previous stable build. |
+| [Dependency updates](docs/CONTRIBUTING.md#dependency-updates) | Review Dependabot changes to the IDE, graphics starter and CI. |
 | [Offline graphics template](docs/CONTRIBUTING.md#offline-graphics-template) | Update the standalone module pin in `templates/graphics` and verify the bundled starter and gallery. |
 | [Dialog inventory](docs/DIALOGS.md) | Check dialog entry points, ownership and regression coverage. |
 | [Project kickoff](docs/KICKOFF.md) | Check the design goals and first five minutes. The initial setup steps are historical. |

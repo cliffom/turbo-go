@@ -110,6 +110,15 @@ crosses package boundaries.
 | Build, Run or debugger | Confirm the intended command runs, a failed build starts nothing and Stop cleans up. Check that live Delve tests ran when debugging is affected. |
 | Changes affecting the packaged starter or multi-file workflow | Run [packaged acceptance](#multi-file-acceptance-on-turbo-go-itself) from a clean commit. Keep the offline starter and self-hosting checks separate. |
 
+## Dependency updates
+
+Dependabot checks the IDE and graphics starter modules weekly. The
+`go-dependencies` group covers direct and indirect version updates.
+GitHub Actions updates run separately. Review both module files for
+changes to shared dependencies. Follow the [offline template checks](#offline-graphics-template)
+for starter updates, including indirect dependencies. The generator
+supplies the gallery and vendored sources from the starter module.
+
 ## Pull request review
 
 1. Inspect the full change against the merge base with the current target branch.
