@@ -35,7 +35,7 @@ The whole workflow fits in an 80×25 terminal.
 
 The Apple Silicon release includes **Go 1.27.5**, **gopls v0.25.0** for
 completion and live diagnostics, and **Delve 1.27.2** for debugging.
-The console starter, **Turbo Graphics v0.12.0** starter and all 13 graphics
+The console starter, **Turbo Graphics v0.16.0** starter and all 17 graphics
 examples run offline. You don't need to install Go or Python.
 
 Run `tgo --version` or `tgo -v` to check your installation. In the IDE,
@@ -142,10 +142,11 @@ for r := 10; r <= 200; r += 10 {
 
 The [drawing project](docs/USER_GUIDE.md#turbo-graphics) contains its
 own Go source and dependencies. Keep the whole directory together.
-Press **Ctrl+P, F, M, G** for [thirteen offline examples](docs/USER_GUIDE.md#graphics-examples).
-In **Draw a House**, move the roof peak and round the window corners.
-In **Pie Chart**, change one angle to resize the yellow slice on both
-a circle and an oval.
+Press **Ctrl+P, F, M, G** for [17 offline examples](docs/USER_GUIDE.md#graphics-examples).
+Choose **Skyline** and change the first building’s height from 48 to 72.
+One pen draws the walls and another lights the windows. Try **Text Scoreboard**
+to line up scores, **Road Map** to draw dashed lines or **Patchwork Quilt**
+to design a repeating pattern.
 
 Choose [Pixel Sprites](docs/USER_GUIDE.md#pixel-sprites) to turn built-in
 artwork into a creature with `MustNewSprite` and draw it in two palettes
@@ -158,7 +159,7 @@ Press **Ctrl+P, ?** on any example for controls and an experiment to try.
 
 [Turbo Graphics](https://github.com/cliffom/turbo-graphics) is a standalone Go library.
 To use the same version in your own module, run
-`go get github.com/cliffom/turbo-graphics@v0.12.0` and
+`go get github.com/cliffom/turbo-graphics@v0.16.0` and
 [draw your first circle](docs/USER_GUIDE.md#use-turbo-graphics-without-the-ide).
 Projects created in Turbo Go already include the library and work offline.
 [Upgrading an existing drawing](docs/USER_GUIDE.md#upgrade-an-existing-drawing) is optional.

@@ -227,11 +227,14 @@ help explains when to use `MustNewSprite` and `NewSprite` and shows the
 palette and leading-space experiments. Check
 `dist/acceptance-drawing-sprites-{40,80,132}.txt` for Drawing Sprites
 and `dist/acceptance-drawing-sprites-help-80.txt` for its outline and fill
-experiments. Inspect the `drawing-layers`, `house` and `pie` captures at all
-three sizes. Check each example’s `-help-80.txt` and `-directory-help-80.txt`
+experiments. Inspect the `drawing-layers`, `house`, `pie`, `scoreboard`,
+`roadmap`, `quilt` and `skyline` captures at all three sizes.
+Check each example’s `-help-80.txt` and `-directory-help-80.txt`
 captures for the gallery shortcut and the same experiment in both dialogs.
 Try changing the flower color, moving the roof peak and adjusting the
 window radius, then changing the shared angle on the circle and oval.
+Check that a longer score stays aligned, the road narrows, the quilt
+stripes turn vertical and the first building grows taller.
 
 The gallery check uses real Delve on
 Hello Graphics and Bouncing Ball. Keep the desktop available for the

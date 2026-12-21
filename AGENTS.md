@@ -15,6 +15,7 @@ These instructions apply throughout the repository. Start with the
 | [Project kickoff](docs/KICKOFF.md) | Check the design goals and first five minutes. The initial setup steps are historical. |
 | [Debugger shortcuts](docs/DEBUGGER_KEYS.md) | Check the approved mappings, help and input tests before changing debugger commands. |
 | [Pull request template](docs/pull_request_template.md) | Use when preparing a PR, including when supplying the body from the command line. |
+| [v0.24.0 release notes](docs/releases/v0.24.0.md) | Use for the Skyline walkthrough and the other new Turbo Graphics v0.16.0 examples. |
 | [v0.13.1 release notes](docs/releases/v0.13.1.md) | Use for the version flags and Help → About walkthrough. |
 | [v0.13.0 release notes](docs/releases/v0.13.0.md) | Use for the Turbo Graphics v0.1.2 starter and existing project upgrade. |
 | [v0.12.0 release notes](docs/releases/v0.12.0.md) | Use for the first drawing, gallery and graphics debugger walkthrough. |

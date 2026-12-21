@@ -92,6 +92,10 @@ var graphicsExamples = []graphicsExample{
 	{project.DrawingLayers, "Drawing Layers", "Reuse a changing flower.", "After taking the snapshot with art.Sprite(), change LightRed to LightBlue and run again.\nWhich flowers change? Compare DrawSprite and DrawCanvas."},
 	{project.DrawHouse, "Draw a House", "Shape a roof and a window.", "Move the roof peak from {320, 110} to {280, 90}. How do FillPolygon and Polygon keep the fill and outline together?\nTry 0 and 40 for the window radius."},
 	{project.PieChart, "Pie Chart", "Compare a circle and an oval.", "Change angle from 90 to 60. Which slice grows?\nCompare the yellow PieSlice on the circle with the Sector on the oval. Watch the white arcs."},
+	{project.TextScoreboard, "Text Scoreboard", "Align scores with TextSize.", "Change SCORES to TOP SCORES and 9 to 1000.\nHow does TextSize keep the heading centered and the scores aligned on the right?"},
+	{project.RoadMap, "Road Map", "Draw a road and a dotted trail.", "Change the road width from 9 to 5.\nReplace LineDashed with LineDotted on the center line. Compare it with the trail."},
+	{project.PatchworkQuilt, "Patchwork Quilt", "Fill patches with patterns.", "Change the first row of the diamond to 0b00111100. Where does the change repeat?\nTurn the stripes by replacing FillHorizontal with FillVertical."},
+	{project.Skyline, "Skyline", "Use pens for walls and lights.", "Change the first height from 48 to 72. Restore 48 and set gap to 16.\nCompare LineBy and MoveBy. Which one leaves a gap between buildings?"},
 }
 
 func (e graphicsExample) help() string {

@@ -45,7 +45,7 @@ graphics package too. [Build As](#saving-an-executable) produces a
 standalone Mac executable. To move the source, copy the entire project,
 including `go.mod`, `go.sum` and `vendor/`. With a compatible Go SDK you
 can run `GOWORK=off go build .` there offline. New projects import
-`github.com/cliffom/turbo-graphics`. Go reads Turbo Graphics v0.12.0 from
+`github.com/cliffom/turbo-graphics`. Go reads Turbo Graphics v0.16.0 from
 `vendor/` even when disconnected. Older projects with a local `graphics/`
 folder still work. Keep that folder and their original imports together.
 
@@ -84,7 +84,7 @@ directory. The initial download needs a network connection.
 
 ```sh
 go mod init drawing
-go get github.com/cliffom/turbo-graphics@v0.12.0
+go get github.com/cliffom/turbo-graphics@v0.16.0
 ```
 
 Save this as `main.go`.
@@ -131,7 +131,7 @@ options by position, switch to named fields as shown in
 From the project directory, run these commands while online.
 
 ```sh
-go get github.com/cliffom/turbo-graphics@v0.12.0
+go get github.com/cliffom/turbo-graphics@v0.16.0
 go mod tidy
 go mod vendor
 go build ./...
@@ -591,6 +591,10 @@ the focused drawing.
 | [Drawing Layers](#drawing-layers) | Change `LightRed` to `LightBlue` after the snapshot. Which flowers change when you run the program? |
 | Draw a House | Move the middle point of `roof` from `{320, 110}` to `{280, 90}`. The fill and outline share the same points. Try `radius := 0` and `radius := 40` for the window corners. |
 | Pie Chart | Change `angle := 90` to `angle := 60`. The red slice grows as the yellow one shrinks. Compare the white arcs on the circle and the oval. |
+| Text Scoreboard | Change `"SCORES"` to `"TOP SCORES"` and `"9"` to `"1000"`. See how `graphics.TextSize` keeps the heading centered and the scores aligned on the right. |
+| Road Map | Change the road width from 9 to 5. Replace `LineDashed` with `LineDotted` on the center line and compare it with the trail. |
+| Patchwork Quilt | Set the first row of the diamond to `0b00111100`. Look for the change in each repeat. Swap `FillHorizontal` for `FillVertical` to turn the stripes. |
+| Skyline | Change the first height from 48 to 72. Restore 48 and set `gap` to 16. The walls pen draws with `LineBy` and skips each gap with `MoveBy`. The lights pen draws the windows independently. |
 
 ### Step through a drawing
 
