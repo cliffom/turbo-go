@@ -662,6 +662,7 @@ class Terminal:
             ("roadmap", "Road Map", "Draw a road and a dotted trail.", ("9 to 5", "LineDashed", "LineDotted")),
             ("quilt", "Patchwork Quilt", "Fill patches with patterns.", ("0b00111100", "FillHorizontal", "FillVertical")),
             ("skyline", "Skyline", "Use pens for walls and lights.", ("48 to 72", "gap", "LineBy", "MoveBy")),
+            ("dashboard", "Split-Screen Dashboard", "Plot two graphs with View.", ("leftPeak", "24 to 48", "rightTop", "44 to 56")),
         ]
         for width, height in [(132, 43), (40, 14), (80, 25)]:
             self.keys("Home")

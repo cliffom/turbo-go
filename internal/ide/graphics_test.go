@@ -238,6 +238,7 @@ func TestGraphicsExampleHelp(t *testing.T) {
 		{project.RoadMap, "Road Map", []string{"9 to 5", "LineDashed", "LineDotted"}},
 		{project.PatchworkQuilt, "Patchwork Quilt", []string{"0b00111100", "FillHorizontal", "FillVertical"}},
 		{project.Skyline, "Skyline", []string{"48 to 72", "gap", "LineBy", "MoveBy"}},
+		{project.Dashboard, "Split-Screen Dashboard", []string{"leftPeak", "24 to 48", "rightTop", "44 to 56"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			isolateState(t)
@@ -252,6 +253,9 @@ func TestGraphicsExampleHelp(t *testing.T) {
 					if !strings.Contains(screen, want) {
 						t.Fatalf("missing %q in example help\n%s", want, screen)
 					}
+				}
+				if strings.Contains(screen, `\n`) {
+					t.Fatal("literal newline escape in example help", screen)
 				}
 				if strings.Contains(screen, "Ctrl+P, F, G") || strings.Contains(screen, "graphics.LightCyan") {
 					t.Fatal("starter help in the gallery", screen)
@@ -324,7 +328,7 @@ func TestGraphicsExamples(t *testing.T) {
 	}
 	screen := a.screen.(tcell.SimulationScreen)
 	screen.SetSize(40, 14)
-	if !strings.Contains(screenText(a), "› Skyline") {
+	if !strings.Contains(screenText(a), "› Split-Screen Dashboard") {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyEnter, filepath.Join(root, "cancel"), tcell.KeyEnter, tcell.KeyEsc)
@@ -365,7 +369,7 @@ func TestGraphicsExamples(t *testing.T) {
 		}
 		switch e.source {
 		case project.PixelSprites, project.DrawingSprites, project.DrawingLayers, project.DrawHouse, project.PieChart,
-			project.TextScoreboard, project.RoadMap, project.PatchworkQuilt, project.Skyline:
+			project.TextScoreboard, project.RoadMap, project.PatchworkQuilt, project.Skyline, project.Dashboard:
 			press(a, tcell.KeyCtrlB)
 			wait(t, a)
 			if !strings.Contains(screenText(a), "Build successful") {
