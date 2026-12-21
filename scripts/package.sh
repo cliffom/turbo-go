@@ -47,6 +47,7 @@ while read -r module; do
   [[ -n "$(ls -A "$target")" ]] || { echo "Missing license for $module"; exit 1; }
 done
 python3 scripts/package_docs.py "$app"
-COPYFILE_DISABLE=1 tar -czf "$stage/turbo-go-darwin-arm64.tar.gz" -C "$stage" turbo-go
-mv "$stage/turbo-go-darwin-arm64.tar.gz" dist/
-(cd dist && shasum -a 256 turbo-go-darwin-arm64.tar.gz > SHA256SUMS)
+archive=turbo-go-darwin-arm64.tar.gz
+python3 scripts/package_archive.py "$stage/$archive" --app "$app"
+mv "$stage/$archive" dist/
+(cd dist && shasum -a 256 "$archive" > SHA256SUMS)

@@ -686,6 +686,13 @@ files. It scans single-line inline Markdown links, images and HTML `href`
 and `src` attributes. It skips backtick code spans and fences, external
 URLs and heading anchors.
 
+`scripts/package_archive.py` uses the macOS system tar to record UID and GID
+zero with empty owner and group names. It omits extended attributes, ACLs,
+file flags and AppleDouble metadata. Before replacing the distribution and
+writing its checksum, packaging checks every member for unexpected ownership,
+PAX metadata and macOS sidecar files. To check an existing archive, run
+`python3 scripts/package_archive.py dist/turbo-go-darwin-arm64.tar.gz`.
+
 `make release` runs `./scripts/smoke.sh` against the unpacked archive in an
 80×25 terminal with empty Go caches, module downloads disabled and no Go
 tools on the initial PATH.
