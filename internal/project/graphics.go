@@ -41,6 +41,7 @@ const (
 	RoadMap         GraphicsExample = "roadmap"
 	PatchworkQuilt  GraphicsExample = "quilt"
 	Skyline         GraphicsExample = "skyline"
+	Dashboard       GraphicsExample = "dashboard"
 )
 
 const (
