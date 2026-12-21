@@ -12,6 +12,12 @@ import (
 
 const historyLimit = 200
 
+// Nonnegative dirtyRow values identify the only line changed since Text.
+const (
+	sourceCurrent = -1
+	rebuildSource = -2
+)
+
 type snapshot struct {
 	lines []string
 	// A history entry with nil lines exchanges only this immutable line
@@ -41,7 +47,7 @@ type Buffer struct {
 	version    uint64
 	undo, redo []snapshot
 	source     string
-	cached     bool
+	dirtyRow   int
 	anchor     *selectionAnchor
 	match      int
 }
@@ -51,7 +57,7 @@ func New(src string) *Buffer {
 	return &Buffer{
 		snapshot: snapshot{lines: strings.Split(src, "\n"), points: map[int]bool{}},
 		source:   src,
-		cached:   true,
+		dirtyRow: sourceCurrent,
 	}
 }
 
@@ -194,12 +200,33 @@ func (b *Buffer) Newline() {
 
 // Text returns the complete source.
 func (b *Buffer) Text() string {
-	// Moving the cursor and redrawing menus should never rejoin the source.
-	if !b.cached {
+	switch b.dirtyRow {
+	case sourceCurrent:
+		return b.source
+	case rebuildSource:
 		b.source = strings.Join(b.lines, "\n")
-		b.cached = true
+	default:
+		// Keep the previous snapshot immutable for language and syntax workers.
+		// Only the changed line can have a different byte length.
+		start := b.lineStart(b.dirtyRow)
+		old, _, _ := strings.Cut(b.source[start:], "\n")
+		if line := b.lines[b.dirtyRow]; line != old {
+			b.source = b.source[:start] + line + b.source[start+len(old):]
+		}
 	}
+	b.dirtyRow = sourceCurrent
 	return b.source
+}
+
+func (b *Buffer) invalidate(change *snapshot) {
+	b.version++
+	b.context.invalidate(change)
+	// Join already returns the line itself for a one-line document.
+	if change.lines == nil && len(b.lines) > 1 && (b.dirtyRow == sourceCurrent || b.dirtyRow == change.editedRow) {
+		b.dirtyRow = change.editedRow
+	} else {
+		b.dirtyRow = rebuildSource
+	}
 }
 
 // Length counts runes in the current line.
@@ -259,9 +286,7 @@ func (b *Buffer) recordLine() {
 }
 
 func (b *Buffer) remember(previous snapshot) []string {
-	b.context.invalidate(&previous)
-	b.version++
-	b.cached = false
+	b.invalidate(&previous)
 	b.undo = append(b.undo, previous)
 	var reuse []string
 	if len(b.undo) > historyLimit {
@@ -288,10 +313,8 @@ func (b *Buffer) history(back bool) {
 		from, to = to, from
 	}
 	if n := len(*from); n > 0 {
-		b.version++
-		b.cached = false
 		last := &(*from)[n-1]
-		b.context.invalidate(last)
+		b.invalidate(last)
 		inverse := b.snapshot
 		if last.lines == nil {
 			inverse = inverse.singleLine(last.editedRow)
