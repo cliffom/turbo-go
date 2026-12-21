@@ -357,12 +357,18 @@ func TestRunWithBreakpoints(t *testing.T) {
 	a := launch(t, file, false, 80, 25)
 	a.current().Move(6, 0)
 	press(a, tcell.KeyCtrlK, "t")
-	if a.status != "Breakpoint set • Ctrl+P, R, D to debug" {
+	if !strings.Contains(screenText(a), "Breakpoint set • Ctrl+P, R, D to debug") {
 		t.Fatal(a.status)
 	}
 	for _, size := range [][2]int{{80, 25}, {40, 14}} {
 		a.screen.(tcell.SimulationScreen).SetSize(size[0], size[1])
-		if !strings.Contains(screenText(a), "Ctrl+P, R, D Debug") {
+		if size[0] == 40 {
+			press(a, tcell.KeyCtrlK, "t", tcell.KeyCtrlK, "t")
+			if !strings.Contains(screenText(a), "Breakpoint set ═") {
+				t.Fatal(screenText(a))
+			}
+		}
+		if !strings.Contains(footerText(a), "Ctrl+P, R, D Debug") {
 			t.Fatal(screenText(a))
 		}
 		clickHint(t, a, "Ctrl+R Run")

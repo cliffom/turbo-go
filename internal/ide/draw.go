@@ -280,6 +280,11 @@ func (a *app) editor(b *document, rect image.Rectangle, status string, above []i
 	if a.lang.query.Method == lsp.OrganizeImports {
 		status = "Organizing… Esc cancels"
 	}
+	if status == breakpointSet {
+		if full := status + " • " + commandByID(cmdDebug).menuKeys() + " to debug"; widthOf(full) <= w-len(loc)-9 {
+			status = full
+		}
+	}
 	status = a.markerNotice.fit(status, w-len(loc)-9)
 	status = fitProblemStatus(status, w-len(loc)-9)
 	if status == "" {

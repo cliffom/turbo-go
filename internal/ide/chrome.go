@@ -36,6 +36,7 @@ func (h hint) width() int {
 }
 
 const hintGap = 2
+const breakpointSet = "Breakpoint set"
 
 func hintWidth(gap int, items ...hint) int {
 	n := (len(items) - 1) * gap

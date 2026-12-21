@@ -900,7 +900,7 @@ func (a *app) execute(id commandID) {
 	case cmdBreak:
 		a.current().ToggleBreakpoint()
 		if a.current().Marked(a.current().Row() + 1) {
-			a.status = "Breakpoint set • " + commandByID(cmdDebug).menuKeys() + " to debug"
+			a.status = breakpointSet
 		} else {
 			a.status = "Breakpoint cleared"
 		}
