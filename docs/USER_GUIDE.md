@@ -1077,10 +1077,12 @@ drawing methods and coordinate limits.
 1. Leave your cyan circle open in the editor. Choose **Ctrl+P, F, M, G**,
    select **Hello Graphics** and press **Enter**. Give the example its own
    new directory. Run it with **Ctrl+R**. Look for ten rings.
-2. Close the drawing and return to source. Change `Yellow` to `LightCyan`
-   in the example and run again. Which rings changed?
-3. Open the [Window Selector](#working-with-several-files) with **Ctrl+.**
-   and return to the first file. Find its single circle call. Check the
+2. Press **Esc** in the drawing, then **Esc** on the User Screen to return
+   to source. Change `Yellow` to `LightCyan` in the example and run again.
+   Which rings changed?
+3. Close the drawing with **Esc** and press **Esc** on the User Screen.
+   Back in source, press **Ctrl+.** to open the [Window Selector](#working-with-several-files).
+   Return to the first file and find its single circle call. Check the
    [build target](#choosing-what-to-build) before running again. Switching
    windows alone leaves the example selected.
 
@@ -1873,7 +1875,7 @@ Ctrl+P shows local destinations. In Find and Replace use T for text, N for repla
 | [Bookmarks](#bookmarks) | Choose a digit to set or jump. Check the destination before confirming a move or clearing a mark. |
 | [Find and Replace](#find-and-replace) | Choose the text and scope. The two fields keep separate histories. In read-only Find the scope is Current file. |
 | [Replacement review](#reviewing-replacements) | Review each match or inspect the file counts before applying the remaining edits. Cancel to stop review. |
-| [Find in Files](#find-in-files) | Choose a root and search. Canceling a scan keeps earlier results. Use S in results to return to search. |
+| [Find in Files](#find-in-files) | Check the displayed root, type your search text and press Enter. Canceling a scan keeps earlier results. Use S in results to return to search. |
 | [Package and Workspace Symbols](#symbols-and-references) | Type to filter. Esc during a jump cancels the load and keeps the selection. |
 | [Find References and Reference Results](#symbols-and-references) | Select a location and press Enter. After editing, run the query again before jumping. |
 
