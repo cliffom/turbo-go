@@ -2,6 +2,7 @@ package ide
 
 import (
 	"context"
+	"errors"
 	"image/color"
 	"unicode"
 	"unicode/utf8"
@@ -162,7 +163,7 @@ func (a *app) terminalKey(k *tcell.EventKey) bool {
 		return true
 	}
 	p := a.job.program
-	if k.Key() == tcell.KeyCtrlP || k.Key() == tcell.KeyDLE {
+	if (k.Key() == tcell.KeyCtrlP || k.Key() == tcell.KeyDLE) && k.Modifiers()&^tcell.ModCtrl == 0 {
 		a.focusMenu(0, headingOnly)
 		a.menuOrigin = true
 		return true
@@ -175,15 +176,28 @@ func (a *app) terminalKey(k *tcell.EventKey) bool {
 func (a *app) pasteProgramKey(k *tcell.EventKey) {
 	key := k.Key()
 	switch {
-	case key == tcell.KeyRune:
+	case k.Modifiers()&^tcell.ModCtrl != 0:
+		a.rejectProgramPaste()
+		return
+	case key == tcell.KeyRune && k.Modifiers() == 0:
 		a.paste.WriteRune(k.Rune())
 	case key >= tcell.KeyCtrlSpace && key <= tcell.KeyCtrlUnderscore:
 		a.paste.WriteByte(byte(key - tcell.KeyCtrlSpace))
 	case key >= tcell.KeyNUL && key <= tcell.KeyUS || key == tcell.KeyBackspace2:
 		a.paste.WriteByte(byte(key))
+	default:
+		a.rejectProgramPaste()
+		return
 	}
 	if a.paste.Len() > runner.TerminalInputLimit {
 		a.leaveProgram()
 		a.terminalInputError(runner.ErrInputFull)
 	}
+}
+
+// tcell can decode pasted escapes as modified or navigation keys. Their
+// original bytes are ambiguous, so never submit a truncated paste.
+func (a *app) rejectProgramPaste() {
+	a.leaveProgram()
+	a.terminalInputError(errors.New("paste canceled (escape)"))
 }

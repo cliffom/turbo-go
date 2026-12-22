@@ -214,7 +214,7 @@ func TestTerminalOwnership(t *testing.T) {
 				t.Fatal(err)
 			}
 			a.setTarget(project.NewProgramTarget(a.current().path))
-			a.arguments = map[project.Target]programArguments{a.target: {values: []string{"raw", "6", "5", "1"}}}
+			a.arguments = map[project.Target]programArguments{a.target: {values: []string{"raw", "6", "5", "4", "1"}}}
 			a.startJob(cmdRun, nil, true)
 			awaitProgram(t, a, "raw ready")
 			press(a, tcell.KeyEsc, tcell.KeyCtrlC, tcell.KeyCtrlQ, tcell.KeyCtrlK, "?", tcell.KeyCtrlP)
@@ -246,6 +246,24 @@ func TestTerminalOwnership(t *testing.T) {
 			press(a, tcell.KeyCtrlP, "東", tcell.KeyTab)
 			a.inputEvent(tcell.NewEventPaste(false))
 			awaitProgram(t, a, "recorded 10e69db109")
+			for _, key := range []*tcell.EventKey{tcell.NewEventKey(tcell.KeyUp, 0, 0), tcell.NewEventKey(tcell.KeyRune, 'x', tcell.ModAlt)} {
+				a.inputEvent(tcell.NewEventPaste(true))
+				press(a, "a")
+				a.inputEvent(tcell.NewEventKey(key.Key(), key.Rune(), key.Modifiers()))
+				a.inputEvent(tcell.NewEventKey(tcell.KeyRune, 'b', 0))
+				a.inputEvent(tcell.NewEventPaste(false))
+				if a.programVisible() || !strings.Contains(screenText(a), "paste canceled") {
+					t.Fatal(key.Name(), a.prefix.notice, a.skippingPaste, a.pasting, screenText(a))
+				}
+				press(a, tcell.KeyCtrlQ, "u")
+			}
+			for _, mod := range []tcell.ModMask{tcell.ModAlt, tcell.ModMeta} {
+				a.inputEvent(tcell.NewEventKey(tcell.KeyCtrlP, 0, mod|tcell.ModCtrl))
+				if a.menu >= 0 {
+					t.Fatal("modified Ctrl+P opened File")
+				}
+			}
+			awaitProgram(t, a, "recorded 1b101b10")
 			press(a, tcell.KeyCtrlP, "rs")
 			wait(t, a)
 			if a.status != "Stopped" {

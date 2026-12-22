@@ -170,7 +170,7 @@ func (a *app) inputEvent(ev tcell.Event) {
 			a.skippingPaste = true
 			return
 		}
-		if a.topic == nil || a.topic.lookup == nil {
+		if !a.skippingPaste && (a.topic == nil || a.topic.lookup == nil) {
 			a.prefix = pendingPrefix{}
 			a.localNav = false
 		}
