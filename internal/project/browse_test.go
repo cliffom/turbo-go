@@ -141,3 +141,14 @@ func TestMatchOffsets(t *testing.T) {
 		}
 	}
 }
+
+func TestMatchCutoff(t *testing.T) {
+	files := []Item{{Path: "cmd/rotation.go"}, {Path: "z/main.go"}, {Path: "a/main.go"}, {Path: "b/main.go"}, {Path: "main_test.go"}}
+	for limit := range 3 {
+		rows, total := Match(t.Context(), files, "main.go", limit)
+		want := []Item{{Path: "a/main.go"}, {Path: "b/main.go"}}
+		if total != len(files) || !slices.Equal(rows, want[:limit]) {
+			t.Fatalf("limit %d: got %v of %d", limit, rows, total)
+		}
+	}
+}

@@ -33,11 +33,14 @@ func Match(ctx context.Context, files []Item, query string, limit int) ([]Item, 
 		}
 		total++
 		h := hit{file, score}
-		i, _ := slices.BinarySearchFunc(best, h, compare)
-		if i < limit {
-			best = slices.Insert(best, i, h)
-			best = best[:min(len(best), limit)]
+		// Count every hit, but skip the binary search when a full list
+		// already ends with a better match.
+		if limit == 0 || len(best) == limit && compare(h, best[limit-1]) > 0 {
+			continue
 		}
+		i, _ := slices.BinarySearchFunc(best, h, compare)
+		best = slices.Insert(best, i, h)
+		best = best[:min(len(best), limit)]
 	}
 	out := make([]Item, len(best))
 	for i, h := range best {
