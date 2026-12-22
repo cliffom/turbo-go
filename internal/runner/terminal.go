@@ -25,11 +25,13 @@ const (
 
 // Terminal belongs to one Request. Its methods never wait for the child.
 type Terminal struct {
-	mu      sync.Mutex
-	size    unix.Winsize
-	pending []byte
-	wake    func()
-	closed  bool
+	mu                    sync.Mutex
+	size                  unix.Winsize
+	pending               []submission
+	userBytes, replyBytes int
+	paused                bool
+	wake                  func()
+	closed                bool
 }
 
 // NewTerminal reserves the whole host grid for the child.
@@ -55,19 +57,95 @@ func (t *Terminal) Resize(cols, rows int) {
 // ErrInputFull means no part of the submission was accepted.
 var ErrInputFull = errors.New("terminal input queue full")
 
-// Send queues one complete submission for ordered delivery.
-func (t *Terminal) Send(data string) error {
+type submission struct {
+	data  []byte
+	reply bool
+}
+
+// Send queues user input. A pause discards any unsent portion.
+func (t *Terminal) Send(data string) error { return t.enqueue(data, false) }
+
+// Reply reserves independent capacity for protocol traffic, even at a stop.
+func (t *Terminal) Reply(data string) error { return t.enqueue(data, true) }
+
+func (t *Terminal) enqueue(data string, reply bool) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.closed || t.wake == nil {
+	if t.closed || t.wake == nil || t.paused && !reply {
 		return io.ErrClosedPipe
 	}
-	if len(data) > inputLimit-len(t.pending) {
+	if data == "" {
+		return nil
+	}
+	used := &t.userBytes
+	if reply {
+		used = &t.replyBytes
+	}
+	if len(data) > inputLimit-*used {
 		return ErrInputFull
 	}
-	t.pending = append(t.pending, data...)
+	*used += len(data)
+	if len(t.pending) == 1 && len(t.pending[0].data) == 0 {
+		t.pending[0].reply = reply
+	}
+	if len(t.pending) == 0 || t.pending[len(t.pending)-1].reply != reply {
+		t.pending = append(t.pending, submission{reply: reply})
+	}
+	last := &t.pending[len(t.pending)-1]
+	last.data = append(last.data, data...)
 	t.wake()
 	return nil
+}
+
+func (t *Terminal) consumed(n int) {
+	first := &t.pending[0]
+	if first.reply {
+		t.replyBytes -= n
+	} else {
+		t.userBytes -= n
+	}
+	if n == len(first.data) && len(t.pending) == 1 {
+		first.data = first.data[:0]
+		return
+	}
+	first.data = first.data[n:]
+	if len(first.data) == 0 {
+		*first = submission{}
+		t.pending = t.pending[1:]
+	}
+}
+
+// DiscardInput invalidates queued keys and paste when focus changes.
+func (t *Terminal) DiscardInput() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.discard()
+}
+
+func (t *Terminal) discard() {
+	if t.userBytes == 0 {
+		return
+	}
+	var keep []byte
+	for _, item := range t.pending {
+		if item.reply {
+			keep = append(keep, item.data...)
+		}
+	}
+	t.pending = nil
+	t.userBytes = 0
+	if len(keep) > 0 {
+		t.pending = []submission{{data: keep, reply: true}}
+	}
+}
+
+func (t *Terminal) pause(paused bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.paused = paused
+	if paused {
+		t.discard()
+	}
 }
 
 func (t *Terminal) finish() {
@@ -184,7 +262,7 @@ func (t *Terminal) pump(fd, signal int, size unix.Winsize, events <-chan Event, 
 		t.mu.Lock()
 		next := t.size
 		mask := int16(unix.POLLIN)
-		if len(t.pending) > 0 {
+		if t.userBytes+t.replyBytes > 0 {
 			mask |= unix.POLLOUT
 		}
 		t.mu.Unlock()
@@ -217,13 +295,13 @@ func (t *Terminal) pump(fd, signal int, size unix.Winsize, events <-chan Event, 
 					return err
 				}
 			}
-			if len(result) > 0 {
+			if len(result) > 0 || t.userBytes+t.replyBytes == 0 {
 				t.mu.Unlock()
 				continue
 			}
-			n, err := unix.Write(fd, t.pending)
+			n, err := unix.Write(fd, t.pending[0].data)
 			if n > 0 {
-				t.pending = t.pending[n:]
+				t.consumed(n)
 			}
 			t.mu.Unlock()
 			if err != nil && err != unix.EAGAIN && err != unix.EINTR {
@@ -237,7 +315,7 @@ func (r Request) launchTerminal(ctx context.Context, exe string, slave *os.File,
 	env := append(append([]string{}, r.Env...), "TERM=xterm-256color", "COLORTERM=truecolor")
 	started := func() { send(Event{Started: true}) }
 	if r.Debug {
-		session := debug.Session{Binary: exe, Dir: r.Dir, Args: r.Args, Terminal: slave, ReapSession: reapSession, Env: env, Breakpoints: r.Breakpoints, Commands: r.Commands, Running: started,
+		session := debug.Session{Binary: exe, Dir: r.Dir, Args: r.Args, Terminal: slave, ReapSession: reapSession, PauseInput: r.Terminal.pause, Env: env, Breakpoints: r.Breakpoints, Commands: r.Commands, Running: started,
 			Paused: func(stop debug.Stop) { send(Event{Paused: &stop}) }, Output: func(s string) { send(Event{Output: s}) }}
 		return session.Run(ctx)
 	}

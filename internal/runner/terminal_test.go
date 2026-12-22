@@ -2,6 +2,7 @@ package runner_test
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"io"
 	"os"
@@ -37,7 +38,7 @@ func TestTerminal(t *testing.T) {
 			}
 			lines := []int{}
 			for i, line := range strings.Split(string(fixture), "\n") {
-				if strings.Contains(line, "os.OpenFile") || strings.Contains(line, "fmt.Printf(") {
+				if strings.Contains(line, "os.OpenFile") || strings.Contains(line, "key %x") {
 					lines = append(lines, i+1)
 				}
 			}
@@ -276,5 +277,36 @@ func main(){
 	}
 	if err != nil || !strings.Contains(data.String(), "received yes") || strings.Count(data.String(), "x") != 1<<18 {
 		t.Fatalf("result %v, got %d bytes", err, data.Len())
+	}
+}
+
+func TestTerminalRecorder(t *testing.T) {
+	fixture, err := os.ReadFile("testdata/tty/main.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := project.Create(filepath.Join(t.TempDir(), "tty"), string(fixture))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	term := runner.NewTerminal(80, 25)
+	const raw = "\x1b\x03\x11\x0b?\x10"
+	data := raw + strings.Repeat("界", 12000)
+	req := runner.Request{Dir: filepath.Dir(file), Terminal: term, Args: []string{"raw", strconv.Itoa(len(data))}}
+	var out strings.Builder
+	sent := false
+	err = req.Run(ctx, func(e runner.Event) {
+		out.WriteString(e.Data)
+		if !sent && strings.Contains(out.String(), "ready") {
+			sent = true
+			if err := term.Send(data); err != nil {
+				t.Error(err)
+			}
+		}
+	})
+	if err != nil || out.String() != "size 80x25 raw readyrecorded "+hex.EncodeToString([]byte(data)) {
+		t.Fatalf("sent=%v bytes=%d err=%v", sent, out.Len(), err)
 	}
 }

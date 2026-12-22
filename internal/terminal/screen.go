@@ -115,7 +115,7 @@ func (s *Screen) readReplies() {
 	}
 }
 
-func (s *Screen) flush() error {
+func (s *Screen) flush(send func(string) error) error {
 	if _, err := s.vt.InputPipe().Write(nil); err != nil {
 		return err
 	}
@@ -128,10 +128,10 @@ func (s *Screen) flush() error {
 	if data == "" {
 		return nil
 	}
-	if s.reply == nil {
+	if send == nil {
 		return io.ErrClosedPipe
 	}
-	return s.reply(data)
+	return send(data)
 }
 
 // Feed applies a complete ordered chunk, even while the screen is hidden.
@@ -179,7 +179,7 @@ func (s *Screen) Feed(data string) error {
 	if _, err := s.vt.WriteString(data[:split]); err != nil {
 		return err
 	}
-	return s.flush()
+	return s.flush(s.reply)
 }
 
 // CVT commits its last grapheme at each Write. Hold a trailing cluster
@@ -310,7 +310,7 @@ func (s *Screen) Resize(cols, rows int) error {
 	s.present()
 	s.vt.Resize(max(cols, 1), max(rows, 1))
 	s.revision++
-	return s.flush()
+	return s.flush(s.reply)
 }
 
 // Freeze records the frame after the runner drains bytes at a stop.

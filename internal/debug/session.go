@@ -46,6 +46,7 @@ type Session struct {
 	Terminal    *os.File // Optional controlling slave. Redirect only the debuggee streams.
 	Env         []string
 	ReapSession func(int) error
+	PauseInput  func(bool)
 	Running     func()
 	Paused      func(Stop)
 	Output      func(string)
@@ -222,6 +223,9 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 				return context.Canceled
 			}
 			commands = nil
+			if s.PauseInput != nil {
+				s.PauseInput(false)
+			}
 			err = send(string(command), args{"threadId": thread})
 		case msg := <-messages:
 			switch m := msg.(type) {
@@ -280,6 +284,9 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 					s.Running()
 				}
 			case *dap.StoppedEvent:
+				if s.PauseInput != nil {
+					s.PauseInput(true)
+				}
 				thread = m.Body.ThreadId
 				stop = Stop{Reason: strings.TrimSpace(m.Body.Reason + " " + m.Body.Text)}
 				err = send("stackTrace", args{"threadId": thread, "levels": 1})
@@ -295,6 +302,9 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 				if enteringMain && frame.Name == entryFunction {
 					enteringMain = false
 					if declarationOnly(ctx, s.Dir, stop.Path, stop.Line) {
+						if s.PauseInput != nil {
+							s.PauseInput(false)
+						}
 						err = send(string(StepOver), args{"threadId": thread})
 						continue
 					}
