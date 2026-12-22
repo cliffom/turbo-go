@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"sync"
 	"syscall"
+	"unicode/utf8"
 
 	"github.com/creack/pty"
 	"golang.org/x/sys/unix"
@@ -58,47 +59,64 @@ func (t *Terminal) Resize(cols, rows int) {
 var ErrInputFull = errors.New("terminal input queue full")
 
 type submission struct {
-	data  []byte
-	reply bool
+	data                    []byte
+	reply                   bool
+	opener, closer, written int
 }
 
 // Send queues user input. A pause discards any unsent portion.
-func (t *Terminal) Send(data string) error { return t.enqueue(data, false) }
+func (t *Terminal) Send(data string) error { return t.enqueue("", data, "", false) }
 
 // Reply reserves independent capacity for protocol traffic, even at a stop.
-func (t *Terminal) Reply(data string) error { return t.enqueue(data, true) }
+func (t *Terminal) Reply(data string) error { return t.enqueue("", data, "", true) }
 
-func (t *Terminal) enqueue(data string, reply bool) error {
+// SendPaste retains delimiter boundaries until the last partial write.
+func (t *Terminal) SendPaste(open, text, close string) error {
+	return t.enqueue(open, text, close, false)
+}
+
+func (t *Terminal) enqueue(open, data, close string, reply bool) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.closed || t.wake == nil || t.paused && !reply {
 		return io.ErrClosedPipe
 	}
-	if data == "" {
+	size := len(open) + len(data) + len(close)
+	if size == 0 {
 		return nil
 	}
 	used := &t.userBytes
 	if reply {
 		used = &t.replyBytes
 	}
-	if len(data) > inputLimit-*used {
+	if size > inputLimit-*used {
 		return ErrInputFull
 	}
-	*used += len(data)
+	*used += size
 	if len(t.pending) == 1 && len(t.pending[0].data) == 0 {
-		t.pending[0].reply = reply
+		t.pending[0] = submission{data: t.pending[0].data, reply: reply}
 	}
-	if len(t.pending) == 0 || t.pending[len(t.pending)-1].reply != reply {
+	// Coalesce adjacent submissions except across paste boundaries.
+	separate := len(t.pending) == 0
+	if !separate {
+		tail := t.pending[len(t.pending)-1]
+		separate = tail.reply != reply || tail.closer != 0 || open != "" && len(tail.data) != 0
+	}
+	if separate {
 		t.pending = append(t.pending, submission{reply: reply})
 	}
 	last := &t.pending[len(t.pending)-1]
+	last.opener, last.closer = len(open), len(close)
+	last.data = append(last.data, open...)
 	last.data = append(last.data, data...)
+	last.data = append(last.data, close...)
 	t.wake()
 	return nil
 }
 
 func (t *Terminal) consumed(n int) {
 	first := &t.pending[0]
+	first.written += n
 	if first.reply {
 		t.replyBytes -= n
 	} else {
@@ -130,10 +148,22 @@ func (t *Terminal) discard() {
 	for _, item := range t.pending {
 		if item.reply {
 			keep = append(keep, item.data...)
+		} else if item.written > 0 && len(item.data) > 0 {
+			// Finish a partial opener or UTF-8 rune, then close the paste.
+			// Only the head submission can have reached the PTY.
+			n := max(0, item.opener-item.written)
+			if n == 0 {
+				for n < len(item.data) && n < utf8.UTFMax-1 && !utf8.RuneStart(item.data[n]) {
+					n++
+				}
+			}
+			keep = append(keep, item.data[:n]...)
+			keep = append(keep, item.data[max(n, len(item.data)-item.closer):]...)
 		}
 	}
 	t.pending = nil
 	t.userBytes = 0
+	t.replyBytes = len(keep)
 	if len(keep) > 0 {
 		t.pending = []submission{{data: keep, reply: true}}
 	}

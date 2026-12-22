@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"unicode"
 
@@ -54,7 +55,27 @@ func (s *Screen) Key(e *tcell.EventKey, send func(string) error) error {
 		return send(prefix + string(r))
 	}
 	code := navigation[key]
-	if key >= tcell.KeyF1 && key <= tcell.KeyF25 {
+	// CVT supports F1–F12. Preserve the additional VT key sequences
+	// recognized by tcell without passing private rune codes to CVT.
+	if key >= tcell.KeyF13 && key <= tcell.KeyF20 {
+		codes := [...]int{25, 26, 28, 29, 31, 32, 33, 34}
+		code := codes[key-tcell.KeyF13]
+		mod := 1
+		if mods&tcell.ModShift != 0 {
+			mod++
+		}
+		if prefix != "" {
+			mod += 2
+		}
+		if mods&tcell.ModCtrl != 0 {
+			mod += 4
+		}
+		if mod == 1 {
+			return send(fmt.Sprintf("\x1b[%d~", code))
+		}
+		return send(fmt.Sprintf("\x1b[%d;%d~", code, mod))
+	}
+	if key >= tcell.KeyF1 && key <= tcell.KeyF12 {
 		code = cvt.KeyF1 + rune(key-tcell.KeyF1)
 	}
 	if code == 0 {
@@ -75,14 +96,14 @@ func (s *Screen) Key(e *tcell.EventKey, send func(string) error) error {
 }
 
 // Paste submits the entire paste atomically, including mode delimiters.
-func (s *Screen) Paste(text string, send func(string) error) error {
+func (s *Screen) Paste(text string, send func(string, string, string) error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.vt == nil || s.frozen != nil {
 		return io.ErrClosedPipe
 	}
 	if s.modes.BracketedPaste {
-		text = ansi.BracketedPasteStart + text + ansi.BracketedPasteEnd
+		return send(ansi.BracketedPasteStart, text, ansi.BracketedPasteEnd)
 	}
-	return send(text)
+	return send("", text, "")
 }

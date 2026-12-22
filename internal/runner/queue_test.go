@@ -6,6 +6,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestPendingInput(t *testing.T) {
@@ -42,5 +43,37 @@ func TestPendingInput(t *testing.T) {
 	term.DiscardInput()
 	if len(term.pending) != 1 || string(term.pending[0].data) != "eply23" || term.replyBytes != 6 || term.userBytes != 0 {
 		t.Fatalf("queue %+v", term.pending)
+	}
+}
+
+func TestDiscardPartialPaste(t *testing.T) {
+	const open, text, closePaste = "\x1b[200~", "界abc", "\x1b[201~"
+	const data = open + text + closePaste
+	for n := range len(data) {
+		term := NewTerminal(40, 14)
+		term.wake = func() {}
+		if err := term.SendPaste(open, text, closePaste); err != nil {
+			t.Fatal(err)
+		}
+		if err := term.Send("later"); err != nil {
+			t.Fatal(err)
+		}
+		if err := term.Reply("reply"); err != nil {
+			t.Fatal(err)
+		}
+		term.consumed(n)
+		term.DiscardInput()
+		term.DiscardInput()
+		want := ""
+		if n > 0 {
+			end := max(len(open), min(n, len(open+text)))
+			for !utf8.RuneStart(data[end]) {
+				end++
+			}
+			want = data[:end] + closePaste
+		}
+		if got := data[:n] + string(term.pending[0].data); got != want+"reply" {
+			t.Errorf("offset %d got %q want %q", n, got, want+"reply")
+		}
 	}
 }
