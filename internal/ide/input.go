@@ -20,7 +20,7 @@ func (a *app) acceptingInput() bool {
 
 func (a *app) acceptingInputIn(view string) bool {
 	j := a.job
-	return view == viewUserScreen && j != nil && j.running && !j.stopping && !j.eof && a.paused == nil
+	return view == viewUserScreen && j != nil && j.program == nil && j.running && !j.stopping && !j.eof && a.paused == nil
 }
 
 func (a *app) appendOutput(chunk string) {

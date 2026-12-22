@@ -318,7 +318,7 @@ func (s *Screen) Freeze() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.vt != nil {
-		s.frozen = s.capture()
+		s.frozen = s.capture(new(Frame))
 	}
 }
 
@@ -331,6 +331,13 @@ func (s *Screen) Resume() {
 
 // Snapshot returns a read-only frame independent of future output.
 func (s *Screen) Snapshot() *Frame {
+	return s.FrameForDraw(new(Frame))
+}
+
+// FrameForDraw reuses caller-owned storage for live frames. While paused
+// it returns the immutable stop snapshot instead. Never pass a stop
+// snapshot as scratch storage.
+func (s *Screen) FrameForDraw(scratch *Frame) *Frame {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.frozen != nil {
@@ -339,19 +346,25 @@ func (s *Screen) Snapshot() *Frame {
 	if s.vt == nil {
 		return nil
 	}
-	return s.capture()
+	return s.capture(scratch)
 }
 
-func (s *Screen) capture() *Frame {
+func (s *Screen) capture(f *Frame) *Frame {
 	s.present()
 	v := s.vt
 	p := v.CursorPosition()
-	f := &Frame{Cols: v.Width(), Rows: v.Height(), X: p.X, Y: p.Y, Hidden: v.CursorHidden(), Alternate: v.IsAltScreen(), Modes: s.modes, Revision: s.revision}
-	f.Cells = make([]Cell, f.Cols*f.Rows)
+	cells := f.Cells
+	*f = Frame{Cols: v.Width(), Rows: v.Height(), X: p.X, Y: p.Y, Hidden: v.CursorHidden(), Alternate: v.IsAltScreen(), Modes: s.modes, Revision: s.revision}
+	if len(cells) != f.Cols*f.Rows {
+		cells = make([]Cell, f.Cols*f.Rows)
+	}
+	f.Cells = cells
 	for y := range f.Rows {
 		for x := range f.Cols {
 			if c := v.CellAt(x, y); c != nil {
 				f.Cells[y*f.Cols+x] = Cell{Text: c.Content, Width: c.Width, Style: c.Style}
+			} else {
+				f.Cells[y*f.Cols+x] = Cell{}
 			}
 		}
 	}

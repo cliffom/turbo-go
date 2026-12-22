@@ -844,6 +844,9 @@ func (a *app) execute(id commandID) {
 		}
 		a.stopNavigation()
 		a.job.running = command != debug.Continue
+		if a.job.program != nil {
+			a.job.program.screen.Resume()
+		}
 		a.job.commands <- command
 		a.paused = nil
 		a.source = nil

@@ -257,6 +257,8 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, 
 			a.finishParse(names)
 		case event := <-a.lang.events:
 			a.languageEvent(event)
+		case <-a.terminalDamage():
+		// Coalesced by the worker. The next draw reads the latest frame.
 		case u := <-a.updates:
 			a.update(u)
 		case versions := <-a.versionResult:
@@ -282,6 +284,7 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, 
 				return e
 			case *tcell.EventResize:
 				a.cancelDrag()
+				a.resizeProgram()
 				s.Sync()
 			default:
 				redraw = a.dispatchInput(ev)
@@ -325,5 +328,6 @@ func (a *app) shutdown() {
 	if a.job != nil {
 		a.job.cancel()
 		<-a.job.finished
+		a.job.program.close()
 	}
 }

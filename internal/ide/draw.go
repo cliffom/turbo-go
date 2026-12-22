@@ -614,36 +614,49 @@ func (a *app) draw() {
 	s.HideCursor()
 	tooSmall := w < 40 || h < 14
 	modal := !tooSmall && (a.prompt != "" || a.topic != nil)
+	program := a.view == viewUserScreen && a.job != nil && a.job.program != nil
 	if modal {
 		a.beginModalFrame(w, h)
 	} else {
 		a.modalCells = nil
-		s.Clear()
+		if !program || tooSmall {
+			s.Clear()
+		}
 	}
 	if tooSmall {
 		a.put(0, 0, w, "Resize to 40 x 14 or larger", a.palette[sourceText])
 		s.Show()
 		return
 	}
-	if a.paused != nil {
-		a.panel(w, h)
-	}
-	if a.peek != nil && a.useProblems && a.topic == nil {
-		a.syncProblemPreview()
-	}
-	panelHeight := a.diagnosticHeight()
-	if panelHeight > 0 && a.peek != nil {
-		a.drawPreview()
+	if program {
+		s.SetStyle(tcell.StyleDefault)
+		p := a.job.program
+		a.drawProgram(p.screen.FrameForDraw(&p.scratch), w, h)
+		if a.menu < 0 && !modal {
+			s.Show()
+			return
+		}
 	} else {
-		a.editors()
-	}
-	if panelHeight > 0 {
-		a.drawDiagnostics(w, h, panelHeight)
-	} else if a.view != "" && (!a.diagnosticList() || a.topic == nil && a.prompt == "") {
-		a.overlay(w, h)
-	}
-	if a.lang.popup.visible() && a.sourceFocused() {
-		a.drawPopup(w, h)
+		if a.paused != nil {
+			a.panel(w, h)
+		}
+		if a.peek != nil && a.useProblems && a.topic == nil {
+			a.syncProblemPreview()
+		}
+		panelHeight := a.diagnosticHeight()
+		if panelHeight > 0 && a.peek != nil {
+			a.drawPreview()
+		} else {
+			a.editors()
+		}
+		if panelHeight > 0 {
+			a.drawDiagnostics(w, h, panelHeight)
+		} else if a.view != "" && (!a.diagnosticList() || a.topic == nil && a.prompt == "") {
+			a.overlay(w, h)
+		}
+		if a.lang.popup.visible() && a.sourceFocused() {
+			a.drawPopup(w, h)
+		}
 	}
 	a.menuBar(w)
 	if f, ok := a.activeForm(); ok {

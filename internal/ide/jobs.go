@@ -13,6 +13,7 @@ import (
 )
 
 type job struct {
+	program                            *programScreen
 	input                              chan string
 	line                               textField
 	running, eof                       bool
@@ -67,6 +68,10 @@ func (a *app) buildSources() []project.Source {
 // Freeze source text while the worker resolves imports and saves. Even Stop
 // must deliver the list of completed writes before editing can resume.
 func (a *app) start(action commandID, dest *project.Destination) {
+	a.startJob(action, dest, false)
+}
+
+func (a *app) startJob(action commandID, dest *project.Destination, fullScreen bool) {
 	a.stopNavigation()
 	a.stopDiscovery()
 	target, saved, origin := a.target, a.savedTarget, a.targetOrigin
@@ -74,7 +79,8 @@ func (a *app) start(action commandID, dest *project.Destination) {
 		origin = a.current().discoveryPath()
 	}
 	sources := a.buildSources()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, fail := context.WithCancelCause(context.Background())
+	cancel := func() { fail(context.Canceled) }
 	j := &job{
 		cancel:      cancel,
 		commands:    make(chan debug.Command, 1),
@@ -85,7 +91,12 @@ func (a *app) start(action commandID, dest *project.Destination) {
 	}
 	launch := action == cmdRun || action == cmdDebug
 	if launch {
-		j.input = make(chan string, 16)
+		if fullScreen {
+			w, h := a.screen.Size()
+			j.program = newProgramScreen(w, h, fail)
+		} else {
+			j.input = make(chan string, 16)
+		}
 		for _, d := range a.windows {
 			j.positions = append(j.positions, cursorState{d, d.Row(), d.Col(), d.top, d.left, d.Anchor()})
 		}
@@ -93,6 +104,9 @@ func (a *app) start(action commandID, dest *project.Destination) {
 	a.job = j
 	a.status = "Checking target…"
 	req := runner.Request{BuildOnly: !launch, Debug: action == cmdDebug, Commands: j.commands, Input: j.input}
+	if j.program != nil {
+		req.Terminal = j.program.transport
+	}
 	// Snapshot on the UI goroutine. The worker matches these copies to the
 	// selected build after resolving unsaved imports and build constraints.
 	var arguments map[project.Target]programArguments
@@ -114,7 +128,7 @@ func (a *app) start(action commandID, dest *project.Destination) {
 		defer cancel()
 		p, err := prepare(ctx, target, saved, origin, sources)
 		if ctx.Err() != nil {
-			err = ctx.Err()
+			err = context.Cause(ctx)
 		}
 		done := err != nil || len(p.choices) > 0
 		select {
@@ -133,6 +147,15 @@ func (a *app) start(action commandID, dest *project.Destination) {
 			}
 		}
 		emit := func(e runner.Event) {
+			if p := j.program; p != nil {
+				if e.Data != "" {
+					p.feed(e.Data)
+					return
+				}
+				if e.Paused != nil {
+					p.screen.Freeze()
+				}
+			}
 			select {
 			case a.updates <- update{Event: e}:
 			case <-ctx.Done():
@@ -148,7 +171,7 @@ func (a *app) start(action commandID, dest *project.Destination) {
 			err = req.Run(ctx, emit)
 		}
 		if ctx.Err() != nil && builtPath == "" {
-			err = ctx.Err()
+			err = context.Cause(ctx)
 		}
 		select {
 		case a.updates <- update{done: true, err: err, builtPath: builtPath}:
@@ -230,6 +253,7 @@ func (a *app) finishJob(u update) {
 		}
 		c.doc.top, c.doc.left = c.top, c.left
 	}
+	j.program.close()
 	a.job = nil
 	a.paused = nil
 	a.source = nil
