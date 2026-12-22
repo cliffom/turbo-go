@@ -18,6 +18,7 @@ Press **Ctrl+P, ?** for help in the IDE and **Esc** to return.
 | Work with Go | [Live problems](#go-language-tools) · [Completion and imports](#completion-and-imports) · [Symbols and references](#symbols-and-references) · [Documentation and definitions](#documentation-and-definitions) |
 | Build and run | [Targets and automatic saves](#choosing-what-to-build) · [Arguments](#passing-program-arguments) · [Build As](#saving-an-executable) · [Program input](#entering-program-input) |
 | Fix a problem | [Compiler errors](#following-errors-and-execution) · [Chapter 7 · Breakpoints and Locals](#debugging-with-delve) · [Restart gopls](#restarting-gopls) |
+| Run a terminal program | [Scoreboard](#81-make-a-scoreboard) · [Input and Stop](#full-screen-run-and-debug) · [Recall](#recalling-the-last-screen) |
 | Draw a picture | [Turbo Graphics](#turbo-graphics) |
 
 <!-- chapter: first-session -->
@@ -514,6 +515,493 @@ Set bookmark 2 with **Ctrl+K, 2** if that slot is free. Switch windows
 with **Ctrl+Q, ↓** and press **Esc**. Press **Ctrl+D** and choose **2**
 to return to the draft. Close it with **Ctrl+W** and choose **D** only
 if you want to discard this practice text.
+
+<!-- /chapter -->
+
+<!-- chapter: go-tools -->
+
+## Chapter 5 · Go language tools
+
+How can the editor find an error in a file you haven't saved? Turbo Go
+sends the text in your open Go windows to **gopls**, the Go language
+server. Try giving it a different spelling from the one on disk.
+
+### 5.1 Check an unsaved edit
+
+1. Open the [console starter](#12-create-and-run-a-console-project)
+   with the original `answer += 2`. Save it with **Ctrl+S**. If you
+   need a fresh copy, choose **File → New Project** (**Ctrl+P, F, N**)
+   and give it a new directory.
+2. Press **Ctrl+J**, **8**, **Enter**. Starting at column 1, press **→**
+   four times to move past the tab and `fmt`. Type **t**. Leave the
+   import on line 3 alone. The call now begins with `fmtt.Println`.
+3. Wait for `undefined: fmtt`. Press **Ctrl+K, P** for Live Problems.
+   You may also see an unused import. Look for the error on line 8.
+   Press **Esc** to return to the editor. The asterisk beside `main.go`
+   means the change is still in memory.
+4. Choose **Options → Restart gopls** (**Ctrl+P, O, G**). Open Live
+   Problems again. The list may be empty while the server starts. Wait
+   for the same spelling error to return. The saved file still says
+   `fmt.Println`.
+5. Press **Esc** and **Ctrl+Z** once. Check for `fmt.Println`. The
+   diagnostics clear after gopls checks the corrected text.
+
+If you see a different error, compare the call with the import before
+editing anything else. Avoid Build and Run during this experiment.
+Both can [save the change](#choosing-what-to-build).
+
+### Go language tools
+
+In a blank session you can explore the menus, Help and file browser without starting gopls. Turbo Go starts the bundled server when you type or paste into a draft, open or restore a Go file, create a project or request a language tool such as completion, Live Problems or Restart gopls.
+
+One server sees unsaved edits in every open Go file, including files from other modules. Turbo Go analyzes each unnamed draft in its own private temporary module. You can keep editing while the first results load.
+
+Live Problems underlines the affected text. On supported terminals, errors use red, warnings yellow, information cyan and hints a muted dotted line. Other terminals may show a plain underline. A **!** in the gutter marks a problem whose range starts on this line but is empty, entirely out of view or otherwise unavailable for underlining.
+
+- Read the message on the current line or press **Ctrl+K, P** for Live Problems across all open files. Use ↑/↓ to select a problem. The selected location and message wrap in place. When a shortened location could refer to several open files, its number matches the Window menu. If more lines remain, scroll with ←/→. Press Enter to jump to the source. **Ctrl+P, C, M** shows the last build messages.
+- An ellipsis in the status line means the problem preview is incomplete. Press **Ctrl+U** or click **Details** in the footer to read the full message. If several problems share a line, the one you jumped to appears first. Scroll with ↑/↓ or Page Up/Down and press **Esc** to return to the same spot.
+
+### Completion and imports
+
+In Go source, type three characters of a name and pause for 150 ms. For example,
+if another file in the same package defines `func helper(text string)`, type
+`hel` inside `main`. The first suggestion is selected. Type `p` to narrow the
+list or press **Backspace** to broaden it. Below three characters the list
+closes. **Enter** accepts the visible selection and puts you inside `helper()`.
+While waiting or when there are no suggestions, **Enter** starts a new line.
+
+**Esc** silences suggestions for the rest of that name. The next name is
+eligible again. Automatic suggestions skip comments, literals, known declaration
+names, complete keywords, exact matches and pasted text. They include names
+already in scope. For names that require a new import, request completion explicitly.
+
+**Options → Automatic Identifier Completion** (**Ctrl+P, O, A**) starts
+checked. Turn it off for this session to stop these suggestions. Dot and
+manual completion still work immediately, even after **Esc**.
+
+- Type a dot after a package or value, or press **Ctrl+K, M** or **Ctrl+Space**. Keep typing to narrow the list. **Backspace** broadens it again, even after a typo leaves no matches. For example, erase `app` from `fmt.app` to see all of `fmt.` again. Deleting the dot or pressing **Esc** closes the list. Press **Ctrl+Space** or choose **Edit → Complete** to reopen it.
+- Use ↑/↓ to highlight a suggestion and **Enter** to accept it. Accepting a function or method such as `fmt.Fprintln` places the cursor inside `()` so you can type arguments immediately. This also works for fields and variables that gopls shows with a function signature, such as `flags.Usage`. Completion keeps the name alone in assignment targets, struct field keys and comparisons with `nil` on either side. A predicate in a switch case gets parentheses, as in `case isReady():`.
+- A callback with no return values stays a function reference when you pass it as an argument, store it in a struct or slice, send it through a channel or assign it to a variable. Examples include `t.Cleanup(cleanup)`, `Config{Handle: cleanup}` and `flags.Usage = customUsage`. If the function returns a result, completion defaults to a call. Existing arguments and inline comments stay in place.
+- Completing a name in a documentation comment or a function declaration leaves the suggested text intact. **Tab** still indents. When gopls supplies a missing import, Turbo Go applies it with the completion. One undo removes both. Accepting a suggestion neither saves the file nor installs a package.
+- **Edit → Organize Imports** (**Ctrl+P, E, Z**) asks gopls to remove unused imports and add missing imports it can resolve in the current Go file, including unsaved changes. **Esc** cancels a pending request. Typing also cancels it. **Ctrl+Z** reverses the whole change. The command leaves files on disk untouched and does not install packages. **Format Go** remains separate.
+
+**Format Go** (**Ctrl+G**) applies Go formatting to the current source
+in one undoable edit. If formatting fails, read the syntax error in
+Messages, correct it and try again. Formatting clears line breakpoints
+when it changes the text. Set them again before you debug.
+
+### Symbols and references
+
+From a Go source window, open **Browse** with **Ctrl+P, B**. These commands use gopls and include unsaved changes.
+
+- **P** opens **Package Symbols**. Type part of a name to filter declarations in the current package, ignoring case.
+- **W** opens **Workspace Symbols**. Type a name or abbreviation to search across packages. Compare the kind, package and path to tell similar names apart. Both browsers show up to 100 matches. Narrow the filter to see more.
+- **R** runs **Find References** on the name at the cursor. Try it on `answer` in the program created with **Ctrl+P, F, N**. **Decl** marks the declaration and **Use** marks a reference. Each row includes the file, line and a source excerpt when available. The list holds up to 500 locations. To find matching text in comments or strings, use [Find in Files](#find-in-files).
+- **L** reopens **Reference Results** at the last selection. After an edit, the list is marked stale. Return to the symbol and run **Find References** again before jumping.
+
+Choose a row with ↑/↓ or Page Up/Down. **Ctrl+P, ?** shows the full location. **Enter** or a double-click opens it, reusing unsaved windows and previewing library source read-only. Use **Ctrl+Q, P** for Back and **Ctrl+Q, O** for Forward. **Esc** cancels a pending file load and keeps the selection. Press **Esc** in the list to return to the editor. Browsing preserves your build target.
+
+### Documentation and definitions
+
+- With a suggestion highlighted, press **Ctrl+P, ?** to read its signature and available documentation before inserting it. Links in completion help follow the imports in your editor, including aliases and versioned paths such as `example.com/widget/v2`. Scroll with ↑/↓ or Page Up/Down. **Esc** returns to the same selection. Press **Enter** to accept it or **Esc** again to dismiss the list.
+- In the editor, **Ctrl+Q, H** shows documentation for the symbol under the cursor, such as `Println`. Press it just after the opening parenthesis in a call like `log.Fatal(` to see the function signature and documentation while you type. **Ctrl+P, H, H** opens Keyboard Help.
+- In either documentation popup, **Tab** selects the first **See also** link and **Shift+Tab** selects the last. Use **↑/↓** to move between links or keep pressing **Tab** or **Shift+Tab** to cycle. **↑** on the first link returns focus to the text. **Page Up/Down** always returns to scrolling the text.
+- Press **Enter** to follow a selected link. For example, with `strings` imported, type `strings.NewReader("x").Si` and highlight `Size`. Press **Ctrl+P, ?**, **Tab**, then **Enter** to read about `Reader.ReadAt` without inserting the suggestion. **Esc** cancels a lookup or returns one page at a time, preserving the selection and scroll position. If gopls cannot resolve a link, the current page stays open.
+- Press **Ctrl+Q, G** on a name. Project definitions open in editable windows, reusing unsaved buffers. Standard library and module cache sources open in temporary read-only previews outside the window list and recent files. **Page Up** and **Page Down** use the full preview height even when your editors are tiled. Use **Ctrl+Q, P** and **Ctrl+Q, O** to retrace jumps, or Esc to leave a preview. While a definition is loading, Esc cancels only that jump. Closing an editor removes its locations from both directions of the history. Looking up a definition keeps the selected build target.
+
+### Restarting gopls
+
+When you save changes to `go.mod` or `go.work`, Turbo Go restarts gopls to pick up the new dependencies and resends your open Go files, including unsaved edits. Language tools may take a few seconds to refresh.
+
+After a crash, Turbo Go retries after 1, 2 and 4 seconds and sends the latest open text. If the server stays offline, the source status line shows **Ctrl+P, O, G** for Options → Restart gopls. Editing, saving, building, running and debugging work independently of gopls.
+
+### 5.2 Exercise — follow a value and a function
+
+In the corrected starter, go to line 6 with **Ctrl+J**, **6**, **Enter**.
+Press **→** once to move past the tab onto `answer`. Press **Ctrl+P, B, R**
+for **Find References**. Look for the declaration on line 6, the addition
+on line 7 and the value passed to `Println` on line 8. Select the last
+use and press **Enter**.
+
+Now press **Ctrl+F**, enter `Println` and press **Enter**. With the
+cursor on the name, press **Ctrl+Q, H** to read its documentation.
+Press **Esc**, then **Ctrl+Q, G** to see how Go implements the function.
+The standard library opens in a read-only preview. Press **Esc** to
+return to your program. If the lookup takes too long, **Esc** cancels it.
+
+Compare the three references with the values you see when you
+[step over the addition](#72-step-over-the-addition).
+
+<!-- /chapter -->
+
+<!-- chapter: build-run -->
+
+## Chapter 6 · Build and run
+
+A successful build tells you the program compiled. A successful run
+tells you what it did. Start by running a working program, then break
+one line and see what happens to the previous result.
+
+### 6.1 Follow a compiler error back to source
+
+1. Open the [console starter](#12-create-and-run-a-console-project).
+   Press **Ctrl+R**, check for `Hello, Turbo Go! 42` and press **Esc**.
+2. Go to line 8 with **Ctrl+J**, **8**, **Enter**. Press **→** four
+   times and type **t** so the call begins with `fmtt.Println`.
+   Press **Ctrl+R** without saving first.
+3. Turbo Go saves the change and builds again. **Messages** opens.
+   You should see `undefined: fmtt` instead of a second greeting.
+   A failed build never launches the previous executable.
+4. Select the error for line 8 with the arrows. Press **E** to read
+   the explanation, **Esc** to close it and **Enter** to jump to
+   `fmtt`. Press **Ctrl+Z** once, check for `fmt.Println` and press
+   **Ctrl+B**. Look for **Build successful**. This time the program
+   doesn't run. Press **Ctrl+R** to run it again and **Esc** to return.
+
+Compare this with [the unsaved error](#51-check-an-unsaved-edit).
+Live Problems follows your edits. Messages keeps the report from the
+last job, even if you've since corrected the line.
+
+### Choosing what to build
+
+Open a project with `tgo .` or **Ctrl+O**. If you started in a blank
+editor without a project, press **Ctrl+R** on your draft. **Save Program**
+asks for a new directory under an existing parent. Press **Esc** to
+keep editing or enter a new path to create `main.go` and `go.mod` and
+resume Run. If you return to an unnamed draft after selecting a target,
+Build and Run use that target and leave the draft untouched.
+
+**Ctrl+B** checks compilation using a temporary output file. Source is read-only during jobs.
+
+Turbo Go starts its search where you opened the project, even if you switch windows while it scans. It asks Go for commands in the enclosing module or the modules listed in `go.work`. If the workspace omits your module, Turbo Go uses that module on its own. Outside a module it checks just the current package.
+
+A single command is selected automatically. With several commands, the first Build, Run or Debug asks you to choose one. The right end of the desktop footer shows the selected command, even when you switch files. On narrow screens the hints take priority. Highlight Run, Build or Select Target and press **?** for the full package path and module root. A number such as `#2` distinguishes shortened paths in discovery order.
+
+**No target** means several commands are available and you haven't chosen one yet. You can keep editing. To choose which program to build, run or debug, press **Ctrl+P, C, T** (**Compile → Select Target**). **No command** means the scan found no runnable package.
+
+**Scratch** indicates an unnamed buffer. **Finding…** means a scan is running. **Missing** means the saved command no longer matches. **Scan failed** and **Scan stopped** distinguish errors from cancellation. Use **Select Target** to rescan from the file or directory you opened in the active window. The scan includes unsaved package declarations.
+
+Use the arrows, Home, End or Page Up/Down. Enter selects the command and resumes a pending Build, Run or Debug. Esc cancels. Opening, switching or closing source windows keeps your selection. New Project selects the new module. Closing all files returns to a blank editor. Turbo Go remembers the selected command when you leave a workspace.
+
+For example, launch `tgo .` in this repository. Open `internal/ide/jobs.go` in Quick Open (**Ctrl+T** if you restored saved windows) and edit it. Press **Ctrl+B** and choose `./cmd/tgo` when prompted to build Turbo Go while you stay in that file. **Ctrl+R** runs the same command from its package directory. **Ctrl+P, R, D** debugs that same command.
+
+Before a build, Turbo Go checks open Go sources in the command and its dependency packages for external changes, then saves edits in those packages. Unsaved imports count. Automatic saves skip tests, names starting with a dot or underscore and unrelated packages. Use Ctrl+S or Save All for other files, including module and workspace files. A conflict or an unsaved edit to a dependency in the Go module cache stops the build. If a command disappears, select another one explicitly. **Ctrl+C** stops discovery, a build or a running job.
+
+### Passing program arguments
+
+Press **Ctrl+P, R, A** for **Run → Arguments**. If the project has no selected command, choose one first in Select Target. Check the target in the dialog and enter the arguments only. For example, `--name "Ada Lovelace" "" *` passes four arguments, including an empty string and a literal asterisk.
+
+Separate arguments with spaces. Single or double quotes group text. Outside single quotes, a backslash makes the next character literal. For example, `a\"b` passes `a"b` and `'a\b'` passes `a\b`. Pasted tabs and line breaks become spaces. Turbo Go passes arguments directly, so `$HOME` and wildcards stay literal.
+
+**Enter** confirms without running. **Esc** keeps the previous arguments. **Ctrl+U**, then **Enter**, clears them. **Run** and **Debug** use the same arguments. Continue resumes the current process. Each command keeps its own arguments until you switch or close the workspace or exit. They stay out of saved layouts and recent history.
+
+### Saving an executable
+
+Press **Ctrl+P, C, A** for **Compile → Build As**. Select a target if prompted. Edit the suggested name or clear it with **Ctrl+U**. Relative paths start in the selected command’s directory. Absolute paths and `~/` work too. Use an existing folder. Type spaces directly, without quotes. **Enter** submits the path and **Esc** cancels.
+
+For an existing file, **R** confirms replacement. **Enter** on Cancel or **Esc** returns to the path field. **Ctrl+P, ?** shows the full path. Choose a destination outside open documents, build inputs and protected files. Symlinks, directories, Go source names, `go.mod`, `go.sum`, `go.work` and `go.work.sum` are unavailable.
+
+Build As saves the same source edits as Build and creates a normal executable even with breakpoints set. It never starts the program. **Ctrl+C** stops the build. A failed build or cancellation before publication leaves any previous executable intact. Turbo Go rechecks the destination under the same advisory folder lock used for source saves, then publishes the complete executable atomically. The status line shows the result. For the full path of the last successful export, highlight Build As and press **?**. **Ctrl+B** still builds to a temporary path and **Ctrl+R** always builds afresh.
+
+### Following errors and execution
+
+On a failed build, select a diagnostic in Messages with ↑/↓ and press **Enter**. Turbo Go opens the file at the reported token or brings its existing window forward. **Ctrl+P, C, M** (Compile → Messages) recalls the last list and selection, even after switching targets. Relative paths still use the original build directory. Use ←/→ to read long messages. If a file or position is unavailable, choose another row or press Esc.
+
+**Keep errors beside your code.** Press **Ctrl+P, C, L** for **Compile → Diagnostic Panel**. It opens the last selected list below the editor, using Live Problems if there are no Messages. **▶** marks the focused list. Press **Esc** to edit with the panel visible or **Enter** to jump to the selected error. Use **Ctrl+P, C, L** again to focus the panel and **L** to hide it. In a full list, **L** moves it to the panel. Messages shows the last build or job report. Live Problems follows unsaved edits and marks modified files with an asterisk. The panel gives way to dialogs, jobs and Locals.
+
+**Preview a diagnostic.** With either list focused, press **Space** for a single preview or **P** to follow the selection as you move. The read-only preview uses open edits first. Previewing another file leaves your windows, cursor and recent paths alone. Press **Enter** to jump, or **Esc** to return to the list. Press **Esc** again for source.
+
+**Understand an error.** In either list, press **E** for an offline explanation of an undefined name, unused import, type mismatch or missing return. Other errors show the original message. **Esc** returns to the list.
+
+From source, press **Ctrl+Q, V** for the previous error or **Ctrl+Q, N** for the next. For the keyboard menu route, press **Ctrl+P**, **C** for Compile, then **V** or **N**. A failed build selects Messages. Open Live Problems with **Ctrl+K, P** or Messages with **Ctrl+P, C, M** to choose a list, then return to source. Each list remembers its own selection.
+
+The status line shows the list, row number and whether the jump wrapped. Turbo Go skips unusable locations and leaves you in place if none are available. Live Problems follows the selected diagnostic as the list changes. If you fix it, Next Error visits the row that took its place and Previous Error visits the row before it. **Esc** cancels a pending file lookup.
+
+### Entering program input
+
+Ordinary Run and Debug keep the last 64 KiB of output and submitted lines on the User Screen. Input is line based.
+
+The User Screen opens when a program starts or continues, even before it prints. Edit the bottom line with arrows, Home, End, Backspace and Delete. Ctrl+U clears it. Paste inserts text without submitting it and drops control characters, including newlines. **Enter** sends a line and echoes it into the output. **Ctrl+D** on an empty line closes input while the program keeps running. **Ctrl+C** stops it.
+
+If a clipboard read fails, is interrupted or yields no usable input, the User Screen keeps your draft and adds only the characters you typed while waiting. Queued Enter and Ctrl+D have no effect. Check the draft before pressing Enter again, especially if Turbo Go used an internal copy.
+
+A breakpoint returns you to source and Locals. When I or O waits for input, press **Ctrl+Q, U** to type. The draft survives a pause in the same run. After Stop, or after leaving the finished User Screen with Esc, you return to the original editor position.
+
+### Shortcuts during a job
+
+During ordinary line input Ctrl+K and Ctrl+Q leave subsequent text alone. Use **Ctrl+P, F, X** to exit. Output and diagnostic lists keep their own navigation. Ctrl+Q offers Exit there and Ctrl+K offers Live Problems when available. In Keyboard Help only Exit is available through these two prefixes. Read-only source supports [Find, Go to Line and Matching Bracket](#exploring-read-only-source). A pause without source still allows Locals, stepping, Continue, Stop, User Screen and Exit.
+
+Build and Run [save changes in the selected command and its dependencies](#choosing-what-to-build). Open only projects you trust.
+
+### 6.2 Exercise — print a ticket
+
+Create a separate **File → New Project** (**Ctrl+P, F, N**) in a new
+directory named `ticket`. Keep the original starter for Chapter 7.
+In the new `main.go`, press **Ctrl+A** and paste this whole program.
+
+```go
+package main
+
+import (
+	"bufio"
+	"fmt"
+	"os"
+)
+
+func main() {
+	fmt.Println("Route:", os.Args[1:])
+	fmt.Println("Passenger?")
+	in := bufio.NewScanner(os.Stdin)
+	if in.Scan() {
+		fmt.Println("Ticket for", in.Text())
+	}
+}
+```
+
+1. Press **Ctrl+P, R, A** for **Arguments**. Clear the field with
+   **Ctrl+U**, enter `"North Pier" 7` including the quotes and press
+   **Enter**. The destination and the number are two arguments.
+2. Press **Ctrl+R**. Look for `Route: [North Pier 7]` and `Passenger?`.
+   The route was available as soon as the program started. Type `Ada`
+   and press **Enter**. Only now can the scanner read the passenger's
+   name. Check for `Ticket for Ada` and press **Esc**.
+3. Run it again. At the question, press **Ctrl+C**. Look for **Stopped**
+   back in the editor. You can also choose **Run → Stop**
+   (**Ctrl+P, R, S**).
+4. Press **Ctrl+P, C, A**, clear the proposed name with **Ctrl+U**
+   and enter an unused name such as `ticket-demo`. Press **Enter**.
+   Look for **Built** and the path. There is no passenger prompt.
+   Repeat with the same name. At **Replace Executable**, press **Esc**
+   to go back to the path, then **Esc** to cancel. The first export
+   stays in place.
+
+**Try another route.** Clear the arguments with **Ctrl+P, R, A**,
+**Ctrl+U**, **Enter**. Predict the first line before running. With no
+arguments it reads `Route: []`. Press **Ctrl+D** on the empty input
+line. The scanner reaches the end of input and the program finishes
+without printing a ticket.
+
+<!-- /chapter -->
+
+<!-- chapter: debugging -->
+
+## Chapter 7 · Working with the debugger
+
+The [console starter](../README.md#first-program) prints `Hello, Turbo Go! 42`.
+What value does `answer` have when the debugger highlights the addition?
+Stop there, make a prediction and watch one statement change the value.
+
+### Debugging with Delve
+
+Turbo Go includes Delve. On macOS you also need Apple's `debugserver` from
+Xcode or Command Line Tools. If macOS asks for developer tools access,
+allow the terminal you use for debugging.
+
+### 7.1 Set a breakpoint
+
+1. Choose **File → New Project** (**Ctrl+P, F, N**). Enter a new directory
+   named `hello` in a folder where you can create files. If you already
+   have the starter open, use its `main.go`. If you just printed a ticket,
+   use **Ctrl+P, F, W** to reopen the [Chapter 1 project](#12-create-and-run-a-console-project). Check
+   the [selected command](#choosing-what-to-build) in the footer.
+2. Go to `answer += 2` on line 7 (**Ctrl+J**, **7**, **Enter**).
+   Press **Ctrl+K**, release both keys, then press **T**.
+   The **●** beside the line marks a breakpoint.
+3. Press **Ctrl+R**. The program prints 42 and finishes. Press **Esc**.
+   The dot is still there. Running from the editor preserves breakpoints
+   and ignores them for that run.
+4. Choose **Run → Debug** (**Ctrl+P, R, D**). You can also click **Debug**
+   in the footer when a breakpoint is set. Look for **▶●** on line 7.
+   The arrow marks the next statement to execute. The Locals panel below
+   the source shows `answer = 40`. The addition is still waiting.
+
+> **Stopped somewhere else?** Debug uses breakpoints in the selected
+> [command](#choosing-what-to-build) and its imported packages. Marks in
+> other commands, tests and files excluded by build constraints stay in
+> their windows. Without an applicable breakpoint, Delve pauses at the
+> first executable line of `main()`.
+
+If you set a breakpoint on `package main` instead, Delve reports an
+**unverified breakpoint**. There is no statement to execute on that line.
+The program does not start. Press **Enter** on the message, clear the
+mark with **Ctrl+K, T**, set it on the addition and choose **Run → Debug**
+again.
+
+### 7.2 Step over the addition
+
+Press **O** (the letter) for **Step Over**. The arrow moves to
+`fmt.Println` and the dot stays on line 7. Check Locals again.
+
+![Turbo Go paused on line 8 with a breakpoint on line 7 and answer = 42 in Locals.](assets/debugger-step.png)
+
+*Figure 7.1. The addition has run. The print statement will run next.*
+
+### 7.3 Inspect local variables
+
+Locals shows up to four variables and the total count. Choose
+**Debug → Locals** (**Ctrl+P, D, L**) for all the values Delve supplied
+for the current function call. In this example there is only one.
+
+Use **↑** and **↓**, **Page Up**, **Page Down**, **Home** or **End** to
+select a row. You can also click a row or scroll with the mouse wheel.
+Use **←** and **→** to read long values. Delve may shorten a value before
+sending it. Press **Esc** to return to the same pause.
+
+### 7.4 Continue, step into a call or stop
+
+Press **Ctrl+R** while paused to continue until the next stop or exit.
+The User Screen shows `Hello, Turbo Go! 42`. Press **Esc** for the editor.
+Use **Ctrl+Q, U** to recall the output and **Esc** to return to source.
+
+Run the experiment again with **Ctrl+P, R, D**, then press **O** to
+reach the print statement. This time press **I** for **Step Into**.
+The debugger takes you inside `fmt.Println` in `print.go`. **O** on the
+call would have run it without stepping into the function.
+
+A stop in an open file uses that buffer. Other files appear temporarily
+as read-only source and leave the window list and recent files unchanged.
+Even when source is unavailable you can still step, continue or stop.
+Press **Ctrl+C** to end the session and return to the window where you
+started debugging. Stop also works inside Locals and its help.
+
+In ordinary Debug, a successful exit leaves the User Screen open. A nonzero
+exit opens Messages with the exit status. If Delve ends the session without
+reporting a status, Messages shows **program exit status unknown**.
+Press **Esc** to return to the same workspace and target.
+
+**Try it yourself.** Change `answer += 2` to `answer += 5`. Check that
+the dot is still beside the addition and start Debug again. Which of the
+two values changes? You should see 40 at the breakpoint and 45 after **O**.
+Continue, return to the editor and restore the 2. Press **Ctrl+K, T** on
+the marked line to remove the breakpoint.
+
+Next, [debug a scoreboard](#81-make-a-scoreboard) that takes over the
+terminal, or try [stepping through a drawing](#step-through-a-drawing).
+
+<!-- /chapter -->
+
+<!-- chapter: terminal -->
+
+## Chapter 8 · Full-screen programs
+
+A terminal program can draw over the menu bar and the bottom row.
+Remember **Ctrl+P** before you start. It brings the IDE controls back.
+
+### 8.1 Make a scoreboard
+
+Choose **File → New Project** (**Ctrl+P, F, N**) and give it a fresh
+directory named `scoreboard`. In its `main.go`, press **Ctrl+A** and
+paste the following program. Press **Ctrl+S**.
+
+```go
+package main
+
+import (
+	"bufio"
+	"fmt"
+	"os"
+)
+
+func main() {
+	fmt.Print("\x1b[2J\x1b[H")
+	fmt.Println("Scoreboard ready")
+	fmt.Println("Press Enter to score")
+	in := bufio.NewScanner(os.Stdin)
+	score := 40
+	if in.Scan() {
+		score += 2
+		fmt.Println("Score:", score)
+	}
+}
+```
+
+The first print clears the terminal and moves the cursor to the top
+left. The scanner waits for a line, so you have time to switch views.
+Go to `score += 2` on line 16 with **Ctrl+J**, **1**, **6**, **Enter**.
+Press **Ctrl+K, T** and check for the breakpoint dot.
+
+### 8.2 Visit the editor during play
+
+1. Choose **Run → Run in Terminal** (**Ctrl+P, R, T**). Wait for
+   **Scoreboard ready** in the top row. You should see the prompt
+   **Press Enter to score** below it.
+2. Press **Ctrl+P**, then **U**. You can inspect `main.go` read-only.
+   The program is still waiting. Press **Ctrl+Q, U** to go back to it.
+3. Press **Enter**. Run ignores the breakpoint. The IDE returns to source
+   when the program finishes. Press **Ctrl+Q, U** again. This time
+   you're looking at a recording of the last screen. Find `Score: 42`
+   and press **Esc** to leave it.
+
+If you see the ordinary User Screen with a line for input, you started
+[ordinary Run](#entering-program-input). Stop it with **Ctrl+C** and
+use **Ctrl+P, R, T** from source.
+
+### 8.3 Exercise — freeze the score
+
+Keep the dot beside the addition. Choose **Run → Debug in Terminal**
+(**Ctrl+P, R, B**). Wait for the scoreboard, then press **Enter**.
+Delve returns you to the addition. [Locals](#73-inspect-local-variables)
+shows `score = 40`.
+
+Press **Ctrl+Q, U** to inspect the frozen display. Has the program
+printed the new score yet? The arrow in source marks the next statement,
+so the display still shows the prompt. Press **Esc** to go back to the
+same pause. Press **O** once. The value is now 42, but the print call
+is still waiting. Press **Ctrl+R** to continue, then **Ctrl+Q, U** after
+the program finishes to check the score. Press **Esc** for source.
+
+If the debugger stops before the scoreboard appears, check the execution
+line and the [breakpoint](#71-set-a-breakpoint). Stop with **Ctrl+C**
+from paused source and set the dot on the addition before retrying.
+
+**Practise stopping.** Run in Terminal again. At the prompt, press
+**Ctrl+P** and then **Ctrl+C**. Check for **Stopped** in the editor.
+During play, **Ctrl+C** alone goes to the program. Its response depends
+on how it handles terminal input.
+
+### Full-screen Run and Debug
+
+For games, editors and other programs that control the terminal, remember
+**Ctrl+P** before you start. The program gets every row. Press **Ctrl+P**
+to bring the IDE menu and hints back over it.
+
+1. Choose **Run → Run in Terminal** (**Ctrl+P, R, T**) or **Run → Debug in
+   Terminal** (**Ctrl+P, R, B**). Both also appear in the Command Palette.
+   They use the same target, arguments, dependency saves and fresh build as
+   ordinary Run and Debug. Run in Terminal ignores breakpoints. Debug in
+   Terminal uses Delve and the same breakpoints or initial stop as Debug.
+2. During play, **Esc**, **Ctrl+C**, **Ctrl+Q**, **Ctrl+K** and **?** go
+   straight to the program. Use **Ctrl+P, R, P** for a literal Ctrl+P.
+   **Ctrl+P** again closes an open menu. **Esc** backs out one layer.
+   Paste is limited to 128 KiB including framing and pending input.
+   A full queue or ambiguous pasted key returns to source with a notice.
+3. Press **Ctrl+P, U** to inspect read-only source while the program keeps
+   running. **Ctrl+Q, U** returns to the latest frame. To stop from play
+   use **Ctrl+P, Ctrl+C** or **Ctrl+P, R, S**. From source use **Ctrl+C**.
+4. At a breakpoint, inspect the execution line and Locals. **Ctrl+Q, U**
+   shows a frozen frame. **Esc** returns to the same stop and **Ctrl+C**
+   ends the session. From paused source, **I** steps in, **O** steps over
+   and **Ctrl+R** continues. If a step waits for input, type in the program.
+   A new stop brings source back automatically.
+
+The embedded terminal needs no separate emulator. Ordinary **Ctrl+R** from
+source and **Run → Debug** still provide line input. Turbo Go never switches
+to full-screen mode automatically.
+
+### Recalling the last screen
+
+After a terminal session, Turbo Go returns to source on success or Stop.
+A failure opens Messages. Press **Esc** there to return to source.
+Press **Ctrl+Q, U** to recall the final grid.
+Use arrows or PgUp and PgDn for up to 256 earlier rows of normal output.
+If the program restored the normal screen, **Tab** switches between that
+screen and its last alternate grid. A blank normal screen gives the
+alternate grid priority. If the program ended on the alternate screen,
+only that grid is available. **Esc** returns to source.
+
+Recall contains display cells only. It cannot send input or restart the
+program. The next Run or Debug, a workspace change or quitting releases
+the saved grid. Ordinary line history and debugger messages stay separate.
 
 <!-- /chapter -->
 
@@ -1206,267 +1694,3 @@ Dialogs normally leave three rows above and below the frame, including space for
 In dialogs, **▶** marks focus and **« »** marks the action Enter will run. The marks follow button focus and return to the default when you leave the buttons. **Tab** and **Shift+Tab** cycle through enabled controls. **Enter** runs the focused button or the default. Use arrows within a list or option group and **Space** to toggle a checkbox. In a field, letters and pasted text enter the draft. Outside fields, use underlined letters for quick actions. Only the focused option group shows its letter shortcuts. **Esc** or the **[■]** close box backs out one level.
 
 Ctrl+P shows local destinations. In Find and Replace use T for text, N for replacement, O for options, D for direction, S for scope or R for origin. In Open use P for path or F for files. In Quick Open use F for find or P for project files. In Window Selector use F for Filter or W for Windows. Find in Files offers T and O. A letter moves focus once. Esc or Ctrl+P cancels. Esc from help returns to the pending destinations. Use Ctrl+U to clear fields.
-
-### Shortcuts during a job
-
-During ordinary line input Ctrl+K and Ctrl+Q leave subsequent text alone. Use **Ctrl+P, F, X** to exit. Output and diagnostic lists keep their own navigation. Ctrl+Q offers Exit there and Ctrl+K offers Live Problems when available. In Keyboard Help only Exit is available through these two prefixes. Read-only source supports [Find, Go to Line and Matching Bracket](#exploring-read-only-source). A pause without source still allows Locals, stepping, Continue, Stop, User Screen and Exit.
-
-Build and Run [save changes in the selected command and its dependencies](#choosing-what-to-build). Open only projects you trust.
-
-## Go language tools
-
-In a blank session you can explore the menus, Help and file browser without starting gopls. Turbo Go starts the bundled server when you type or paste into a draft, open or restore a Go file, create a project or request a language tool such as completion, Live Problems or Restart gopls.
-
-One server sees unsaved edits in every open Go file, including files from other modules. Turbo Go analyzes each unnamed draft in its own private temporary module. You can keep editing while the first results load. For the examples below, use **Ctrl+P, F, N** to create the [first program](../README.md#first-program).
-
-Live Problems underlines the affected text. On supported terminals, errors use red, warnings yellow, information cyan and hints a muted dotted line. Other terminals may show a plain underline. A **!** in the gutter marks a problem whose range starts on this line but is empty, entirely out of view or otherwise unavailable for underlining.
-
-- Change `fmt` on line 8 to `fmtt`. Look for an underline beneath `fmtt`. Read the message on the current line or press **Ctrl+K, P** for Live Problems across all open files. Use ↑/↓ to select a problem. The selected location and message wrap in place. When a shortened location could refer to several open files, its number matches the Window menu. If more lines remain, scroll with ←/→. Press Enter to jump to the source. **Ctrl+P, C, M** shows the last build messages. Undo with **Ctrl+Z**.
-- An ellipsis in the status line means the problem preview is incomplete. Press **Ctrl+U** or click **Details** in the footer to read the full message. If several problems share a line, the one you jumped to appears first. Scroll with ↑/↓ or Page Up/Down and press **Esc** to return to the same spot.
-
-### Completion and imports
-
-In Go source, type three characters of a name and pause for 150 ms. For example,
-if another file in the same package defines `func helper(text string)`, type
-`hel` inside `main`. The first suggestion is selected. Type `p` to narrow the
-list or press **Backspace** to broaden it. Below three characters the list
-closes. **Enter** accepts the visible selection and puts you inside `helper()`.
-While waiting or when there are no suggestions, **Enter** starts a new line.
-
-**Esc** silences suggestions for the rest of that name. The next name is
-eligible again. Automatic suggestions skip comments, literals, known declaration
-names, complete keywords, exact matches and pasted text. They include names
-already in scope. For names that require a new import, request completion explicitly.
-
-**Options → Automatic Identifier Completion** (**Ctrl+P, O, A**) starts
-checked. Turn it off for this session to stop these suggestions. Dot and
-manual completion still work immediately, even after **Esc**.
-
-- Type a dot after a package or value, or press **Ctrl+K, M** or **Ctrl+Space**. Keep typing to narrow the list. **Backspace** broadens it again, even after a typo leaves no matches. For example, erase `app` from `fmt.app` to see all of `fmt.` again. Deleting the dot or pressing **Esc** closes the list. Press **Ctrl+Space** or choose **Edit → Complete** to reopen it.
-- Use ↑/↓ to highlight a suggestion and **Enter** to accept it. Accepting a function or method such as `fmt.Fprintln` places the cursor inside `()` so you can type arguments immediately. This also works for fields and variables that gopls shows with a function signature, such as `flags.Usage`. Completion keeps the name alone in assignment targets, struct field keys and comparisons with `nil` on either side. A predicate in a switch case gets parentheses, as in `case isReady():`.
-- A callback with no return values stays a function reference when you pass it as an argument, store it in a struct or slice, send it through a channel or assign it to a variable. Examples include `t.Cleanup(cleanup)`, `Config{Handle: cleanup}` and `flags.Usage = customUsage`. If the function returns a result, completion defaults to a call. Existing arguments and inline comments stay in place.
-- Completing a name in a documentation comment or a function declaration leaves the suggested text intact. **Tab** still indents. When gopls supplies a missing import, Turbo Go applies it with the completion. One undo removes both. Accepting a suggestion neither saves the file nor installs a package.
-- **Edit → Organize Imports** (**Ctrl+P, E, Z**) asks gopls to remove unused imports and add missing imports it can resolve in the current Go file, including unsaved changes. **Esc** cancels a pending request. Typing also cancels it. **Ctrl+Z** reverses the whole change. The command leaves files on disk untouched and does not install packages. **Format Go** remains separate.
-
-### Symbols and references
-
-From a Go source window, open **Browse** with **Ctrl+P, B**. These commands use gopls and include unsaved changes.
-
-- **P** opens **Package Symbols**. Type part of a name to filter declarations in the current package, ignoring case.
-- **W** opens **Workspace Symbols**. Type a name or abbreviation to search across packages. Compare the kind, package and path to tell similar names apart. Both browsers show up to 100 matches. Narrow the filter to see more.
-- **R** runs **Find References** on the name at the cursor. Try it on `answer` in the program created with **Ctrl+P, F, N**. **Decl** marks the declaration and **Use** marks a reference. Each row includes the file, line and a source excerpt when available. The list holds up to 500 locations. To find matching text in comments or strings, use [Find in Files](#find-in-files).
-- **L** reopens **Reference Results** at the last selection. After an edit, the list is marked stale. Return to the symbol and run **Find References** again before jumping.
-
-Choose a row with ↑/↓ or Page Up/Down. **Ctrl+P, ?** shows the full location. **Enter** or a double-click opens it, reusing unsaved windows and previewing library source read-only. Use **Ctrl+Q, P** for Back and **Ctrl+Q, O** for Forward. **Esc** cancels a pending file load and keeps the selection. Press **Esc** in the list to return to the editor. Browsing preserves your build target.
-
-### Documentation and definitions
-
-- With a suggestion highlighted, press **Ctrl+P, ?** to read its signature and available documentation before inserting it. Links in completion help follow the imports in your editor, including aliases and versioned paths such as `example.com/widget/v2`. Scroll with ↑/↓ or Page Up/Down. **Esc** returns to the same selection. Press **Enter** to accept it or **Esc** again to dismiss the list.
-- In the editor, **Ctrl+Q, H** shows documentation for the symbol under the cursor, such as `Println`. Press it just after the opening parenthesis in a call like `log.Fatal(` to see the function signature and documentation while you type. **Ctrl+P, H, H** opens Keyboard Help.
-- In either documentation popup, **Tab** selects the first **See also** link and **Shift+Tab** selects the last. Use **↑/↓** to move between links or keep pressing **Tab** or **Shift+Tab** to cycle. **↑** on the first link returns focus to the text. **Page Up/Down** always returns to scrolling the text.
-- Press **Enter** to follow a selected link. For example, with `strings` imported, type `strings.NewReader("x").Si` and highlight `Size`. Press **Ctrl+P, ?**, **Tab**, then **Enter** to read about `Reader.ReadAt` without inserting the suggestion. **Esc** cancels a lookup or returns one page at a time, preserving the selection and scroll position. If gopls cannot resolve a link, the current page stays open.
-- Press **Ctrl+Q, G** on a name. Project definitions open in editable windows, reusing unsaved buffers. Standard library and module cache sources open in temporary read-only previews outside the window list and recent files. **Page Up** and **Page Down** use the full preview height even when your editors are tiled. Use **Ctrl+Q, P** and **Ctrl+Q, O** to retrace jumps, or Esc to leave a preview. While a definition is loading, Esc cancels only that jump. Closing an editor removes its locations from both directions of the history. Looking up a definition keeps the selected build target.
-
-### Restarting gopls
-
-When you save changes to `go.mod` or `go.work`, Turbo Go restarts gopls to pick up the new dependencies and resends your open Go files, including unsaved edits. Language tools may take a few seconds to refresh.
-
-After a crash, Turbo Go retries after 1, 2 and 4 seconds and sends the latest open text. If the server stays offline, the source status line shows **Ctrl+P, O, G** for Options → Restart gopls. Editing, saving, building, running and debugging work independently of gopls.
-
-## Choosing what to build
-
-Open a project with `tgo .` or **Ctrl+O**. Running a scratch buffer without a project prompts for a new module directory and keeps your edits. If you return to an unnamed draft after selecting a target, Build and Run use that target and leave the draft untouched.
-
-**Ctrl+B** checks compilation using a temporary output file. Source is read-only during jobs.
-
-Turbo Go starts its search where you opened the project, even if you switch windows while it scans. It asks Go for commands in the enclosing module or the modules listed in `go.work`. If the workspace omits your module, Turbo Go uses that module on its own. Outside a module it checks just the current package.
-
-A single command is selected automatically. With several commands, the first Build, Run or Debug asks you to choose one. The right end of the desktop footer shows the selected command, even when you switch files. On narrow screens the hints take priority. Highlight Run, Build or Select Target and press **?** for the full package path and module root. A number such as `#2` distinguishes shortened paths in discovery order.
-
-**No target** means several commands are available and you haven't chosen one yet. You can keep editing. To choose which program to build, run or debug, press **Ctrl+P, C, T** (**Compile → Select Target**). **No command** means the scan found no runnable package.
-
-**Scratch** indicates an unnamed buffer. **Finding…** means a scan is running. **Missing** means the saved command no longer matches. **Scan failed** and **Scan stopped** distinguish errors from cancellation. Use **Select Target** to rescan from the file or directory you opened in the active window. The scan includes unsaved package declarations.
-
-Use the arrows, Home, End or Page Up/Down. Enter selects the command and resumes a pending Build, Run or Debug. Esc cancels. Opening, switching or closing source windows keeps your selection. New Project selects the new module. Closing all files returns to a blank editor. Turbo Go remembers the selected command when you leave a workspace.
-
-For example, launch `tgo .` in this repository. Open `internal/ide/jobs.go` in Quick Open (**Ctrl+T** if you restored saved windows) and edit it. Press **Ctrl+B** and choose `./cmd/tgo` when prompted to build Turbo Go while you stay in that file. **Ctrl+R** runs the same command from its package directory. **Ctrl+P, R, D** debugs that same command.
-
-Before a build, Turbo Go checks open Go sources in the command and its dependency packages for external changes, then saves edits in those packages. Unsaved imports count. Automatic saves skip tests, names starting with a dot or underscore and unrelated packages. Use Ctrl+S or Save All for other files, including module and workspace files. A conflict or an unsaved edit to a dependency in the Go module cache stops the build. If a command disappears, select another one explicitly. **Ctrl+C** stops discovery, a build or a running job.
-
-### Passing program arguments
-
-Press **Ctrl+P, R, A** for **Run → Arguments**. If the project has no selected command, choose one first in Select Target. Check the target in the dialog and enter the arguments only. For example, `--name "Ada Lovelace" "" *` passes four arguments, including an empty string and a literal asterisk.
-
-Separate arguments with spaces. Single or double quotes group text. Outside single quotes, a backslash makes the next character literal. For example, `a\"b` passes `a"b` and `'a\b'` passes `a\b`. Pasted tabs and line breaks become spaces. Turbo Go passes arguments directly, so `$HOME` and wildcards stay literal.
-
-**Enter** confirms without running. **Esc** keeps the previous arguments. **Ctrl+U**, then **Enter**, clears them. **Run** and **Debug** use the same arguments. Continue resumes the current process. Each command keeps its own arguments until you switch or close the workspace or exit. They stay out of saved layouts and recent history.
-
-### Saving an executable
-
-Press **Ctrl+P, C, A** for **Compile → Build As**. Select a target if prompted. Edit the suggested name or clear it with **Ctrl+U**. Relative paths start in the selected command’s directory. Absolute paths and `~/` work too. Use an existing folder. Type spaces directly, without quotes. **Enter** submits the path and **Esc** cancels.
-
-For an existing file, **R** confirms replacement. **Enter** on Cancel or **Esc** returns to the path field. **Ctrl+P, ?** shows the full path. Choose a destination outside open documents, build inputs and protected files. Symlinks, directories, Go source names, `go.mod`, `go.sum`, `go.work` and `go.work.sum` are unavailable.
-
-Build As saves the same source edits as Build and creates a normal executable even with breakpoints set. It never starts the program. **Ctrl+C** stops the build. A failed build or cancellation before publication leaves any previous executable intact. Turbo Go rechecks the destination under the same advisory folder lock used for source saves, then publishes the complete executable atomically. The status line shows the result. For the full path of the last successful export, highlight Build As and press **?**. **Ctrl+B** still builds to a temporary path and **Ctrl+R** always builds afresh.
-
-## Following errors and execution
-
-On a failed build, select a diagnostic in Messages with ↑/↓ and press **Enter**. Turbo Go opens the file at the reported token or brings its existing window forward. **Ctrl+P, C, M** (Compile → Messages) recalls the last list and selection, even after switching targets. Relative paths still use the original build directory. Use ←/→ to read long messages. If a file or position is unavailable, choose another row or press Esc.
-
-**Keep errors beside your code.** Press **Ctrl+P, C, L** for **Compile → Diagnostic Panel**. It opens the last selected list below the editor, using Live Problems if there are no Messages. **▶** marks the focused list. Press **Esc** to edit with the panel visible or **Enter** to jump to the selected error. Use **Ctrl+P, C, L** again to focus the panel and **L** to hide it. In a full list, **L** moves it to the panel. Messages shows the last build or job report. Live Problems follows unsaved edits and marks modified files with an asterisk. The panel gives way to dialogs, jobs and Locals.
-
-**Preview a diagnostic.** With either list focused, press **Space** for a single preview or **P** to follow the selection as you move. The read-only preview uses open edits first. Previewing another file leaves your windows, cursor and recent paths alone. Press **Enter** to jump, or **Esc** to return to the list. Press **Esc** again for source.
-
-**Understand an error.** In either list, press **E** for an offline explanation of an undefined name, unused import, type mismatch or missing return. Other errors show the original message. **Esc** returns to the list.
-
-From source, press **Ctrl+Q, V** for the previous error or **Ctrl+Q, N** for the next. For the keyboard menu route, press **Ctrl+P**, **C** for Compile, then **V** or **N**. A failed build selects Messages. Open Live Problems with **Ctrl+K, P** or Messages with **Ctrl+P, C, M** to choose a list, then return to source. Each list remembers its own selection.
-
-The status line shows the list, row number and whether the jump wrapped. Turbo Go skips unusable locations and leaves you in place if none are available. Live Problems follows the selected diagnostic as the list changes. If you fix it, Next Error visits the row that took its place and Previous Error visits the row before it. **Esc** cancels a pending file lookup.
-
-### Full-screen Run and Debug
-
-For games, editors and other programs that control the terminal, remember
-**Ctrl+P** before you start. The program gets every row. Press **Ctrl+P**
-to bring the IDE menu and hints back over it.
-
-1. Choose **Run → Run in Terminal** (**Ctrl+P, R, T**) or **Run → Debug in
-   Terminal** (**Ctrl+P, R, B**). Both also appear in the Command Palette.
-   They use the same target, arguments, dependency saves and fresh build as
-   ordinary Run and Debug. Run in Terminal ignores breakpoints. Debug in
-   Terminal uses Delve and the same breakpoints or initial stop as Debug.
-2. During play, **Esc**, **Ctrl+C**, **Ctrl+Q**, **Ctrl+K** and **?** go
-   straight to the program. Use **Ctrl+P, R, P** for a literal Ctrl+P.
-   **Ctrl+P** again closes an open menu. **Esc** backs out one layer.
-   Paste is limited to 128 KiB including framing and pending input.
-   A full queue or ambiguous pasted key returns to source with a notice.
-3. Press **Ctrl+P, U** to inspect read-only source while the program keeps
-   running. **Ctrl+Q, U** returns to the latest frame. To stop from play
-   use **Ctrl+P, Ctrl+C** or **Ctrl+P, R, S**. From source use **Ctrl+C**.
-4. At a breakpoint, inspect the execution line and Locals. **Ctrl+Q, U**
-   shows a frozen frame. **Esc** returns to the same stop and **Ctrl+C**
-   ends the session. From paused source, **I** steps in, **O** steps over
-   and **Ctrl+R** continues. If a step waits for input, type in the program.
-   A new stop brings source back automatically.
-
-The embedded terminal needs no separate emulator. Ordinary **Ctrl+R** from
-source and **Run → Debug** still provide line input. Turbo Go never switches
-to full-screen mode automatically.
-
-### Entering program input
-
-Ordinary Run and Debug keep the last 64 KiB of output and submitted lines on the User Screen. Input is line based.
-
-After a terminal session, Turbo Go returns to source on success or Stop.
-A failure opens Messages. Press **Esc** there to return to source.
-Press **Ctrl+Q, U** to recall the final grid.
-Use arrows or PgUp and PgDn for up to 256 earlier rows of normal output.
-If the program restored the normal screen, **Tab** switches between that
-screen and its last alternate grid. A blank normal screen gives the
-alternate grid priority. If the program ended on the alternate screen,
-only that grid is available. **Esc** returns to source.
-
-Recall contains display cells only. It cannot send input or restart the
-program. The next Run or Debug, a workspace change or quitting releases
-the saved grid. Ordinary line history and debugger messages stay separate.
-
-The User Screen opens when a program starts or continues, even before it prints. Edit the bottom line with arrows, Home, End, Backspace and Delete. Ctrl+U clears it. Paste inserts text without submitting it and drops control characters, including newlines. **Enter** sends a line and echoes it into the output. **Ctrl+D** on an empty line closes input while the program keeps running. **Ctrl+C** stops it.
-
-If a clipboard read fails, is interrupted or yields no usable input, the User Screen keeps your draft and adds only the characters you typed while waiting. Queued Enter and Ctrl+D have no effect. Check the draft before pressing Enter again, especially if Turbo Go used an internal copy.
-
-A breakpoint returns you to source and Locals. When I or O waits for input, press **Ctrl+Q, U** to type. The draft survives a pause in the same run. After Stop, or after leaving the finished User Screen with Esc, you return to the original editor position.
-
-<!-- chapter: debugging -->
-
-## Chapter 7 · Working with the debugger
-
-The [console starter](../README.md#first-program) prints `Hello, Turbo Go! 42`.
-What value does `answer` have when the debugger highlights the addition?
-Stop there, make a prediction and watch one statement change the value.
-
-### Debugging with Delve
-
-Turbo Go includes Delve. On macOS you also need Apple's `debugserver` from
-Xcode or Command Line Tools. If macOS asks for developer tools access,
-allow the terminal you use for debugging.
-
-### 7.1 Set a breakpoint
-
-1. Choose **File → New Project** (**Ctrl+P, F, N**). Enter a new directory
-   named `hello` in a folder where you can create files. If you already
-   have the starter open, use its `main.go`.
-2. Go to `answer += 2` on line 7 (**Ctrl+J**, **7**, **Enter**).
-   Press **Ctrl+K**, release both keys, then press **T**.
-   The **●** beside the line marks a breakpoint.
-3. Press **Ctrl+R**. The program prints 42 and finishes. Press **Esc**.
-   The dot is still there. Running from the editor preserves breakpoints
-   and ignores them for that run.
-4. Choose **Run → Debug** (**Ctrl+P, R, D**). You can also click **Debug**
-   in the footer when a breakpoint is set. Look for **▶●** on line 7.
-   The arrow marks the next statement to execute. The Locals panel below
-   the source shows `answer = 40`. The addition is still waiting.
-
-> **Stopped somewhere else?** Debug uses breakpoints in the selected
-> [command](#choosing-what-to-build) and its imported packages. Marks in
-> other commands, tests and files excluded by build constraints stay in
-> their windows. Without an applicable breakpoint, Delve pauses at the
-> first executable line of `main()`.
-
-If you set a breakpoint on `package main` instead, Delve reports an
-**unverified breakpoint**. There is no statement to execute on that line.
-The program does not start. Press **Enter** on the message, clear the
-mark with **Ctrl+K, T**, set it on the addition and choose **Run → Debug**
-again.
-
-### 7.2 Step over the addition
-
-Press **O** (the letter) for **Step Over**. The arrow moves to
-`fmt.Println` and the dot stays on line 7. Check Locals again.
-
-![Turbo Go paused on line 8 with a breakpoint on line 7 and answer = 42 in Locals.](assets/debugger-step.png)
-
-*Figure 7.1. The addition has run. The print statement will run next.*
-
-### 7.3 Inspect local variables
-
-Locals shows up to four variables and the total count. Choose
-**Debug → Locals** (**Ctrl+P, D, L**) for all the values Delve supplied
-for the current function call. In this example there is only one.
-
-Use **↑** and **↓**, **Page Up**, **Page Down**, **Home** or **End** to
-select a row. You can also click a row or scroll with the mouse wheel.
-Use **←** and **→** to read long values. Delve may shorten a value before
-sending it. Press **Esc** to return to the same pause.
-
-### 7.4 Continue, step into a call or stop
-
-Press **Ctrl+R** while paused to continue until the next stop or exit.
-The User Screen shows `Hello, Turbo Go! 42`. Press **Esc** for the editor.
-Use **Ctrl+Q, U** to recall the output.
-
-Run the experiment again with **Ctrl+P, R, D**, then press **O** to
-reach the print statement. This time press **I** for **Step Into**.
-The debugger takes you inside `fmt.Println` in `print.go`. **O** on the
-call would have run it without stepping into the function.
-
-A stop in an open file uses that buffer. Other files appear temporarily
-as read-only source and leave the window list and recent files unchanged.
-Even when source is unavailable you can still step, continue or stop.
-Press **Ctrl+C** to end the session and return to the window where you
-started debugging. Stop also works inside Locals and its help.
-
-In ordinary Debug, a successful exit leaves the User Screen open. A nonzero
-exit opens Messages with the exit status. If Delve ends the session without
-reporting a status, Messages shows **program exit status unknown**.
-Press **Esc** to return to the same workspace and target.
-
-**Try it yourself.** Change `answer += 2` to `answer += 5`. Check that
-the dot is still beside the addition and start Debug again. Which of the
-two values changes? You should see 40 at the breakpoint and 45 after **O**.
-Continue, return to the editor and restore the 2. Press **Ctrl+K, T** on
-the marked line to remove the breakpoint.
-
-For the next exercise, try [stepping through a drawing](#step-through-a-drawing).
-For programs that take over the terminal, see
-[Full-screen Run and Debug](#full-screen-run-and-debug).
-
-<!-- /chapter -->
