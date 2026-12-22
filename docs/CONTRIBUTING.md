@@ -33,13 +33,15 @@ instructions when the workflow changes.
 ## User guide chapters
 
 Edit [the manuscript](USER_GUIDE.md) here so GitHub, the offline archive
-and the website can use the same instructions. Chapter 7 is the first
-marked chapter. Leave the rest of the guide readable during migration.
+and the website can use the same instructions. Keep the ten chapters and four
+appendices in reading order.
 
 - Put `<!-- chapter: debugging -->` on its own line before the level-two
   chapter heading and `<!-- /chapter -->` after its last paragraph. Use
-  the unique slug from the map below. Do not nest chapters or use markers
-  inside examples. Unmarked material stays in the guide.
+  the unique slug from the map below. For a lettered appendix, use
+  `<!-- appendix: keyboard -->` before `## Appendix A · Keyboard shortcuts`
+  and `<!-- /appendix -->` at the end. Keep markers outside examples and
+  never nest sections. Only numbered chapters use the chapter importer.
 - Use level-three headings for sections. Keep existing headings, including
   [Debugging with Delve](USER_GUIDE.md#debugging-with-delve), so existing
   fragments still work. Use relative Markdown links, ordinary blockquotes
@@ -56,7 +58,7 @@ marked chapter. Leave the rest of the guide readable during migration.
 
 ### Coverage map
 
-Use the current guide sections below as the migration checklist. Include
+Use the current guide sections below as the coverage checklist. Include
 their subheadings. Check the README, [dialog inventory](DIALOGS.md), menu
 catalog in `internal/ide/commands.go` and context topics in
 `internal/ide/context_help.go` against each workflow. The appendices index
