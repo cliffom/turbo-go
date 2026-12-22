@@ -349,3 +349,117 @@ func main(){
 		t.Fatal(a.status)
 	}
 }
+
+func TestTerminalMouse(t *testing.T) {
+	for _, size := range [][2]int{{40, 14}, {80, 25}, {132, 43}} {
+		t.Run(fmt.Sprint(size), func(t *testing.T) {
+			isolateState(t)
+			src, err := os.ReadFile("../runner/testdata/tty/main.go")
+			if err != nil {
+				t.Fatal(err)
+			}
+			file, err := project.Create(filepath.Join(t.TempDir(), "mouse"), string(src))
+			if err != nil {
+				t.Fatal(err)
+			}
+			w, h := size[0], size[1]
+			a := setup(t, w, h)
+			if err := a.open(file); err != nil {
+				t.Fatal(err)
+			}
+			a.setTarget(project.NewProgramTarget(a.current().path))
+			var want strings.Builder
+			for _, x := range []int{1, w} {
+				for _, y := range []int{1, h} {
+					fmt.Fprintf(&want, "\x1b[<0;%d;%dM\x1b[<0;%d;%dm", x, y, x, y)
+				}
+			}
+			want.WriteString("\x1b[<0;2;2M\x1b[<32;3;3M\x1b[<0;3;3m\x1b[<0;4;4M\x1b[<0;5;5M\x1b[<64;1;1M!")
+			a.arguments = map[project.Target]programArguments{a.target: {values: []string{"\x1b[?1002h\x1b[?1006hmouse", fmt.Sprint(want.Len()), "1"}}}
+			a.startJob(cmdRun, nil, true)
+			awaitProgram(t, a, "mouse ready")
+			a.mouse.disabled = true
+			click(a, 1, 0)
+			a.mouse.disabled = false
+			for _, x := range []int{0, w - 1} {
+				for _, y := range []int{0, h - 1} {
+					click(a, x, y)
+				}
+			}
+			mouse(a, 1, 1, tcell.Button1)
+			mouse(a, 2, 2, tcell.Button1)
+			mouse(a, 2, 2, 0)
+			mouse(a, 3, 3, tcell.Button1)
+			press(a, tcell.KeyCtrlP)
+			mouse(a, 0, 0, tcell.Button1)
+			mouse(a, 0, 0, 0)
+			if a.menu != 0 || a.item != headingOnly {
+				t.Fatal("drag activated menu")
+			}
+			click(a, 1, h-1)
+			if a.programVisible() {
+				t.Fatal("Editor hint missed", screenText(a))
+			}
+			press(a, tcell.KeyCtrlQ, "u")
+			mouse(a, 4, 4, tcell.Button1)
+			a.inputEvent(tcell.NewEventFocus(false))
+			mouse(a, 0, 0, 0)
+			a.inputEvent(tcell.NewEventFocus(true))
+			mouse(a, 0, 0, tcell.WheelUp)
+			press(a, "!")
+			awaitProgram(t, a, fmt.Sprintf("recorded %x", want.String()))
+			press(a, tcell.KeyCtrlP, tcell.KeyCtrlC)
+			wait(t, a)
+		})
+	}
+}
+
+func TestTerminalMouseDelve(t *testing.T) {
+	if _, err := exec.LookPath("dlv"); err != nil {
+		t.Skip("requires dlv")
+	}
+	isolateState(t)
+	src, err := os.ReadFile("../runner/testdata/tty/main.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := project.Create(filepath.Join(t.TempDir(), "drag"), string(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := setup(t, 80, 25)
+	if err := a.open(file); err != nil {
+		t.Fatal(err)
+	}
+	a.setTarget(project.NewProgramTarget(a.current().path))
+	for i, line := range strings.Split(string(src), "\n") {
+		if strings.Contains(line, "recorded %x") {
+			a.current().Jump(i+1, 1)
+			a.current().ToggleBreakpoint()
+		}
+	}
+	const down = "\x1b[<0;1;1M"
+	a.arguments = map[project.Target]programArguments{a.target: {values: []string{"\x1b[?1003h\x1b[?1006hdrag", fmt.Sprint(len(down)), "1"}}}
+	a.startJob(cmdDebug, nil, true)
+	awaitProgram(t, a, "drag ready")
+	mouse(a, 0, 0, tcell.Button1)
+	wait(t, a)
+	if a.paused == nil || a.mouse.button != 0 {
+		t.Fatal(a.status)
+	}
+	press(a, tcell.KeyCtrlQ, "u")
+	mouse(a, 79, 24, tcell.Button1)
+	mouse(a, 79, 24, 0)
+	click(a, 0, 0)
+	mouse(a, 10, 10, tcell.Button1)
+	press(a, tcell.KeyEsc, tcell.KeyCtrlR)
+	mouse(a, 11, 11, tcell.Button1)
+	mouse(a, 11, 11, 0)
+	press(a, "z")
+	wait(t, a)
+	if a.paused == nil || !strings.Contains(strings.Join(a.paused.Locals, " "), fmt.Sprintf("[%d]", 'z')) {
+		t.Fatal(a.paused, a.status)
+	}
+	press(a, tcell.KeyCtrlC)
+	wait(t, a)
+}

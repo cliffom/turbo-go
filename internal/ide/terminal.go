@@ -136,6 +136,7 @@ func (a *app) terminalInputError(err error) {
 
 // A stop or exit revokes the old owner's pending keyboard and menu actions.
 func (a *app) leaveProgram() {
+	a.mouse.cancelProgram()
 	a.invalidateInput()
 	a.closeMenus()
 	a.topic = nil
@@ -164,6 +165,7 @@ func (a *app) terminalKey(k *tcell.EventKey) bool {
 	}
 	p := a.job.program
 	if (k.Key() == tcell.KeyCtrlP || k.Key() == tcell.KeyDLE) && k.Modifiers()&^tcell.ModCtrl == 0 {
+		a.mouse.cancelProgram()
 		a.focusMenu(0, headingOnly)
 		a.menuOrigin = true
 		return true

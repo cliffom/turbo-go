@@ -22,6 +22,7 @@ const (
 
 // Modes describes input protocols enabled by the child.
 type Modes struct {
+	MouseUTF8, MouseUrxvt                                  bool
 	CursorKeys, BracketedPaste                             bool
 	MouseX10, MouseNormal, MouseButton, MouseAny, MouseSGR bool
 }
@@ -91,6 +92,10 @@ func (s *Screen) mode(m ansi.Mode, on bool) {
 		s.modes.MouseButton = on
 	case ansi.ModeMouseAnyEvent:
 		s.modes.MouseAny = on
+	case ansi.ModeMouseExtUtf8:
+		s.modes.MouseUTF8 = on
+	case ansi.ModeMouseExtUrxvt:
+		s.modes.MouseUrxvt = on
 	case ansi.ModeMouseExtSgr:
 		s.modes.MouseSGR = on
 	}

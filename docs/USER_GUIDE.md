@@ -743,6 +743,14 @@ Pressing a dialog button hides its shadow. Release on the same button to activat
 - Wheel over a source window to focus it and scroll three lines. Long files have a scrollbar just inside the right edge. Click the track to page or drag the solid block. The cursor stays on its line until it reaches the edge, then moves with the page.
 - Drag the lower right corner to resize, then drag the top border to move within the desktop. Release to accept. **Esc** or a terminal resize cancels a pending move or resize. **Ctrl+Q, Z** still maximizes and restores the window.
 
+In full-screen Run and Debug, the program can request clicks, wheel events,
+drags or motion anywhere on its grid, including the first and last rows.
+Turbo Go supports cell coordinates with classic, UTF-8, urxvt and SGR
+reports. **Ctrl+P** opens the IDE menu. Click **U Editor** or press **U**
+to see source, then **Ctrl+Q, U** to return. The menu and frozen debugger
+screen keep mouse input local. Release a held button before starting a
+new gesture after a switch, resize or breakpoint.
+
 For native terminal selection, start with `tgo --no-mouse .` (also works with `--clean`). With capture enabled, some terminals offer a selection override such as Shift-drag. The modifier depends on your terminal and multiplexer settings. All keyboard commands work without mouse support.
 
 ## Checking your version

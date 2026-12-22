@@ -192,6 +192,9 @@ func (a *app) inputEvent(ev tcell.Event) {
 		return
 	case *tcell.EventFocus:
 		if !e.Focused {
+			if a.mouse.program {
+				a.mouse.cancelProgram()
+			}
 			a.mouse.cancelAction()
 			a.mouse.thumbOffset = 0
 			a.dismissLanguage()
