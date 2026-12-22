@@ -2168,7 +2168,11 @@ if __name__ == "__main__":
             check_sdk(root, terminal.env)
             terminal.about()
             terminal.submenus()
-            terminal.full_screen()
+            # Keep the restoration test's single workspace isolated. Preserve
+            # the private Delve guard and start with empty Go caches.
+            home = root / "terminal-home"
+            home.mkdir()
+            Terminal(root, dict(terminal.env, HOME=str(home))).full_screen()
             terminal.workflow()
             terminal.drafts()
             terminal.desktop()
