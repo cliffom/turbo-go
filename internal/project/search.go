@@ -48,25 +48,63 @@ type ScanStats struct {
 	Truncated bool
 }
 
-func searchExcluded(name string, dir bool) bool {
-	return strings.HasPrefix(name, ".") || dir && (name == "vendor" || name == "node_modules")
-}
+// Only cache ancestors of explicitly named members and buffers. The disk
+// walk reuses these rules without retaining every directory it visits.
+type scanAncestors map[string]*ignoreRules
 
-func includedPath(dir, path string) bool {
-	rel, err := filepath.Rel(dir, path)
-	if err != nil || !filepath.IsLocal(rel) {
-		return false
+// Follow a member or snapshot one component at a time so a pruned
+// directory is never opened, even for an unsaved file inside it.
+func (cache scanAncestors) descend(ctx context.Context, d scanDir, path string, directory bool) (scanDir, bool) {
+	if SamePath(d.path, path) {
+		return d, directory
 	}
-	for {
-		part, rest, dir := strings.Cut(rel, string(filepath.Separator))
-		if searchExcluded(part, dir) {
-			return false
+	// A snapshot may spell the root differently on a case-insensitive volume.
+	if !directory {
+		for parent := filepath.Dir(path); parent != filepath.Dir(parent); parent = filepath.Dir(parent) {
+			if SamePath(parent, d.path) {
+				path = d.path + strings.TrimPrefix(path, parent)
+				break
+			}
 		}
-		if !dir {
-			return true
+	}
+	rel, err := filepath.Rel(d.path, path)
+	if err != nil || !filepath.IsLocal(rel) {
+		return scanDir{}, false
+	}
+	for ctx.Err() == nil {
+		name, rest, more := strings.Cut(rel, string(filepath.Separator))
+		if rules, ok := cache[d.path]; ok {
+			d.rules = rules
+		} else {
+			d.load(ctx, d.path)
+			cache[d.path] = d.rules
+		}
+		next := filepath.Join(d.path, name)
+		// Recover on-disk spelling on case-insensitive volumes, as for overlays.
+		if !directory {
+			err := readDir(ctx, d.path, func(e os.DirEntry) {
+				if strings.EqualFold(e.Name(), name) && SamePath(next, filepath.Join(d.path, e.Name())) {
+					name = e.Name()
+					next = filepath.Join(d.path, name)
+				}
+			})
+			if err != nil && ctx.Err() != nil {
+				return scanDir{}, false
+			}
+		}
+		if d.excludes(ctx, name, next, more || directory) {
+			return scanDir{}, false
+		}
+		if info, err := os.Lstat(next); err == nil && info.Mode()&os.ModeSymlink != 0 {
+			return scanDir{}, false
+		}
+		d.path = next
+		if !more {
+			return d, true
 		}
 		rel = rest
 	}
+	return scanDir{}, false
 }
 
 // ScanText visits in-scope snapshots first, including files removed on disk.
@@ -112,6 +150,21 @@ func (area SearchArea) ScanText(ctx context.Context, open []Source, visit func(p
 			truncate()
 		}
 	}
+	ancestors := make(scanAncestors)
+	var dirs []scanDir
+	for _, path := range area.dirs {
+		if scan.Err() != nil {
+			break
+		}
+		root := scanDir{path: area.Root}
+		if rel, err := filepath.Rel(area.Root, path); err != nil || !filepath.IsLocal(rel) {
+			// External go.work members have their own ignore tree.
+			root.path = path
+		}
+		if dir, ok := ancestors.descend(scan, root, path, true); ok {
+			dirs = append(dirs, dir)
+		}
+	}
 	for _, src := range open {
 		if scan.Err() != nil {
 			break
@@ -119,23 +172,17 @@ func (area SearchArea) ScanText(ctx context.Context, open []Source, visit func(p
 		if src.Path == "" {
 			continue
 		}
-		for _, dir := range area.dirs {
-			if !under(dir, src.Path) {
-				continue
-			}
-			path, err := overlayPath(scan, dir, src.Path)
-			if err != nil {
-				return stats, err
-			}
-			if includedPath(dir, path) {
-				file(path, &src)
+		for _, dir := range dirs {
+			if entry, ok := ancestors.descend(scan, dir, src.Path, false); ok {
+				file(entry.path, &src)
 				break
 			}
 		}
 	}
-	dirs := append([]string(nil), area.dirs...)
 	for len(dirs) > 0 && scan.Err() == nil {
-		dir := dirs[len(dirs)-1]
+		current := dirs[len(dirs)-1]
+		dir := current.path
+		dirs[len(dirs)-1] = scanDir{}
 		dirs = dirs[:len(dirs)-1]
 		if seen[dir] {
 			continue
@@ -146,18 +193,23 @@ func (area SearchArea) ScanText(ctx context.Context, open []Source, visit func(p
 			stats.Skipped++
 			continue
 		}
-		err = readDir(scan, dir, func(e os.DirEntry) {
+		scope := &current
+		if rules, ok := ancestors[dir]; ok {
+			current.rules = rules
+			scope = nil
+		}
+		err = readEntries(scan, dir, scope, func(e os.DirEntry) {
 			entries++
 			if entries > maxSearchEntries {
 				truncate()
 				return
 			}
-			if searchExcluded(e.Name(), e.IsDir()) || e.Type()&os.ModeSymlink != 0 {
+			path := filepath.Join(dir, e.Name())
+			if current.excludes(scan, e.Name(), path, e.IsDir()) || e.Type()&os.ModeSymlink != 0 {
 				return
 			}
-			path := filepath.Join(dir, e.Name())
 			if e.IsDir() {
-				dirs = append(dirs, path)
+				dirs = append(dirs, scanDir{path, current.rules})
 			} else if e.Type().IsRegular() {
 				file(path, nil)
 			}

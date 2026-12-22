@@ -123,3 +123,14 @@ func TestPromptTopics(t *testing.T) {
 		check(id)
 	}
 }
+
+func TestScanHelp(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	for _, id := range []promptID{promptQuick, promptFindFiles} {
+		a.prompt = id
+		if _, text := a.helpTopic(); !strings.Contains(text, ".gitignore") || !strings.Contains(text, "Ctrl+O") {
+			t.Fatal(id, text)
+		}
+	}
+}

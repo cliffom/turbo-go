@@ -798,7 +798,13 @@ In file and project dialogs, **Base** shows where relative paths start. If a pat
 
 Turbo Go treats folder names literally, including `[`, `*` and `?`. When choosing an entry file, it looks for `main.go` first, then `main.go` in the first matching subfolder of `cmd`, then the first `.go` file in the folder. Ties follow filename order.
 
-**Ctrl+T** searches the nearest enclosing Go module, falling back to the current folder. Type letters in order, such as `idmgo` for `internal/ide/messages.go`. Quick Open shows up to 100 matches with relative paths. It skips hidden entries, symlinks, `vendor` and `node_modules`. Use Ctrl+O to reach those directly. Esc cancels a search even while scanning.
+**Ctrl+T** searches the nearest enclosing Go module, falling back to the current folder. Type letters in order, such as `idmgo` for `internal/ide/messages.go`. Quick Open shows up to 100 matches with relative paths. It skips hidden entries, symlinks, `vendor` and `node_modules`. Esc cancels a search even while scanning.
+
+Quick Open (including the startup picker) and [Find in Files](#find-in-files) read `.gitignore` in the search root and its subfolders on each scan. A leading `/` anchors a pattern to the folder containing that file. A trailing `/` matches directories only. Use `*`, `?` and character classes within a name or `**` across folders. Later rules win, including more specific rules in subfolders.
+
+For example, put `/bin/` and `*.log` on separate lines at the root. Add `!keep.log` in `pkg/.gitignore` to include `pkg/keep.log`. An exception cannot bring back a file inside a skipped directory or override the built-in exclusions. Missing, unreadable or oversized (over 1 MiB) ignore files are skipped. No Git installation is needed. Rules apply even to tracked files.
+
+Use **Ctrl+O** to browse to an excluded file or type its path. Build and target selection are unchanged.
 
 **Ctrl+E** reopens recent files and Go modules. If a module has no conventional entry file, the browser opens at its root. Delete removes the selected history entry without touching the file. Turbo Go saves up to 24 paths locally on workspace change or exit in `~/Library/Application Support/turbo-go/recent.json` on macOS.
 
@@ -957,7 +963,7 @@ The default button stops review. **R** replaces the displayed match, **S** skips
 
 ### Find in Files
 
-Press **Ctrl+Q, I**, check the displayed root, type text and press **Enter**. Case, whole words, Ctrl+R and history work as in Find. The search covers the modules listed in the active `go.work` (including external members), a standalone module or a plain directory. An omitted module is searched independently. From an unnamed buffer without a project, the search starts from the launch directory. Named open files in scope contribute their current text, including unsaved changes, instead of their disk contents.
+Press **Ctrl+Q, I**, check the displayed root, type text and press **Enter**. Case, whole words, Ctrl+R and history work as in Find. The search covers the modules listed in the active `go.work` (including external members), a standalone module or a plain directory. An omitted module is searched independently. From an unnamed buffer without a project, the search starts from the launch directory. The same .gitignore exclusions as Quick Open apply to disk files and open windows. Workspace rules apply to members under the workspace root. External members start with their own rules. **Ctrl+O** opens an excluded file without adding it to results. Named open files in scope contribute their current text, including unsaved changes, instead of their disk contents.
 
 Use arrows, Home, End or Page Up/Down to select a result. Long scans show a file count. Rows show a relative path, line, rune column and an excerpt with the match in brackets. Press **Ctrl+P, ?** for the full search text and selected location. **Enter** checks that the line still matches and opens or reuses its window. **Ctrl+Q, I**, then **Tab, P** returns to the last results. In Find in Files, you can also press **Tab** out of the field and press **P** for **Previous results**. **S** from the list starts a fresh search. **Esc** cancels a scan or leaves the list. This search is read-only and keeps your build target, Messages and Live Problems.
 

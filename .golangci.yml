@@ -34,7 +34,7 @@ linters:
               desc: "Keep the editor independent of network services"
         project:
           files: ["**/internal/project/*.go", "!**/internal/project/publish_darwin.go", "!$test"]
-          allow: ["$gostd"]
+          allow: ["$gostd", "github.com/bmatcuk/doublestar/v4"]
           deny:
             - pkg: os/exec
               desc: "Use runner for builds and execution"
