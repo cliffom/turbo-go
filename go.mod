@@ -5,6 +5,7 @@ go 1.27.5
 require (
 	charm.land/cvt v1.0.1
 	github.com/bmatcuk/doublestar/v4 v4.10.7
+	github.com/creack/pty v1.1.24
 	github.com/gdamore/tcell/v2 v2.13.10
 	github.com/google/go-dap v0.12.0
 	github.com/rivo/uniseg v0.4.7

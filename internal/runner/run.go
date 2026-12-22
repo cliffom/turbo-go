@@ -18,6 +18,7 @@ type Request struct {
 	Env         []string
 	Args        []string // Passed only to the compiled program.
 	BuildOnly   bool
+	Terminal    *Terminal
 	Debug       bool
 	Breakpoints []debug.Breakpoints
 	Commands    <-chan debug.Command
@@ -27,6 +28,7 @@ type Request struct {
 // Event announces program launch, a chunk of output or a debugger stop.
 type Event struct {
 	Started bool
+	Data    string // Raw PTY bytes, separate from debugger diagnostics.
 	Output  string
 	Paused  *debug.Stop
 }
@@ -62,6 +64,9 @@ func (r Request) Run(ctx context.Context, emit func(Event)) error {
 	}
 	if r.BuildOnly || ctx.Err() != nil {
 		return ctx.Err()
+	}
+	if r.Terminal != nil {
+		return r.runTerminal(ctx, exe, emit)
 	}
 	var input *os.File
 	if r.Input != nil {

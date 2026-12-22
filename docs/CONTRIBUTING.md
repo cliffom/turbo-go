@@ -176,9 +176,9 @@ the package that should own it. Leave unrelated cleanup for a separate change.
 | `internal/ide` | Event loop, commands, focus, menus, dialogs, screen layout and job updates | Only the UI goroutine mutates documents or draws. |
 | `internal/editor` | Text, positions, editing, history, breakpoints and formatting | Standard library only. No filesystem, network, processes or terminal types. |
 | `internal/project` | Paths, modules, workspace and target discovery, source loading, directory scans, fuzzy matching, recent paths, session storage and safe saves | Define Go metadata queries and interpret their results. No child processes or UI state. Use doublestar for matching .gitignore globs in project scans. Only the Darwin project publisher imports `x/sys/unix` for exclusive directory rename. |
-| `internal/runner` | SDK processes, build artifacts, package execution, input pipes, output, macOS clipboard commands, cancellation and debug launch | Take a request snapshot. Emit events without touching the UI. |
+| `internal/runner` | SDK processes, build artifacts, package execution, input pipes, controlling PTYs, output, macOS clipboard commands, cancellation and debug launch | Take a request snapshot. Emit events without touching the UI. |
 | `internal/lsp` | gopls protocol, workspace folders, document synchronization, requests and recovery | Exchange immutable snapshots and typed events. Use `internal/runner` to launch the server and `internal/project` for scratch modules and library paths. |
-| `internal/debug` | Delve lifetime, socket, DAP messages and paused state | Keep wire types private. Emit typed stops and accept debugger commands. |
+| `internal/debug` | Delve lifetime, socket, DAP messages and paused state | Keep the DAP socket and diagnostics separate from PTY bytes. Keep wire types private. Emit typed stops and accept debugger commands. |
 | `templates/graphics` (separate module) | Starter source, Turbo Graphics pin and dependency checksums | Keep graphics dependencies out of the IDE and console starter. |
 
 The linter configuration in `.golangci.yml` checks package imports in production code. Cross-package integration tests may exercise the real collaborators. Keep implementation details private and add a package only when it has a distinct responsibility.

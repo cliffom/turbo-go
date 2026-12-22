@@ -46,7 +46,7 @@ linters:
           allow: ["$gostd", "github.com/google/go-dap"]
         runner:
           files: ["**/internal/runner/*.go", "!$test"]
-          allow: ["$gostd", "github.com/cliffom/turbo-go/internal/debug"]
+          allow: ["$gostd", "github.com/cliffom/turbo-go/internal/debug", "github.com/creack/pty", "golang.org/x/sys/unix"]
         lsp:
           files: ["**/internal/lsp/*.go", "!$test"]
           allow: ["$gostd", "github.com/cliffom/turbo-go/internal/runner", "github.com/cliffom/turbo-go/internal/project"]
