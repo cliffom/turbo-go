@@ -70,6 +70,11 @@ type Screen struct {
 func New(cols, rows int, reply func(string) error) *Screen {
 	s := &Screen{vt: cvt.NewEmulator(max(cols, 1), max(rows, 1)), reply: reply, done: make(chan struct{})}
 	s.vt.SetScrollbackSize(historyLines)
+	// CVT does not emit reset callbacks for extended modes 1005 and 1015.
+	s.vt.RegisterEscHandler('c', func() bool {
+		s.modes = Modes{}
+		return false // let CVT apply the full terminal reset
+	})
 	s.vt.SetCallbacks(cvt.Callbacks{
 		EnableMode:  func(m ansi.Mode) { s.mode(m, true) },
 		DisableMode: func(m ansi.Mode) { s.mode(m, false) },

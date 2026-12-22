@@ -17,7 +17,9 @@ func TestMouseModes(t *testing.T) {
 		want         string
 	}{
 		{"", left, 0, 0, ""},
-		{"\x1b[?9h", left, 0, tcell.ModCtrl, "\x1b[M \xa4K"},
+		{"\x1b[?1005h\x1bc\x1b[?1000h", left, 0, 0, "\x1b[M \xa4K"},
+		{"\x1b[?1015h\x1bc\x1b[?1000h", left, 0, 0, "\x1b[M \xa4K"},
+		{"\x1bc\x1b[?9h", left, 0, tcell.ModCtrl, "\x1b[M \xa4K"},
 		{"", 0, left, 0, ""},
 		{"\x1b[?9l\x1b[?1000h", 0, left, 0, "\x1b[M#\xa4K"},
 		{"", left, left, 0, ""},

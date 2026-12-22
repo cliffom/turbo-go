@@ -250,6 +250,13 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 		a.programMouse(e)
 		return
 	}
+	// The IDE ignores secondary presses, but owns their motion and release
+	// even if a keyboard command returns to the program mid-gesture.
+	if a.job != nil && a.job.program != nil && buttons&(pointerButtons&^tcell.ButtonPrimary) != 0 {
+		m.cancelProgram()
+		m.canceled = true
+		return
+	}
 	p := image.Pt(e.Position())
 	if buttons != tcell.ButtonNone && !m.held {
 		// Only a visible footer control may use a pending command.

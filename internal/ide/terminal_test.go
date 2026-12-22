@@ -401,6 +401,13 @@ func TestTerminalMouse(t *testing.T) {
 				t.Fatal("Editor hint missed", screenText(a))
 			}
 			press(a, tcell.KeyCtrlQ, "u")
+			for _, button := range []tcell.ButtonMask{tcell.ButtonSecondary, tcell.ButtonMiddle} {
+				press(a, tcell.KeyCtrlP)
+				mouse(a, 1, 0, button)
+				press(a, tcell.KeyEsc)
+				mouse(a, 2, 0, button)
+				mouse(a, 2, 0, 0)
+			}
 			mouse(a, 4, 4, tcell.Button1)
 			a.inputEvent(tcell.NewEventFocus(false))
 			mouse(a, 0, 0, 0)
