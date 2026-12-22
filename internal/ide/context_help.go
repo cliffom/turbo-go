@@ -220,7 +220,7 @@ func (a *app) helpContent() (string, string) {
 	menu := a.menu >= 0 && id == "" && a.draft == nil
 	if menu {
 		m := a.activeMenu()
-		if a.item == headingOnly && a.liveProgram() {
+		if a.item == headingOnly && a.menuOrigin && a.liveProgram() {
 			return "Terminal program", "U shows the editor. Ctrl+Q, U returns to the program. R, P sends Ctrl+P. Ctrl+C stops. Esc closes one layer. During play Esc and Ctrl+C go to the program."
 		}
 		if a.item == headingOnly {

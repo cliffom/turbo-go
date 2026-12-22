@@ -221,18 +221,26 @@ func TestTerminalOwnership(t *testing.T) {
 			if a.menu != 0 || !strings.Contains(footerText(a), "File") {
 				t.Fatal(screenText(a))
 			}
-			press(a, tcell.KeyLeft, tcell.KeyLeft)
+			press(a, "?")
+			if a.topic == nil || !strings.Contains(screenText(a), "Terminal program") {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyEsc, tcell.KeyLeft, tcell.KeyLeft)
 			footer := footerText(a)
 			for _, label := range []string{"Window", "U Editor", "Ctrl+C Stop"} {
 				if !strings.Contains(footer, label) {
 					t.Fatalf("missing %q in %q", label, footer)
 				}
 			}
-			press(a, tcell.KeyRight, tcell.KeyRight, "?")
-			if a.topic == nil {
+			press(a, "?")
+			if a.topic == nil || !strings.Contains(screenText(a), "Window selected") {
 				t.Fatal(screenText(a))
 			}
-			press(a, tcell.KeyEsc, "r", tcell.KeyEsc)
+			press(a, tcell.KeyEsc)
+			if a.topic != nil || footerText(a) != footer {
+				t.Fatal(screenText(a))
+			}
+			press(a, "r", tcell.KeyEsc)
 			if a.menu < 0 || a.item != headingOnly {
 				t.Fatal(screenText(a))
 			}
