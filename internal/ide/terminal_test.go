@@ -442,7 +442,7 @@ func TestTerminalMouseDelve(t *testing.T) {
 	}
 	a.setTarget(project.NewProgramTarget(a.current().path))
 	for i, line := range strings.Split(string(src), "\n") {
-		if strings.Contains(line, "recorded %x") {
+		if strings.Contains(line, "report(buf)") {
 			a.current().Jump(i+1, 1)
 			a.current().ToggleBreakpoint()
 		}

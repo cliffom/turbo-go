@@ -36,6 +36,9 @@ func main() {
 	ioctl(tty.Fd(), syscall.TIOCSETA, unsafe.Pointer(&mode))
 	var size [4]uint16
 	ioctl(tty.Fd(), syscall.TIOCGWINSZ, unsafe.Pointer(&size))
+	if os.Args[1] == "mouse" {
+		fmt.Print("\x1b[?1002h\x1b[?1006h")
+	}
 	fmt.Fprintf(os.Stderr, "size %dx%d %s ready", size[1], size[0], os.Args[1])
 	if len(os.Args) > 2 {
 		for _, arg := range os.Args[2:] {
@@ -47,7 +50,7 @@ func main() {
 			if _, err := io.ReadFull(os.Stdin, buf); err != nil {
 				panic(err)
 			}
-			fmt.Printf("recorded %x", buf)
+			report(buf)
 		}
 		return
 	}
@@ -57,4 +60,10 @@ func main() {
 	}
 	ioctl(tty.Fd(), syscall.TIOCGWINSZ, unsafe.Pointer(&size))
 	fmt.Printf("key %x %dx%d done", key[0], size[1], size[0])
+}
+
+// Keep a call and a local for packaged Step Into and Step Over checks.
+func report(buf []byte) {
+	first := buf[0]
+	fmt.Printf("recorded %02x%x", first, buf[1:])
 }

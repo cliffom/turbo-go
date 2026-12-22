@@ -742,6 +742,22 @@ PAX metadata and macOS sidecar files. To check an existing archive, run
 80×25 terminal with empty Go caches, module downloads disabled and no Go
 tools on the initial PATH.
 
+## Packaged terminal verification
+
+Run the [packaged acceptance suite](#multi-file-acceptance-on-turbo-go-itself)
+for changes to Run, Debug or terminal handling. It checks signatures and
+the linked CVT module’s LICENSE and NOTICE. The grid and raw recorder in
+`internal/ide/testdata/grid` and `internal/runner/testdata/tty` need only
+the bundled standard library. The suite injects keys and mouse reports via
+tmux, checks corners and hidden resize at all three sizes and steps with
+the packaged Delve. Inspect the `dist/acceptance-terminal-*.txt` captures.
+
+Keep external program trials separate. Use the
+[full-screen walkthrough](TERMINAL_PLAN.md) with a disposable gofly checkout
+and a nested IDE. Record injected PTY results separately from physical
+Terminal.app and Kitty input, colors, cursor, selection and resize outside
+tmux. Verify the installed launcher resolves its private SDK and tools.
+
 ## Multi-file acceptance on Turbo Go itself
 
 Use a clean, committed checkout on macOS arm64 with Go 1.27.5, Git, tmux,
