@@ -663,6 +663,10 @@ func (m *pointer) cancelProgram() {
 func (a *app) programMouse(e *tcell.EventMouse) {
 	m := &a.mouse
 	down := e.Buttons() & pointerButtons
+	// tcell can report a competing button without releasing the first.
+	if m.button != 0 && down != 0 && down != m.button {
+		return
+	}
 	if !a.liveProgram() || a.menu >= 0 || a.topic != nil || a.prompt != "" || a.pasting || m.size.X < 40 || m.size.Y < 14 || m.size != image.Pt(a.screen.Size()) || !e.When().After(a.inputInvalidated) {
 		m.canceled = down != 0
 		m.button = 0

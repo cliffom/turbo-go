@@ -388,6 +388,8 @@ func TestTerminalMouse(t *testing.T) {
 			}
 			mouse(a, 1, 1, tcell.Button1)
 			mouse(a, 2, 2, tcell.Button1)
+			mouse(a, 2, 2, tcell.ButtonSecondary)
+			mouse(a, 3, 2, tcell.ButtonSecondary)
 			mouse(a, 2, 2, 0)
 			mouse(a, 3, 3, tcell.Button1)
 			press(a, tcell.KeyCtrlP)
