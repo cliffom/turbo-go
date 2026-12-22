@@ -19,7 +19,8 @@ Press **Ctrl+P, ?** for help in the IDE and **Esc** to return.
 | Build and run | [Targets and automatic saves](#choosing-what-to-build) · [Arguments](#passing-program-arguments) · [Build As](#saving-an-executable) · [Program input](#entering-program-input) |
 | Fix a problem | [Compiler errors](#following-errors-and-execution) · [Chapter 7 · Breakpoints and Locals](#debugging-with-delve) · [Restart gopls](#restarting-gopls) |
 | Run a terminal program | [Scoreboard](#81-make-a-scoreboard) · [Input and Stop](#full-screen-run-and-debug) · [Recall](#recalling-the-last-screen) |
-| Draw a picture | [Turbo Graphics](#turbo-graphics) |
+| Draw a picture | [Turbo Graphics](#turbo-graphics) · [Examples](#graphics-examples) |
+| Look something up | [Troubleshooting](#start-with-the-symptom) · [Task index](#alphabetical-index) |
 
 <!-- chapter: first-session -->
 
@@ -1005,7 +1006,15 @@ the saved grid. Ordinary line history and debugger messages stay separate.
 
 <!-- /chapter -->
 
-## Turbo Graphics
+<!-- chapter: graphics -->
+
+## Chapter 9 · Turbo Graphics
+
+Start with a circle, then change its color and run the drawing again.
+To see how a moving picture works, open a copy of a [gallery example](#graphics-examples)
+and [step through a frame](#step-through-a-drawing).
+
+### Turbo Graphics
 
 Press **Ctrl+P, F, G** for **File → New Graphics Project**. Enter a new
 directory in an existing folder. The IDE copies a complete Go module and
@@ -1063,14 +1072,30 @@ display attempt, even if it fails. In a new project, run
 `go doc -all github.com/cliffom/turbo-graphics` for the palette,
 drawing methods and coordinate limits.
 
+### 9.1 Exercise — compare two drawings
+
+1. Leave your cyan circle open in the editor. Choose **Ctrl+P, F, M, G**,
+   select **Hello Graphics** and press **Enter**. Give the example its own
+   new directory. Run it with **Ctrl+R**. Look for ten rings.
+2. Close the drawing and return to source. Change `Yellow` to `LightCyan`
+   in the example and run again. Which rings changed?
+3. Open the [Window Selector](#working-with-several-files) with **Ctrl+.**
+   and return to the first file. Find its single circle call. Check the
+   [build target](#choosing-what-to-build) before running again. Switching
+   windows alone leaves the example selected.
+
 ### Use Turbo Graphics without the IDE
+
+The IDE starter includes v0.17.0. This standalone project uses v0.18.0
+and your own Go installation. To match the starter exactly, substitute
+`@v0.17.0` in the download command.
 
 With Go 1.27.5 or later on an Apple Silicon Mac, start in an empty
 directory. The initial download needs a network connection.
 
 ```sh
 go mod init drawing
-go get github.com/cliffom/turbo-graphics@v0.17.0
+go get github.com/cliffom/turbo-graphics@v0.18.0
 ```
 
 Save this as `main.go`.
@@ -1117,7 +1142,7 @@ options by position, switch to named fields as shown in
 From the project directory, run these commands while online.
 
 ```sh
-go get github.com/cliffom/turbo-graphics@v0.17.0
+go get github.com/cliffom/turbo-graphics@v0.18.0
 go mod tidy
 go mod vendor
 go build ./...
@@ -1615,7 +1640,116 @@ developer tools access for your terminal if prompted.
    a breakpoint. Locals closes and the editor keeps your breakpoint.
    Press **Ctrl+R** to watch the ball move freely with the breakpoint still set.
 
-## Command reference
+<!-- /chapter -->
+
+<!-- chapter: troubleshooting -->
+
+## Chapter 10 · Troubleshooting
+
+### Start with the symptom
+
+Read the last line of the screen before pressing **Esc**. If you have
+unsaved changes, keep the window open until you have a safe copy.
+
+### Turbo Go will not start
+
+- **Command not found.** For an archive, change to the folder containing
+  the extracted directory and try `./turbo-go/tgo --version`. For Homebrew,
+  try `tgo --version`. Follow the [installation steps](#11-install-turbo-go)
+  for your copy and compare the result with [About](#checking-your-version).
+- **Checksum failure or missing tools.** Download the archive and checksums
+  from the same release. Verify before extracting into a fresh folder.
+  Keep the whole distribution together. Test with a [new console project](#12-create-and-run-a-console-project)
+  before trying an external module.
+- **A drawing will not open.** Check [Messages and the User Screen](#turbo-graphics).
+  Retry from an active Mac desktop. If creating a project fails, use a new
+  directory under a writable folder. Reinstall if the template is damaged.
+
+### Save stops or the file changed on disk
+
+- **Permission denied.** Choose **File → Save a Copy** (**Ctrl+P, F, C**).
+  Use an unused name in a writable folder. Verify the copy before closing
+  the original. The original window still points at the [protected file](#protected-files-and-conflicts).
+- **Another editor saved first.** Cancel the save. Follow the
+  [two-version exercise](#32-exercise--keep-both-versions-after-a-conflict)
+  to preserve your edits before reloading the disk version. For a
+  [mixed line ending warning](#line-endings), choose Copy if you need to
+  compare the files before converting.
+- **Build or Run stopped during a save.** Check which document failed.
+  Resolve that save and retry the [original command](#choosing-what-to-build).
+  Saving a separate copy leaves the original edits pending.
+
+### Completion or navigation stops working
+
+- **No suggestions.** In Go source, try **Ctrl+K, M** after `fmt.` in the
+  starter. Check [completion settings](#completion-and-imports). After
+  changing a module file, allow a few seconds for gopls to refresh.
+  If the server stays offline, [restart gopls](#restarting-gopls) with
+  **Ctrl+P, O, G** and try completion again. You can keep editing.
+- **Reference Results is stale.** Return to the name in source and run
+  [Find References](#symbols-and-references) with **Ctrl+P, B, R**.
+  Choose a fresh result and press **Enter**.
+
+### Run shows the wrong program or no output
+
+- **Wrong command or Missing in the footer.** Open the intended project,
+  then [Select Target](#choosing-what-to-build) with **Ctrl+P, C, T**.
+  Check the footer and [Arguments](#passing-program-arguments) before retrying.
+- **Messages opens instead of the program.** Highlight the first compiler
+  error. Press **E** for an explanation, **Esc** to return and **Enter**
+  to [jump to source](#61-follow-a-compiler-error-back-to-source).
+  After correcting it, press **Ctrl+B** and look for **Build successful**.
+  Press **Ctrl+R** to run.
+- **The program waits on a blank screen.** For a line reader, type the
+  expected [input](#entering-program-input) and press **Enter**. For a
+  program that reads individual keys, use [Run in Terminal](#full-screen-run-and-debug).
+
+### The debugger skips a breakpoint or cannot start
+
+- **The program finished without stopping.** Check the selected command
+  and place the dot on an executable line. Use **Ctrl+P, R, D** for Debug.
+  An ordinary Run ignores the dot. Try the [addition in the starter](#71-set-a-breakpoint)
+  and look for `answer = 40` before stepping.
+- **Missing debugserver or access denied.** Check the
+  [Apple tools and terminal permission](#debugging-with-delve). Retry
+  Debug on the starter before changing your project.
+- **Source unavailable at a stop.** You can still [step or continue](#74-continue-step-into-a-call-or-stop).
+  Press **Ctrl+C** to end the session and return to your starting window.
+
+### The terminal takes my keys
+
+During [full-screen play](#full-screen-run-and-debug), **Esc** and
+**Ctrl+C** go to the program. Press **Ctrl+P**, then **Ctrl+C** to stop.
+Look for **Stopped**. To send a literal Ctrl+P use **Ctrl+P, R, P**.
+If you see a [recalled screen](#recalling-the-last-screen), press **Esc**
+to return to source. Start a new run to send new input.
+
+### 10.1 Exercise — recover from a failed run
+
+Use a disposable console project. Follow the [compiler error exercise](#61-follow-a-compiler-error-back-to-source)
+through the failed run. Read the first error and use the steps above to
+repair the call. Run again. The greeting should end in 42. If you see
+another program, check the selected target before editing anything else.
+
+<!-- /chapter -->
+
+<!-- appendix: keyboard -->
+
+## Appendix A · Keyboard shortcuts
+
+### Command reference
+
+Check where the cursor is before using a shortcut. Press **Ctrl+P, ?**
+for [contextual help](#keyboard-guide) in the editor or a dialog.
+
+| Where you are | Keys to try |
+| --- | --- |
+| [Source](#clipboard-and-navigation) | Ctrl+C copies a selection. Ctrl+R starts Run. |
+| [Dialog](#dialog-routes) | Tab changes focus. Ctrl+P shows destinations. Esc backs out one level. |
+| [Ordinary job](#shortcuts-during-a-job) | Ctrl+C stops the job. See [program input](#entering-program-input) for line editing. |
+| [Paused source](#73-inspect-local-variables) | I steps into a call, O steps over, Ctrl+R continues. Ctrl+P, D, L opens Locals. |
+| [Full-screen program](#full-screen-run-and-debug) | Ctrl+P, U visits source. Ctrl+P, Ctrl+C stops. Ctrl+C alone goes to the program. |
+| [Graphics window](#turbo-graphics) | Esc closes the focused drawing in the starter. Switch to the terminal for debugger keys. |
 
 ### Keyboard reference
 
@@ -1666,6 +1800,12 @@ For the next table, press the prefix once, then the second key. Release Ctrl bef
 
 **Repeat navigation.** Move immediately, then continue by word with horizontal arrows, adding or releasing Shift as needed. After switching windows or finding a match with comma or period, use ↑ for previous or ↓ for next. Esc finishes in place, preserving selection or match. Every other key ends repetition and works normally, including punctuation. Menu actions, submitting Find, Ctrl+L and editing actions always work once. Switching focus, clicking elsewhere or pasting ends repetition.
 
+<!-- /appendix -->
+
+<!-- appendix: menus -->
+
+## Appendix B · Menus
+
 ### Menu routes
 
 Press **Ctrl+P** for the menu bar. Type a heading letter and then an underlined command letter. For example, **Ctrl+P, F, N** opens New Project. Left and Right wrap. Home and End choose File and Help. Enter or Down opens at the first row, Up at the last. In a dropdown, letters choose only local actions. Up and Down wrap. Home and End select the first and last rows. Esc backs up one level and Ctrl+P closes all menus.
@@ -1674,18 +1814,34 @@ A **►** marks a submenu. Open it with Enter, Right, its underlined letter or a
 
 After Ctrl+P, use these letters. A blank shortcut column in a menu means the menu itself provides the keyboard route.
 
-| Heading | Local letters |
+| Heading | Local letters and commands |
 | --- | --- |
-| F File | N New Project, F New File, G New Graphics Project, M Examples → G Graphics, O Open, Q Quick Open, R Open Recent, E Reopen Closed, S Save, A Save As, C Save a Copy, L Save All, D Reload, W Open Workspace, P Close Workspace, X Exit |
-| E Edit | U Undo, R Redo, T Cut, C Copy, P Paste, A Select All, M Complete, F Format, Z Organize Imports, V/W previous/next word, S/X select by word, L/G delete word, E Delete Line, D Duplicate, I/N Indent/Unindent, O Toggle Comment |
-| S Search | F Find, N Next, P Previous, R Replace, I Find in Files, K Command Palette, L Line, M Bracket, D Definition, B/O Back/Forward, J/S/C jump/set/clear bookmark, T/E line start/end, A/X file start/end, V/W viewport top/bottom |
+| F File | N New Project, F New File, G New Graphics Project, M Examples → G Graphics, O Open, Q Quick Open, R Open Recent, E Reopen Closed, S Save, A Save As, C Save a Copy, L Save All, D Reload from Disk, W Open Workspace, P Close Workspace, X Exit |
+| E Edit | U Undo, R Redo, T Cut, C Copy, P Paste, A Select All, M Complete, F Format Go, Z Organize Imports, V Previous Word, W Next Word, S Select Prev Word, X Select Next Word, L Delete Word Left, G Delete Word Right, E Delete Line, D Duplicate, I Indent, N Unindent, O Toggle Comment |
+| S Search | F Find, N Find Next, P Find Previous, R Replace, I Find in Files, K Command Palette (K), L Go to Line, M Matching Bracket, D Go to Definition, B Back, O Forward, J Jump to Bookmark, S Set Bookmark, C Clear Bookmark, T Line Start, E Line End, A File Start, X End of Text, V Viewport Top, W Lowest Visible Line |
 | B Browse | P Package Symbols, W Workspace Symbols, R Find References, L Reference Results |
-| R Run | R Run or Continue, D Debug, T Run in Terminal, B Debug in Terminal, S Stop, P Send Ctrl+P, A Arguments |
-| C Compile | B Build, T Select Target, M Messages, P Live Problems, D Problem Details, V/N previous/next error, A Build As, L Diagnostic Panel |
-| D Debug | B Breakpoint, I Step Into, O Step Over, L Locals |
+| R Run | R Run, D Debug, T Run in Terminal, B Debug in Terminal, S Stop, P Send Ctrl+P, A Arguments |
+| C Compile | B Build, T Select Target, M Messages, P Live Problems, D Problem Details, V Previous Error, N Next Error, A Build As, L Diagnostic Panel |
+| D Debug | B Toggle Breakpoint, I Step Into, O Step Over, L Locals |
 | O Options | S Syntax Colors, L Line Numbers, A Automatic Identifier Completion, T Tab Width, G Restart gopls |
-| W Window | N/P Next/Previous, W Window Selector, T Tile, A Cascade, M Maximize or Restore, S Size/Move, C Close, O Close All, U User Screen, 1–9 select a window |
+| W Window | N Next Window, P Previous Window, W Window Selector, T Tile, A Cascade, M Maximize / Restore, S Size / Move, C Close Window, O Close All, U User Screen |
 | H Help | H Keyboard Help, G Go Documentation, A About |
+
+When [paused](#74-continue-step-into-a-call-or-stop), Run becomes Continue.
+The [Window menu](#working-with-several-files) also lists numbered windows.
+Use **1–9** for a numbered entry.
+
+For a walkthrough, try [opening a project](#opening-and-switching-workspaces),
+[editing](#editing-and-searching), [searching](#find-and-replace),
+[browsing Go code](#symbols-and-references), [compiling and running](#choosing-what-to-build)
+or [arranging windows](#22-arrange-the-desktop). See the
+[keyboard guide](#keyboard-guide) for Help and command search.
+
+<!-- /appendix -->
+
+<!-- appendix: dialogs -->
+
+## Appendix C · Dialogs
 
 ### Dialog routes
 
@@ -1694,3 +1850,88 @@ Dialogs normally leave three rows above and below the frame, including space for
 In dialogs, **▶** marks focus and **« »** marks the action Enter will run. The marks follow button focus and return to the default when you leave the buttons. **Tab** and **Shift+Tab** cycle through enabled controls. **Enter** runs the focused button or the default. Use arrows within a list or option group and **Space** to toggle a checkbox. In a field, letters and pasted text enter the draft. Outside fields, use underlined letters for quick actions. Only the focused option group shows its letter shortcuts. **Esc** or the **[■]** close box backs out one level.
 
 Ctrl+P shows local destinations. In Find and Replace use T for text, N for replacement, O for options, D for direction, S for scope or R for origin. In Open use P for path or F for files. In Quick Open use F for find or P for project files. In Window Selector use F for Filter or W for Windows. Find in Files offers T and O. A letter moves focus once. Esc or Ctrl+P cancels. Esc from help returns to the pending destinations. Use Ctrl+U to clear fields.
+
+### Projects and files
+
+| Dialog or decision | What to do |
+| --- | --- |
+| [New Project and Open Workspace](#opening-and-switching-workspaces) | Enter a new directory for a project or an existing one for a workspace. Review unsaved files before switching. |
+| [New Graphics Project](#turbo-graphics) | Supply a new path. Esc cancels copying. Correct a rejected path and try again. |
+| [Graphics Examples](#graphics-examples) | Select an example and press Enter for its path. Esc returns to the list. Ctrl+P, ? shows the experiment in either view. |
+| [Open](#finding-files) | Ctrl+B browses the typed path. Ctrl+Y recalls destinations. Type in the list to select a name. |
+| [Quick Open and Open Recent](#finding-files) | Filter project files in Quick Open. Delete in Open Recent removes a history entry. |
+| [Save As and Save a Copy](#creating-files-and-recovering-edits) | Use Save As to work under a new name. Save a Copy writes separately and keeps the current name. Save All can ask for names. |
+| [Unsaved changes](#creating-files-and-recovering-edits) | Review one file at a time. Cancel to keep pending discards. Earlier completed saves stand. |
+| [Reload and Mixed Line Endings](#protected-files-and-conflicts) | Cancel is the default. Copy asks for a path. Esc from that field returns to the decision. |
+
+### Editing and lookup
+
+| Dialog or decision | What to do |
+| --- | --- |
+| [Tab Width](#editing-and-searching) | Preview 2, 4 or 8 columns. Reset selects 4. Apply keeps the display change. |
+| [Go to Line](#clipboard-and-navigation) | Enter a number in the displayed range. Correct an invalid number in place. |
+| [Bookmarks](#bookmarks) | Choose a digit to set or jump. Check the destination before confirming a move or clearing a mark. |
+| [Find and Replace](#find-and-replace) | Choose the text and scope. The two fields keep separate histories. In read-only Find the scope is Current file. |
+| [Replacement review](#reviewing-replacements) | Review each match or inspect the file counts before applying the remaining edits. Cancel to stop review. |
+| [Find in Files](#find-in-files) | Choose a root and search. Canceling a scan keeps earlier results. Use S in results to return to search. |
+| [Package and Workspace Symbols](#symbols-and-references) | Type to filter. Esc during a jump cancels the load and keeps the selection. |
+| [Find References and Reference Results](#symbols-and-references) | Select a location and press Enter. After editing, run the query again before jumping. |
+
+### Building and debugging
+
+| Dialog or decision | What to do |
+| --- | --- |
+| [Save Program](#choosing-what-to-build) | Give the draft a project directory. A successful save resumes the pending command. |
+| [Select Target](#choosing-what-to-build) | Compare the marked command with the highlighted candidate. Enter selects. Esc keeps the previous target. |
+| [Arguments](#passing-program-arguments) | Enter accepts the values without launching. Esc keeps the old arguments. |
+| [Build As and Replace Executable](#saving-an-executable) | Check the path with Ctrl+P, ?. Cancel returns to the draft. R confirms replacement. |
+| [Locals](#73-inspect-local-variables) | At a pause, select a variable with ↑/↓ and scroll its value with ←/→. Esc returns to the pause. Ctrl+C ends debugging. |
+
+### Windows and help
+
+| Dialog or decision | What to do |
+| --- | --- |
+| [Window Selector](#working-with-several-files) | Filter the list. Arrows highlight a window. Enter switches. Esc keeps the original window. |
+| [Command Palette](#keyboard-guide) | Type a query. At its end, → fills the name. Enter runs the selection. Esc returns to source. |
+| [Command Search](#keyboard-guide) | Press / in Keyboard Help. Browse with arrows, scroll details with Page Up/Down and use Back to return to Help. |
+| [Contextual help and Shortcuts](#keyboard-guide) | Use ? in a menu or Ctrl+P, ? in a dialog or Size/Move. Press ? again for shortcuts. Esc restores the previous layer. |
+| [About](#checking-your-version) | Check the IDE and tool versions. Choose OK or press Esc to return. |
+
+<!-- /appendix -->
+
+<!-- appendix: index -->
+
+## Appendix D · Task index
+
+### Alphabetical index
+
+Follow a link to the instructions. In the IDE, press **Ctrl+P, H, H**
+then **/** to [look up a command](#keyboard-guide) by name or keyword.
+
+| Letter | Tasks and search terms |
+| --- | --- |
+| A | [About](#checking-your-version) · [Animate a drawing](#animate-a-drawing) · [Arguments, args](#passing-program-arguments) |
+| B | [Bookmarks](#bookmarks) · [Breakpoints](#71-set-a-breakpoint) · [Build](#choosing-what-to-build) · [Build As](#saving-an-executable) |
+| C | [Clipboard](#clipboard-and-navigation) · [Command Palette](#keyboard-guide) · [Completion](#completion-and-imports) · [Conflicts](#protected-files-and-conflicts) |
+| D | [Debug](#debugging-with-delve) · [Definitions](#documentation-and-definitions) · [Dialogs](#dialog-routes) · [Draw a picture](#turbo-graphics) |
+| E | [Edit words](#editing-words-and-lines) · [Errors](#following-errors-and-execution) · [Examples](#graphics-examples) · [Export an executable](#saving-an-executable) |
+| F | [Find and replace](#find-and-replace) · [Find in Files](#find-in-files) · [Format Go](#completion-and-imports) · [Full-screen programs](#full-screen-run-and-debug) |
+| G | [Gamepads](#use-a-gamepad) · [Go documentation](#documentation-and-definitions) · [gopls](#restarting-gopls) · [Graphics without the IDE](#use-turbo-graphics-without-the-ide) · [Gutter](#editing-and-searching) |
+| H | [Help](#keyboard-guide) · [Homebrew](#11-install-turbo-go) |
+| I | [Imports](#completion-and-imports) · [Input](#entering-program-input) · [Install](#11-install-turbo-go) |
+| J | [Jump to a bookmark](#bookmarks) |
+| K | [Keyboard shortcuts](#keyboard-reference) |
+| L | [Layers](#drawing-layers) · [Line endings](#line-endings) · [Live Problems](#go-language-tools) · [Locals](#73-inspect-local-variables) |
+| M | [Menus](#menu-routes) · [Messages](#following-errors-and-execution) · [Mouse](#using-a-mouse) |
+| N | [New file](#31-make-a-second-file) · [New project](#12-create-and-run-a-console-project) |
+| O | [Open Recent](#finding-files) · [Open Workspace](#opening-and-switching-workspaces) |
+| P | [Permissions](#save-stops-or-the-file-changed-on-disk) · [Pixel sprites](#pixel-sprites) · [Program input](#entering-program-input) |
+| Q | [Quick Open](#finding-files) · [Quit](#keyboard-reference) |
+| R | [Recall a screen](#recalling-the-last-screen) · [References](#symbols-and-references) · [Reload](#protected-files-and-conflicts) · [Review replacements](#reviewing-replacements) · [Run](#choosing-what-to-build) |
+| S | [Save a Copy](#creating-files-and-recovering-edits) · [Sprites](#drawing-sprites) · [Step Over](#72-step-over-the-addition) · [Stop a job](#shortcuts-during-a-job) · [Symbols](#symbols-and-references) |
+| T | [Tab width](#editing-and-searching) · [Target](#choosing-what-to-build) · [Terminal](#full-screen-run-and-debug) · [Troubleshooting](#start-with-the-symptom) |
+| U | [Upgrade a drawing](#upgrade-an-existing-drawing) · [User Screen](#recalling-the-last-screen) |
+| V | [Version](#checking-your-version) |
+| W | [Window layout](#22-arrange-the-desktop) · [Window Selector](#working-with-several-files) · [Workspaces](#opening-and-switching-workspaces) |
+
+<!-- /appendix -->
