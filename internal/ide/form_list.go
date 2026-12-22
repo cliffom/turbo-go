@@ -14,6 +14,7 @@ type formList struct {
 	count, page          int
 	title, status, empty string
 	row                  func(index, width int) string
+	matches              func(index int, dst []int) []int
 	rowKey               func(int) string // Distinguish actions that can change between press and release.
 	distinct             bool
 	selectRow            func(int)
@@ -157,6 +158,7 @@ func (a *app) drawFormList(l *formList, x, y, width int, f form, stop int) {
 		a.put(x+2, y, width-2, l.empty, st)
 		return
 	}
+	var matches []int
 	for offset, label := range l.visibleRows(first, width-2) {
 		i, row := first+offset, y+offset
 		base := st
@@ -169,7 +171,10 @@ func (a *app) drawFormList(l *formList, x, y, width int, f form, stop int) {
 			}
 			a.put(x, row, 1, marker, base)
 		}
-		a.put(x+2, row, width-2, label, base)
+		if l.matches != nil {
+			matches = l.matches(i, matches)
+		}
+		a.putMatches(x+2, row, width-2, label, base, matches)
 		choose := func() { f.move(stop); l.selectIndex(i) }
 		if l.open == nil {
 			a.control(x, row, width, choose)

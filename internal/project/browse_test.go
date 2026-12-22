@@ -121,3 +121,23 @@ func TestHistoryAcrossSessions(t *testing.T) {
 		t.Fatal(got, err)
 	}
 }
+
+func TestMatchOffsets(t *testing.T) {
+	var offsets []int
+	for _, tc := range []struct {
+		path, query string
+		want        []int
+	}{
+		{"cmd/gotris/main.go", "Main.GO", []int{11, 12, 13, 14, 15, 16, 17}},
+		{"cmd/gotris/main_test.go", "main.go", []int{11, 12, 13, 14, 20, 21, 22}},
+		{"cmd/gotris/rotation.go", "main.go", []int{1, 14, 16, 18, 19, 20, 21}},
+		{"文/Éclair.go", "éG", []int{4, 12}},
+		{"rotation.go", "main.go", nil},
+		{"main.go", "", nil},
+	} {
+		offsets = MatchOffsets(tc.path, tc.query, offsets)
+		if !slices.Equal(offsets, tc.want) {
+			t.Errorf("%q in %q: got %v, want %v", tc.query, tc.path, offsets, tc.want)
+		}
+	}
+}

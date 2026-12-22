@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/gdamore/tcell/v2"
+
+	"github.com/cliffom/turbo-go/internal/project"
 )
 
 // Keep a few rows for browsing small folders. Size Quick Open from the
@@ -65,6 +67,9 @@ func (a *app) pickerForm() form {
 	case promptQuick:
 		f.fields = []formField{{label: "Find", short: "Find", value: &a.textField}}
 		l.title, l.empty = "Project files", "No matches"
+		if p.query != "" {
+			l.matches = p.quickMatches
+		}
 		switch {
 		case p.total > l.count && p.skipped > 0:
 			f.notice = fmt.Sprintf("Top 100 • %d folders skipped", p.skipped)
@@ -125,6 +130,11 @@ func (a *app) pickerForm() form {
 	}
 	f.buttons = append(f.buttons, a.cancelButton(), a.helpButton())
 	return f
+}
+
+func (p *picker) quickMatches(i int, dst []int) []int {
+	offsets := project.MatchOffsets(p.rows[i].Path, p.query, dst)
+	return p.labels.visibleOffsets(i, offsets)
 }
 
 // Give the selected path priority when space is tight.
