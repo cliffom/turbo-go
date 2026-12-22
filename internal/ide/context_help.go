@@ -367,7 +367,7 @@ func (a *app) helpContent() (string, string) {
 	if id == cmdBuildAs && a.lastExport != "" {
 		text += "\n\nLast executable built in this workspace\n" + a.lastExport
 	}
-	if id == cmdRun || id == cmdDebug || id == cmdRunTerminal || id == cmdDebugTerminal || id == cmdTarget || id == cmdBuild || id == cmdArguments || id == cmdBuildAs {
+	if id == cmdRun || id == cmdDebug || id.terminalLaunch() || id == cmdTarget || id == cmdBuild || id == cmdArguments || id == cmdBuildAs {
 		text += "\n\n" + a.targetHelp()
 	}
 	if !menu && id == cmdReload {

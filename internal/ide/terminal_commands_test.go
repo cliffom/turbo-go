@@ -164,3 +164,15 @@ func main(){fmt.Printf("%q",os.Args[1:])}
 		t.Fatal(a.status, a.items)
 	}
 }
+
+func TestTerminalCompactPalette(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 40, 14)
+	for _, id := range []commandID{cmdRunTerminal, cmdDebugTerminal} {
+		press(a, "\x1f", commandByID(id).label)
+		if s := screenText(a); !strings.Contains(s, "Ctrl+P opens menu") {
+			t.Error(s)
+		}
+		press(a, tcell.KeyEsc)
+	}
+}

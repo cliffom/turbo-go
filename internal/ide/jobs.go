@@ -69,7 +69,7 @@ func (a *app) buildSources() []project.Source {
 // Freeze source text while the worker resolves imports and saves. Even Stop
 // must deliver the list of completed writes before editing can resume.
 func (a *app) start(action commandID, dest *project.Destination) {
-	fullScreen := action == cmdRunTerminal || action == cmdDebugTerminal
+	fullScreen := action.terminalLaunch()
 	a.stopNavigation()
 	a.stopDiscovery()
 	target, saved, origin := a.target, a.savedTarget, a.targetOrigin

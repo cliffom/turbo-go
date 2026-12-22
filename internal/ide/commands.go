@@ -443,6 +443,8 @@ func searchNavigation(id commandID) bool {
 	return false
 }
 
+func (id commandID) terminalLaunch() bool { return id == cmdRunTerminal || id == cmdDebugTerminal }
+
 // disabled returns the same explanation for menu and shortcut invocation.
 func (a *app) disabled(id commandID) string {
 	return a.disabledIn(id, a.view)
