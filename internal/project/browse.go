@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 )
 
 // Item is a path relative to a listing root, or absolute in recent history.
@@ -45,13 +46,23 @@ func List(ctx context.Context, root string, recursive bool) ([]Item, int, error)
 	}
 	var items []Item
 	skipped := 0
-	dirs := []string{""}
+	dirs := []scanDir{{}}
 	for len(dirs) > 0 {
 		dir := dirs[len(dirs)-1]
+		dirs[len(dirs)-1] = scanDir{}
 		dirs = dirs[:len(dirs)-1]
-		err := readDir(ctx, filepath.Join(root, dir), func(e os.DirEntry) {
+		diskPath := filepath.Join(root, dir.path)
+		var scope *scanDir
+		if recursive {
+			scope = &dir
+		}
+		err := readEntries(ctx, diskPath, scope, func(e os.DirEntry) {
 			name := e.Name()
-			path := filepath.Join(dir, name)
+			// Both parts come from ReadDir and are already clean.
+			path := name
+			if dir.path != "" {
+				path = dir.path + string(filepath.Separator) + name
+			}
 			if !recursive {
 				folder := e.IsDir()
 				if e.Type()&os.ModeSymlink != 0 {
@@ -61,17 +72,17 @@ func List(ctx context.Context, root string, recursive bool) ([]Item, int, error)
 				items = append(items, Item{Path: path, Dir: folder})
 				return
 			}
-			if searchExcluded(name, e.IsDir()) || e.Type()&os.ModeSymlink != 0 {
+			if dir.excludes(ctx, name, path, e.IsDir()) || e.Type()&os.ModeSymlink != 0 {
 				return
 			}
 			if e.IsDir() {
-				dirs = append(dirs, path)
+				dirs = append(dirs, scanDir{path, dir.rules})
 			} else if e.Type().IsRegular() {
 				items = append(items, Item{Path: path})
 			}
 		})
 		if err != nil {
-			if dir == "" || ctx.Err() != nil {
+			if dir.path == "" || ctx.Err() != nil {
 				return nil, 0, err
 			}
 			skipped++
@@ -91,8 +102,13 @@ func List(ctx context.Context, root string, recursive bool) ([]Item, int, error)
 	return items, skipped, ctx.Err()
 }
 
-// Read in batches so even a single huge directory can be interrupted.
 func readDir(ctx context.Context, path string, visit func(os.DirEntry)) error {
+	return readEntries(ctx, path, nil, visit)
+}
+
+// Read in batches so even a single huge directory can be interrupted.
+func readEntries(ctx context.Context, path string, scope *scanDir, visit func(os.DirEntry)) error {
+	const batchSize = 128
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -102,7 +118,20 @@ func readDir(ctx context.Context, path string, visit func(os.DirEntry)) error {
 	}
 	defer func() { _ = f.Close() }()
 	for {
-		entries, err := f.ReadDir(128)
+		entries, err := f.ReadDir(batchSize)
+		if scope != nil {
+			// For a small folder, confirm EOF and avoid opening a missing
+			// ignore file. A larger listing may contain rules in any batch.
+			if err == nil && len(entries) < batchSize {
+				var extra []os.DirEntry
+				extra, err = f.ReadDir(1)
+				entries = append(entries, extra...)
+			}
+			if !errors.Is(err, io.EOF) || slices.ContainsFunc(entries, func(e os.DirEntry) bool { return strings.EqualFold(e.Name(), ignoreFile) }) {
+				scope.load(ctx, path)
+			}
+			scope = nil
+		}
 		for _, e := range entries {
 			if err := ctx.Err(); err != nil {
 				return err

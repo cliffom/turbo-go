@@ -39,6 +39,10 @@ func TestFindFiles(t *testing.T) {
 	one := writeFixture(t, root, "a/main.go", "nothing")
 	two := writeFixture(t, root, "b/main.go", "\t東京 K\r\n")
 	three := writeFixture(t, root, "a/notes.txt", "k")
+	writeFixture(t, root, ".gitignore", "/a/output/\n*.log\n/b/main.go\n")
+	writeFixture(t, root, "b/.gitignore", "!main.go\n")
+	output := writeFixture(t, root, "a/output/main.go", "k")
+	writeFixture(t, root, "b/debug.log", "k")
 	writeFixture(t, root, "a/bin", "\x00k")
 	writeFixture(t, root, "a/vendor/hide", "k")
 	writeFixture(t, root, "a/.private", "k")
@@ -53,6 +57,7 @@ func TestFindFiles(t *testing.T) {
 		target := a.target
 		a.items = []string{"build"}
 		a.useProblems = true
+		a.add(newDocument(output, "k edited"))
 		d := newDocument(one, "nothing")
 		d.Insert("k ko ")
 		a.add(d)
@@ -279,5 +284,28 @@ func TestNewSearchSupersedesOpeningMatch(t *testing.T) {
 		if a.prompt != "findFiles" || a.area.Root == "" {
 			t.Fatal(screenText(a))
 		}
+	}
+}
+
+func TestFindFilesExternalIgnore(t *testing.T) {
+	isolateState(t)
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	workspace := filepath.Join(root, "workspace")
+	writeFixture(t, workspace, "go.work", "go 1.22\nuse ../member\n")
+	writeFixture(t, workspace, ".gitignore", "*.go\n")
+	writeFixture(t, root, "member/go.mod", "module test.local/member\ngo 1.22\n")
+	writeFixture(t, root, "member/.gitignore", "*.log\n")
+	want := writeFixture(t, root, "member/main.go", "needle")
+	ignored := writeFixture(t, root, "member/debug.log", "needle")
+	area, err := project.ResolveSearchArea(t.Context(), workspace, runner.Go)
+	if err != nil {
+		t.Fatal(err)
+	}
+	results, err := searchFiles(t.Context(), area, search{query: "needle"}, []project.Source{{Path: ignored, Text: "needle edited"}}, nil)
+	if err != nil || len(results.hits) != 1 || results.hits[0].path != want {
+		t.Fatal(results, err)
 	}
 }
