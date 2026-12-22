@@ -1103,7 +1103,19 @@ A pause expands the source above Locals. **●** marks a breakpoint, **▶** mar
 
 ### Entering program input
 
-The User Screen keeps the last 64 KiB of output and submitted lines. Input is line based. Programs that require a raw terminal need a separate terminal.
+Ordinary Run and Debug keep the last 64 KiB of output and submitted lines on the User Screen. Input is line based.
+
+After a terminal session, Turbo Go returns to source on success or Stop.
+A failure opens Messages. Press **Ctrl+Q, U** to recall the final grid.
+Use arrows or PgUp and PgDn for up to 256 earlier rows of normal output.
+If the program restored the normal screen, **Tab** switches between that
+screen and its last alternate grid. A blank normal screen gives the
+alternate grid priority. If the program ended on the alternate screen,
+only that grid is available. **Esc** returns to source.
+
+Recall contains display cells only. It cannot send input or restart the
+program. The next Run or Debug, a workspace change or quitting releases
+the saved grid. Ordinary line history and debugger messages stay separate.
 
 The User Screen opens when a program starts or continues, even before it prints. Edit the bottom line with arrows, Home, End, Backspace and Delete. Ctrl+U clears it. Paste inserts text without submitting it and drops control characters, including newlines. **Enter** sends a line and echoes it into the output. **Ctrl+D** on an empty line closes input while the program keeps running. **Ctrl+C** stops it.
 

@@ -27,6 +27,7 @@ type job struct {
 }
 
 type update struct {
+	owner     *job
 	builtPath string
 	runner.Event
 	prepared *preparation
@@ -91,6 +92,7 @@ func (a *app) startJob(action commandID, dest *project.Destination, fullScreen b
 	}
 	launch := action == cmdRun || action == cmdDebug
 	if launch {
+		a.clearRecall()
 		if fullScreen {
 			w, h := a.screen.Size()
 			j.program = newProgramScreen(w, h, fail)
@@ -132,7 +134,7 @@ func (a *app) startJob(action commandID, dest *project.Destination, fullScreen b
 		}
 		done := err != nil || len(p.choices) > 0
 		select {
-		case a.updates <- update{prepared: &p, done: done, err: err}:
+		case a.updates <- update{owner: j, prepared: &p, done: done, err: err}:
 		case <-a.quit:
 			return
 		}
@@ -157,7 +159,7 @@ func (a *app) startJob(action commandID, dest *project.Destination, fullScreen b
 				}
 			}
 			select {
-			case a.updates <- update{Event: e}:
+			case a.updates <- update{owner: j, Event: e}:
 			case <-ctx.Done():
 			}
 		}
@@ -174,13 +176,16 @@ func (a *app) startJob(action commandID, dest *project.Destination, fullScreen b
 			err = context.Cause(ctx)
 		}
 		select {
-		case a.updates <- update{done: true, err: err, builtPath: builtPath}:
+		case a.updates <- update{owner: j, done: true, err: err, builtPath: builtPath}:
 		case <-a.quit:
 		}
 	}()
 }
 
 func (a *app) update(u update) {
+	if a.job == nil || u.owner != nil && u.owner != a.job {
+		return
+	}
 	defer a.validateInput()
 	// A late Stop cannot undo an executable already published.
 	if a.job.stopping && u.builtPath == "" {
@@ -203,7 +208,7 @@ func (a *app) update(u update) {
 		}
 		if len(p.choices) == 0 && !errors.Is(u.err, context.Canceled) {
 			a.view = ""
-			if a.job.input != nil {
+			if a.job.input != nil || a.job.program != nil {
 				a.output, a.scroll = "", 0
 			}
 			a.status = "Building…"
@@ -212,7 +217,11 @@ func (a *app) update(u update) {
 	// Stop must not reopen a view or navigate to a queued pause. Retain
 	// output already sent by the worker so User Screen can still show it.
 	if u.Output != "" {
-		a.appendOutput(u.Output)
+		if p := a.job.program; p != nil {
+			p.diagnostics = boundedOutput(p.diagnostics, u.Output)
+		} else {
+			a.appendOutput(u.Output)
+		}
 	}
 	if a.job.stopping && !u.done {
 		return
@@ -261,6 +270,10 @@ func (a *app) finishJob(u update) {
 	}
 	if j.program != nil {
 		a.leaveProgram()
+		a.view = ""
+		if !j.exitAfterStop && (j.running || a.paused != nil || j.program.received) {
+			a.recall = j.program.screen.Recall()
+		}
 	}
 	j.program.close()
 	a.job = nil
@@ -276,7 +289,11 @@ func (a *app) finishJob(u update) {
 		a.saveFailed(a.exactPath(u.prepared.Conflict), u.err)
 	case u.err != nil:
 		a.status = "Failed"
-		a.messages(u.err.Error())
+		message := u.err.Error()
+		if j.program != nil && j.program.diagnostics != "" {
+			message += "\n" + j.program.diagnostics
+		}
+		a.messages(message)
 		if j.dir != "" {
 			a.messageDir = j.dir
 		}
@@ -295,6 +312,8 @@ func (a *app) finishJob(u update) {
 		a.status = "Build successful"
 	default:
 		a.status = "Program finished"
-		a.view = viewUserScreen
+		if j.program == nil {
+			a.view = viewUserScreen
+		}
 	}
 }

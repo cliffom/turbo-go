@@ -15,6 +15,7 @@ import (
 	"github.com/cliffom/turbo-go/internal/debug"
 	"github.com/cliffom/turbo-go/internal/project"
 	"github.com/cliffom/turbo-go/internal/runner"
+	"github.com/cliffom/turbo-go/internal/terminal"
 )
 
 // The event loop is the sole owner of app and the tcell screen.
@@ -90,6 +91,7 @@ type app struct {
 	skippingPaste                   bool
 	selected, scroll, messageOffset int
 	output                          string
+	recall                          terminal.Recall
 	paused                          *debug.Stop
 	job                             *job
 	updates                         chan update
@@ -309,6 +311,7 @@ func (a *app) editable() bool {
 // shutdown joins the worker before the terminal is restored.
 func (a *app) shutdown() {
 	close(a.quit)
+	a.clearRecall()
 	a.identifiers.stop()
 	a.parsing.stop()
 	if a.lang.cancel != nil {

@@ -261,6 +261,11 @@ func (a *app) key(k *tcell.EventKey) {
 		a.dialogKey(k)
 		return
 	}
+	if a.recalling() && a.menu < 0 && key == tcell.KeyTab && a.recall.Other != nil {
+		a.recall.Final, a.recall.Other = a.recall.Other, a.recall.Final
+		a.scroll = 0
+		return
+	}
 	if a.menu < 0 && a.prefixKey(k) {
 		return
 	}

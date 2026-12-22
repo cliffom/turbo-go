@@ -614,7 +614,7 @@ func (a *app) draw() {
 	s.HideCursor()
 	tooSmall := w < 40 || h < 14
 	modal := !tooSmall && (a.prompt != "" || a.topic != nil)
-	program := a.programVisible()
+	program := a.programVisible() || a.recalling()
 	if modal {
 		a.beginModalFrame(w, h)
 	} else {
@@ -630,8 +630,12 @@ func (a *app) draw() {
 	}
 	if program {
 		s.SetStyle(tcell.StyleDefault)
-		p := a.job.program
-		a.drawProgram(p.screen.FrameForDraw(&p.scratch), w, h)
+		if a.recalling() {
+			a.drawProgram(a.recall.Final, w, h)
+		} else {
+			p := a.job.program
+			a.drawProgram(p.screen.FrameForDraw(&p.scratch), w, h)
+		}
 		if a.menu < 0 && !modal {
 			s.Show()
 			return

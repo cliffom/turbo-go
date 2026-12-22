@@ -305,6 +305,7 @@ func (a *app) applyStartup(r startup) error {
 		a.recent, a.items = nil, nil
 		a.useProblems, a.docked = false, false
 		a.stopPreview()
+		a.clearRecall()
 		a.messageDir, a.failedPath, a.output, a.priorView = "", "", "", ""
 		a.selected, a.scroll, a.messageOffset, a.priorScroll = 0, 0, 0, 0
 		a.status = ""

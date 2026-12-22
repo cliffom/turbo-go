@@ -43,23 +43,25 @@ type Frame struct {
 	Modes             Modes
 	Revision          uint64
 	Cells             []Cell
+	History           [][]Cell // trimmed primary rows, only for recall
 }
 
 // Screen serializes output, resize and snapshots. The caller owns the
 // transport. reply must enqueue without waiting for a PTY write.
 type Screen struct {
-	covered  uv.Cell
-	last     string
-	position uv.Position
-	tail     string
-	state    parser.State
-	mu       sync.Mutex
-	vt       *cvt.Emulator
-	modes    Modes
-	revision uint64
-	frozen   *Frame
-	reply    func(string) error
-	done     chan struct{}
+	covered   uv.Cell
+	last      string
+	position  uv.Position
+	tail      string
+	state     parser.State
+	mu        sync.Mutex
+	vt        *cvt.Emulator
+	modes     Modes
+	revision  uint64
+	frozen    *Frame
+	alternate *Frame
+	reply     func(string) error
+	done      chan struct{}
 	// The reader alone writes these fields. A zero-byte pipe write joins
 	// prior reads before the producer inspects or resets them.
 	replies  []byte
@@ -73,7 +75,22 @@ func New(cols, rows int, reply func(string) error) *Screen {
 	// CVT does not emit reset callbacks for extended modes 1005 and 1015.
 	s.vt.RegisterEscHandler('c', func() bool {
 		s.modes = Modes{}
+		s.alternate = nil
 		return false // let CVT apply the full terminal reset
+	})
+	// The AltScreen callback runs after CVT has switched screens. Capture
+	// before the reset, including when output and the reset share one read.
+	s.vt.RegisterCsiHandler(ansi.Command('?', 0, 'l'), func(params ansi.Params) bool {
+		if s.vt.IsAltScreen() {
+			for _, p := range params {
+				switch ansi.DECMode(p.Param(0)) {
+				case ansi.ModeAltScreen, ansi.ModeAltScreenSaveCursor:
+					s.alternate = s.copyGrid(new(Frame))
+					return false
+				}
+			}
+		}
+		return false
 	})
 	s.vt.SetCallbacks(cvt.Callbacks{
 		EnableMode:  func(m ansi.Mode) { s.mode(m, true) },
@@ -361,6 +378,10 @@ func (s *Screen) FrameForDraw(scratch *Frame) *Frame {
 
 func (s *Screen) capture(f *Frame) *Frame {
 	s.present()
+	return s.copyGrid(f)
+}
+
+func (s *Screen) copyGrid(f *Frame) *Frame {
 	v := s.vt
 	p := v.CursorPosition()
 	cells := f.Cells
@@ -391,8 +412,49 @@ func (s *Screen) Close() error {
 	err := s.vt.Close()
 	<-s.done
 	s.vt = nil
+	s.alternate = nil
 	s.frozen = nil
 	s.replies = nil
 	s.reply = nil
 	return err
+}
+
+// Recall holds the final display and, when available, the other screen.
+// Scrollback precedes the primary grid. Neither frame references the emulator.
+type Recall struct {
+	Final, Other *Frame
+}
+
+// Recall snapshots the drained display even if a frozen frame is still open.
+func (s *Screen) Recall() Recall {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.vt == nil {
+		return Recall{}
+	}
+	f := s.capture(new(Frame))
+	f.Hidden = true
+	if f.Alternate {
+		return Recall{Final: f}
+	}
+	f.History = make([][]Cell, s.vt.ScrollbackLen())
+	for y := range f.History {
+		line := s.vt.Scrollback().Line(y)
+		row := make([]Cell, min(f.Cols, len(line)))
+		for x := range row {
+			c := line[x]
+			row[x] = Cell{Text: c.Content, Width: c.Width, Style: c.Style}
+		}
+		f.History[y] = row
+	}
+	if s.alternate != nil {
+		s.alternate.Hidden = true
+		for _, c := range f.Cells {
+			if c.Text != "" && c.Text != " " {
+				return Recall{Final: f, Other: s.alternate}
+			}
+		}
+		return Recall{Final: s.alternate, Other: f}
+	}
+	return Recall{Final: f}
 }

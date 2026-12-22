@@ -142,7 +142,7 @@ func (a *app) beginFrame(w, h int) {
 		active = a.activeMenu()
 	}
 	size := image.Pt(w, h)
-	program := a.programVisible() && a.menu < 0 && a.topic == nil && a.prompt == ""
+	program := (a.programVisible() || a.recalling()) && a.menu < 0 && a.topic == nil && a.prompt == ""
 	if m.program != program || program && size != m.size {
 		m.cancelProgram()
 		m.program = program
@@ -224,7 +224,7 @@ func (a *app) dispatchInput(ev tcell.Event) bool {
 	before := a.menuPosition
 	a.inputEvent(ev)
 	if grid {
-		return !a.programVisible()
+		return !a.programVisible() && !a.recalling()
 	}
 	return !hover || before != a.menuPosition
 }

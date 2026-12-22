@@ -221,3 +221,32 @@ func TestClusterWidth(t *testing.T) {
 		}
 	}
 }
+
+func TestRecall(t *testing.T) {
+	s := New(12, 3, nil)
+	if err := s.Feed("gone\r\n" + strings.Repeat("kept\r\n", historyLines+8) + "\x1b[?1049hALT\x1b[?1049lEND"); err != nil {
+		t.Fatal(err)
+	}
+	r := s.Recall()
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Final.History) != historyLines || r.Final.Rows != 3 || r.Other == nil || !r.Other.Alternate || !r.Final.Hidden || !r.Other.Hidden {
+		t.Fatal(r.Final.Rows, r.Other)
+	}
+	var b strings.Builder
+	for _, row := range r.Final.History {
+		for _, c := range row {
+			b.WriteString(c.Text)
+		}
+	}
+	for _, c := range r.Final.Cells {
+		b.WriteString(c.Text)
+	}
+	if strings.Contains(b.String(), "gone") || !strings.Contains(b.String(), "END") || r.Other.Cells[0].Text != "A" {
+		t.Fatal(b.String())
+	}
+	if s.Recall().Final != nil {
+		t.Fatal("closed screen retained")
+	}
+}

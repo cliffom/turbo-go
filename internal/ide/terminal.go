@@ -18,11 +18,13 @@ import (
 // programScreen is owned by one job. Only the UI goroutine paints frames.
 // The runner updates the emulator even while the editor covers it.
 type programScreen struct {
-	scratch   terminal.Frame // UI goroutine only
-	transport *runner.Terminal
-	screen    *terminal.Screen
-	damage    chan struct{}
-	fail      context.CancelCauseFunc
+	diagnostics string
+	received    bool           // written by the worker, read only after it joins
+	scratch     terminal.Frame // UI goroutine only
+	transport   *runner.Terminal
+	screen      *terminal.Screen
+	damage      chan struct{}
+	fail        context.CancelCauseFunc
 }
 
 func newProgramScreen(cols, rows int, fail context.CancelCauseFunc) *programScreen {
@@ -31,6 +33,7 @@ func newProgramScreen(cols, rows int, fail context.CancelCauseFunc) *programScre
 }
 
 func (p *programScreen) feed(data string) {
+	p.received = true
 	if err := p.screen.Feed(data); err != nil {
 		p.fail(err)
 		return
@@ -94,13 +97,24 @@ func terminalStyle(s uv.Style) tcell.Style {
 }
 
 func (a *app) drawProgram(f *terminal.Frame, w, h int) {
+	start := 0
+	if a.recalling() {
+		a.scroll = min(a.scroll, max(0, len(f.History)+f.Rows-h))
+		start = max(-len(f.History), f.Rows-h-a.scroll)
+	}
 	for y := range h {
+		var row []terminal.Cell
+		if i := start + y; i < 0 {
+			row = f.History[len(f.History)+i]
+		} else if i < f.Rows {
+			row = f.Cells[i*f.Cols : (i+1)*f.Cols]
+		}
 		for x := 0; x < w; x++ {
-			if y >= f.Rows || x >= f.Cols {
+			if x >= len(row) {
 				a.cells.Put(x, y, " ", tcell.StyleDefault)
 				continue
 			}
-			c := f.Cells[y*f.Cols+x]
+			c := row[x]
 			text := c.Text
 			first, _ := utf8.DecodeRuneInString(text)
 			if text == "" || unicode.IsControl(first) || c.Style.Attrs&uv.AttrConceal != 0 || x+c.Width > w {
@@ -202,4 +216,10 @@ func (a *app) pasteProgramKey(k *tcell.EventKey) {
 func (a *app) rejectProgramPaste() {
 	a.leaveProgram()
 	a.terminalInputError(errors.New("paste canceled (ambiguous)"))
+}
+
+func (a *app) clearRecall() { a.recall = terminal.Recall{} }
+
+func (a *app) recalling() bool {
+	return a.view == viewUserScreen && a.recall.Final != nil && !a.programVisible()
 }
