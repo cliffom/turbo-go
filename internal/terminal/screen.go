@@ -47,6 +47,8 @@ type Frame struct {
 // Screen serializes output, resize and snapshots. The caller owns the
 // transport. reply must enqueue without waiting for a PTY write.
 type Screen struct {
+	last     string
+	position uv.Position
 	tail     string
 	state    parser.State
 	mu       sync.Mutex
@@ -140,7 +142,7 @@ func (s *Screen) Feed(data string) error {
 		return io.ErrClosedPipe
 	}
 	s.revision++
-	data = s.tail + data
+	data = s.extend(s.tail + data)
 	split := clusterBoundary(data)
 	// Never delay a control sequence terminator. A child can be waiting
 	// for the reply even when there will be no more output or redraws.
@@ -206,10 +208,10 @@ func clusterBoundary(data string) int {
 	for start > 0 && end-start < maxClusterBytes && data[start-1] >= utf8.RuneSelf {
 		start--
 	}
-	if end-start >= maxClusterBytes {
-		return end
+	for start < end && !utf8.RuneStart(data[start]) {
+		start++
 	}
-	if start > 0 && data[start-1] >= 32 {
+	if start > 0 && end-start < maxClusterBytes && data[start-1] >= 32 && data[start-1] < utf8.RuneSelf {
 		start--
 	}
 	g := uniseg.NewGraphemes(data[start:end])
@@ -219,6 +221,41 @@ func clusterBoundary(data string) int {
 		last = start + i
 	}
 	return last
+}
+
+// A redraw can expose the base before its combining marks arrive.
+// Extend only the live cell, leaving the cursor and earlier frames alone.
+func (s *Screen) extend(data string) string {
+	if s.last == "" || len(data) == 0 || !utf8.FullRuneInString(data) {
+		return data
+	}
+	base := s.last
+	s.last = ""
+	if data[0] < utf8.RuneSelf || len(base) >= maxClusterBytes {
+		return data
+	}
+	end := min(len(data), maxClusterBytes-len(base))
+	cluster, _, _, _ := uniseg.FirstGraphemeClusterInString(base+data[:end], -1)
+	if len(cluster) <= len(base) {
+		return data
+	}
+	x, y := s.position.X, s.position.Y
+	if x >= s.vt.Width() || y >= s.vt.Height() {
+		return data
+	}
+	cell := s.vt.CellAt(x, y)
+	if cell == nil || cell.Content != base {
+		return data
+	}
+	updated := *cell
+	updated.Content = cluster
+	s.vt.SetCell(x, y, &updated)
+	s.last = cluster
+	rest := data[len(cluster)-len(base):]
+	if len(rest) > 0 && utf8.FullRuneInString(rest) {
+		s.last = ""
+	}
+	return rest
 }
 
 func (s *Screen) present() {
@@ -234,7 +271,17 @@ func (s *Screen) present() {
 			break
 		}
 	}
+	if end == 0 {
+		return
+	}
+	before := s.vt.CursorPosition()
 	_, _ = s.vt.WriteString(s.tail[:end])
+	s.last = s.tail[:end]
+	s.position = before
+	after := s.vt.CursorPosition()
+	if after.Y != before.Y || after.X < before.X {
+		s.position = uv.Position{Y: after.Y}
+	}
 	s.tail = s.tail[end:]
 }
 

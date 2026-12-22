@@ -156,3 +156,40 @@ func BenchmarkFeed(b *testing.B) {
 		})
 	}
 }
+
+func TestClusterContinuity(t *testing.T) {
+	for _, op := range []string{"snapshot", "freeze", "resize", "long"} {
+		t.Run(op, func(t *testing.T) {
+			s := New(200, 14, nil)
+			defer func() { _ = s.Close() }()
+			prefix := ""
+			if op == "long" {
+				prefix = strings.Repeat("界", 86)
+			}
+			x := len([]rune(prefix)) * 2
+			if err := s.Feed(prefix + "é"); err != nil {
+				t.Fatal(err)
+			}
+			var prev *Frame
+			switch op {
+			case "snapshot":
+				prev = s.Snapshot()
+			case "freeze":
+				s.Freeze()
+				prev = s.Snapshot()
+				s.Resume()
+			case "resize":
+				if err := s.Resize(201, 15); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := s.Feed("\u0301X"); err != nil {
+				t.Fatal(err)
+			}
+			f := s.Snapshot()
+			if f.Cells[x].Text != "é\u0301" || f.Cells[x+1].Text != "X" || prev != nil && prev.Cells[x].Text != "é" {
+				t.Fatalf("cells %+v", f.Cells[x:x+2])
+			}
+		})
+	}
+}
