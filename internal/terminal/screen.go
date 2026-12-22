@@ -440,7 +440,7 @@ func (s *Screen) Recall() Recall {
 	f.History = make([][]Cell, s.vt.ScrollbackLen())
 	for y := range f.History {
 		line := s.vt.Scrollback().Line(y)
-		row := make([]Cell, min(f.Cols, len(line)))
+		row := make([]Cell, len(line))
 		for x := range row {
 			c := line[x]
 			row[x] = Cell{Text: c.Content, Width: c.Width, Style: c.Style}

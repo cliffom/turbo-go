@@ -250,3 +250,18 @@ func TestRecall(t *testing.T) {
 		t.Fatal("closed screen retained")
 	}
 }
+
+func TestRecallWideHistory(t *testing.T) {
+	s := New(132, 14, nil)
+	defer func() { _ = s.Close() }()
+	if err := s.Feed(strings.Repeat("x", 131) + "Z" + strings.Repeat("\r\n", 15)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Resize(40, 14); err != nil {
+		t.Fatal(err)
+	}
+	history := s.Recall().Final.History
+	if len(history) == 0 || len(history[0]) != 132 || history[0][131].Text != "Z" {
+		t.Fatal("lost original row width")
+	}
+}

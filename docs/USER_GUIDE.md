@@ -1106,7 +1106,8 @@ A pause expands the source above Locals. **●** marks a breakpoint, **▶** mar
 Ordinary Run and Debug keep the last 64 KiB of output and submitted lines on the User Screen. Input is line based.
 
 After a terminal session, Turbo Go returns to source on success or Stop.
-A failure opens Messages. Press **Ctrl+Q, U** to recall the final grid.
+A failure opens Messages. Press **Esc** there to return to source.
+Press **Ctrl+Q, U** to recall the final grid.
 Use arrows or PgUp and PgDn for up to 256 earlier rows of normal output.
 If the program restored the normal screen, **Tab** switches between that
 screen and its last alternate grid. A blank normal screen gives the
