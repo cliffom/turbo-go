@@ -121,8 +121,20 @@ release Ctrl, then press **F** and **N**.
 
 From the editor, **Ctrl+R** always runs normally and keeps your breakpoints.
 **Run → Debug** with no applicable breakpoints stops at the first statement in `main()`.
-Press **Ctrl+C** to stop a running job. From the editor, **Ctrl+Q, U**
+Press **Ctrl+C** from source to stop a running job. From the editor, **Ctrl+Q, U**
 recalls the output and **Ctrl+Q, Q** exits.
+
+## Full-screen terminal programs
+
+For a game or text UI, choose **Run → Run in Terminal** (**Ctrl+P, R, T**)
+or **Debug in Terminal** (**Ctrl+P, R, B**). Turbo Go provides the terminal.
+During play the program gets the full screen, including the menu and footer
+rows. **Esc** and **Ctrl+C** go to the program.
+
+Press **Ctrl+P** to bring back the IDE menu. Press **U** to see source or
+**Ctrl+C** to stop. From source, **Ctrl+Q, U** returns to the program.
+See [full-screen Run and Debug](docs/USER_GUIDE.md#full-screen-run-and-debug)
+for breakpoints, input and output recall.
 
 ## First drawing
 

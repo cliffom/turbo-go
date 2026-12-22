@@ -667,7 +667,7 @@ A slash separates alternatives. For example, **Ctrl+S / W** means
 | Ctrl+F / L | Find / Find Next once |
 | Ctrl+J / D / ] | Go to Line / Bookmarks / Matching Bracket |
 | Ctrl+B / R / U | Build / Run or Continue / Problem Details |
-| Ctrl+C | Stop during a job or discovery |
+| Ctrl+C | Stop during a job or discovery. In full-screen play use Ctrl+P then Ctrl+C |
 | I / O | Step Into / Step Over in paused source only |
 
 For the next table, press the prefix once, then the second key. Release Ctrl before arrows and before Q for Exit. Either letter case works. You can hold Ctrl for a different letter when the terminal distinguishes it. Release it for H, M and [ if they send Backspace, Enter and Esc. Those keys or repeating the prefix cancel. Unknown and unavailable commands consume one stroke and show feedback. There is no timeout.
@@ -711,7 +711,7 @@ After Ctrl+P, use these letters. A blank shortcut column in a menu means the men
 | E Edit | U Undo, R Redo, T Cut, C Copy, P Paste, A Select All, M Complete, F Format, Z Organize Imports, V/W previous/next word, S/X select by word, L/G delete word, E Delete Line, D Duplicate, I/N Indent/Unindent, O Toggle Comment |
 | S Search | F Find, N Next, P Previous, R Replace, I Find in Files, K Command Palette, L Line, M Bracket, D Definition, B/O Back/Forward, J/S/C jump/set/clear bookmark, T/E line start/end, A/X file start/end, V/W viewport top/bottom |
 | B Browse | P Package Symbols, W Workspace Symbols, R Find References, L Reference Results |
-| R Run | R Run or Continue, D Debug, S Stop, A Arguments |
+| R Run | R Run or Continue, D Debug, T Run in Terminal, B Debug in Terminal, S Stop, P Send Ctrl+P, A Arguments |
 | C Compile | B Build, T Select Target, M Messages, P Live Problems, D Problem Details, V/N previous/next error, A Build As, L Diagnostic Panel |
 | D Debug | B Breakpoint, I Step Into, O Step Over, L Locals |
 | O Options | S Syntax Colors, L Line Numbers, A Automatic Identifier Completion, T Tab Width, G Restart gopls |
@@ -728,7 +728,7 @@ Ctrl+P shows local destinations. In Find and Replace use T for text, N for repla
 
 ### Shortcuts during a job
 
-During program input Ctrl+K and Ctrl+Q leave subsequent text alone. Use **Ctrl+P, F, X** to exit. Output and diagnostic lists keep their own navigation. Ctrl+Q offers Exit there and Ctrl+K offers Live Problems when available. In Keyboard Help only Exit is available through these two prefixes. Read-only source supports [Find, Go to Line and Matching Bracket](#exploring-read-only-source). A pause without source still allows Locals, stepping, Continue, Stop, User Screen and Exit.
+During ordinary line input Ctrl+K and Ctrl+Q leave subsequent text alone. Use **Ctrl+P, F, X** to exit. Output and diagnostic lists keep their own navigation. Ctrl+Q offers Exit there and Ctrl+K offers Live Problems when available. In Keyboard Help only Exit is available through these two prefixes. Read-only source supports [Find, Go to Line and Matching Bracket](#exploring-read-only-source). A pause without source still allows Locals, stepping, Continue, Stop, User Screen and Exit.
 
 Build and Run [save changes in the selected command and its dependencies](#choosing-what-to-build). Open only projects you trust.
 
@@ -1099,7 +1099,36 @@ The **Locals** panel shows up to four variables and the total count. While pause
 
 A pause expands the source above Locals. **●** marks a breakpoint, **▶** marks the execution line and **▶●** shows both. **I** steps into a call, **O** steps over it and **Ctrl+R** continues. A stop in an open file uses that buffer. Other files, including standard-library code, appear temporarily as read-only source. They leave the window list and recent files unchanged. You can still step, continue or stop if source is unavailable.
 
-**Ctrl+C** stops debugging and returns to the window that started the run. A zero exit leaves the User Screen open. A nonzero exit opens Messages with the exit status, including when you continue from a breakpoint. If Delve ends the session without reporting a status, Messages shows **program exit status unknown**. Press Esc to return to the same workspace and target, then **Ctrl+Q, U** to review the output.
+**Ctrl+C** stops debugging and returns to the window that started the run. A zero exit in ordinary Debug leaves the User Screen open. A nonzero exit opens Messages with the exit status, including when you continue from a breakpoint. If Delve ends the session without reporting a status, Messages shows **program exit status unknown**. Press Esc to return to the same workspace and target, then **Ctrl+Q, U** to review the output.
+
+### Full-screen Run and Debug
+
+For games, editors and other programs that control the terminal, remember
+**Ctrl+P** before you start. The program gets every row. Press **Ctrl+P**
+to bring the IDE menu and hints back over it.
+
+1. Choose **Run → Run in Terminal** (**Ctrl+P, R, T**) or **Run → Debug in
+   Terminal** (**Ctrl+P, R, B**). Both also appear in the Command Palette.
+   They use the same target, arguments, dependency saves and fresh build as
+   ordinary Run and Debug. Run in Terminal ignores breakpoints. Debug in
+   Terminal uses Delve and the same breakpoints or initial stop as Debug.
+2. During play, **Esc**, **Ctrl+C**, **Ctrl+Q**, **Ctrl+K** and **?** go
+   straight to the program. Use **Ctrl+P, R, P** for a literal Ctrl+P.
+   **Ctrl+P** again closes an open menu. **Esc** backs out one layer.
+   Paste is limited to 128 KiB including framing and pending input.
+   A full queue or ambiguous pasted key returns to source with a notice.
+3. Press **Ctrl+P, U** to inspect read-only source while the program keeps
+   running. **Ctrl+Q, U** returns to the latest frame. To stop from play
+   use **Ctrl+P, Ctrl+C** or **Ctrl+P, R, S**. From source use **Ctrl+C**.
+4. At a breakpoint, inspect the execution line and Locals. **Ctrl+Q, U**
+   shows a frozen frame. **Esc** returns to the same stop and **Ctrl+C**
+   ends the session. From paused source, **I** steps in, **O** steps over
+   and **Ctrl+R** continues. If a step waits for input, type in the program.
+   A new stop brings source back automatically.
+
+The embedded terminal needs no separate emulator. Ordinary **Ctrl+R** from
+source and **Run → Debug** still provide line input. Turbo Go never switches
+to full-screen mode automatically.
 
 ### Entering program input
 

@@ -29,7 +29,7 @@ func TestTerminalGrid(t *testing.T) {
 	if err := a.open(file); err != nil {
 		t.Fatal(err)
 	}
-	a.startJob(cmdRun, nil, true)
+	press(a, tcell.KeyCtrlP, "rt")
 	p := a.job.program
 	timeout := time.After(30 * time.Second)
 	var pid string
@@ -215,7 +215,7 @@ func TestTerminalOwnership(t *testing.T) {
 			}
 			a.setTarget(project.NewProgramTarget(a.current().path))
 			a.arguments = map[project.Target]programArguments{a.target: {values: []string{"raw", "6", "5", "5", "1"}}}
-			a.startJob(cmdRun, nil, true)
+			press(a, tcell.KeyCtrlP, "rt")
 			awaitProgram(t, a, "raw ready")
 			press(a, tcell.KeyEsc, tcell.KeyCtrlC, tcell.KeyCtrlQ, tcell.KeyCtrlK, "?", tcell.KeyCtrlP)
 			if a.menu != 0 || !strings.Contains(screenText(a), "U Editor") || !strings.Contains(screenText(a), "Stop") {
@@ -314,7 +314,7 @@ func main(){
 		a.current().Jump(line, 1)
 		a.current().ToggleBreakpoint()
 	}
-	a.startJob(cmdDebug, nil, true)
+	press(a, tcell.KeyCtrlP, "rb")
 	wait(t, a)
 	if a.paused == nil || a.paused.Line != 5 {
 		t.Fatal(a.status, a.items)
@@ -376,7 +376,7 @@ func TestTerminalMouse(t *testing.T) {
 			}
 			want.WriteString("\x1b[<0;2;2M\x1b[<32;3;3M\x1b[<0;3;3m\x1b[<0;4;4M\x1b[<0;5;5M\x1b[<64;1;1M!")
 			a.arguments = map[project.Target]programArguments{a.target: {values: []string{"\x1b[?1002h\x1b[?1006hmouse", fmt.Sprint(want.Len()), "1"}}}
-			a.startJob(cmdRun, nil, true)
+			press(a, tcell.KeyCtrlP, "rt")
 			awaitProgram(t, a, "mouse ready")
 			a.mouse.disabled = true
 			click(a, 1, 0)
@@ -449,7 +449,7 @@ func TestTerminalMouseDelve(t *testing.T) {
 	}
 	const down = "\x1b[<0;1;1M"
 	a.arguments = map[project.Target]programArguments{a.target: {values: []string{"\x1b[?1003h\x1b[?1006hdrag", fmt.Sprint(len(down)), "1"}}}
-	a.startJob(cmdDebug, nil, true)
+	press(a, tcell.KeyCtrlP, "rb")
 	awaitProgram(t, a, "drag ready")
 	mouse(a, 0, 0, tcell.Button1)
 	wait(t, a)

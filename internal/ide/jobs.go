@@ -69,10 +69,7 @@ func (a *app) buildSources() []project.Source {
 // Freeze source text while the worker resolves imports and saves. Even Stop
 // must deliver the list of completed writes before editing can resume.
 func (a *app) start(action commandID, dest *project.Destination) {
-	a.startJob(action, dest, false)
-}
-
-func (a *app) startJob(action commandID, dest *project.Destination, fullScreen bool) {
+	fullScreen := action == cmdRunTerminal || action == cmdDebugTerminal
 	a.stopNavigation()
 	a.stopDiscovery()
 	target, saved, origin := a.target, a.savedTarget, a.targetOrigin
@@ -90,7 +87,7 @@ func (a *app) startJob(action commandID, dest *project.Destination, fullScreen b
 		preparing:   true,
 		priorStatus: a.status,
 	}
-	launch := action == cmdRun || action == cmdDebug
+	launch := fullScreen || action == cmdRun || action == cmdDebug
 	if launch {
 		a.clearRecall()
 		if fullScreen {
@@ -105,7 +102,7 @@ func (a *app) startJob(action commandID, dest *project.Destination, fullScreen b
 	}
 	a.job = j
 	a.status = "Checking target…"
-	req := runner.Request{BuildOnly: !launch, Debug: action == cmdDebug, Commands: j.commands, Input: j.input}
+	req := runner.Request{BuildOnly: !launch, Debug: action == cmdDebug || action == cmdDebugTerminal, Commands: j.commands, Input: j.input}
 	if j.program != nil {
 		req.Terminal = j.program.transport
 	}

@@ -149,6 +149,8 @@ var menus = []menu{
 	{"Run", []command{
 		bind(cmdRun, "&Run", tcell.KeyCtrlR),
 		bind(cmdDebug, "&Debug", 0),
+		bind(cmdRunTerminal, "Run in &Terminal", 0),
+		bind(cmdDebugTerminal, "De&bug in Terminal", 0),
 		bind(cmdStop, "&Stop", tcell.KeyCtrlC),
 		bind(cmdSendCtrlP, "Send Ctrl+&P", 0),
 		bind(cmdArguments, "&Arguments", 0),
@@ -476,7 +478,7 @@ func (a *app) disabledIn(id commandID, view string) string {
 	}
 	if a.lang.preview != nil {
 		switch id {
-		case cmdBack, cmdForward, cmdDefinition, cmdHover, cmdHelp, cmdAbout, cmdRestart, cmdExit, cmdColors, cmdNumbers, cmdAutoIdentifiers, cmdTabWidth, cmdRun, cmdDebug, cmdBuild, cmdStop, cmdProblems, cmdMessages, cmdNextWindow, cmdPrevWindow, cmdWindowSelector:
+		case cmdBack, cmdForward, cmdDefinition, cmdHover, cmdHelp, cmdAbout, cmdRestart, cmdExit, cmdColors, cmdNumbers, cmdAutoIdentifiers, cmdTabWidth, cmdRun, cmdDebug, cmdRunTerminal, cmdDebugTerminal, cmdBuild, cmdStop, cmdProblems, cmdMessages, cmdNextWindow, cmdPrevWindow, cmdWindowSelector:
 		default:
 			return "Read only • return with Esc"
 		}
@@ -731,7 +733,7 @@ func (a *app) execute(id commandID) {
 	case cmdArguments, cmdBuildAs:
 		a.configureCommand(id)
 		return
-	case cmdBuild, cmdRun, cmdDebug:
+	case cmdBuild, cmdRun, cmdDebug, cmdRunTerminal, cmdDebugTerminal:
 		if a.paused == nil {
 			if a.current().path == "" && a.target.Dir == "" && a.targetOrigin == "" {
 				a.pending = id

@@ -9,11 +9,13 @@ usable with default terminal settings. Do not assign function or Alt keys.
 | Toggle Breakpoint | Ctrl+K, T | D, B |
 | Build | Ctrl+B | C, B |
 | Debug | Menu or Command Palette | R, D |
+| Run in Terminal / Debug in Terminal | Menu or Command Palette | R, T / R, B |
+| Send Ctrl+P during play | Run menu | R, P |
 | Run or Continue | Ctrl+R | R, R |
 | Step Into / Step Over | I / O in paused source | D, I / O |
 | Locals | While paused | D, L |
 | User Screen | Ctrl+Q, U from source | W, U |
-| Stop | Ctrl+C during a job | R, S |
+| Stop | Ctrl+C from source or the menu | R, S |
 
 Run ignores breakpoints. Debug starts Delve and stops at the first executable
 line of `main()` when no breakpoints apply. While paused, Ctrl+R continues.
@@ -29,7 +31,12 @@ Ctrl+P, ? explains the current context. Press ? on a menu row to inspect
 availability. Esc returns one level. Ctrl+C stops even from help and ignores
 late debugger events during shutdown.
 
-For a step waiting on input, open the User Screen with Ctrl+Q, U. Enter
+[Full-screen Run and Debug](USER_GUIDE.md#full-screen-run-and-debug) reserve
+only Ctrl+P during play. Press U on the menu bar for source or Ctrl+C to
+stop. From paused source, Ctrl+Q, U opens the frozen display. Esc returns
+to the same stop. A step waiting for terminal input opens the live display.
+
+For an ordinary Debug step waiting on input, open the User Screen with Ctrl+Q, U. Enter
 sends the line, Ctrl+U clears it and Ctrl+D on an empty line closes input.
 Ctrl+Q and Ctrl+K leave the next character for the program. File → Exit
 remains available. Esc returns to source without stopping.

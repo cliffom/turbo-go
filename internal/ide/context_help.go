@@ -19,6 +19,8 @@ Enter confirms without running. Ctrl+U then Enter clears. Esc keeps the previous
 
 // Look up effects by catalog ID. Labels, keys and availability come from
 // the live command so a topic cannot advertise a different binding.
+const terminalGuide = "Ctrl+P opens the IDE menu. U shows source. Ctrl+Q, U returns. During play Esc and Ctrl+C go to the program. Use Ctrl+P then Ctrl+C to stop. Ctrl+P, R, P sends Ctrl+P."
+
 var effects = map[commandID]string{
 	cmdViewBottom:      "Move to the last visible line, keeping the column where possible.",
 	cmdViewTop:         "Move to the first visible line, keeping the column where possible.",
@@ -79,6 +81,8 @@ var effects = map[commandID]string{
 	cmdMatchBracket:    "Jump to the partner of the Go delimiter under the cursor or immediately before it.",
 	cmdDebug:           "Start Delve with the selected command. Stop at breakpoints or at the first executable line of main if none apply.",
 	cmdRun:             "Save relevant edits, build and run the selected command. Run ignores breakpoints. When paused, continue execution.",
+	cmdRunTerminal:     "Build and run full screen, ignoring breakpoints. " + terminalGuide,
+	cmdDebugTerminal:   "Debug full screen with Delve. Ctrl+Q, U inspects the frozen display. Esc returns to Locals. " + terminalGuide,
 	cmdSendCtrlP:       "Close the menu and send one Ctrl+P to the running terminal program.",
 	cmdStop:            "Cancel discovery, building, running or debugging.",
 	cmdBuild:           "Save relevant edits and compile the selected command without running it.",
@@ -363,7 +367,7 @@ func (a *app) helpContent() (string, string) {
 	if id == cmdBuildAs && a.lastExport != "" {
 		text += "\n\nLast executable built in this workspace\n" + a.lastExport
 	}
-	if id == cmdRun || id == cmdDebug || id == cmdTarget || id == cmdBuild || id == cmdArguments || id == cmdBuildAs {
+	if id == cmdRun || id == cmdDebug || id == cmdRunTerminal || id == cmdDebugTerminal || id == cmdTarget || id == cmdBuild || id == cmdArguments || id == cmdBuildAs {
 		text += "\n\n" + a.targetHelp()
 	}
 	if !menu && id == cmdReload {

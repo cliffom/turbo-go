@@ -38,7 +38,7 @@ func main(){
 	var old *job
 	for _, mode := range []string{"menu", "help", "hidden", "fail", "panic", "live"} {
 		a.arguments = map[project.Target]programArguments{target: {values: []string{mode}}}
-		a.startJob(cmdRun, nil, true)
+		press(a, tcell.KeyCtrlP, "rt")
 		if a.recall.Final != nil {
 			t.Fatal("old recall survived")
 		}
@@ -128,7 +128,7 @@ func main(){
 	if err := a.open(file); err != nil {
 		t.Fatal(err)
 	}
-	a.startJob(cmdDebug, nil, true)
+	press(a, tcell.KeyCtrlP, "rb")
 	wait(t, a)
 	if a.paused == nil {
 		t.Fatal(a.status, a.items)
@@ -161,7 +161,7 @@ func main(){fmt.Print("ready");time.Sleep(time.Minute)}`)
 	if err := a.open(file); err != nil {
 		t.Fatal(err)
 	}
-	a.startJob(cmdRun, nil, true)
+	press(a, tcell.KeyCtrlP, "rt")
 	j := a.job
 	defer func() {
 		a.shutdown()
@@ -185,7 +185,7 @@ func TestTerminalBuildFailure(t *testing.T) {
 	if err := a.open(file); err != nil {
 		t.Fatal(err)
 	}
-	a.startJob(cmdRun, nil, true)
+	press(a, tcell.KeyCtrlP, "rt")
 	p := a.job.program
 	a.resizeProgram()
 	wait(t, a)
