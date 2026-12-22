@@ -637,6 +637,9 @@ func (a *app) draw() {
 			a.drawProgram(p.screen.FrameForDraw(&p.scratch), w, h)
 		}
 		if a.menu < 0 && !modal {
+			if a.recallFooter() {
+				a.footer(w, h-1)
+			}
 			s.Show()
 			return
 		}

@@ -86,6 +86,22 @@ func main(){
 		if !strings.Contains(screenText(a), "FINAL") {
 			t.Fatal(mode, screenText(a))
 		}
+		press(a, tcell.KeyCtrlQ)
+		if !strings.Contains(screenText(a), "Ctrl+Q,") {
+			t.Error("hidden prefix")
+		}
+		press(a, tcell.KeyTab)
+		if a.prefix.first != 0 || a.recall.Final.Alternate || a.prefix.notice == "" || !strings.Contains(screenText(a), a.prefix.notice) {
+			t.Fatal("unresolved prefix", screenText(a))
+		}
+		press(a, "q", tcell.KeyCtrlQ)
+		if a.exiting {
+			t.Fatal("stale exit")
+		}
+		clickHint(t, a, "Esc Cancel")
+		if a.prefix.first != 0 || strings.Contains(screenText(a), "Esc Cancel") {
+			t.Fatal("footer still active")
+		}
 		press(a, tcell.KeyTab)
 		if !strings.HasPrefix(screenText(a), "PLAY") {
 			t.Fatal(mode, screenText(a))

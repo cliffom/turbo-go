@@ -223,3 +223,7 @@ func (a *app) clearRecall() { a.recall = terminal.Recall{} }
 func (a *app) recalling() bool {
 	return a.view == viewUserScreen && a.recall.Final != nil && !a.programVisible()
 }
+
+func (a *app) recallFooter() bool {
+	return a.recalling() && (a.prefix.first != 0 || a.prefix.notice != "" || a.prefix.repeat != single)
+}
