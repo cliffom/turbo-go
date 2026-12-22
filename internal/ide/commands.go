@@ -149,7 +149,10 @@ var menus = []menu{
 	{"Run", []command{
 		bind(cmdRun, "&Run", tcell.KeyCtrlR),
 		bind(cmdDebug, "&Debug", 0),
+		bind(cmdRunTerminal, "Run in &Terminal", 0),
+		bind(cmdDebugTerminal, "De&bug in Terminal", 0),
 		bind(cmdStop, "&Stop", tcell.KeyCtrlC),
+		bind(cmdSendCtrlP, "Send Ctrl+&P", 0),
 		bind(cmdArguments, "&Arguments", 0),
 	}},
 	{"Compile", []command{
@@ -440,6 +443,8 @@ func searchNavigation(id commandID) bool {
 	return false
 }
 
+func (id commandID) terminalLaunch() bool { return id == cmdRunTerminal || id == cmdDebugTerminal }
+
 // disabled returns the same explanation for menu and shortcut invocation.
 func (a *app) disabled(id commandID) string {
 	return a.disabledIn(id, a.view)
@@ -475,7 +480,7 @@ func (a *app) disabledIn(id commandID, view string) string {
 	}
 	if a.lang.preview != nil {
 		switch id {
-		case cmdBack, cmdForward, cmdDefinition, cmdHover, cmdHelp, cmdAbout, cmdRestart, cmdExit, cmdColors, cmdNumbers, cmdAutoIdentifiers, cmdTabWidth, cmdRun, cmdDebug, cmdBuild, cmdStop, cmdProblems, cmdMessages, cmdNextWindow, cmdPrevWindow, cmdWindowSelector:
+		case cmdBack, cmdForward, cmdDefinition, cmdHover, cmdHelp, cmdAbout, cmdRestart, cmdExit, cmdColors, cmdNumbers, cmdAutoIdentifiers, cmdTabWidth, cmdRun, cmdDebug, cmdRunTerminal, cmdDebugTerminal, cmdBuild, cmdStop, cmdProblems, cmdMessages, cmdNextWindow, cmdPrevWindow, cmdWindowSelector:
 		default:
 			return "Read only • return with Esc"
 		}
@@ -536,6 +541,11 @@ func (a *app) disabledIn(id commandID, view string) string {
 		}
 	case cmdHelp, cmdAbout, cmdNumbers, cmdAutoIdentifiers, cmdColors, cmdTabWidth, cmdScreen, cmdExit:
 		return ""
+	case cmdSendCtrlP:
+		if view == viewUserScreen && a.liveProgram() && a.menu >= 0 && a.menuOwner == a.inputOwner() && a.prompt == "" {
+			return ""
+		}
+		return "Open the menu from a live terminal"
 	case cmdStop:
 		if a.job != nil && a.job.stopping {
 			return "Stopping..."
@@ -610,6 +620,10 @@ func (a *app) navigationFeedback(message string) {
 }
 
 func (a *app) execute(id commandID) {
+	// Help describes the underlying menu but cannot send input through it.
+	if id == cmdSendCtrlP && a.topic != nil {
+		return
+	}
 	// A footer command can arrive without a preceding keyboard event.
 	a.interruptNavigation()
 	a.prefix = pendingPrefix{}
@@ -721,7 +735,7 @@ func (a *app) execute(id commandID) {
 	case cmdArguments, cmdBuildAs:
 		a.configureCommand(id)
 		return
-	case cmdBuild, cmdRun, cmdDebug:
+	case cmdBuild, cmdRun, cmdDebug, cmdRunTerminal, cmdDebugTerminal:
 		if a.paused == nil {
 			if a.current().path == "" && a.target.Dir == "" && a.targetOrigin == "" {
 				a.pending = id
@@ -809,6 +823,10 @@ func (a *app) execute(id commandID) {
 	case cmdAdjust:
 		a.beginAdjustment()
 		return
+	case cmdSendCtrlP:
+		p := a.job.program
+		a.terminalInputError(p.screen.Key(tcell.NewEventKey(tcell.KeyCtrlP, 0, 0), p.transport.Send))
+		return
 	case cmdScreen:
 		if a.view == viewUserScreen {
 			a.closeView()
@@ -844,6 +862,13 @@ func (a *app) execute(id commandID) {
 		}
 		a.stopNavigation()
 		a.job.running = command != debug.Continue
+		if a.job.program != nil {
+			a.leaveProgram()
+			a.job.program.screen.Resume()
+			a.job.program.transport.ResumeInput()
+			a.job.running = true
+			a.view = viewUserScreen
+		}
 		a.job.commands <- command
 		a.paused = nil
 		a.source = nil

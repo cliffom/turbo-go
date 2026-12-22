@@ -14,6 +14,10 @@ import (
 // Keep only the last frame's painted cells. Windows are in paint order,
 // including the effective viewport of unfocused documents.
 type pointer struct {
+	program, motion, canceled bool
+	button                    tcell.ButtonMask
+	programChanged            time.Time
+
 	disabled, held        bool
 	trackingMenu          *menu
 	size                  image.Point
@@ -137,13 +141,22 @@ func (a *app) beginFrame(w, h int) {
 	if !m.disabled && w >= 40 && h >= 14 && a.menu >= 0 && a.item != headingOnly && a.topic == nil && a.prompt == "" {
 		active = a.activeMenu()
 	}
-	// Request motion only for menu inspection.
-	if active != nil && m.trackingMenu == nil {
-		a.screen.EnableMouse(tcell.MouseMotionEvents)
-	} else if active == nil && m.trackingMenu != nil {
-		a.screen.EnableMouse(tcell.MouseDragEvents)
-	}
 	size := image.Pt(w, h)
+	program := (a.programVisible() || a.recalling() && !a.recallFooter()) && a.menu < 0 && a.topic == nil && a.prompt == ""
+	if m.program != program || program && size != m.size {
+		m.cancelProgram()
+		m.program = program
+		m.programChanged = time.Now()
+	}
+	motion := !m.disabled && (active != nil || program && a.liveProgram() && a.job.program.screen.MouseMotion())
+	if motion != m.motion {
+		m.motion = motion
+		if motion {
+			a.screen.EnableMouse(tcell.MouseMotionEvents)
+		} else {
+			a.screen.EnableMouse(tcell.MouseDragEvents)
+		}
+	}
 	m.listWheel, m.listSlide = nil, nil
 	if m.size != size || active != m.trackingMenu {
 		// Both halves of a click may already be queued for the old dropdown.
@@ -199,16 +212,20 @@ func (a *app) cancelDrag() {
 	}
 }
 
-// Dispatch every event. Only passive menu motion can leave the previous
+// Dispatch every event. Program input waits for damage and passive menu motion can reuse the previous
 // frame in place. A button release can commit a gesture even on the same row.
 func (a *app) dispatchInput(ev tcell.Event) bool {
 	m := &a.mouse
 	e, mouse := ev.(*tcell.EventMouse)
+	grid := mouse && m.program
 	hover := mouse && e.Buttons() == tcell.ButtonNone && m.trackingMenu != nil &&
 		!m.held && m.pressed.name == "" && m.drag == nil && m.selecting == nil && m.thumbOffset == 0 &&
 		!a.pasting && !a.loading && !a.switching && m.size == image.Pt(a.screen.Size())
 	before := a.menuPosition
 	a.inputEvent(ev)
+	if grid {
+		return !a.programVisible() && !a.recalling()
+	}
 	return !hover || before != a.menuPosition
 }
 
@@ -217,8 +234,30 @@ func (a *app) mouseEvent(e *tcell.EventMouse) {
 	if m.disabled {
 		return
 	}
-	p := image.Pt(e.Position())
 	buttons := e.Buttons()
+	if m.canceled || !e.When().After(m.programChanged) {
+		if buttons == 0 {
+			m.canceled = false
+			m.held = false
+			m.button = 0
+			m.cancelAction()
+		} else if buttons&pointerButtons != 0 {
+			m.canceled = true
+		}
+		return
+	}
+	if m.program {
+		a.programMouse(e)
+		return
+	}
+	// The IDE ignores secondary presses, but owns their motion and release
+	// even if a keyboard command returns to the program mid-gesture.
+	if a.job != nil && a.job.program != nil && buttons&(pointerButtons&^tcell.ButtonPrimary) != 0 {
+		m.cancelProgram()
+		m.canceled = true
+		return
+	}
+	p := image.Pt(e.Position())
 	if buttons != tcell.ButtonNone && !m.held {
 		// Only a visible footer control may use a pending command.
 		footerHit := buttons == tcell.Button1 && p.Y == m.size.Y-1 &&
@@ -607,4 +646,42 @@ func (a *app) wheel(p image.Point, button tcell.ButtonMask) {
 		}
 		v.scrollTo(v.first + delta)
 	}
+}
+
+const pointerButtons = tcell.Button1 | tcell.Button2 | tcell.Button3 | tcell.Button4 | tcell.Button5 | tcell.Button6 | tcell.Button7 | tcell.Button8
+
+// Keep consuming the old gesture even when the grid is covered or gone.
+func (m *pointer) cancelProgram() {
+	if m.button != 0 || m.held {
+		m.canceled = true
+	}
+	m.button = 0
+	m.held = false
+	m.cancelAction()
+}
+
+func (a *app) programMouse(e *tcell.EventMouse) {
+	m := &a.mouse
+	down := e.Buttons() & pointerButtons
+	// tcell can report a competing button without releasing the first.
+	if m.button != 0 && down != 0 && down != m.button {
+		return
+	}
+	if !a.liveProgram() || a.menu >= 0 || a.topic != nil || a.prompt != "" || a.pasting || m.size.X < 40 || m.size.Y < 14 || m.size != image.Pt(a.screen.Size()) || !e.When().After(a.inputInvalidated) {
+		m.canceled = down != 0
+		m.button = 0
+		return
+	}
+	p := a.job.program
+	sent, err := p.screen.Mouse(e, m.button, p.transport.Send)
+	if e.Buttons() == 0 {
+		m.button = 0
+	} else if down != 0 && m.button == 0 {
+		if sent {
+			m.button = down
+		} else {
+			m.canceled = true
+		}
+	}
+	a.terminalInputError(err)
 }

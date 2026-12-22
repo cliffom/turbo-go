@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/google/go-dap"
@@ -42,6 +43,10 @@ type Session struct {
 	Breakpoints []Breakpoints
 	Commands    <-chan Command
 	Input       *os.File
+	Terminal    *os.File // Optional controlling slave. Redirect only the debuggee streams.
+	Env         []string
+	ReapSession func(int) error
+	PauseInput  func(bool)
 	Running     func()
 	Paused      func(Stop)
 	Output      func(string)
@@ -72,12 +77,20 @@ func (s Session) Run(ctx context.Context) (err error) {
 	if s.Input != nil {
 		cmd.Stdin = s.Input
 	}
+	if s.Terminal != nil {
+		cmd.Stdin = s.Terminal
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
+		cmd.Env = append(cmd.Environ(), s.Env...)
+	}
 	cmd.WaitDelay = 2 * time.Second
 	var log bytes.Buffer
 	cmd.Stdout = &log
 	cmd.Stderr = &log
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("starting Delve: %w", err)
+	}
+	if s.ReapSession != nil {
+		defer func() { err = errors.Join(err, s.ReapSession(cmd.Process.Pid)) }()
 	}
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait(); closeListener() }()
@@ -210,6 +223,9 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 				return context.Canceled
 			}
 			commands = nil
+			if s.PauseInput != nil {
+				s.PauseInput(false)
+			}
 			err = send(string(command), args{"threadId": thread})
 		case msg := <-messages:
 			switch m := msg.(type) {
@@ -226,7 +242,14 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 				}
 				return fmt.Errorf("debugger %s: %s", m.Command, message)
 			case *dap.InitializeResponse:
-				err = send("launch", args{"mode": "exec", "program": s.Binary, "args": s.Args, "cwd": s.Dir, "outputMode": "remote"})
+				launch := args{"mode": "exec", "program": s.Binary, "args": s.Args, "cwd": s.Dir}
+				if s.Terminal == nil {
+					launch["outputMode"] = "remote"
+				} else {
+					path := s.Terminal.Name()
+					launch["stdinFrom"], launch["stdoutTo"], launch["stderrTo"] = path, path, path
+				}
+				err = send("launch", launch)
 			case *dap.InitializedEvent:
 				if initialized {
 					return errors.New("duplicate initialization from Delve")
@@ -261,6 +284,9 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 					s.Running()
 				}
 			case *dap.StoppedEvent:
+				if s.PauseInput != nil {
+					s.PauseInput(true)
+				}
 				thread = m.Body.ThreadId
 				stop = Stop{Reason: strings.TrimSpace(m.Body.Reason + " " + m.Body.Text)}
 				err = send("stackTrace", args{"threadId": thread, "levels": 1})
@@ -276,6 +302,9 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 				if enteringMain && frame.Name == entryFunction {
 					enteringMain = false
 					if declarationOnly(ctx, s.Dir, stop.Path, stop.Line) {
+						if s.PauseInput != nil {
+							s.PauseInput(false)
+						}
 						err = send(string(StepOver), args{"threadId": thread})
 						continue
 					}

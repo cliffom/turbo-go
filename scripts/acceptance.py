@@ -76,6 +76,14 @@ def check_sdk(tmp, env):
     for path in ("api", "test", "src/cmd/compile", "src/fmt/fmt_test.go", "src/runtime/testdata"):
         check(not (root / path).exists(), f"Unexpected SDK content: {path}")
 
+    info = run(sdk, "version", "-m", app / "tgo", env=env)
+    cvt = next(line.split() for line in info.splitlines() if line.split()[:2] == ["dep", "charm.land/cvt"])
+    notices = app / "licenses" / f"{cvt[1]}@{cvt[2]}"
+    for name in ("LICENSE", "NOTICE"):
+        check((notices / name).stat().st_size > 0, f"Missing CVT {name}")
+    for tool in ("tgo", "dlv", "gopls", "go/bin/go"):
+        run("codesign", "--verify", "--strict", app / tool, env=env)
+
     # Keep this build separate from the IDE's cold caches and self-hosting module.
     offline = dict(env, GOCACHE=str(tmp / "sdk-cache"), GOMODCACHE=str(tmp / "sdk-modules"))
     run(sdk, "build", "std", cwd=tmp, env=offline)
@@ -1596,6 +1604,133 @@ func main() {{
         self.exit()
         print("PASS Run and Delve report exit status 7 and preserve output", flush=True)
 
+    def full_screen(self):
+        source = self.repo
+        try:
+            for name, fixture in (("grid", "ide/testdata/grid"), ("tty", "runner/testdata/tty")):
+                self.repo = self.tmp / name
+                self.repo.mkdir()
+                (self.repo / "go.mod").write_text(f"module example.org/{name}\ngo 1.22\n")
+                src = (source / "internal" / fixture / "main.go").read_text()
+                (self.repo / "main.go").write_text(src)
+                self.start(f"│. ({name})")
+                if name == "grid":
+                    self.terminal_grid(src)
+                else:
+                    self.terminal_input(src)
+                self.exit()
+        finally:
+            self.repo = source
+        print("PASS offline terminal grid, hidden resize, mouse, raw input and live Delve", flush=True)
+
+    def breakpoint(self, src, statement):
+        line = next(i for i, text in enumerate(src.splitlines(), 1) if statement in text)
+        self.keys("C-j", str(line), "Enter", "C-k", "t")
+        self.expect(f"● {line:3}│", "Breakpoint set")
+        return line
+
+    def terminal_grid(self, src):
+        def grid(width, height):
+            pane = self.expect(f"{width}x{height} ", timeout=120)
+            rows = pane.splitlines()
+            check(len(rows) == height and all(len(rows[i]) == width for i in (0, -1))
+                  and rows[0][0] + rows[0][-1] + rows[-1][0] + rows[-1][-1] == "ABCD", pane)
+            return pane
+
+        self.keys("C-p", "r", "t")
+        pid = grid(80, 25).splitlines()[1].split()[0]
+        for width, height in ((40, 14), (132, 43), (80, 25)):
+            self.keys("C-p", "u")
+            self.expect("read only", "Ctrl+C Stop")
+            run(*self.tmux, "resize-window", "-x", str(width), "-y", str(height))
+            self.expect("Ctrl+C Stop", row=height - 1)
+            self.keys("C-q", "u")
+            pane = grid(width, height)
+            check(pane.splitlines()[1].split()[0] == pid, "Terminal restarted on resize")
+            capture(f"terminal-{width}", pane)
+            self.keys("C-p")
+            self.expect("U Editor", "Stop", f"{pid} {width}x{height}")
+            self.keys("Escape")
+            grid(width, height)
+        self.keys("C-p", "C-c")
+        self.expect("Stopped", EDITING)
+        self.idle()
+        line = self.breakpoint(src, "time.Sleep")
+        self.keys("C-p", "r", "b")
+        frames = []
+        for _ in range(2):
+            self.expect(f"▶● {line:3}│", " Locals ", "frame =", timeout=120)
+            self.keys("C-q", "u")
+            frames.append(grid(80, 25))
+            if len(frames) == 1:
+                self.keys("Escape", "C-r")
+        check(frames[0] != frames[1], "Continue did not advance the animation")
+        self.keys("C-c")
+        self.expect("Stopped", EDITING)
+        self.idle()
+
+    def terminal_input(self, src):
+        def arguments(value):
+            self.keys("C-p", "r", "a", "C-u", value, "Enter")
+            self.expect(EDITING)
+
+        for width, height in ((40, 14), (132, 43), (80, 25)):
+            run(*self.tmux, "resize-window", "-x", str(width), "-y", str(height))
+            self.expect(EDITING, row=height - 1)
+            arguments("x 6 1")
+            self.keys("C-p", "r", "t")
+            self.expect(f"size {width}x{height} x ready", timeout=120)
+            self.keys("Escape", "C-c", "C-q", "C-k", "?", "C-p", "r", "p")
+            self.expect("recorded 1b03110b3f10")
+            self.keys("x")
+            self.expect("Program finished", EDITING)
+            self.idle()
+
+            reports = "".join(f"\033[<0;{x};{y}{end}" for x in (1, width)
+                              for y in (1, height) for end in ("M", "m"))
+            arguments(f"mouse {len(reports)} 1")
+            self.keys("C-p", "r", "t")
+            self.expect(f"size {width}x{height} mouse ready", timeout=120)
+            self.keys("-l", reports)
+            self.expect("recorded")
+            pane = run(*self.tmux, "capture-pane", "-p")
+            check(reports.encode().hex() in "".join(pane.splitlines()), pane)
+            self.keys("C-p", "u")
+            self.expect("read only", "Ctrl+C Stop")
+            self.keys("C-c")
+            self.expect("Stopped", EDITING)
+            self.idle()
+
+        arguments("debug 3")
+        before = self.breakpoint(src, "os.OpenFile")
+        event = self.breakpoint(src, "report(buf)")
+        self.keys("C-p", "r", "b")
+        self.expect(f"▶● {before:3}│", " Locals ", timeout=120)
+        run(*self.tmux, "resize-window", "-x", "132", "-y", "43")
+        self.expect("O Step Over", row=42)
+        self.keys("C-r")
+        self.expect("size 132x43 debug ready")
+        self.keys("Up")
+        capture("terminal-event", self.expect(f"▶● {event:3}│", " Locals ", "report(buf)"))
+        self.keys("C-q", "u")
+        self.expect("debug ready")
+        self.keys("Escape", "i")
+        entry = next(i for i, text in enumerate(src.splitlines(), 1) if "func report(" in text)
+        self.expect(f"▶  {entry:3}│", "buf =", "27,91,65", " Locals ")
+        self.keys("o")
+        self.expect(f"▶  {entry + 1:3}│", "first :=", " Locals ")
+        self.keys("C-r")
+        self.expect("Program finished", EDITING)
+        self.idle()
+        self.keys("C-q", "u")
+        self.expect("recorded 1b5b41")
+        self.keys("Escape")
+        self.keys("C-p", "r", "b")
+        self.expect(f"▶● {before:3}│", " Locals ", timeout=120)
+        self.keys("C-c")
+        self.expect("Stopped", EDITING)
+        self.idle()
+
     def interactive(self):
         self.repo = self.tmp / "input"
         self.repo.mkdir()
@@ -2033,6 +2168,11 @@ if __name__ == "__main__":
             check_sdk(root, terminal.env)
             terminal.about()
             terminal.submenus()
+            # Keep the restoration test's single workspace isolated. Preserve
+            # the private Delve guard and start with empty Go caches.
+            home = root / "terminal-home"
+            home.mkdir()
+            Terminal(root, dict(terminal.env, HOME=str(home))).full_screen()
             terminal.workflow()
             terminal.drafts()
             terminal.desktop()

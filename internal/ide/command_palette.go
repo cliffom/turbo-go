@@ -66,7 +66,7 @@ func (a *app) paletteForm() form {
 	selected := matches[index]
 	a.paletteID = selected.id
 	f.detail = a.commandHintText(selected.id, true)
-	if widthOf(selected.path)+widthOf(selected.primaryKey())+5 > a.formInner(f.width) {
+	if !selected.id.terminalLaunch() && widthOf(selected.path)+widthOf(selected.primaryKey())+5 > a.formInner(f.width) {
 		f.detail = selected.path
 	}
 	// A double-click selects its row before invoking open, even if the old row was disabled.

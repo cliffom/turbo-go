@@ -170,7 +170,7 @@ func (a *app) inputEvent(ev tcell.Event) {
 			a.skippingPaste = true
 			return
 		}
-		if a.topic == nil || a.topic.lookup == nil {
+		if !a.skippingPaste && (a.topic == nil || a.topic.lookup == nil) {
 			a.prefix = pendingPrefix{}
 			a.localNav = false
 		}
@@ -192,6 +192,9 @@ func (a *app) inputEvent(ev tcell.Event) {
 		return
 	case *tcell.EventFocus:
 		if !e.Focused {
+			if a.mouse.program {
+				a.mouse.cancelProgram()
+			}
 			a.mouse.cancelAction()
 			a.mouse.thumbOffset = 0
 			a.dismissLanguage()
@@ -243,6 +246,9 @@ func (a *app) inputEvent(ev tcell.Event) {
 			}
 			if f, ok := a.activeForm(); ok {
 				f.paste(a.paste.String())
+			} else if a.liveProgram() {
+				p := a.job.program
+				a.terminalInputError(p.screen.Paste(a.paste.String(), p.transport.SendPaste))
 			} else if a.acceptingInput() {
 				a.job.line.typeInput(a.paste.String())
 			} else if a.editable() {
@@ -299,6 +305,7 @@ func (a *app) applyStartup(r startup) error {
 		a.recent, a.items = nil, nil
 		a.useProblems, a.docked = false, false
 		a.stopPreview()
+		a.clearRecall()
 		a.messageDir, a.failedPath, a.output, a.priorView = "", "", "", ""
 		a.selected, a.scroll, a.messageOffset, a.priorScroll = 0, 0, 0, 0
 		a.status = ""

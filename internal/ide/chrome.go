@@ -155,6 +155,9 @@ func (a *app) hints(available int) []hint {
 			action, other = other, action
 		}
 		return []hint{{key: "↔↕", label: action}, keyHint(tcell.KeyTab, "Tab", other), keyHint(tcell.KeyEnter, "Enter", "OK"), keyHint(tcell.KeyEsc, "Esc", "Cancel"), {key: "Shift+arrows", label: "Resize"}}
+	case a.menu >= 0 && a.item == headingOnly && a.liveProgram():
+		return []hint{{key: "U", label: "Editor", binding: commandByID(cmdScreen)}, commandHint(cmdStop),
+			{label: a.activeMenu().name}, commandHint(cmdHelp), back}
 	case a.menu >= 0 && a.item == headingOnly:
 		h := []hint{{label: a.activeMenu().name}}
 		if a.disabled(cmdStop) == "" {

@@ -164,6 +164,7 @@ func (a *app) helpRows(w int) []string {
 	add("In Messages or Live Problems", diagnosticGuide)
 	add("Select Target applies across windows. Error jumps wrap in Messages or Live Problems. A failed build selects Messages. Enter jumps.", sections[7])
 	group("Run")
+	add("Terminal programs use the full screen. "+terminalGuide, "After exit, Ctrl+Q, U recalls the grid. Tab switches screens when both were saved.")
 	group("Debug")
 	add("I and O step only in paused source. Run ignores breakpoints. "+commandByID(cmdDebug).menuKeys()+" starts Delve. Try line 7 in a new project created with Ctrl+P, F, N.", "● Breakpoint   ▶ Execution", "Navigation leaves ▶ in place. Without source you can still step, continue, stop or use Ctrl+Q, U for the User Screen.", "Enter sends a line. Ctrl+D ends input. During input use File → Exit.", sections[8])
 	group("Window")

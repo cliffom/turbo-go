@@ -20,17 +20,23 @@ func (a *app) acceptingInput() bool {
 
 func (a *app) acceptingInputIn(view string) bool {
 	j := a.job
-	return view == viewUserScreen && j != nil && j.running && !j.stopping && !j.eof && a.paused == nil
+	return view == viewUserScreen && j != nil && j.program == nil && j.running && !j.stopping && !j.eof && a.paused == nil
 }
 
 func (a *app) appendOutput(chunk string) {
-	a.output += chunk
-	if len(a.output) > 64*1024 {
-		a.output = a.output[len(a.output)-64*1024:]
-		for len(a.output) > 0 && !utf8.RuneStart(a.output[0]) {
-			a.output = a.output[1:]
+	a.output = boundedOutput(a.output, chunk)
+}
+
+func boundedOutput(output, chunk string) string {
+	const outputLimit = 64 << 10
+	output += chunk
+	if len(output) > outputLimit {
+		output = output[len(output)-outputLimit:]
+		for len(output) > 0 && !utf8.RuneStart(output[0]) {
+			output = output[1:]
 		}
 	}
+	return output
 }
 
 // programKey handles the editable draft. Only Enter can submit text, even

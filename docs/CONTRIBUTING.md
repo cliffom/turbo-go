@@ -119,6 +119,27 @@ changes to shared dependencies. Follow the [offline template checks](#offline-gr
 for starter updates, including indirect dependencies. The generator
 supplies the gallery and vendored sources from the starter module.
 
+### Terminal emulator
+
+Keep CVT in the IDE module only. To update it, run `go get charm.land/cvt@VERSION`
+with the proposed tag, then `go mod tidy`. Review the module and checksum
+diffs, minimum Go versions and transitive licenses, including CVT’s Apache
+2.0 license and NOTICE. Check the archive for notices of linked modules.
+CI runs the following pure Go checks alongside the usual race and live
+tool tests. Delve remains a separate executable.
+
+Use a fresh temporary directory as GOMODCACHE. Run the download online,
+then repeat the checks offline with the same cache and local Go toolchain.
+
+```sh
+export GOMODCACHE="$(mktemp -d)"
+go mod download
+export GOPROXY=off GOTOOLCHAIN=local CGO_ENABLED=0
+go mod verify
+go test -count=1 ./internal/terminal
+go build -o bin/tgo-pure ./cmd/tgo
+```
+
 ## Pull request review
 
 1. Inspect the full change against the merge base with the current target branch.
@@ -155,9 +176,10 @@ the package that should own it. Leave unrelated cleanup for a separate change.
 | `internal/ide` | Event loop, commands, focus, menus, dialogs, screen layout and job updates | Only the UI goroutine mutates documents or draws. |
 | `internal/editor` | Text, positions, editing, history, breakpoints and formatting | Standard library only. No filesystem, network, processes or terminal types. |
 | `internal/project` | Paths, modules, workspace and target discovery, source loading, directory scans, fuzzy matching, recent paths, session storage and safe saves | Define Go metadata queries and interpret their results. No child processes or UI state. Use doublestar for matching .gitignore globs in project scans. Only the Darwin project publisher imports `x/sys/unix` for exclusive directory rename. |
-| `internal/runner` | SDK processes, build artifacts, package execution, input pipes, output, macOS clipboard commands, cancellation and debug launch | Take a request snapshot. Emit events without touching the UI. |
+| `internal/terminal` | CVT, input modes, local replies and immutable screen captures | Feed raw PTY events in order. Queue replies without blocking. Freeze after the runner drains a stop, resize the live grid behind the snapshot and release it on resume. Close joins the reply reader. |
+| `internal/runner` | SDK processes, build artifacts, package execution, input pipes, controlling PTYs, output, macOS clipboard commands, cancellation and debug launch | Take a request snapshot. Emit events without touching the UI. |
 | `internal/lsp` | gopls protocol, workspace folders, document synchronization, requests and recovery | Exchange immutable snapshots and typed events. Use `internal/runner` to launch the server and `internal/project` for scratch modules and library paths. |
-| `internal/debug` | Delve lifetime, socket, DAP messages and paused state | Keep wire types private. Emit typed stops and accept debugger commands. |
+| `internal/debug` | Delve lifetime, socket, DAP messages and paused state | Keep the DAP socket and diagnostics separate from PTY bytes. Keep wire types private. Emit typed stops and accept debugger commands. |
 | `templates/graphics` (separate module) | Starter source, Turbo Graphics pin and dependency checksums | Keep graphics dependencies out of the IDE and console starter. |
 
 The linter configuration in `.golangci.yml` checks package imports in production code. Cross-package integration tests may exercise the real collaborators. Keep implementation details private and add a package only when it has a distinct responsibility.
@@ -719,6 +741,22 @@ PAX metadata and macOS sidecar files. To check an existing archive, run
 `make release` runs `./scripts/smoke.sh` against the unpacked archive in an
 80×25 terminal with empty Go caches, module downloads disabled and no Go
 tools on the initial PATH.
+
+## Packaged terminal verification
+
+Run the [packaged acceptance suite](#multi-file-acceptance-on-turbo-go-itself)
+for changes to Run, Debug or terminal handling. It checks signatures and
+the linked CVT module’s LICENSE and NOTICE. The grid and raw recorder in
+`internal/ide/testdata/grid` and `internal/runner/testdata/tty` need only
+the bundled standard library. The suite injects keys and mouse reports via
+tmux, checks corners and hidden resize at all three sizes and steps with
+the packaged Delve. Inspect the `dist/acceptance-terminal-*.txt` captures.
+
+Keep external program trials separate. Use the
+[full-screen walkthrough](TERMINAL_PLAN.md) with a disposable gofly checkout
+and a nested IDE. Record injected PTY results separately from physical
+Terminal.app and Kitty input, colors, cursor, selection and resize outside
+tmux. Verify the installed launcher resolves its private SDK and tools.
 
 ## Multi-file acceptance on Turbo Go itself
 

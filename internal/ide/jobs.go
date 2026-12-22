@@ -13,6 +13,7 @@ import (
 )
 
 type job struct {
+	program                            *programScreen
 	input                              chan string
 	line                               textField
 	running, eof                       bool
@@ -26,6 +27,7 @@ type job struct {
 }
 
 type update struct {
+	owner     *job
 	builtPath string
 	runner.Event
 	prepared *preparation
@@ -67,6 +69,7 @@ func (a *app) buildSources() []project.Source {
 // Freeze source text while the worker resolves imports and saves. Even Stop
 // must deliver the list of completed writes before editing can resume.
 func (a *app) start(action commandID, dest *project.Destination) {
+	fullScreen := action.terminalLaunch()
 	a.stopNavigation()
 	a.stopDiscovery()
 	target, saved, origin := a.target, a.savedTarget, a.targetOrigin
@@ -74,7 +77,8 @@ func (a *app) start(action commandID, dest *project.Destination) {
 		origin = a.current().discoveryPath()
 	}
 	sources := a.buildSources()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, fail := context.WithCancelCause(context.Background())
+	cancel := func() { fail(context.Canceled) }
 	j := &job{
 		cancel:      cancel,
 		commands:    make(chan debug.Command, 1),
@@ -83,16 +87,25 @@ func (a *app) start(action commandID, dest *project.Destination) {
 		preparing:   true,
 		priorStatus: a.status,
 	}
-	launch := action == cmdRun || action == cmdDebug
+	launch := fullScreen || action == cmdRun || action == cmdDebug
 	if launch {
-		j.input = make(chan string, 16)
+		a.clearRecall()
+		if fullScreen {
+			w, h := a.screen.Size()
+			j.program = newProgramScreen(w, h, fail)
+		} else {
+			j.input = make(chan string, 16)
+		}
 		for _, d := range a.windows {
 			j.positions = append(j.positions, cursorState{d, d.Row(), d.Col(), d.top, d.left, d.Anchor()})
 		}
 	}
 	a.job = j
 	a.status = "Checking target…"
-	req := runner.Request{BuildOnly: !launch, Debug: action == cmdDebug, Commands: j.commands, Input: j.input}
+	req := runner.Request{BuildOnly: !launch, Debug: action == cmdDebug || action == cmdDebugTerminal, Commands: j.commands, Input: j.input}
+	if j.program != nil {
+		req.Terminal = j.program.transport
+	}
 	// Snapshot on the UI goroutine. The worker matches these copies to the
 	// selected build after resolving unsaved imports and build constraints.
 	var arguments map[project.Target]programArguments
@@ -114,11 +127,11 @@ func (a *app) start(action commandID, dest *project.Destination) {
 		defer cancel()
 		p, err := prepare(ctx, target, saved, origin, sources)
 		if ctx.Err() != nil {
-			err = ctx.Err()
+			err = context.Cause(ctx)
 		}
 		done := err != nil || len(p.choices) > 0
 		select {
-		case a.updates <- update{prepared: &p, done: done, err: err}:
+		case a.updates <- update{owner: j, prepared: &p, done: done, err: err}:
 		case <-a.quit:
 			return
 		}
@@ -133,8 +146,17 @@ func (a *app) start(action commandID, dest *project.Destination) {
 			}
 		}
 		emit := func(e runner.Event) {
+			if p := j.program; p != nil {
+				if e.Data != "" {
+					p.feed(e.Data)
+					return
+				}
+				if e.Paused != nil {
+					p.screen.Freeze()
+				}
+			}
 			select {
-			case a.updates <- update{Event: e}:
+			case a.updates <- update{owner: j, Event: e}:
 			case <-ctx.Done():
 			}
 		}
@@ -148,16 +170,19 @@ func (a *app) start(action commandID, dest *project.Destination) {
 			err = req.Run(ctx, emit)
 		}
 		if ctx.Err() != nil && builtPath == "" {
-			err = ctx.Err()
+			err = context.Cause(ctx)
 		}
 		select {
-		case a.updates <- update{done: true, err: err, builtPath: builtPath}:
+		case a.updates <- update{owner: j, done: true, err: err, builtPath: builtPath}:
 		case <-a.quit:
 		}
 	}()
 }
 
 func (a *app) update(u update) {
+	if a.job == nil || u.owner != nil && u.owner != a.job {
+		return
+	}
 	defer a.validateInput()
 	// A late Stop cannot undo an executable already published.
 	if a.job.stopping && u.builtPath == "" {
@@ -180,7 +205,7 @@ func (a *app) update(u update) {
 		}
 		if len(p.choices) == 0 && !errors.Is(u.err, context.Canceled) {
 			a.view = ""
-			if a.job.input != nil {
+			if a.job.input != nil || a.job.program != nil {
 				a.output, a.scroll = "", 0
 			}
 			a.status = "Building…"
@@ -189,18 +214,28 @@ func (a *app) update(u update) {
 	// Stop must not reopen a view or navigate to a queued pause. Retain
 	// output already sent by the worker so User Screen can still show it.
 	if u.Output != "" {
-		a.appendOutput(u.Output)
+		if p := a.job.program; p != nil {
+			p.diagnostics = boundedOutput(p.diagnostics, u.Output)
+		} else {
+			a.appendOutput(u.Output)
+		}
 	}
 	if a.job.stopping && !u.done {
 		return
 	}
-	if u.Started && a.paused == nil {
+	if u.Started && a.paused == nil && (a.job.program == nil || !a.job.running) {
+		if a.job.program != nil {
+			a.leaveProgram()
+		}
 		a.job.running = true
 		a.status = "Running"
 		a.view = viewUserScreen
 		a.scroll = 0
 	}
 	if p := u.Paused; p != nil {
+		if a.job.program != nil {
+			a.leaveProgram()
+		}
 		a.cancelRead()
 		a.job.running = false
 		a.paused = p
@@ -230,6 +265,14 @@ func (a *app) finishJob(u update) {
 		}
 		c.doc.top, c.doc.left = c.top, c.left
 	}
+	if j.program != nil {
+		a.leaveProgram()
+		a.view = ""
+		if !j.exitAfterStop && (j.running || a.paused != nil || j.program.received) {
+			a.recall = j.program.screen.Recall()
+		}
+	}
+	j.program.close()
 	a.job = nil
 	a.paused = nil
 	a.source = nil
@@ -243,7 +286,11 @@ func (a *app) finishJob(u update) {
 		a.saveFailed(a.exactPath(u.prepared.Conflict), u.err)
 	case u.err != nil:
 		a.status = "Failed"
-		a.messages(u.err.Error())
+		message := u.err.Error()
+		if j.program != nil && j.program.diagnostics != "" {
+			message += "\n" + j.program.diagnostics
+		}
+		a.messages(message)
 		if j.dir != "" {
 			a.messageDir = j.dir
 		}
@@ -262,6 +309,8 @@ func (a *app) finishJob(u update) {
 		a.status = "Build successful"
 	default:
 		a.status = "Program finished"
-		a.view = viewUserScreen
+		if j.program == nil {
+			a.view = viewUserScreen
+		}
 	}
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/cliffom/turbo-go/internal/debug"
 	"github.com/cliffom/turbo-go/internal/project"
 	"github.com/cliffom/turbo-go/internal/runner"
+	"github.com/cliffom/turbo-go/internal/terminal"
 )
 
 // The event loop is the sole owner of app and the tcell screen.
@@ -90,6 +91,7 @@ type app struct {
 	skippingPaste                   bool
 	selected, scroll, messageOffset int
 	output                          string
+	recall                          terminal.Recall
 	paused                          *debug.Stop
 	job                             *job
 	updates                         chan update
@@ -257,6 +259,8 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, 
 			a.finishParse(names)
 		case event := <-a.lang.events:
 			a.languageEvent(event)
+		case <-a.terminalDamage():
+		// Coalesced by the worker. The next draw reads the latest frame.
 		case u := <-a.updates:
 			a.update(u)
 		case versions := <-a.versionResult:
@@ -282,6 +286,7 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, 
 				return e
 			case *tcell.EventResize:
 				a.cancelDrag()
+				a.resizeProgram()
 				s.Sync()
 			default:
 				redraw = a.dispatchInput(ev)
@@ -306,6 +311,7 @@ func (a *app) editable() bool {
 // shutdown joins the worker before the terminal is restored.
 func (a *app) shutdown() {
 	close(a.quit)
+	a.clearRecall()
 	a.identifiers.stop()
 	a.parsing.stop()
 	if a.lang.cancel != nil {
@@ -325,5 +331,6 @@ func (a *app) shutdown() {
 	if a.job != nil {
 		a.job.cancel()
 		<-a.job.finished
+		a.job.program.close()
 	}
 }

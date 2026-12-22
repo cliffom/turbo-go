@@ -571,6 +571,7 @@ func (a *app) paintRows(x, y, width, start, n int, rows []string, list bool, sel
 
 // Both the terminal and the modal scratch buffer use tcell's cell semantics.
 type cellSurface interface {
+	Fill(rune, tcell.Style)
 	Put(int, int, string, tcell.Style) (string, int)
 	Get(int, int) (string, tcell.Style, int)
 }
@@ -610,40 +611,60 @@ func (a *app) draw() {
 	w, h := s.Size()
 	a.beginFrame(w, h)
 	defer a.mouse.commitFooter()
-	s.SetStyle(a.palette[sourceText])
 	s.HideCursor()
 	tooSmall := w < 40 || h < 14
 	modal := !tooSmall && (a.prompt != "" || a.topic != nil)
+	program := a.programVisible() || a.recalling()
 	if modal {
 		a.beginModalFrame(w, h)
 	} else {
 		a.modalCells = nil
-		s.Clear()
+	}
+	// Changing the screen default does not invalidate unchanged spaces.
+	// Give editor blanks their own style so switches repaint both ways.
+	if !program || tooSmall {
+		a.cells.Fill(' ', a.palette[sourceText])
 	}
 	if tooSmall {
 		a.put(0, 0, w, "Resize to 40 x 14 or larger", a.palette[sourceText])
 		s.Show()
 		return
 	}
-	if a.paused != nil {
-		a.panel(w, h)
-	}
-	if a.peek != nil && a.useProblems && a.topic == nil {
-		a.syncProblemPreview()
-	}
-	panelHeight := a.diagnosticHeight()
-	if panelHeight > 0 && a.peek != nil {
-		a.drawPreview()
+	if program {
+		if a.recalling() {
+			a.drawProgram(a.recall.Final, w, h)
+		} else {
+			p := a.job.program
+			a.drawProgram(p.screen.FrameForDraw(&p.scratch), w, h)
+		}
+		if a.menu < 0 && !modal {
+			if a.recallFooter() {
+				a.footer(w, h-1)
+			}
+			s.Show()
+			return
+		}
 	} else {
-		a.editors()
-	}
-	if panelHeight > 0 {
-		a.drawDiagnostics(w, h, panelHeight)
-	} else if a.view != "" && (!a.diagnosticList() || a.topic == nil && a.prompt == "") {
-		a.overlay(w, h)
-	}
-	if a.lang.popup.visible() && a.sourceFocused() {
-		a.drawPopup(w, h)
+		if a.paused != nil {
+			a.panel(w, h)
+		}
+		if a.peek != nil && a.useProblems && a.topic == nil {
+			a.syncProblemPreview()
+		}
+		panelHeight := a.diagnosticHeight()
+		if panelHeight > 0 && a.peek != nil {
+			a.drawPreview()
+		} else {
+			a.editors()
+		}
+		if panelHeight > 0 {
+			a.drawDiagnostics(w, h, panelHeight)
+		} else if a.view != "" && (!a.diagnosticList() || a.topic == nil && a.prompt == "") {
+			a.overlay(w, h)
+		}
+		if a.lang.popup.visible() && a.sourceFocused() {
+			a.drawPopup(w, h)
+		}
 	}
 	a.menuBar(w)
 	if f, ok := a.activeForm(); ok {
