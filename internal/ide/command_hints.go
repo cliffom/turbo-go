@@ -62,6 +62,7 @@ var briefEffects = map[commandID]string{
 	cmdDebug:           "Start Delve",
 	cmdArguments:       "Set run arguments",
 	cmdBuildAs:         "Save an executable",
+	cmdSendCtrlP:       "Send one Ctrl+P",
 	cmdStop:            "Cancel active work",
 	cmdBuild:           "Compile the target",
 	cmdTarget:          "Choose what to run",

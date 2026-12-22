@@ -25,6 +25,7 @@ var commandTerms = map[commandID]string{
 	cmdOrganizeImports: "cleanup unused imports",
 	cmdProblems:        "diagnostics errors warnings",
 	cmdScreen:          "output console stdin stdout",
+	cmdSendCtrlP:       "terminal literal control",
 	cmdStop:            "cancel terminate",
 	cmdExit:            "quit",
 }

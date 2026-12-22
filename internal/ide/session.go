@@ -243,6 +243,9 @@ func (a *app) inputEvent(ev tcell.Event) {
 			}
 			if f, ok := a.activeForm(); ok {
 				f.paste(a.paste.String())
+			} else if a.liveProgram() {
+				p := a.job.program
+				a.terminalInputError(p.screen.Paste(a.paste.String(), p.transport.SendPaste))
 			} else if a.acceptingInput() {
 				a.job.line.typeInput(a.paste.String())
 			} else if a.editable() {

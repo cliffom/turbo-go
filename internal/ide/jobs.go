@@ -217,13 +217,19 @@ func (a *app) update(u update) {
 	if a.job.stopping && !u.done {
 		return
 	}
-	if u.Started && a.paused == nil {
+	if u.Started && a.paused == nil && (a.job.program == nil || !a.job.running) {
+		if a.job.program != nil {
+			a.leaveProgram()
+		}
 		a.job.running = true
 		a.status = "Running"
 		a.view = viewUserScreen
 		a.scroll = 0
 	}
 	if p := u.Paused; p != nil {
+		if a.job.program != nil {
+			a.leaveProgram()
+		}
 		a.cancelRead()
 		a.job.running = false
 		a.paused = p
@@ -252,6 +258,9 @@ func (a *app) finishJob(u update) {
 			c.doc.SelectFrom(c.anchor)
 		}
 		c.doc.top, c.doc.left = c.top, c.left
+	}
+	if j.program != nil {
+		a.leaveProgram()
 	}
 	j.program.close()
 	a.job = nil

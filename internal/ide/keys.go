@@ -127,6 +127,10 @@ func (a *app) menuKey(k *tcell.EventKey) {
 	case tcell.KeyRune:
 		r := unicode.ToLower(k.Rune())
 		if bar {
+			if a.liveProgram() && r == commandByID(cmdScreen).mnemonic {
+				a.execute(cmdScreen)
+				return
+			}
 			a.openHeading(r)
 			return
 		}
@@ -160,7 +164,7 @@ func (a *app) key(k *tcell.EventKey) {
 	key := k.Key()
 	stop := key == tcell.KeyCtrlC && (a.job != nil || a.discovery != nil)
 	// A queued Stop must never become Copy, even on the same clock tick.
-	if !stop && (!k.When().After(a.inputInvalidated) || key == tcell.KeyCtrlC && !k.When().After(a.discoveryEnded)) {
+	if (!stop || a.job != nil && a.job.program != nil) && (!k.When().After(a.inputInvalidated) || key == tcell.KeyCtrlC && !k.When().After(a.discoveryEnded)) {
 		return
 	}
 	a.lang.restarted = false
@@ -190,6 +194,10 @@ func (a *app) key(k *tcell.EventKey) {
 		}
 	}
 	if a.pasting {
+		if a.liveProgram() && a.prompt == "" && a.menu < 0 {
+			a.pasteProgramKey(k)
+			return
+		}
 		switch key {
 		case tcell.KeyRune:
 			a.paste.WriteRune(k.Rune())
@@ -211,6 +219,9 @@ func (a *app) key(k *tcell.EventKey) {
 		if key == tcell.KeyCtrlP && a.menu >= 0 && a.prompt == "" && a.topic == nil {
 			a.closeMenus()
 		}
+		return
+	}
+	if a.terminalKey(k) {
 		return
 	}
 	if a.repeatKey(k) {

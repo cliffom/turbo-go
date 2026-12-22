@@ -150,6 +150,7 @@ var menus = []menu{
 		bind(cmdRun, "&Run", tcell.KeyCtrlR),
 		bind(cmdDebug, "&Debug", 0),
 		bind(cmdStop, "&Stop", tcell.KeyCtrlC),
+		bind(cmdSendCtrlP, "Send Ctrl+&P", 0),
 		bind(cmdArguments, "&Arguments", 0),
 	}},
 	{"Compile", []command{
@@ -536,6 +537,11 @@ func (a *app) disabledIn(id commandID, view string) string {
 		}
 	case cmdHelp, cmdAbout, cmdNumbers, cmdAutoIdentifiers, cmdColors, cmdTabWidth, cmdScreen, cmdExit:
 		return ""
+	case cmdSendCtrlP:
+		if view == viewUserScreen && a.liveProgram() && a.menu >= 0 && a.menuOwner == a.inputOwner() && a.prompt == "" && a.topic == nil {
+			return ""
+		}
+		return "Open the menu from a live terminal"
 	case cmdStop:
 		if a.job != nil && a.job.stopping {
 			return "Stopping..."
@@ -809,6 +815,10 @@ func (a *app) execute(id commandID) {
 	case cmdAdjust:
 		a.beginAdjustment()
 		return
+	case cmdSendCtrlP:
+		p := a.job.program
+		a.terminalInputError(p.screen.Key(tcell.NewEventKey(tcell.KeyCtrlP, 0, 0), p.transport.Send))
+		return
 	case cmdScreen:
 		if a.view == viewUserScreen {
 			a.closeView()
@@ -845,7 +855,11 @@ func (a *app) execute(id commandID) {
 		a.stopNavigation()
 		a.job.running = command != debug.Continue
 		if a.job.program != nil {
+			a.leaveProgram()
 			a.job.program.screen.Resume()
+			a.job.program.transport.ResumeInput()
+			a.job.running = true
+			a.view = viewUserScreen
 		}
 		a.job.commands <- command
 		a.paused = nil

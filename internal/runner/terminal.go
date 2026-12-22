@@ -18,8 +18,9 @@ import (
 )
 
 const (
-	inputLimit = 128 << 10
-	readChunk  = 32 << 10
+	// TerminalInputLimit bounds each pending input or protocol reply queue in bytes.
+	TerminalInputLimit = 128 << 10
+	readChunk          = 32 << 10
 	// Bound the final drain even if another process keeps the slave open.
 	drainLimit = 1 << 20
 )
@@ -89,7 +90,7 @@ func (t *Terminal) enqueue(open, data, close string, reply bool) error {
 	if reply {
 		used = &t.replyBytes
 	}
-	if size > inputLimit-*used {
+	if size > TerminalInputLimit-*used {
 		return ErrInputFull
 	}
 	*used += size
@@ -168,6 +169,9 @@ func (t *Terminal) discard() {
 		t.pending = []submission{{data: keep, reply: true}}
 	}
 }
+
+// ResumeInput allows the first keystroke as soon as the UI commits a step or Continue.
+func (t *Terminal) ResumeInput() { t.pause(false) }
 
 func (t *Terminal) pause(paused bool) {
 	t.mu.Lock()

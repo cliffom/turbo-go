@@ -38,15 +38,17 @@ func main() {
 	ioctl(tty.Fd(), syscall.TIOCGWINSZ, unsafe.Pointer(&size))
 	fmt.Fprintf(os.Stderr, "size %dx%d %s ready", size[1], size[0], os.Args[1])
 	if len(os.Args) > 2 {
-		count, err := strconv.Atoi(os.Args[2])
-		if err != nil || count < 1 || count > 1<<20 {
-			panic("invalid recording size")
+		for _, arg := range os.Args[2:] {
+			count, err := strconv.Atoi(arg)
+			if err != nil || count < 1 || count > 1<<20 {
+				panic("invalid recording size")
+			}
+			buf := make([]byte, count)
+			if _, err := io.ReadFull(os.Stdin, buf); err != nil {
+				panic(err)
+			}
+			fmt.Printf("recorded %x", buf)
 		}
-		buf := make([]byte, count)
-		if _, err := io.ReadFull(os.Stdin, buf); err != nil {
-			panic(err)
-		}
-		fmt.Printf("recorded %x", buf)
 		return
 	}
 	var key [1]byte

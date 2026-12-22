@@ -614,7 +614,7 @@ func (a *app) draw() {
 	s.HideCursor()
 	tooSmall := w < 40 || h < 14
 	modal := !tooSmall && (a.prompt != "" || a.topic != nil)
-	program := a.view == viewUserScreen && a.job != nil && a.job.program != nil
+	program := a.programVisible()
 	if modal {
 		a.beginModalFrame(w, h)
 	} else {

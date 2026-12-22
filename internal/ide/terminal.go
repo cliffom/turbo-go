@@ -115,3 +115,75 @@ func (a *app) drawProgram(f *terminal.Frame, w, h int) {
 		a.screen.ShowCursor(f.X, f.Y)
 	}
 }
+
+func (a *app) programVisible() bool {
+	return a.view == viewUserScreen && a.job != nil && a.job.program != nil
+}
+
+func (a *app) liveProgram() bool {
+	return a.programVisible() && a.job.running && !a.job.stopping && a.paused == nil
+}
+
+func (a *app) terminalInputError(err error) {
+	if err != nil {
+		a.closeMenus()
+		a.view = ""
+		a.invalidateInput()
+		a.showPrefixNotice(err.Error())
+	}
+}
+
+// A stop or exit revokes the old owner's pending keyboard and menu actions.
+func (a *app) leaveProgram() {
+	a.invalidateInput()
+	a.closeMenus()
+	a.topic = nil
+	a.localNav = false
+	a.prefix = pendingPrefix{}
+	if a.pasting {
+		a.pasting = false
+		a.skippingPaste = true
+		a.paste.Reset()
+		a.pasteOwner = pasteDestination{}
+	}
+}
+
+func (a *app) terminalKey(k *tcell.EventKey) bool {
+	if !a.programVisible() || a.topic != nil || a.prompt != "" || a.menu >= 0 {
+		return false
+	}
+	if !a.liveProgram() {
+		switch k.Key() {
+		case tcell.KeyEsc:
+			a.closeView()
+		case tcell.KeyCtrlC:
+			a.execute(cmdStop)
+		}
+		return true
+	}
+	p := a.job.program
+	if k.Key() == tcell.KeyCtrlP || k.Key() == tcell.KeyDLE {
+		a.focusMenu(0, headingOnly)
+		a.menuOrigin = true
+		return true
+	}
+	a.terminalInputError(p.screen.Key(k, p.transport.Send))
+	return true
+}
+
+// Collect paste as data, even when a byte would normally open the menu.
+func (a *app) pasteProgramKey(k *tcell.EventKey) {
+	key := k.Key()
+	switch {
+	case key == tcell.KeyRune:
+		a.paste.WriteRune(k.Rune())
+	case key >= tcell.KeyCtrlSpace && key <= tcell.KeyCtrlUnderscore:
+		a.paste.WriteByte(byte(key - tcell.KeyCtrlSpace))
+	case key >= tcell.KeyNUL && key <= tcell.KeyUS || key == tcell.KeyBackspace2:
+		a.paste.WriteByte(byte(key))
+	}
+	if a.paste.Len() > runner.TerminalInputLimit {
+		a.leaveProgram()
+		a.terminalInputError(runner.ErrInputFull)
+	}
+}

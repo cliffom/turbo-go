@@ -70,6 +70,7 @@ const (
 
 	cmdDebug     commandID = "debug"
 	cmdRun       commandID = "run"
+	cmdSendCtrlP commandID = "sendCtrlP"
 	cmdStop      commandID = "stop"
 	cmdArguments commandID = "arguments"
 

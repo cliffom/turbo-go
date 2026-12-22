@@ -12,7 +12,7 @@ import (
 func TestPendingInput(t *testing.T) {
 	term := NewTerminal(40, 14)
 	term.wake = func() {}
-	if err := term.Send(strings.Repeat("a", inputLimit)); err != nil {
+	if err := term.Send(strings.Repeat("a", TerminalInputLimit)); err != nil {
 		t.Fatal(err)
 	}
 	if !errors.Is(term.Send("x"), ErrInputFull) {
@@ -21,7 +21,7 @@ func TestPendingInput(t *testing.T) {
 	if err := term.Reply("reply"); err != nil {
 		t.Fatal(err)
 	}
-	term.consumed(inputLimit - 1)
+	term.consumed(TerminalInputLimit - 1)
 	if string(term.pending[0].data) != "a" {
 		t.Fatal("lost partial write")
 	}
