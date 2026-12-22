@@ -571,6 +571,7 @@ func (a *app) paintRows(x, y, width, start, n int, rows []string, list bool, sel
 
 // Both the terminal and the modal scratch buffer use tcell's cell semantics.
 type cellSurface interface {
+	Fill(rune, tcell.Style)
 	Put(int, int, string, tcell.Style) (string, int)
 	Get(int, int) (string, tcell.Style, int)
 }
@@ -610,7 +611,6 @@ func (a *app) draw() {
 	w, h := s.Size()
 	a.beginFrame(w, h)
 	defer a.mouse.commitFooter()
-	s.SetStyle(a.palette[sourceText])
 	s.HideCursor()
 	tooSmall := w < 40 || h < 14
 	modal := !tooSmall && (a.prompt != "" || a.topic != nil)
@@ -619,9 +619,11 @@ func (a *app) draw() {
 		a.beginModalFrame(w, h)
 	} else {
 		a.modalCells = nil
-		if !program || tooSmall {
-			s.Clear()
-		}
+	}
+	// Changing the screen default does not invalidate unchanged spaces.
+	// Give editor blanks their own style so switches repaint both ways.
+	if !program || tooSmall {
+		a.cells.Fill(' ', a.palette[sourceText])
 	}
 	if tooSmall {
 		a.put(0, 0, w, "Resize to 40 x 14 or larger", a.palette[sourceText])
@@ -629,7 +631,6 @@ func (a *app) draw() {
 		return
 	}
 	if program {
-		s.SetStyle(tcell.StyleDefault)
 		if a.recalling() {
 			a.drawProgram(a.recall.Final, w, h)
 		} else {

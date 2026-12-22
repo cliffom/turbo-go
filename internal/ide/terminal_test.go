@@ -110,6 +110,31 @@ func TestTerminalGrid(t *testing.T) {
 	}
 }
 
+func TestTerminalBackgroundSwitch(t *testing.T) {
+	isolateState(t)
+	a := setupWithProgram(t, 80, 25)
+	p := newProgramScreen(80, 25, func(err error) { t.Error(err) })
+	defer p.close()
+	a.job = &job{program: p, running: true}
+	defer func() { a.job = nil }()
+	check := func(want tcell.Style) {
+		t.Helper()
+		a.draw()
+		cells, w, _ := a.screen.(tcell.SimulationScreen).GetContents()
+		// Inspect the painted cell. The logical buffer alone cannot detect
+		// an unchanged space left on screen with the previous background.
+		cell := cells[3*w+w-3]
+		if string(cell.Bytes) != " " || cell.Style != want {
+			t.Fatalf("painted %q with %v, want space with %v", cell.Bytes, cell.Style, want)
+		}
+	}
+	check(a.palette[sourceText])
+	a.view = viewUserScreen
+	check(tcell.StyleDefault)
+	a.view = ""
+	check(a.palette[sourceText])
+}
+
 func TestTerminalCells(t *testing.T) {
 	isolateState(t)
 	a := setupWithProgram(t, 80, 25)
