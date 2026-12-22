@@ -214,7 +214,7 @@ func TestTerminalOwnership(t *testing.T) {
 				t.Fatal(err)
 			}
 			a.setTarget(project.NewProgramTarget(a.current().path))
-			a.arguments = map[project.Target]programArguments{a.target: {values: []string{"raw", "6", "5", "4", "1"}}}
+			a.arguments = map[project.Target]programArguments{a.target: {values: []string{"raw", "6", "5", "5", "1"}}}
 			a.startJob(cmdRun, nil, true)
 			awaitProgram(t, a, "raw ready")
 			press(a, tcell.KeyEsc, tcell.KeyCtrlC, tcell.KeyCtrlQ, tcell.KeyCtrlK, "?", tcell.KeyCtrlP)
@@ -246,7 +246,23 @@ func TestTerminalOwnership(t *testing.T) {
 			press(a, tcell.KeyCtrlP, "東", tcell.KeyTab)
 			a.inputEvent(tcell.NewEventPaste(false))
 			awaitProgram(t, a, "recorded 10e69db109")
-			for _, key := range []*tcell.EventKey{tcell.NewEventKey(tcell.KeyUp, 0, 0), tcell.NewEventKey(tcell.KeyRune, 'x', tcell.ModAlt)} {
+			press(a, tcell.KeyCtrlP, "r")
+			for i, c := range a.activeMenu().commands {
+				if c.id == cmdSendCtrlP {
+					a.selectMenuItem(i)
+					break
+				}
+			}
+			press(a, "?")
+			title, body := a.helpContent()
+			if a.topic == nil || !strings.Contains(title, "Send Ctrl+P") || strings.Contains(body, "Unavailable") {
+				t.Error(title, body)
+			}
+			press(a, tcell.KeyEsc, tcell.KeyEnter)
+			if !a.liveProgram() || a.menu >= 0 {
+				t.Fatal(screenText(a))
+			}
+			for _, key := range []*tcell.EventKey{tcell.NewEventKey(tcell.KeyUp, 0, 0), tcell.NewEventKey(tcell.KeyRune, 'x', tcell.ModAlt), tcell.NewEventKey(tcell.KeyBackspace2, 0, 0)} {
 				a.inputEvent(tcell.NewEventPaste(true))
 				press(a, "a")
 				a.inputEvent(tcell.NewEventKey(key.Key(), key.Rune(), key.Modifiers()))
@@ -263,7 +279,7 @@ func TestTerminalOwnership(t *testing.T) {
 					t.Fatal("modified Ctrl+P opened File")
 				}
 			}
-			awaitProgram(t, a, "recorded 1b101b10")
+			awaitProgram(t, a, "recorded 101b101b10")
 			press(a, tcell.KeyCtrlP, "rs")
 			wait(t, a)
 			if a.status != "Stopped" {

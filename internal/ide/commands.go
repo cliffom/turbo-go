@@ -538,7 +538,7 @@ func (a *app) disabledIn(id commandID, view string) string {
 	case cmdHelp, cmdAbout, cmdNumbers, cmdAutoIdentifiers, cmdColors, cmdTabWidth, cmdScreen, cmdExit:
 		return ""
 	case cmdSendCtrlP:
-		if view == viewUserScreen && a.liveProgram() && a.menu >= 0 && a.menuOwner == a.inputOwner() && a.prompt == "" && a.topic == nil {
+		if view == viewUserScreen && a.liveProgram() && a.menu >= 0 && a.menuOwner == a.inputOwner() && a.prompt == "" {
 			return ""
 		}
 		return "Open the menu from a live terminal"
@@ -616,6 +616,10 @@ func (a *app) navigationFeedback(message string) {
 }
 
 func (a *app) execute(id commandID) {
+	// Help describes the underlying menu but cannot send input through it.
+	if id == cmdSendCtrlP && a.topic != nil {
+		return
+	}
 	// A footer command can arrive without a preceding keyboard event.
 	a.interruptNavigation()
 	a.prefix = pendingPrefix{}

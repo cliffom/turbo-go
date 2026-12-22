@@ -176,14 +176,14 @@ func (a *app) terminalKey(k *tcell.EventKey) bool {
 func (a *app) pasteProgramKey(k *tcell.EventKey) {
 	key := k.Key()
 	switch {
-	case k.Modifiers()&^tcell.ModCtrl != 0:
+	case k.Modifiers()&^tcell.ModCtrl != 0, key == tcell.KeyBackspace, key == tcell.KeyBackspace2:
 		a.rejectProgramPaste()
 		return
 	case key == tcell.KeyRune && k.Modifiers() == 0:
 		a.paste.WriteRune(k.Rune())
 	case key >= tcell.KeyCtrlSpace && key <= tcell.KeyCtrlUnderscore:
 		a.paste.WriteByte(byte(key - tcell.KeyCtrlSpace))
-	case key >= tcell.KeyNUL && key <= tcell.KeyUS || key == tcell.KeyBackspace2:
+	case key >= tcell.KeyNUL && key <= tcell.KeyUS:
 		a.paste.WriteByte(byte(key))
 	default:
 		a.rejectProgramPaste()
@@ -199,5 +199,5 @@ func (a *app) pasteProgramKey(k *tcell.EventKey) {
 // original bytes are ambiguous, so never submit a truncated paste.
 func (a *app) rejectProgramPaste() {
 	a.leaveProgram()
-	a.terminalInputError(errors.New("paste canceled (escape)"))
+	a.terminalInputError(errors.New("paste canceled (ambiguous)"))
 }
