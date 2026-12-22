@@ -119,6 +119,27 @@ changes to shared dependencies. Follow the [offline template checks](#offline-gr
 for starter updates, including indirect dependencies. The generator
 supplies the gallery and vendored sources from the starter module.
 
+### Terminal emulator
+
+Keep CVT in the IDE module only. To update it, run `go get charm.land/cvt@VERSION`
+with the proposed tag, then `go mod tidy`. Review the module and checksum
+diffs, minimum Go versions and transitive licenses, including CVT’s Apache
+2.0 license and NOTICE. Check the archive for notices of linked modules.
+CI runs the following pure Go checks alongside the usual race and live
+tool tests. Delve remains a separate executable.
+
+Use a fresh temporary directory as GOMODCACHE. Run the download online,
+then repeat the checks offline with the same cache and local Go toolchain.
+
+```sh
+export GOMODCACHE="$(mktemp -d)"
+go mod download
+export GOPROXY=off GOTOOLCHAIN=local CGO_ENABLED=0
+go mod verify
+go test -count=1 ./internal/terminal
+go build -o bin/tgo-pure ./cmd/tgo
+```
+
 ## Pull request review
 
 1. Inspect the full change against the merge base with the current target branch.

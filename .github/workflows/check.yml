@@ -20,4 +20,6 @@ jobs:
             go.sum
             templates/graphics/go.sum
       - run: make check
+      - run: CGO_ENABLED=0 go test ./internal/terminal
+      - run: CGO_ENABLED=0 go build -o bin/tgo-pure ./cmd/tgo
       - run: make integration

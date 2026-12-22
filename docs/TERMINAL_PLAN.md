@@ -21,7 +21,7 @@ Use this brief to assign the implementation to a new agent.
 
 ## Start or resume
 
-1. Read the [README](../README.md), [AGENTS.md](../AGENTS.md),
+1. Read the [README](../README.md), [AGENTS.md](https://github.com/cliffom/turbo-go/blob/main/AGENTS.md),
    [project vision](KICKOFF.md), [contribution guide](CONTRIBUTING.md),
    [user guide](USER_GUIDE.md), [debugger keys](DEBUGGER_KEYS.md),
    [dialog inventory](DIALOGS.md) and [PR template](pull_request_template.md).
@@ -123,7 +123,7 @@ material only. Keep user-facing launch commands out of the catalog until
    create/write/read/close smoke test. Run
    `CGO_ENABLED=0 go build -o bin/tgo-pure ./cmd/tgo`. Keep normal race checks enabled.
 2. [#322](https://github.com/cliffom/turbo-go/issues/322) · In
-   [runner](../internal/runner/run.go) and [debug](../internal/debug/session.go),
+   [runner](https://github.com/cliffom/turbo-go/blob/main/internal/runner/run.go) and [debug](https://github.com/cliffom/turbo-go/blob/main/internal/debug/session.go),
    launch a fresh binary directly or through the pinned Delve. Keep DAP on its
    private socket. Start with the proven slave controlling terminal and DAP
    `stdinFrom`, `stdoutTo`, `stderrTo` redirects. Keep diagnostics separate.
@@ -146,7 +146,7 @@ material only. Keep user-facing launch commands out of the catalog until
    input across pauses. Never silently drop input or block Stop. Preserve
    protocol replies independently of user input.
 5. [#325](https://github.com/cliffom/turbo-go/issues/325) · Connect job
-   events to [drawing](../internal/ide/draw.go). Prove full-grid colors,
+   events to [drawing](https://github.com/cliffom/turbo-go/blob/main/internal/ide/draw.go). Prove full-grid colors,
    attributes, cursor, graphemes and wide cells. Assert all four corners at
    80×25, 132×43 and 40×14. Exercise hidden resize, stable frozen inspection,
    resume and a changed frame. Coalesce repaints without dropping PTY bytes.
@@ -154,7 +154,7 @@ material only. Keep user-facing launch commands out of the catalog until
 ### 3. Make changes of ownership safe
 
 6. [#326](https://github.com/cliffom/turbo-go/issues/326) · Implement the
-   table above in IDE focus, menus, help and [job updates](../internal/ide/jobs.go).
+   table above in IDE focus, menus, help and [job updates](https://github.com/cliffom/turbo-go/blob/main/internal/ide/jobs.go).
    Assert exactly `1b 03 11 0b 3f 10` for Esc, Ctrl+C, Ctrl+Q, Ctrl+K,
    question mark and Send Ctrl+P. Test a breakpoint during an overlay, a
    step that needs program input and immediate re-break after Continue.
@@ -170,7 +170,7 @@ material only. Keep user-facing launch commands out of the catalog until
 ### 4. Expose and verify the combined workflow
 
 9. [#329](https://github.com/cliffom/turbo-go/issues/329) · Register both
-   choices in the [catalog](../internal/ide/commands.go), menu, palette and
+   choices in the [catalog](https://github.com/cliffom/turbo-go/blob/main/internal/ide/commands.go), menu, palette and
    help. Reuse target selection, saves, conflict checks, working directory,
    literal arguments and fresh builds. Run ignores breakpoints. Debug uses
    verified user breakpoints or the existing entry stop. Launch nothing
