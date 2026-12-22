@@ -16,7 +16,7 @@ Press **Ctrl+P, ?** for help in the IDE and **Esc** to return.
 | Search a project | [Find and replace](#find-and-replace) · [Review changes](#reviewing-replacements) · [Find in Files](#find-in-files) · [Read-only source](#exploring-read-only-source) |
 | Work with Go | [Live problems](#go-language-tools) · [Completion and imports](#completion-and-imports) · [Symbols and references](#symbols-and-references) · [Documentation and definitions](#documentation-and-definitions) |
 | Build and run | [Targets and automatic saves](#choosing-what-to-build) · [Arguments](#passing-program-arguments) · [Build As](#saving-an-executable) · [Program input](#entering-program-input) |
-| Fix a problem | [Compiler errors](#following-errors-and-execution) · [Breakpoints and Locals](#debugging-with-delve) · [Restart gopls](#restarting-gopls) |
+| Fix a problem | [Compiler errors](#following-errors-and-execution) · [Chapter 7 · Breakpoints and Locals](#debugging-with-delve) · [Restart gopls](#restarting-gopls) |
 | Draw a picture | [Turbo Graphics](#turbo-graphics) |
 
 ## Turbo Graphics
@@ -1089,18 +1089,6 @@ From source, press **Ctrl+Q, V** for the previous error or **Ctrl+Q, N** for the
 
 The status line shows the list, row number and whether the jump wrapped. Turbo Go skips unusable locations and leaves you in place if none are available. Live Problems follows the selected diagnostic as the list changes. If you fix it, Next Error visits the row that took its place and Previous Error visits the row before it. **Esc** cancels a pending file lookup.
 
-### Debugging with Delve
-
-Press **Ctrl+K, T** to toggle breakpoints on executable lines in the command and its imported packages. Choose **Run → Debug** (**Ctrl+P, R, D**) from any source window. With no applicable breakpoints, Delve pauses at the first executable line of `main()`. While editing with breakpoints, you can also click **Debug** in the footer. **Ctrl+R** from the editor runs normally and preserves all breakpoints.
-
-Breakpoints in other commands, tests and files excluded by build constraints stay in their windows. If Delve rejects a breakpoint, execution stops before the program runs. Press Enter on the message, clear the breakpoint with Ctrl+K, T, choose an executable line and choose **Debug** again.
-
-The **Locals** panel shows up to four variables and the total count. While paused, press **Ctrl+P, D, L** or choose **Debug → Locals** to inspect all the values Delve supplied for the current frame. Use ↑↓, Page Up/Down, Home or End to select a row and ←→ to scroll a long value. You can also click a row or use the wheel in long lists. Delve may shorten a value before sending it. **Esc** returns to the same pause. **Ctrl+C** stops the program even from Locals help.
-
-A pause expands the source above Locals. **●** marks a breakpoint, **▶** marks the execution line and **▶●** shows both. **I** steps into a call, **O** steps over it and **Ctrl+R** continues. A stop in an open file uses that buffer. Other files, including standard-library code, appear temporarily as read-only source. They leave the window list and recent files unchanged. You can still step, continue or stop if source is unavailable.
-
-**Ctrl+C** stops debugging and returns to the window that started the run. A zero exit in ordinary Debug leaves the User Screen open. A nonzero exit opens Messages with the exit status, including when you continue from a breakpoint. If Delve ends the session without reporting a status, Messages shows **program exit status unknown**. Press Esc to return to the same workspace and target, then **Ctrl+Q, U** to review the output.
-
 ### Full-screen Run and Debug
 
 For games, editors and other programs that control the terminal, remember
@@ -1152,3 +1140,99 @@ The User Screen opens when a program starts or continues, even before it prints.
 If a clipboard read fails, is interrupted or yields no usable input, the User Screen keeps your draft and adds only the characters you typed while waiting. Queued Enter and Ctrl+D have no effect. Check the draft before pressing Enter again, especially if Turbo Go used an internal copy.
 
 A breakpoint returns you to source and Locals. When I or O waits for input, press **Ctrl+Q, U** to type. The draft survives a pause in the same run. After Stop, or after leaving the finished User Screen with Esc, you return to the original editor position.
+
+<!-- chapter: debugging -->
+
+## Chapter 7 · Working with the debugger
+
+The [console starter](../README.md#first-program) prints `Hello, Turbo Go! 42`.
+What value does `answer` have when the debugger highlights the addition?
+Stop there, make a prediction and watch one statement change the value.
+
+### Debugging with Delve
+
+Turbo Go includes Delve. On macOS you also need Apple's `debugserver` from
+Xcode or Command Line Tools. If macOS asks for developer tools access,
+allow the terminal you use for debugging.
+
+### 7.1 Set a breakpoint
+
+1. Choose **File → New Project** (**Ctrl+P, F, N**). Enter a new directory
+   named `hello` in a folder where you can create files. If you already
+   have the starter open, use its `main.go`.
+2. Go to `answer += 2` on line 7 (**Ctrl+J**, **7**, **Enter**).
+   Press **Ctrl+K**, release both keys, then press **T**.
+   The **●** beside the line marks a breakpoint.
+3. Press **Ctrl+R**. The program prints 42 and finishes. Press **Esc**.
+   The dot is still there. Running from the editor preserves breakpoints
+   and ignores them for that run.
+4. Choose **Run → Debug** (**Ctrl+P, R, D**). You can also click **Debug**
+   in the footer when a breakpoint is set. Look for **▶●** on line 7.
+   The arrow marks the next statement to execute. The Locals panel below
+   the source shows `answer = 40`. The addition is still waiting.
+
+> **Stopped somewhere else?** Debug uses breakpoints in the selected
+> [command](#choosing-what-to-build) and its imported packages. Marks in
+> other commands, tests and files excluded by build constraints stay in
+> their windows. Without an applicable breakpoint, Delve pauses at the
+> first executable line of `main()`.
+
+If you set a breakpoint on `package main` instead, Delve reports an
+**unverified breakpoint**. There is no statement to execute on that line.
+The program does not start. Press **Enter** on the message, clear the
+mark with **Ctrl+K, T**, set it on the addition and choose **Run → Debug**
+again.
+
+### 7.2 Step over the addition
+
+Press **O** (the letter) for **Step Over**. The arrow moves to
+`fmt.Println` and the dot stays on line 7. Check Locals again.
+
+![Turbo Go paused on line 8 with a breakpoint on line 7 and answer = 42 in Locals.](assets/debugger-step.png)
+
+*Figure 7.1. The addition has run. The print statement will run next.*
+
+### 7.3 Inspect local variables
+
+Locals shows up to four variables and the total count. Choose
+**Debug → Locals** (**Ctrl+P, D, L**) for all the values Delve supplied
+for the current function call. In this example there is only one.
+
+Use **↑** and **↓**, **Page Up**, **Page Down**, **Home** or **End** to
+select a row. You can also click a row or scroll with the mouse wheel.
+Use **←** and **→** to read long values. Delve may shorten a value before
+sending it. Press **Esc** to return to the same pause.
+
+### 7.4 Continue, step into a call or stop
+
+Press **Ctrl+R** while paused to continue until the next stop or exit.
+The User Screen shows `Hello, Turbo Go! 42`. Press **Esc** for the editor.
+Use **Ctrl+Q, U** to recall the output.
+
+Run the experiment again with **Ctrl+P, R, D**, then press **O** to
+reach the print statement. This time press **I** for **Step Into**.
+The debugger takes you inside `fmt.Println` in `print.go`. **O** on the
+call would have run it without stepping into the function.
+
+A stop in an open file uses that buffer. Other files appear temporarily
+as read-only source and leave the window list and recent files unchanged.
+Even when source is unavailable you can still step, continue or stop.
+Press **Ctrl+C** to end the session and return to the window where you
+started debugging. Stop also works inside Locals and its help.
+
+In ordinary Debug, a successful exit leaves the User Screen open. A nonzero
+exit opens Messages with the exit status. If Delve ends the session without
+reporting a status, Messages shows **program exit status unknown**.
+Press **Esc** to return to the same workspace and target.
+
+**Try it yourself.** Change `answer += 2` to `answer += 5`. Check that
+the dot is still beside the addition and start Debug again. Which of the
+two values changes? You should see 40 at the breakpoint and 45 after **O**.
+Continue, return to the editor and restore the 2. Press **Ctrl+K, T** on
+the marked line to remove the breakpoint.
+
+For the next exercise, try [stepping through a drawing](#step-through-a-drawing).
+For programs that take over the terminal, see
+[Full-screen Run and Debug](#full-screen-run-and-debug).
+
+<!-- /chapter -->

@@ -30,6 +30,67 @@ cancellation and recovery cases. Update the user guide when commands or behavior
 change and keep the README examples in sync. Update this guide and the agent
 instructions when the workflow changes.
 
+## User guide chapters
+
+Edit [the manuscript](USER_GUIDE.md) here so GitHub, the offline archive
+and the website can use the same instructions. Chapter 7 is the first
+marked chapter. Leave the rest of the guide readable during migration.
+
+- Put `<!-- chapter: debugging -->` on its own line before the level-two
+  chapter heading and `<!-- /chapter -->` after its last paragraph. Use
+  the unique slug from the map below. Do not nest chapters or use markers
+  inside examples. Unmarked material stays in the guide.
+- Use level-three headings for sections. Keep existing headings, including
+  [Debugging with Delve](USER_GUIDE.md#debugging-with-delve), so existing
+  fragments still work. Use relative Markdown links, ordinary blockquotes
+  for notes and fenced code for listings. Avoid website-only markup.
+- Write the task, keys and expected result. Include recovery or cancellation
+  and a short exercise. Put PNGs directly in `docs/assets/` with meaningful
+  alt text and an italic *Figure 7.1. Description.* paragraph below each.
+  Record how to reproduce each figure and exclude personal paths.
+- Stage with `python3 scripts/package_docs.py "$destination"` in an empty
+  temporary directory. Check Markdown links and fragments, inspect the
+  staged guide offline and preview the chapter in Hugo. Check that relative
+  links still reach the README, other sections and figures. Compare the
+  compressed documentation size before and after adding media.
+
+### Coverage map
+
+Use the current guide sections below as the migration checklist. Include
+their subheadings. Check the README, [dialog inventory](DIALOGS.md), menu
+catalog in `internal/ide/commands.go` and context topics in
+`internal/ide/context_help.go` against each workflow. The appendices index
+controls that appear in more than one chapter.
+
+| Destination | Existing guide or README material | Menu, dialog and help coverage |
+| --- | --- | --- |
+| 1 · `first-session` | README Start (both installs and toolchain), First program, Checking your version | File → New Project, Help → About, launch and exit |
+| 2 · `desktop` | README Using Turbo Go, Keyboard guide, Using a mouse | Editor, menu bar, submenus, palette, Keyboard Help, command search, contextual Shortcuts, Options, Window layout and Size/Move |
+| 3 · `workspaces` | Opening and switching workspaces, Finding files, Working with several files | File and Window selectors, Open, Quick Open, recent files, path history, Save As, Save a Copy, Save All, unsaved changes, reload, conflicts and line endings |
+| 4 · `editing` | Editing and searching | Edit and Search, tab width, bookmarks, line and bracket navigation, read-only previews, find and replace, history, file scans, results, review and confirmation |
+| 5 · `go-tools` | Go language tools | Completion details, format and imports, Browse symbols and references, definitions, Go Documentation, Live Problems, Restart gopls |
+| 6 · `build-run` | Choosing what to build, Following errors and execution, Entering program input, Shortcuts during a job | Compile, Select Target, Save Program, Arguments, Build As and replacement, Run, Messages, diagnostic panel, Explain, read-only jobs and User Screen |
+| 7 · `debugging` | Debugging with Delve, README First program steps 4–5 | Run → Debug, Debug menu, paused source including unavailable frames, Locals and Stop |
+| 8 · `terminal` | README Full-screen terminal programs, Full-screen Run and Debug | Run and Debug in Terminal, terminal program menu, input ownership, recall and Stop |
+| 9 · `graphics` | README First drawing, Turbo Graphics and all its subsections | File → New Graphics Project, Examples → Graphics, example help, directory selection, drawing and debugging |
+| 10 · `troubleshooting` | README setup requirements, protected files, restarting gopls, compiler and debugger failures | Link from symptoms to the recovery steps in the owning chapters |
+| A · `keyboard` | Both keyboard references and job shortcuts | Context-specific bindings and keyboard help |
+| B · `menus` | Menu routes | Every heading, submenu and command in the catalog |
+| C · `dialogs` | Dialog routes and dialog inventory | Every form, decision, focus destination and cancellation path |
+| D · `index` | The guide's “I want to…” table | Alphabetical task links and synonyms from command search |
+
+### Reproduce Figure 7.1
+
+Use an isolated 80×25 terminal and the packaged IDE (v0.29.0 for this
+capture). For automated runs use `prepare` in `scripts/acceptance.py` with
+its temporary Delve configuration guard. Create `hello` with File → New
+Project. Go to line 7 and toggle the breakpoint. Run normally, return
+with Esc, choose Run → Debug and wait for 40. Press O once and capture
+the full terminal before opening Locals. Verify the dot on line 7, arrow
+on line 8 and `answer = 42`. For the README demo, use the palette query
+`brkp` to set the same breakpoint and include Continue and the return
+to source. Check the website tour, quick start and video together.
+
 ## Development setup
 
 On an Apple Silicon Mac, install Python 3, the Go version in `go.mod` and Xcode or

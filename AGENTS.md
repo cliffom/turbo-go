@@ -8,6 +8,7 @@ These instructions apply throughout the repository. Start with the
 | Document | When to use it |
 | --- | --- |
 | [User guide](docs/USER_GUIDE.md) | Check current behavior, keyboard and mouse controls, and workflows from editing through debugging. |
+| [User guide chapters](docs/CONTRIBUTING.md#user-guide-chapters) | Preserve chapter markers and existing anchors. Check the coverage map, offline package and website preview when editing the manuscript. |
 | [Contribution guide](docs/CONTRIBUTING.md) | Read before editing. Humans and agents share the same package boundaries, conventions, tests and review process. |
 | [Performance requirements](docs/CONTRIBUTING.md#performance-requirements) | Assess every change, measure affected workflows and compare the combined release candidate with the previous stable build. |
 | [Dependency updates](docs/CONTRIBUTING.md#dependency-updates) | Review Dependabot changes to the IDE, graphics starter and CI. |
