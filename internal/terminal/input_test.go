@@ -40,6 +40,13 @@ func TestKeys(t *testing.T) {
 		}
 		buf.Reset()
 	}
+	key(tcell.KeyTab, 0, tcell.ModShift)
+	key(tcell.KeyTab, 0, tcell.ModShift|tcell.ModCtrl)
+	key(tcell.KeyTab, 0, tcell.ModShift|tcell.ModCtrl|tcell.ModAlt)
+	if buf.String() != "\x1b[Z\x1b[27;6;9~\x1b[27;8;9~" {
+		t.Fatalf("backtab %q", buf.String())
+	}
+	buf.Reset()
 	key(tcell.KeyF13, 0, 0)
 	key(tcell.KeyF20, 0, tcell.ModCtrl)
 	if buf.String() != "\x1b[25~\x1b[34;5~" || s.Key(tcell.NewEventKey(tcell.KeyF25, 0, 0), send) == nil {

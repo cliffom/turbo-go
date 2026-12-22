@@ -14,7 +14,7 @@ import (
 var navigation = map[tcell.Key]rune{
 	tcell.KeyUp: cvt.KeyUp, tcell.KeyDown: cvt.KeyDown, tcell.KeyLeft: cvt.KeyLeft, tcell.KeyRight: cvt.KeyRight,
 	tcell.KeyHome: cvt.KeyHome, tcell.KeyEnd: cvt.KeyEnd, tcell.KeyPgUp: cvt.KeyPgUp, tcell.KeyPgDn: cvt.KeyPgDown,
-	tcell.KeyInsert: cvt.KeyInsert, tcell.KeyDelete: cvt.KeyDelete, tcell.KeyBacktab: cvt.KeyTab,
+	tcell.KeyInsert: cvt.KeyInsert, tcell.KeyDelete: cvt.KeyDelete,
 }
 
 // Key serializes one delivered key with terminal replies. send must enqueue
@@ -57,11 +57,9 @@ func (s *Screen) Key(e *tcell.EventKey, send func(string) error) error {
 	code := navigation[key]
 	// CVT supports F1–F12. Preserve the additional VT key sequences
 	// recognized by tcell without passing private rune codes to CVT.
-	if key >= tcell.KeyF13 && key <= tcell.KeyF20 {
-		codes := [...]int{25, 26, 28, 29, 31, 32, 33, 34}
-		code := codes[key-tcell.KeyF13]
+	if key == tcell.KeyBacktab || key >= tcell.KeyF13 && key <= tcell.KeyF20 {
 		mod := 1
-		if mods&tcell.ModShift != 0 {
+		if key == tcell.KeyBacktab || mods&tcell.ModShift != 0 {
 			mod++
 		}
 		if prefix != "" {
@@ -70,6 +68,14 @@ func (s *Screen) Key(e *tcell.EventKey, send func(string) error) error {
 		if mods&tcell.ModCtrl != 0 {
 			mod += 4
 		}
+		if key == tcell.KeyBacktab {
+			if mod == 2 {
+				return send("\x1b[Z")
+			}
+			return send(fmt.Sprintf("\x1b[27;%d;9~", mod))
+		}
+		codes := [...]int{25, 26, 28, 29, 31, 32, 33, 34}
+		code := codes[key-tcell.KeyF13]
 		if mod == 1 {
 			return send(fmt.Sprintf("\x1b[%d~", code))
 		}
@@ -88,7 +94,7 @@ func (s *Screen) Key(e *tcell.EventKey, send func(string) error) error {
 	if mods&tcell.ModCtrl != 0 {
 		k.Mod |= cvt.ModCtrl
 	}
-	if mods&tcell.ModShift != 0 || key == tcell.KeyBacktab {
+	if mods&tcell.ModShift != 0 {
 		k.Mod |= cvt.ModShift
 	}
 	s.vt.SendKey(k)
