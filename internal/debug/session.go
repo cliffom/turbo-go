@@ -45,6 +45,7 @@ type Session struct {
 	Input       *os.File
 	Terminal    *os.File // Optional controlling slave. Redirect only the debuggee streams.
 	Env         []string
+	ReapSession func(int) error
 	Running     func()
 	Paused      func(Stop)
 	Output      func(string)
@@ -87,8 +88,8 @@ func (s Session) Run(ctx context.Context) (err error) {
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("starting Delve: %w", err)
 	}
-	if s.Terminal != nil {
-		defer func() { _ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }()
+	if s.ReapSession != nil {
+		defer func() { err = errors.Join(err, s.ReapSession(cmd.Process.Pid)) }()
 	}
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait(); closeListener() }()

@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/cliffom/turbo-go/internal/debug"
 	"github.com/cliffom/turbo-go/internal/project"
 	"github.com/cliffom/turbo-go/internal/runner"
@@ -141,12 +143,34 @@ func TestTerminalExit(t *testing.T) {
 }
 
 func TestTerminalDescendant(t *testing.T) {
+	t.Run("direct", func(t *testing.T) { terminalDescendant(t, false) })
+	t.Run("lost-delve", func(t *testing.T) { terminalDescendant(t, true) })
+}
+
+func terminalDescendant(t *testing.T, debugging bool) {
+	pidFile := filepath.Join(t.TempDir(), "pid")
+	if debugging {
+		dlv, err := exec.LookPath("dlv")
+		if err != nil {
+			t.Skip("requires dlv")
+		}
+		t.Setenv("TEST_DLV", dlv)
+		t.Setenv("TEST_PID", pidFile)
+		t.Setenv("PATH", filepath.Dir(pidFile)+":"+os.Getenv("PATH"))
+		if err := os.WriteFile(filepath.Join(filepath.Dir(pidFile), "dlv"), []byte(`#!/bin/sh
+echo $$ > "$TEST_PID"
+exec "$TEST_DLV" "$@"
+`), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
 	file, err := project.Create(filepath.Join(t.TempDir(), "tty"), `package main
-import ("fmt";"os/exec";"time")
+import ("fmt";"os/exec";"time";"os";"syscall")
 func main(){
- cmd:=exec.Command("/bin/sleep","15")
+ cmd:=exec.Command("/bin/sh","-c","trap '' HUP; exec /bin/sleep 15")
+ cmd.SysProcAttr=&syscall.SysProcAttr{Setpgid:true}
  if err:=cmd.Start();err!=nil{panic(err)}
- fmt.Println(cmd.Process.Pid)
+ fmt.Println(cmd.Process.Pid,os.Getpid(),os.Getppid(),syscall.Getpgrp())
  time.Sleep(time.Minute)
 }`)
 	if err != nil {
@@ -155,25 +179,102 @@ func main(){
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	var data string
-	req := runner.Request{Dir: filepath.Dir(file), Terminal: runner.NewTerminal(40, 14)}
+	commands := make(chan debug.Command, 1)
+	commands <- debug.Continue
+	req := runner.Request{Dir: filepath.Dir(file), Terminal: runner.NewTerminal(40, 14), Debug: debugging, Commands: commands}
 	err = req.Run(ctx, func(e runner.Event) {
+		if e.Data == "" {
+			return
+		}
 		data += e.Data
 		if strings.Contains(data, "\n") {
-			cancel()
+			if !debugging {
+				cancel()
+				return
+			}
+			sid, err := unix.Getsid(mustPID(t, strings.Fields(data)[1]))
+			record, readErr := os.ReadFile(pidFile)
+			if err != nil || readErr != nil || sid <= 1 || strconv.Itoa(sid) != strings.TrimSpace(string(record)) {
+				t.Errorf("sid=%d: %v", sid, err)
+				cancel()
+				return
+			}
+			t.Log("session", sid, "child, program, parent, group", data)
+			if err := syscall.Kill(sid, syscall.SIGKILL); err != nil {
+				t.Error(err)
+			}
 		}
 	})
-	if !errors.Is(err, context.Canceled) {
-		t.Fatal(err)
+	if err == nil || errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("result=%v data=%q", err, data)
 	}
-	pid, err := strconv.Atoi(strings.TrimSpace(data))
+	fields := strings.Fields(data)
+	if len(fields) != 4 {
+		t.Fatalf("data=%q", data)
+	}
+	count := 2
+	if debugging {
+		count++
+	}
+	for _, field := range fields[:count] {
+		pid := mustPID(t, field)
+		deadline := time.Now().Add(2 * time.Second)
+		for !errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) {
+			if time.Now().After(deadline) {
+				t.Fatalf("process %d survived", pid)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+}
+
+func mustPID(t *testing.T, s string) int {
+	t.Helper()
+	pid, err := strconv.Atoi(s)
+	if err != nil || pid <= 1 {
+		t.Fatalf("invalid PID %q", s)
+	}
+	return pid
+}
+
+func TestTerminalBusyResize(t *testing.T) {
+	file, err := project.Create(filepath.Join(t.TempDir(), "tty"), `package main
+import ("fmt";"strings")
+func main(){
+ fmt.Print(strings.Repeat("x",1<<18))
+ var s string
+ fmt.Scanln(&s)
+ fmt.Print("received "+s)
+}`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(2 * time.Second)
-	for !errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) {
-		if time.Now().After(deadline) {
-			t.Fatalf("descendant %d survived Stop", pid)
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	term := runner.NewTerminal(80, 25)
+	req := runner.Request{Dir: filepath.Dir(file), Terminal: term}
+	var data strings.Builder
+	var done chan struct{}
+	err = req.Run(ctx, func(e runner.Event) {
+		if e.Started {
+			done = make(chan struct{})
+			go func() {
+				defer close(done)
+				for i := 0; ctx.Err() == nil; i++ {
+					term.Resize(80+i%2, 25)
+				}
+			}()
+			if err := term.Send("yes\n"); err != nil {
+				t.Error(err)
+			}
 		}
-		time.Sleep(10 * time.Millisecond)
+		data.WriteString(e.Data)
+	})
+	cancel()
+	if done != nil {
+		<-done
+	}
+	if err != nil || !strings.Contains(data.String(), "received yes") || strings.Count(data.String(), "x") != 1<<18 {
+		t.Fatalf("result %v, got %d bytes", err, data.Len())
 	}
 }

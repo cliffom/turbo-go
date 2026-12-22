@@ -202,7 +202,6 @@ func (t *Terminal) pump(fd, signal int, size unix.Winsize, events <-chan Event, 
 		}
 		if polls[0].Revents != 0 {
 			_, _ = unix.Read(signal, buf)
-			continue
 		}
 		if polls[1].Revents&unix.POLLIN != 0 {
 			if err := drain(readChunk); err != nil {
@@ -211,6 +210,17 @@ func (t *Terminal) pump(fd, signal int, size unix.Winsize, events <-chan Event, 
 		}
 		if polls[1].Revents&unix.POLLOUT != 0 {
 			t.mu.Lock()
+			if t.size != size {
+				size = t.size
+				if err := unix.IoctlSetWinsize(fd, unix.TIOCSWINSZ, &size); err != nil {
+					t.mu.Unlock()
+					return err
+				}
+			}
+			if len(result) > 0 {
+				t.mu.Unlock()
+				continue
+			}
 			n, err := unix.Write(fd, t.pending)
 			if n > 0 {
 				t.pending = t.pending[n:]
@@ -227,7 +237,7 @@ func (r Request) launchTerminal(ctx context.Context, exe string, slave *os.File,
 	env := append(append([]string{}, r.Env...), "TERM=xterm-256color", "COLORTERM=truecolor")
 	started := func() { send(Event{Started: true}) }
 	if r.Debug {
-		session := debug.Session{Binary: exe, Dir: r.Dir, Args: r.Args, Terminal: slave, Env: env, Breakpoints: r.Breakpoints, Commands: r.Commands, Running: started,
+		session := debug.Session{Binary: exe, Dir: r.Dir, Args: r.Args, Terminal: slave, ReapSession: reapSession, Env: env, Breakpoints: r.Breakpoints, Commands: r.Commands, Running: started,
 			Paused: func(stop debug.Stop) { send(Event{Paused: &stop}) }, Output: func(s string) { send(Event{Output: s}) }}
 		return session.Run(ctx)
 	}
@@ -242,9 +252,34 @@ func (r Request) launchTerminal(ctx context.Context, exe string, slave *os.File,
 	}
 	started()
 	err := cmd.Wait()
-	_ = cmd.Cancel()
+	err = errors.Join(err, reapSession(cmd.Process.Pid))
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
 	return err
+}
+
+// A controlling session can outlive its leader. Delve's debugserver and
+// programs using job control can each create their own process group.
+// Verify live membership before signaling a group from the process snapshot.
+func reapSession(leader int) error {
+	_ = syscall.Kill(-leader, syscall.SIGKILL)
+	procs, err := unix.SysctlKinfoProcSlice("kern.proc.uid", os.Geteuid())
+	if err != nil {
+		return err
+	}
+	for _, proc := range procs {
+		pid, group := int(proc.Proc.P_pid), int(proc.Eproc.Pgid)
+		if group <= 1 || group == leader {
+			continue
+		}
+		if sid, err := unix.Getsid(pid); err == nil && sid == leader {
+			if current, err := unix.Getpgid(pid); err == nil && current == group {
+				if e := unix.Kill(-group, unix.SIGKILL); e != nil && e != unix.ESRCH {
+					return e
+				}
+			}
+		}
+	}
+	return nil
 }
