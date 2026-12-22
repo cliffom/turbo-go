@@ -178,3 +178,16 @@ func TestIgnoreAcrossBatches(t *testing.T) {
 	putScanFile(t, root, ignoreFile, "*.tmp\n!0.tmp\n!299.tmp\n")
 	checkScans(t, root, nil, "0.tmp", "299.tmp")
 }
+
+func TestIgnoreFileCasing(t *testing.T) {
+	root := t.TempDir()
+	putScanFile(t, root, ".GITIGNORE", "*.log")
+	putScanFile(t, root, "debug.log", "")
+	putScanFile(t, root, "main.go", "")
+	want := []string{"main.go"}
+	if _, err := os.Stat(filepath.Join(root, ignoreFile)); os.IsNotExist(err) {
+		want = append(want, "debug.log")
+	}
+	checkScans(t, root, nil, want...)
+	checkScans(t, root, []Source{{Path: filepath.Join(root, "main.go"), Text: "unsaved"}}, want...)
+}

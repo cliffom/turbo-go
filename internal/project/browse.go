@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 )
 
 // Item is a path relative to a listing root, or absolute in recent history.
@@ -126,7 +127,7 @@ func readEntries(ctx context.Context, path string, scope *scanDir, visit func(os
 				extra, err = f.ReadDir(1)
 				entries = append(entries, extra...)
 			}
-			if !errors.Is(err, io.EOF) || slices.ContainsFunc(entries, func(e os.DirEntry) bool { return e.Name() == ignoreFile }) {
+			if !errors.Is(err, io.EOF) || slices.ContainsFunc(entries, func(e os.DirEntry) bool { return strings.EqualFold(e.Name(), ignoreFile) }) {
 				scope.load(ctx, path)
 			}
 			scope = nil
