@@ -47,6 +47,7 @@ type Frame struct {
 // Screen serializes output, resize and snapshots. The caller owns the
 // transport. reply must enqueue without waiting for a PTY write.
 type Screen struct {
+	covered  uv.Cell
 	last     string
 	position uv.Position
 	tail     string
@@ -247,10 +248,12 @@ func (s *Screen) extend(data string) string {
 	if cell == nil || cell.Content != base {
 		return data
 	}
-	updated := *cell
-	updated.Content = cluster
-	s.vt.SetCell(x, y, &updated)
-	s.last = cluster
+	// Replay from the original column so CVT recomputes the width,
+	// continuation cells and pending wrap. Restore what was covered in
+	// case the wider grapheme now has to start on the following row.
+	s.vt.SetCell(x, y, &s.covered)
+	_, _ = s.vt.WriteString(ansi.CursorHorizontalAbsolute(x + 1))
+	s.paint(cluster)
 	rest := data[len(cluster)-len(base):]
 	if len(rest) > 0 && utf8.FullRuneInString(rest) {
 		s.last = ""
@@ -274,15 +277,24 @@ func (s *Screen) present() {
 	if end == 0 {
 		return
 	}
+	s.paint(s.tail[:end])
+	s.tail = s.tail[end:]
+}
+
+func (s *Screen) paint(cluster string) {
 	before := s.vt.CursorPosition()
-	_, _ = s.vt.WriteString(s.tail[:end])
-	s.last = s.tail[:end]
+	s.covered = uv.EmptyCell
+	if c := s.vt.CellAt(before.X, before.Y); c != nil {
+		s.covered = *c
+	}
+	_, _ = s.vt.WriteString(cluster)
+	s.last = cluster
 	s.position = before
 	after := s.vt.CursorPosition()
 	if after.Y != before.Y || after.X < before.X {
 		s.position = uv.Position{Y: after.Y}
+		s.covered = uv.EmptyCell
 	}
-	s.tail = s.tail[end:]
 }
 
 // Resize updates the live grid only. Inspection clips the original frame.

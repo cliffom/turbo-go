@@ -193,3 +193,31 @@ func TestClusterContinuity(t *testing.T) {
 		})
 	}
 }
+
+func TestClusterWidth(t *testing.T) {
+	for _, prefix := range []string{"", "123", "1234", "12345"} {
+		run := func(split bool) *Frame {
+			s := New(5, 3, nil)
+			defer func() { _ = s.Close() }()
+			data := prefix + "❤"
+			if split {
+				if err := s.Feed(data); err != nil {
+					t.Fatal(err)
+				}
+				s.Freeze()
+				s.Resume()
+				data = ""
+			}
+			if err := s.Feed(data + "\ufe0fX"); err != nil {
+				t.Fatal(err)
+			}
+			f := s.Snapshot()
+			f.Revision = 0
+			return f
+		}
+		got, want := run(true), run(false)
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("prefix %q cursor (%d,%d) want (%d,%d)", prefix, got.X, got.Y, want.X, want.Y)
+		}
+	}
+}
