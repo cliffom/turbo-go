@@ -1,4 +1,3 @@
-// Package terminal tests the embedded terminal emulator.
 package terminal
 
 import (
