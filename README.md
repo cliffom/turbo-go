@@ -27,9 +27,9 @@ to Go. Edit several files side by side, follow a compiler error to the exact
 token, or step through a program with its local variables below the source.
 The whole workflow fits in an 80×25 terminal.
 
-![Turbo Go highlights matching braces, sets a breakpoint through the Command Palette, then steps from 40 to 42 and prints “Hello, Turbo Go! 42”.](docs/assets/hello-world.gif)
+![Turbo Go sets a breakpoint, runs past it with Ctrl+R, then starts Debug, steps from 40 to 42 and prints “Hello, Turbo Go! 42”.](docs/assets/hello-world.gif)
 
-*Hello World demo (23 seconds) · [Try it with New Project](#first-program)*
+*Hello World demo (23 seconds) · [Try it with New Project](#first-program) · [Chapter 7 walkthrough](docs/USER_GUIDE.md#debugging-with-delve)*
 
 ## Start
 
