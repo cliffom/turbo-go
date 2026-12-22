@@ -20,7 +20,7 @@ type picker struct {
 	info                  fileInfo
 	pendingInfo           <-chan fileInfo
 	targets               []project.Target
-	root                  string
+	root, query           string
 	files                 []project.Item // immutable once the quick-open scan completes
 	rows                  []project.Item
 	index, total, skipped int
@@ -164,7 +164,7 @@ func (a *app) matchFiles() {
 	files, query := a.picker.files, string(a.input)
 	a.scan(func(ctx context.Context) listing {
 		rows, n := project.Match(ctx, files, query, 100)
-		return listing{rows: rows, total: n}
+		return listing{rows: rows, total: n, typed: query}
 	})
 }
 
@@ -230,6 +230,10 @@ func (a *app) applyListing(result listing) {
 		}
 	}
 	p.labels = pathLabels{}
+	p.query = result.typed
+	if a.prompt == promptQuick && p.query != "" {
+		p.labels.edits = make(map[int][]pathEdit)
+	}
 	p.rows, p.total = result.rows, result.total
 	if len(p.rows) == 0 {
 		p.useRow = false

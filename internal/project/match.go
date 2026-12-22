@@ -27,17 +27,20 @@ func Match(ctx context.Context, files []Item, query string, limit int) ([]Item, 
 		if ctx.Err() != nil {
 			return nil, 0
 		}
-		score, ok := rank(file.Path, needle)
+		score, ok := rank(file.Path, needle, nil)
 		if !ok {
 			continue
 		}
 		total++
 		h := hit{file, score}
-		i, _ := slices.BinarySearchFunc(best, h, compare)
-		if i < limit {
-			best = slices.Insert(best, i, h)
-			best = best[:min(len(best), limit)]
+		// Count every hit, but skip the binary search when a full list
+		// already ends with a better match.
+		if limit == 0 || len(best) == limit && compare(h, best[limit-1]) > 0 {
+			continue
 		}
+		i, _ := slices.BinarySearchFunc(best, h, compare)
+		best = slices.Insert(best, i, h)
+		best = best[:min(len(best), limit)]
 	}
 	out := make([]Item, len(best))
 	for i, h := range best {
@@ -46,19 +49,33 @@ func Match(ctx context.Context, files []Item, query string, limit int) ([]Item, 
 	return out, total
 }
 
-func rank(path string, needle []rune) (int, bool) {
+// MatchOffsets returns the matched byte offsets in path, reusing dst.
+// Only visible results need positions. Scoring the full scan records none.
+func MatchOffsets(path, query string, dst []int) []int {
+	needle := []rune(strings.ToLower(query))
+	if cap(dst) < len(needle) {
+		dst = make([]int, len(needle))
+	}
+	dst = dst[:len(needle)]
+	if _, ok := rank(path, needle, dst); !ok {
+		return dst[:0]
+	}
+	return dst
+}
+
+func rank(path string, needle []rune, offsets []int) (int, bool) {
 	if len(needle) == 0 {
 		return -strings.Count(path, string(filepath.Separator)), true
 	}
 	// Prefer a filename match, then fall back to the relative path.
 	base := filepath.Base(path)
-	if score, ok := subsequence(base, needle); ok {
+	if score, ok := subsequence(base, needle, offsets, len(path)-len(base)); ok {
 		return score + 100 - strings.Count(path, string(filepath.Separator)), true
 	}
-	return subsequence(path, needle)
+	return subsequence(path, needle, offsets, 0)
 }
 
-func subsequence(text string, needle []rune) (int, bool) {
+func subsequence(text string, needle []rune, offsets []int, start int) (int, bool) {
 	score, matched := 0, 0
 	consecutive := false
 	for i, r := range text {
@@ -71,6 +88,9 @@ func subsequence(text string, needle []rune) (int, bool) {
 			score += 8
 		}
 		consecutive = true
+		if offsets != nil {
+			offsets[matched] = start + i
+		}
 		matched++
 		if matched == len(needle) {
 			if i+utf8.RuneLen(r) == len(text) {

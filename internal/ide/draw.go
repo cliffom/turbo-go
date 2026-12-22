@@ -42,6 +42,11 @@ func displayCells(s string) int {
 }
 
 func (a *app) put(x, y, width int, s string, st tcell.Style) {
+	a.putMatches(x, y, width, s, st, nil)
+}
+
+// Color a whole display cell when any rune in its grapheme matched.
+func (a *app) putMatches(x, y, width int, s string, st tcell.Style, matches []int) {
 	g := uniseg.NewGraphemes(s)
 	for g.Next() && width > 0 {
 		glyph, w := g.Str(), g.Width()
@@ -52,7 +57,16 @@ func (a *app) put(x, y, width int, s string, st tcell.Style) {
 		if w > width {
 			break
 		}
-		a.cells.Put(x, y, glyph, st)
+		style := st
+		if len(matches) > 0 {
+			_, end := g.Positions()
+			for len(matches) > 0 && matches[0] < end {
+				yellow, _, _ := a.palette[statusText].Decompose()
+				style = st.Foreground(yellow)
+				matches = matches[1:]
+			}
+		}
+		a.cells.Put(x, y, glyph, style)
 		x += w
 		width -= w
 	}

@@ -798,7 +798,7 @@ In file and project dialogs, **Base** shows where relative paths start. If a pat
 
 Turbo Go treats folder names literally, including `[`, `*` and `?`. When choosing an entry file, it looks for `main.go` first, then `main.go` in the first matching subfolder of `cmd`, then the first `.go` file in the folder. Ties follow filename order.
 
-**Ctrl+T** searches the nearest enclosing Go module, falling back to the current folder. Type letters in order, such as `idmgo` for `internal/ide/messages.go`. Quick Open shows up to 100 matches with relative paths. It skips hidden entries, symlinks, `vendor` and `node_modules`. Esc cancels a search even while scanning.
+**Ctrl+T** searches the nearest enclosing Go module, falling back to the current folder. Type letters in order, such as `idmgo` for `internal/ide/messages.go`. Quick Open shows up to 100 matches with relative paths. Yellow characters show how each path matches, including in the startup picker. For example, `main.go` matches c**m**d/gotris/rot**a**t**i**o**n.go** because the `m` comes from `cmd`. It skips hidden entries, symlinks, `vendor` and `node_modules`. Esc cancels a search even while scanning.
 
 Quick Open (including the startup picker) and [Find in Files](#find-in-files) read `.gitignore` in the search root and its subfolders on each scan. A leading `/` anchors a pattern to the folder containing that file. A trailing `/` matches directories only. Use `*`, `?` and character classes within a name or `**` across folders. Later rules win, including more specific rules in subfolders.
 

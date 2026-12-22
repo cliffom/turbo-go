@@ -37,13 +37,15 @@ func nameExcerpt(s string, at, width int) string {
 	return s[:end] + excerpt(s[end:], at-end, width-cells, true)
 }
 
+const minExcerptWidth = 5
+
 // Keep a few cells of context before the difference, then show as much
 // of the change as fits. Paths also reserve space for the filename suffix.
 func excerpt(s string, at, width int, path bool) string {
 	if widthOf(s) <= width {
 		return s
 	}
-	if width < 5 {
+	if width < minExcerptWidth {
 		return shortName(s, width)
 	}
 	g := uniseg.NewGraphemes(s)
@@ -61,14 +63,11 @@ func excerpt(s string, at, width int, path bool) string {
 	if widthOf(rest) <= room {
 		return left + rest
 	}
-	head := room - 1
 	if path {
-		head = max(2, room/2)
+		label, _ := clipPath(rest, room)
+		return left + label
 	}
-	end, cells := leadingCells(rest, head)
-	if path {
-		return left + rest[:end] + shortName(rest[end:], room-cells)
-	}
+	end, _ := leadingCells(rest, room-1)
 	return left + rest[:end] + "…"
 }
 
@@ -78,6 +77,7 @@ func excerpt(s string, at, width int, path bool) string {
 type pathLabels struct {
 	width int
 	rows  []string
+	edits map[int][]pathEdit
 }
 
 func (l *pathLabels) label(index, count, width int, item func(int) (prefix, path, location string)) string {
@@ -85,6 +85,7 @@ func (l *pathLabels) label(index, count, width int, item func(int) (prefix, path
 		return l.rows[index]
 	}
 	l.width, l.rows = width, make([]string, count)
+	clear(l.edits)
 	type entry struct {
 		prefix, name, suffix, base string
 	}
@@ -112,7 +113,11 @@ func (l *pathLabels) label(index, count, width int, item func(int) (prefix, path
 	for i, e := range entries {
 		label := e.name
 		if widthOf(label)+len(e.suffix) > width {
-			label = e.prefix + compactPath(e.name, groups[e.base], width-len(e.suffix)-len(e.prefix))
+			compact, edits := compactPath(e.name, groups[e.base], width-len(e.suffix)-len(e.prefix), l.edits != nil)
+			label = e.prefix + compact
+			if l.edits != nil {
+				l.edits[i] = edits
+			}
 		}
 		l.rows[i] = label
 		if prev, ok := owners[label]; ok && prev != e.name {
@@ -127,32 +132,100 @@ func (l *pathLabels) label(index, count, width int, item func(int) (prefix, path
 		e := entries[i]
 		if owners[label] == "" {
 			id := "#" + strconv.Itoa(i+1) + " "
-			label = id + shortName(e.name, width-len(id)-len(e.suffix))
+			tail := shortName(e.name, width-len(id)-len(e.suffix))
+			label = id + tail
+			if l.edits != nil {
+				l.edits[i] = []pathEdit{prefixEdit(e.name, tail, len(id))}
+			}
 		}
 		l.rows[i] = label + e.suffix
 	}
 	return l.rows[index]
 }
 
-func compactPath(name string, common []string, room int) string {
+// Each edit replaces [start,end) in the preceding layout with added bytes.
+// Record clipping as it happens so repeated names and literal ellipses
+// cannot be mistaken for the characters hidden by the layout.
+type pathEdit struct {
+	start, end, added int
+}
+
+func prefixEdit(name, tail string, prefix int) pathEdit {
+	if tail == name {
+		return pathEdit{added: prefix}
+	}
+	return pathEdit{0, len(name) - len(tail) + len("…"), prefix + len("…")}
+}
+
+func (l *pathLabels) visibleOffsets(index int, offsets []int) []int {
+	for _, edit := range l.edits[index] {
+		kept := offsets[:0]
+		for _, pos := range offsets {
+			switch {
+			case pos < edit.start:
+				kept = append(kept, pos)
+			case pos >= edit.end:
+				kept = append(kept, pos-edit.end+edit.start+edit.added)
+			}
+		}
+		offsets = kept
+	}
+	return offsets
+}
+
+func compactPath(name string, common []string, room int, track bool) (string, []pathEdit) {
 	if widthOf(name) <= room {
-		return name
+		return name, nil
 	}
 	parts := strings.Split(name, "/")
 	var compact []string
+	var edits []pathEdit
+	pos := 0
 	for j, part := range parts {
 		if part != "" && j < len(common) && part == common[j] {
 			if len(compact) == 0 || compact[len(compact)-1] != "…" {
 				compact = append(compact, "…")
+				if track {
+					edits = append(edits, pathEdit{pos, pos + len(part), len("…")})
+				}
+				pos += len("…") + 1
+			} else if track {
+				edits = append(edits, pathEdit{pos - 1, pos + len(part), 0})
 			}
 			continue
 		}
 		compact = append(compact, part)
+		pos += len(part) + 1
 	}
 	if len(compact) == 2 && compact[0] == "…" {
-		return excerpt(name, 0, room, true)
+		edits = nil
+	} else {
+		name = strings.Join(compact, "/")
 	}
-	return excerpt(strings.Join(compact, "/"), 0, room, true)
+	if widthOf(name) <= room {
+		return name, edits
+	}
+	if room < minExcerptWidth {
+		tail := shortName(name, room)
+		if track {
+			edits = append(edits, prefixEdit(name, tail, 0))
+		}
+		return tail, edits
+	}
+	label, edit := clipPath(name, room)
+	if track {
+		edits = append(edits, edit)
+	}
+	return label, edits
+}
+
+func clipPath(name string, room int) (string, pathEdit) {
+	head, cells := leadingCells(name, max(2, room/2))
+	tail := shortName(name[head:], room-cells)
+	edit := prefixEdit(name[head:], tail, 0)
+	edit.start += head
+	edit.end += head
+	return name[:head] + tail, edit
 }
 
 func replacementHistory(items []string) func(int, int) string {
