@@ -12,9 +12,10 @@ const (
 	preferencesVersion = 1
 	// DefaultTabWidth is the initial spacing and the Tab Width reset value.
 	DefaultTabWidth = 4
-	// NarrowTabWidth and WideTabWidth are the other supported tab stops.
+	// NarrowTabWidth is the smallest supported tab stop.
 	NarrowTabWidth = 2
-	WideTabWidth   = 8
+	// WideTabWidth is the largest supported tab stop.
+	WideTabWidth = 8
 )
 
 // Preferences holds only editor options. A zero width or nil switch in an
