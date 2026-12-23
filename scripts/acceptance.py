@@ -451,6 +451,91 @@ class Terminal:
         check((sibling / "main.go").read_bytes() == original, "Sibling source changed")
         print("PASS literal directory, Ctrl+S, Run and manifest fallback", flush=True)
 
+    def everyday(self):
+        project = self.tmp / "everyday"
+        exe = self.tmp / "turbo-go/tgo"
+        self.launch(exe)
+        self.expect("NONAME.GO")
+        self.keys("C-p", "f", "n", str(project), "Enter")
+        self.repo = project
+        self.expect("answer += 2")
+        self.keys("C-r")
+        self.expect("Program finished", "Hello, Turbo Go! 42", timeout=120)
+        self.keys("Escape")
+        main = self.repo / "main.go"
+        other = self.repo / "cmd/other/main.go"
+        other.parent.mkdir(parents=True)
+        other.write_text("package main\nfunc main() {}\n")
+        self.keys("C-p", "f", "w", str(project), "Enter")
+        self.expect("answer += 2", "│No target")
+        switches = ["C-p", "o", "l", "C-p", "o", "a", "C-p", "o", "s"]
+        self.keys(*switches, "C-p", "o", "t", "8", "Enter", "C-p", "c", "t")
+        self.expect("Select Target", "./cmd/other")
+        target = "│. (everyday)"
+        self.keys("Home", "Enter")
+        self.expect(target, EDITING)
+        self.exit()
+
+        self.launch(exe, ".")
+        self.expect(target, "answer += 2")
+        self.keys("C-p", "o")
+        options = self.expect("Line Numbers", "Syntax Colors", "Automatic Identifier Completion")
+        check("✓" not in options, "Option switches were reset")
+        self.keys("t")
+        self.expect("(•) 8")
+        self.keys("r", "Enter", *switches)
+        # Remove the blank before main so the addition changes line on Format.
+        self.keys("C-j", "4", "Enter", "Delete", "C-j", "6", "Enter", "C-k", "t", "C-k", "1")
+        self.expect("●   6│", "answer += 2")
+        self.keys("C-g", "C-q", "1")
+        self.expect("●   7│", "7:", target)
+        self.keys("C-z")
+        self.expect("●   6│")
+        self.keys("C-y", "C-q", "1")
+        self.expect("●   7│", "7:")
+        self.keys("C-r")
+        self.expect("Program finished", "Hello, Turbo Go! 42", timeout=120)
+        self.keys("Escape", "C-p", "r", "d")
+        self.expect("▶●   7│", "answer = 40", timeout=120)
+        self.keys("o")
+        self.expect("answer = 42")
+        self.keys("C-r")
+        self.expect("Program finished", "Hello, Turbo Go! 42")
+        self.keys("Escape", "C-j", "1", "Enter", "End", " // local", "C-o", str(other), "Enter")
+        self.expect("func main() {}", target)
+
+        def back():
+            self.keys("C-q", "1")
+            return self.expect("File changed on disk", "Save a Copy")
+
+        original = main.read_text()
+        main.write_text(original + "// outside\n")
+        capture("external-80", back())
+        self.keys("Escape")
+        self.expect("// local")
+        self.keys("C-q", "Down", "Escape")
+        back()
+        self.keys("k")
+        for key in ("C-s", "C-b", "C-r"):
+            self.keys(key)
+            self.expect("Cannot save", "changed on disk")
+            self.keys("Escape")
+            self.expect("// local", target)
+        self.keys("C-q", "Down", "Escape")
+        main.write_text(original + "// second\n")
+        back()
+        copy = self.repo / "rescue.txt"
+        self.keys("c", str(copy), "Enter")
+        self.expect("Saved copy", target)
+        check("// local" in copy.read_text(), "Missing edits in recovery copy")
+        self.keys("C-p", "f", "d", "r")
+        self.expect("// second", target)
+        self.keys("C-r")
+        self.expect("Program finished", "Hello, Turbo Go! 42", timeout=120)
+        self.keys("Escape")
+        self.exit()
+        print("PASS preferences, restored command, formatted marks, Delve and external edits", flush=True)
+
     def save_recovery(self):
         self.repo = self.tmp / "recovery"
         self.repo.mkdir()
@@ -2200,5 +2285,8 @@ if __name__ == "__main__":
             terminal.commands(132, 43)
             terminal.graphics()
             terminal.graphics_examples()
+            profile = root / "everyday-home"
+            profile.mkdir()
+            Terminal(root, dict(terminal.env, HOME=str(profile))).everyday()
         finally:
             terminal.cleanup()
