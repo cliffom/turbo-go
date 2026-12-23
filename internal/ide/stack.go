@@ -137,7 +137,9 @@ func (a *app) inspected(r *debug.Stop) {
 	p.Frames, p.More, p.Scope, p.Locals, p.Problem = r.Frames, r.More, r.Scope, r.Locals, r.Problem
 	if a.prompt == promptStack {
 		a.mouse.cancelAction()
-		a.localIndex = min(a.localIndex, len(p.Frames)-1)
+		if !p.More {
+			a.localIndex = min(a.localIndex, len(p.Frames)-1)
+		}
 	}
 	if a.prompt == promptLocals {
 		a.localIndex = min(a.localIndex, max(0, len(p.Locals)-1))

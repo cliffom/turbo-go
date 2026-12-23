@@ -88,6 +88,19 @@ func TestStepOutFromCaller(t *testing.T) {
 	}
 }
 
+func TestStackPageSelectionDuringWatchRefresh(t *testing.T) {
+	a, _ := nestedPause(t, 80, 25)
+	a.paused.More = true
+	a.watches = []string{"n"}
+	a.requestInspection(false)
+	press(a, tcell.KeyCtrlP, "dc", tcell.KeyEnd)
+	r := *a.paused
+	a.update(update{Event: runner.Event{Inspected: &r}})
+	if a.localIndex != len(r.Frames) {
+		t.Fatal(screenText(a))
+	}
+}
+
 func TestStackPageGesture(t *testing.T) {
 	a, j := nestedPause(t, 80, 25)
 	a.paused.More = true

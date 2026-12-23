@@ -1830,8 +1830,8 @@ to return to the list and **Esc** again for source.
   The `dlv` executable belongs beside `tgo` in the archive.
 - **Apple debugserver missing.** Install Xcode or Command Line Tools.
   If the error names a specific file, check that path and its permissions.
-- **Developer access denied.** Check [developer tools access for the
-  terminal](#debugging-with-delve) you use. Retry Debug on the starter.
+- **Developer access denied.** Check [Developer Tools access](#debugging-with-delve)
+  for your terminal. Retry Debug on the starter.
   Until debugging works, use **Ctrl+B** to build or **Ctrl+R** to run.
 - **Source unavailable at a stop.** You can still [step or continue](#74-continue-step-into-a-call-or-stop).
   Press **Ctrl+C** to end the session and return to your starting window.
