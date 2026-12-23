@@ -125,3 +125,106 @@ func TestTerminalInterruptDuringContinue(t *testing.T) {
 		t.Fatal(p)
 	}
 }
+
+func TestInspectionLifetime(t *testing.T) {
+	var prior PauseID
+	for range 2 {
+		requests := make(chan Inspection, 3)
+		results := make(chan Stop, 3)
+		a := scripted(t, Session{Inspect: requests, Inspected: func(p Stop) { results <- p }})
+		a.stop(7)
+		trace := a.read(stackRequest)
+		a.reply(trace, args{"stackFrames": []dap.StackFrame{{Id: 1000, Line: 2}, {Id: 1001, Line: 9}}, "totalFrames": 3})
+		a.reply(a.read(scopesRequest), args{"scopes": []dap.Scope{{Name: "Locals", VariablesReference: 11}}})
+		a.reply(a.read(variablesRequest), args{"variables": []dap.Variable{{Name: "n", Value: "42"}}})
+		p := a.pause()
+		if !p.More || p.Pause.Session == prior.Session || p.Selected != 1000 || p.Scope.Values[0].Text != "42" {
+			t.Fatal(p)
+		}
+		requests <- Inspection{Pause: prior, Revision: 99, Frame: 1000}
+		requests <- Inspection{Pause: p.Pause, Revision: 1, Frame: 999}
+		requests <- Inspection{Pause: p.Pause, Revision: 2, Frame: 1000, More: true}
+		page := a.read(stackRequest).(*dap.StackTraceRequest)
+		if page.Arguments.StartFrame != 2 || page.Arguments.Levels != stackPage {
+			t.Fatal(page)
+		}
+		a.reply(page, args{"stackFrames": []dap.StackFrame{{Id: 1002, Line: 13}}})
+		receive := func() Stop {
+			select {
+			case r := <-results:
+				return r
+			case <-time.After(time.Second):
+				t.Fatal("missing inspection")
+				return Stop{}
+			}
+		}
+		if r := receive(); r.More || len(r.Frames) != 3 || len(p.Frames) != 2 {
+			t.Fatal(r)
+		}
+		selectFrame := func(rev uint64, id FrameID) dap.RequestMessage {
+			requests <- Inspection{Pause: p.Pause, Revision: rev, Frame: id}
+			req := a.read(scopesRequest).(*dap.ScopesRequest)
+			if req.Arguments.FrameId != int(id) {
+				t.Fatal(req)
+			}
+			return req
+		}
+		requests <- Inspection{Pause: p.Pause, Revision: 3, Frame: 1000}
+		if cached := receive(); cached.Revision != 3 || cached.Locals[0] != "n = 42" {
+			t.Fatal(cached)
+		}
+		current := selectFrame(4, 1001)
+		a.reply(trace, args{})
+		a.reply(current, args{"scopes": []dap.Scope{{Name: "Locals", VariablesReference: 12}}})
+		a.reply(a.read(variablesRequest), args{"variables": []dap.Variable{{Name: "n", Value: "7"}}})
+		if r := receive(); r.Revision != 4 || r.Line != 9 || r.Execution.Line != 2 || r.Selected != 1001 || r.Locals[0] != "n = 7" {
+			t.Fatal(r)
+		}
+		for rev := uint64(5); rev < 105; rev++ {
+			id := FrameID(1000 + rev%2)
+			requests <- Inspection{Pause: p.Pause, Revision: rev, Frame: id}
+			if r := receive(); r.Selected != id || r.Revision != rev || len(r.Locals) != 1 {
+				t.Fatal(r)
+			}
+		}
+		late := selectFrame(105, 1002)
+		a.commands <- StepOver
+		if r := a.read(string(StepOver)).(*dap.NextRequest); r.Arguments.ThreadId != 7 {
+			t.Fatal(r)
+		}
+		a.stop(8)
+		next := a.read(stackRequest)
+		a.reply(late, args{})
+		a.reply(next, args{})
+		if r := a.pause(); r.Pause == p.Pause || r.Thread != 8 || r.Problem == "" || len(r.Frames) > 0 || len(results) > 0 {
+			t.Fatal(r)
+		}
+		prior = p.Pause
+	}
+}
+
+func TestPageDuringSelection(t *testing.T) {
+	requests := make(chan Inspection, 1)
+	results := make(chan Stop, 2)
+	a := scripted(t, Session{Inspect: requests, Inspected: func(p Stop) { results <- p }})
+	a.stop(1)
+	a.reply(a.read(stackRequest), args{"stackFrames": []dap.StackFrame{{Id: 1}, {Id: 2}}, "totalFrames": 3})
+	a.reply(a.read(scopesRequest), args{})
+	p := a.pause()
+	requests <- Inspection{Pause: p.Pause, Revision: 1, Frame: 2}
+	scopes := a.read(scopesRequest)
+	requests <- Inspection{Pause: p.Pause, Revision: 2, Frame: 2, More: true}
+	a.reply(scopes, args{"scopes": []dap.Scope{{Name: "Locals", VariablesReference: 12}}})
+	a.reply(a.read(variablesRequest), args{"variables": []dap.Variable{{Name: "n", Value: "7"}}})
+	a.reply(a.read(stackRequest), args{"stackFrames": []dap.StackFrame{{Id: 3}}})
+	for range 2 {
+		select {
+		case r := <-results:
+			if r.Selected != 2 || len(r.Locals) != 1 || r.Locals[0] != "n = 7" {
+				t.Fatal(r)
+			}
+		case <-time.After(time.Second):
+			t.Fatal("pending locals lost")
+		}
+	}
+}

@@ -25,12 +25,22 @@ type Location struct {
 	Line int
 }
 
-// Stop is a one-based source position and a snapshot of the top frame.
+// Stop is an immutable pause snapshot. Execution stays fixed while
+// Path, Line and Locals follow the inspected frame.
 type Stop struct {
 	Path, Reason  string
 	Line          int
 	Locals        []string
 	MissingThread bool
+	Pause         PauseID
+	Thread        int
+	Execution     Location
+	Frames        []Frame
+	More          bool
+	Selected      FrameID
+	Revision      uint64
+	Scope         Scope
+	Problem       string
 }
 
 // Command controls a paused session.
@@ -49,6 +59,8 @@ type Session struct {
 	Args        []string
 	Breakpoints []Breakpoints
 	Commands    <-chan Command
+	Inspect     <-chan Inspection
+	Inspected   func(Stop)
 	Input       *os.File
 	Terminal    *os.File // Optional controlling slave. Redirect only the debuggee streams.
 	Env         []string
@@ -217,32 +229,119 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 	}
 	err := send("initialize", args{"adapterID": "go", "linesStartAt1": true, "columnsStartAt1": true, "pathFormat": "path"})
 	var stop Stop
-	var thread, probe int
+	var thread int
+	var probe bool
+	pause := PauseID{Session: sessions.Add(1)}
+	var work pendingInspection
+	inspect := func(command string, a args) error {
+		err := send(command, a)
+		work = pendingInspection{command, seq, time.After(inspectionTimeout)}
+		return err
+	}
 	var continued bool
 	var commands <-chan Command
 	var exited *dap.ExitedEvent
+	// Delve retains variable handles until resume. Request each scope once,
+	// and read the newest queued selection only after completing this one.
+	var locals map[FrameID]localSnapshot
+	var selections <-chan Inspection
+	publish := func(problem string) {
+		kind := work.command
+		work = pendingInspection{}
+		if problem != "" {
+			stop.Problem = display(problem)
+			if len(stop.Frames) == 0 || kind != stackRequest {
+				stop.Locals = []string{stop.Problem}
+			}
+		}
+		if probe && s.PauseInput != nil {
+			s.PauseInput(true)
+		}
+		probe = false
+		if stop.Selected != 0 && (kind == scopesRequest || kind == variablesRequest) {
+			locals[stop.Selected] = localSnapshot{stop.Scope, stop.Locals}
+		}
+		if s.Inspected != nil {
+			selections = s.Inspect
+		}
+		if stop.Revision == 0 {
+			commands = s.Commands
+			s.Paused(stop)
+		} else {
+			s.Inspected(stop)
+		}
+	}
+	invalidate := func() {
+		commands, selections = nil, nil
+		locals = nil
+		work = pendingInspection{}
+		probe = false
+		stop = Stop{}
+	}
 	for err == nil {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case e := <-failed:
 			return fmt.Errorf("lost connection to Delve: %w", e)
+		case <-work.timeout:
+			publish("Inspection timed out")
+		case q, ok := <-selections:
+			if !ok {
+				selections = nil
+				continue
+			}
+			if q.Pause != stop.Pause || q.Revision <= stop.Revision {
+				continue
+			}
+			for _, f := range stop.Frames {
+				if f.ID != q.Frame {
+					continue
+				}
+				selections = nil
+				stop.Revision = q.Revision
+				stop.Problem = ""
+				if q.More && stop.More && q.Frame == stop.Selected {
+					err = inspect(stackRequest, args{"threadId": thread, "startFrame": len(stop.Frames), "levels": stackPage})
+				} else {
+					stop.selectFrame(f)
+					if cached, ok := locals[f.ID]; ok {
+						stop.Scope, stop.Locals = cached.scope, cached.lines
+						publish("")
+						break
+					}
+					err = inspect(scopesRequest, args{"frameId": f.ID})
+				}
+				break
+			}
 		case command, ok := <-commands:
 			if !ok {
 				return context.Canceled
 			}
-			commands = nil
+			invalidate()
 			if s.PauseInput != nil {
 				s.PauseInput(false)
 			}
 			continued = command == Continue
 			err = send(string(command), args{"threadId": thread})
 		case msg := <-messages:
+			if r, ok := msg.(dap.ResponseMessage); ok {
+				switch r.GetResponse().Command {
+				case stackRequest, scopesRequest, variablesRequest:
+					if !work.accepts(msg) {
+						continue
+					}
+				}
+			}
 			switch m := msg.(type) {
 			case *dap.ErrorResponse:
 				message := m.Message
 				if m.Body.Error != nil && m.Body.Error.Format != "" {
 					message = m.Body.Error.Format
+				}
+				if work.accepts(m) {
+					publish("Inspection unavailable: " + message)
+					continue
 				}
 				if m.RequestSeq == request && request != 0 {
 					return pending[0].relativeTo(s.Dir).failure(message)
@@ -307,62 +406,65 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 					s.Running()
 				}
 			case *dap.StoppedEvent:
+				if exited != nil {
+					continue
+				}
+				invalidate()
+				pause.Number++
+				locals = make(map[FrameID]localSnapshot)
+				thread = m.Body.ThreadId
+				stop = Stop{Pause: pause, Thread: thread, Reason: strings.TrimSpace(m.Body.Reason + " " + m.Body.Text)}
+				probe = continued && s.Terminal != nil && thread == 0 && m.Body.Reason == "breakpoint" && m.Body.AllThreadsStopped && m.Body.Description == "" && m.Body.Text == "" && len(m.Body.HitBreakpointIds) == 1 && locations[m.Body.HitBreakpointIds[0]].Path != ""
+				continued = false
+				if probe {
+					stop.MissingThread = true
+					stop.Execution = locations[m.Body.HitBreakpointIds[0]]
+					stop.Path, stop.Line = stop.Execution.Path, stop.Execution.Line
+					err = inspect(stackRequest, args{"threadId": thread, "levels": 2})
+					continue
+				}
 				if s.PauseInput != nil {
 					s.PauseInput(true)
 				}
-				checkInterrupt := continued && s.Terminal != nil && m.Body.ThreadId == 0 && m.Body.Reason == "breakpoint" && m.Body.AllThreadsStopped && m.Body.Description == "" && m.Body.Text == ""
-				continued, probe = false, 0
-				thread = m.Body.ThreadId
-				stop = Stop{Reason: strings.TrimSpace(m.Body.Reason + " " + m.Body.Text)}
-				// On Darwin a real breakpoint can arrive without a goroutine.
-				// Delve gives stackTrace(0) a synthetic frame with line -1.
-				// Use only its acknowledged hit, never another goroutine's locals.
 				if thread <= 0 {
 					if len(m.Body.HitBreakpointIds) == 1 {
-						loc := locations[m.Body.HitBreakpointIds[0]]
-						stop.Path, stop.Line = loc.Path, loc.Line
+						stop.Execution = locations[m.Body.HitBreakpointIds[0]]
+						stop.Path, stop.Line = stop.Execution.Path, stop.Execution.Line
 					}
 					stop.MissingThread = true
-					stop.Locals = []string{"Goroutine unavailable. Continue or Stop."}
-					if checkInterrupt && stop.Path != "" {
-						err = send("stackTrace", args{"threadId": thread, "levels": 2})
-						probe = seq
-						continue
-					}
-					s.Paused(stop)
-					commands = s.Commands
+					publish("Goroutine unavailable. Continue or Stop.")
 					continue
 				}
-				err = send("stackTrace", args{"threadId": thread, "levels": 1})
+				err = inspect(stackRequest, args{"threadId": thread, "levels": stackPage})
 			case *dap.StackTraceResponse:
-				if probe != 0 && probe == m.RequestSeq {
-					probe = 0
-					// Darwin debugserver may report the next breakpoint while a
-					// runtime thread is still sleeping. Only finish the user's
-					// Continue once, never across another unresolved stop.
+				if probe {
+					// A Darwin runtime thread can report the next breakpoint
+					// while still sleeping. Finish only the explicit Continue.
 					frames := m.Body.StackFrames
 					if len(frames) == 2 && frames[0].Name == "???" && frames[0].Line == -1 && strings.TrimSuffix(frames[1].Name, ".abi0") == "runtime.pthread_cond_wait_trampoline" {
-						if s.PauseInput != nil {
-							s.PauseInput(false)
-						}
+						invalidate()
 						err = send(string(Continue), args{"threadId": thread})
 						continue
 					}
-					s.Paused(stop)
-					commands = s.Commands
+					publish("Goroutine unavailable. Continue or Stop.")
 					continue
 				}
-				if len(m.Body.StackFrames) == 0 {
-					return errors.New("empty stack trace from Delve")
+				stop.extend(m.Body)
+				if len(stop.Frames) == 0 {
+					publish("Stack unavailable")
+					continue
 				}
-				frame := m.Body.StackFrames[0]
-				if frame.Source != nil {
-					stop.Path = frame.Source.Path
+				if stop.Revision != 0 {
+					publish("")
+					continue
 				}
-				stop.Line = frame.Line
-				if enteringMain && frame.Name == entryFunction {
+				frame := stop.Frames[0]
+				stop.Execution = frame.Location
+				stop.selectFrame(frame)
+				if enteringMain && frame.Function == entryFunction {
 					enteringMain = false
 					if declarationOnly(ctx, s.Dir, stop.Path, stop.Line) {
+						invalidate()
 						if s.PauseInput != nil {
 							s.PauseInput(false)
 						}
@@ -370,7 +472,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 						continue
 					}
 				}
-				err = send("scopes", args{"frameId": frame.Id})
+				err = inspect(scopesRequest, args{"frameId": frame.ID})
 			case *dap.ScopesResponse:
 				ref := 0
 				for _, scope := range m.Body.Scopes {
@@ -379,18 +481,14 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 						break
 					}
 				}
-				if ref == 0 {
-					s.Paused(stop)
-					commands = s.Commands
-					break
+				if ref <= 0 {
+					publish("Locals unavailable")
+					continue
 				}
-				err = send("variables", args{"variablesReference": ref})
+				err = inspect(variablesRequest, args{"variablesReference": ref, "count": maxLocals + 1})
 			case *dap.VariablesResponse:
-				for _, v := range m.Body.Variables {
-					stop.Locals = append(stop.Locals, v.Name+" = "+v.Value)
-				}
-				s.Paused(stop)
-				commands = s.Commands
+				stop.variables(m.Body.Variables)
+				publish("")
 			case *dap.OutputEvent:
 				s.Output(m.Body.Output)
 			case *dap.ExitedEvent:
@@ -398,6 +496,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 				if exited != nil {
 					return errors.New("duplicate program exit from Delve")
 				}
+				invalidate()
 				exited = m
 			case *dap.TerminatedEvent:
 				if request != 0 {

@@ -349,7 +349,7 @@ func (r Request) launchTerminal(ctx context.Context, exe string, slave *os.File,
 	env := append(append([]string{}, r.Env...), "TERM=xterm-256color", "COLORTERM=truecolor")
 	started := func() { send(Event{Started: true}) }
 	if r.Debug {
-		session := debug.Session{Binary: exe, Dir: r.Dir, Args: r.Args, Terminal: slave, ReapSession: reapSession, PauseInput: r.Terminal.pause, Env: env, Breakpoints: r.Breakpoints, Commands: r.Commands, Running: started,
+		session := debug.Session{Binary: exe, Dir: r.Dir, Args: r.Args, Terminal: slave, ReapSession: reapSession, PauseInput: r.Terminal.pause, Env: env, Breakpoints: r.Breakpoints, Commands: r.Commands, Inspect: r.Inspect, Inspected: func(p debug.Stop) { send(Event{Inspected: &p}) }, Running: started,
 			Paused: func(stop debug.Stop) { send(Event{Paused: &stop}) }, Output: func(s string) { send(Event{Output: s}) }}
 		return session.Run(ctx)
 	}
