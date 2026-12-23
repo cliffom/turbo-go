@@ -132,6 +132,8 @@ func (r *startup) loadHistory() {
 
 func (a *app) beginStartup(ctx context.Context, path string, clean bool) {
 	ctx, cancel := context.WithCancel(ctx)
+	options := make(chan project.Preferences, 1)
+	a.preferences = preferenceStore{loading: options, enabled: true}
 	ch := make(chan startup, 1)
 	a.startup, a.cancelStartup = ch, cancel
 	a.loading = path != ""
@@ -139,8 +141,13 @@ func (a *app) beginStartup(ctx context.Context, path string, clean bool) {
 		a.status = "Opening workspace… • Ctrl+C Cancel"
 	}
 	a.scans.Go(func() {
+		values, err := project.LoadPreferences()
+		options <- values
 		r := loadStartup(ctx, path, clean)
 		r.loadHistory()
+		if err != nil && r.status == "" {
+			r.status = "Options unavailable • using defaults"
+		}
 		ch <- r
 	})
 }
@@ -157,6 +164,9 @@ func (a *app) stopStartup() {
 func (a *app) inputEvent(ev tcell.Event) {
 	switch e := ev.(type) {
 	case *tcell.EventFocus:
+		if e.Focused && !a.reviewingDiskChange() {
+			a.disk.stop()
+		}
 		if !e.Focused {
 			a.prefix = pendingPrefix{}
 			a.localNav = false
@@ -273,6 +283,12 @@ func (a *app) replay() {
 }
 
 func (a *app) applyStartup(r startup) error {
+	// Apply before restoring horizontal scroll or replaying queued commands.
+	select {
+	case result := <-a.preferences.loading:
+		a.applyPreferences(result)
+	default:
+	}
 	switching := a.switching
 	a.stopStartup()
 	if switching {
@@ -334,6 +350,8 @@ func (a *app) applyStartup(r startup) error {
 	a.workspacePath = r.path
 	if len(r.windows) > 0 {
 		a.restoreWindows(r)
+		// These sources were just read by the startup worker.
+		a.disk.active = a.current()
 	}
 	a.workspaceName = filepath.Base(cmp.Or(r.scope.Root(), a.workspacePath))
 	a.savedTarget = s.Target
@@ -481,6 +499,7 @@ func (a *app) persist(ctx context.Context) error {
 	if !a.exiting {
 		return nil
 	}
+	a.flushPreferences()
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	err := a.file.Save(ctx, a.snapshot())

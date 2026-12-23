@@ -88,6 +88,9 @@ func (b *Buffer) Len() int { return len(b.lines) }
 // HasBreakpoints reports whether any lines are marked without copying them.
 func (b *Buffer) HasBreakpoints() bool { return len(b.points) > 0 }
 
+// BreakpointCount reports the number of marked lines without copying them.
+func (b *Buffer) BreakpointCount() int { return len(b.points) }
+
 // Breakpoints returns a sorted copy for the debugger.
 func (b *Buffer) Breakpoints() []int { return slices.Sorted(maps.Keys(b.points)) }
 
@@ -112,7 +115,7 @@ func (s snapshot) mark(line int, on bool) {
 }
 
 // Toggling a breakpoint isn't a text edit. Carry it through the bounded
-// history while its line exists, stopping at a new line or a reformat.
+// history while its line exists and can be identified.
 func (s snapshot) propagate(line int, on bool, history []snapshot, back bool) {
 	for i, next := range slices.Backward(history) {
 		shifts := next.shifts
@@ -124,6 +127,13 @@ func (s snapshot) propagate(line int, on bool, history []snapshot, back bool) {
 				j = len(shifts) - 1 - j
 			}
 			edit := shifts[j]
+			if edit.format != nil {
+				line = edit.format.translate(line, back)
+				if line == 0 {
+					return
+				}
+				continue
+			}
 			after := edit.shiftAfter
 			if after < 0 {
 				return
@@ -386,7 +396,9 @@ func (b *Buffer) ReplaceText(src string) {
 	if src == b.Text() {
 		return
 	}
-	b.record()
+	// The replacement owns a new line table. Give history the old one
+	// directly instead of copying the entire file just to discard it.
+	b.remember(b.snapshot)
 	b.splits = nil
 	b.lines = strings.Split(src, "\n")
 	b.Move(b.row, b.col)

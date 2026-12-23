@@ -48,7 +48,7 @@ var effects = map[commandID]string{
 	cmdUndo:            "Reverse the last edit in this window.",
 	cmdRedo:            "Reapply the last edit undone in this window.",
 	cmdOrganizeImports: "Ask gopls to add missing imports and remove unused ones in this Go file. Esc cancels. Undo reverses the whole change. No files are saved or packages installed.",
-	cmdFormat:          "Format Go source in one edit. Changed text clears breakpoints.",
+	cmdFormat:          "Format Go source in one edit. Bookmarks and breakpoints follow uniquely matched lines. Check the status for cleared marks. Undo restores the previous text and marks.",
 	cmdCut:             "Copy the selection and remove it in one edit.",
 	cmdClipCopy:        "Copy the selection without changing the file. During a job Ctrl+C stops it.",
 	cmdPaste:           "Insert clipboard text at the cursor or replace the selection.",
@@ -99,10 +99,10 @@ var effects = map[commandID]string{
 	cmdLocals:          "Read the values supplied by Delve for this stop. Use ↑↓, PgUp/PgDn or Home and End to select a variable. Scroll a long row with ←→. Esc returns to the pause. Ctrl+C stops the program.",
 	cmdStepIn:          "Advance execution into a call and show the next stop.",
 	cmdNext:            "Execute this line, stepping over calls, and show the next stop.",
-	cmdTabWidth:        "Choose 2, 4 or 8 columns with the arrows or digits. The sample shows one tab. Reset selects the default of 4. Apply changes all source windows and previews for this session. Esc cancels. Source text and indentation commands stay unchanged.",
-	cmdAutoIdentifiers: "Suggest in-scope Go names after three characters and a 150 ms pause. Enter accepts the first selection. Esc silences this name. Toggle for this session without changing dot or manual completion.",
-	cmdNumbers:         "Line numbers start on in every window and preview. Hide them for this session to highlight the divider at the cursor line instead.",
-	cmdColors:          "Toggle Go syntax colors and highlighting of the partner of the bracket under the cursor.",
+	cmdTabWidth:        "Choose 2, 4 or 8 columns with the arrows or digits. The sample shows one tab. Reset selects the default of 4. Apply saves the width for all windows, previews and future launches, including --clean. Esc cancels. Source text and indentation commands stay unchanged.",
+	cmdAutoIdentifiers: "Suggest in-scope Go names after three characters and a 150 ms pause. Enter accepts the first selection. Esc silences this name. This choice persists across workspaces and launches. Dot and manual completion stay available.",
+	cmdNumbers:         "Line numbers start on by default. Hide them to highlight the divider at the cursor line instead. This choice persists across workspaces and launches.",
+	cmdColors:          "Toggle Go syntax colors and highlighting of the partner of the bracket under the cursor. This choice persists across workspaces and launches.",
 	cmdRestart:         "Ctrl+P, O, G restarts gopls. The server receives the latest open text, including unsaved edits.",
 	cmdWindowSelector:  "Type letters in order to filter window names. Ctrl+U clears the filter. Press 1–9 to focus a matching window by its original number, or use ↑↓ and Enter. Esc cancels.",
 	cmdNextWindow:      "Focus the next file in opening order. Keep the build target.",
@@ -291,6 +291,14 @@ func (a *app) helpContent() (string, string) {
 			return "Replace Executable", a.executable.Path + "\n\nR builds and replaces this file only on success. Enter on Cancel or Esc returns to Build As."
 		case promptDiscard:
 			return prompts[a.prompt].title, a.decisionHelp("S saves this file. D marks it for discard. Esc cancels the review and keeps pending edits. Earlier saves stand.")
+		case promptExternal:
+			title := prompts[a.prompt].title
+			reload := "R reloads from disk. Confirm first if you have unsaved edits."
+			if a.change.Missing {
+				title = "File missing"
+				reload = "Reload is unavailable until the file returns."
+			}
+			return title, a.decisionHelp("K keeps this window and acknowledges this disk version. Save and Build still check for conflicts. " + reload + " C saves a separate copy. Esc leaves the change unacknowledged.")
 		case promptEndings:
 			return prompts[a.prompt].title, a.decisionHelp("L saves all lines as LF. W saves as CRLF. C writes a separate copy. Esc keeps the edits unsaved.")
 		case promptProject:

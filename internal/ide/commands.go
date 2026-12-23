@@ -692,9 +692,11 @@ func (a *app) execute(id commandID) {
 		return
 	case cmdAutoIdentifiers:
 		a.autoIdentifiers = !a.autoIdentifiers
+		a.rememberOption(id)
 		return
 	case cmdNumbers:
 		a.lineNumbers = !a.lineNumbers
+		a.rememberOption(id)
 		return
 	case cmdRestart:
 		a.startLanguage(a.lang.exe)
@@ -919,7 +921,7 @@ func (a *app) execute(id commandID) {
 		a.current().Redo()
 	case cmdFormat:
 		d := a.current()
-		digits, points := a.bookmarkDigits(d), len(d.Breakpoints()) > 0
+		digits, points := a.bookmarkDigits(d), d.BreakpointCount()
 		if err := d.Format(); err != nil {
 			a.messages(err.Error())
 		} else {
@@ -935,6 +937,7 @@ func (a *app) execute(id commandID) {
 		}
 	case cmdColors:
 		a.highlight = !a.highlight
+		a.rememberOption(id)
 		if !a.highlight {
 			a.parsing.stop()
 		}

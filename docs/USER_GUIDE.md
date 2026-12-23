@@ -158,6 +158,14 @@ During a run or debugging session, the palette is unavailable on the User Screen
 
 Use **↑/↓** to browse matches and **Page Up/Down** to read longer descriptions. Each match shows its menu path, keys, purpose and availability when you return. **Ctrl+U** clears the search. **Enter** and **Esc** return to the same help page without running a command. **Ctrl+C** still stops a running job.
 
+### Editor preferences
+
+Open **Options** with **Ctrl+P, O**. A check mark means the option is on.
+Turbo Go remembers Line Numbers, Syntax Colors, Automatic Identifier
+Completion and the tab width you apply. They follow you to other windows
+and workspaces, even with `--clean`. To restore the defaults, check all
+three switches and choose **Tab Width**, **R**, then **A**.
+
 ### 2.2 Arrange the desktop
 
 Open a second window with **Ctrl+N**. Press **Ctrl+P, W, T** to tile
@@ -231,7 +239,7 @@ You'll use the copies to [search across files](#find-in-files) in Chapter 4.
 
 ### Opening and switching workspaces
 
-- `tgo` opens a blank **NONAME.GO** at line 1, column 1, even inside a project. Type immediately or use **Ctrl+P, F, N** for New Project. Opening a file replaces the untouched buffer and keeps an edited draft in its own window. Exiting an untouched buffer creates no source file. Scratch sessions only update Open Recent.
+- `tgo` opens a blank **NONAME.GO** at line 1, column 1, even inside a project. Type immediately or use **Ctrl+P, F, N** for New Project. Opening a file replaces the untouched buffer and keeps an edited draft in its own window. Exiting an untouched buffer creates no source file. Scratch sessions can update Open Recent and your editor preferences.
 - `tgo .` or `tgo path/to/project` restores saved windows, focus, cursors and layout. Turbo Go checks the saved command independently of the file you’re editing.
 - `tgo path/to/file.go` restores that workspace and focuses the requested file, opening it if necessary.
 - **`tgo --clean .`** skips the saved layout and command. Exit normally to save the new arrangement. See also `tgo --help`.
@@ -255,6 +263,13 @@ Opening more files with Ctrl+O, creating a program or using Close All keeps the 
 Turbo Go reads files from disk, skips missing or unreadable windows and adjusts positions to shorter files and smaller screens. It checks the saved target against current Go discovery. If the command or module changed, use **Ctrl+P, C, T** to select a target before running again. Reopening never saves source, builds or runs a program.
 
 On macOS, private versioned JSON files live in `~/Library/Application Support/turbo-go/workspaces/`, named by a hash of the workspace root. They contain paths, layout and command metadata. Source, unnamed drafts, undo history, breakpoints, debugger views and program output stay out. Finish the unsaved-file prompts to save the layout. Cancelling exit leaves the previous layout intact.
+
+Editor preferences are separate from the layout. On macOS they live in
+`~/Library/Application Support/turbo-go/preferences.json`. The file holds
+only the settings and their format version. Missing or damaged preferences
+start with the defaults. Apply an option to replace damaged settings.
+If the file is unwritable or comes from a newer version, you can still
+edit and change the display for the current launch.
 
 A damaged layout is ignored and can be replaced with `--clean`. Newer versions are left alone. If another instance already saved a different layout, Turbo Go reports the conflict on exit and keeps the newer file.
 
@@ -327,7 +342,26 @@ If a save fails, your edits stay in the window and Build or Run stops before lau
 
 Turbo Go briefly locks the containing folder while it rechecks and replaces a file. This advisory lock coordinates Turbo Go instances. Other editors can still write between the final check and replacement.
 
-If another editor changed the file, use **Ctrl+P, F, D** to reload it from disk. With unsaved edits, choose **R** to replace them, **C** to save a copy, or **Esc** to cancel. Cancel is the default. Canceling Save a Copy returns to the Reload or Mixed Line Endings decision that opened it. After saving a copy, reload separately when ready. Replacing text clears line breakpoints. **Ctrl+Z** restores the previous text and breakpoints. Retry the interrupted save, build or run yourself.
+When you switch back to an editor, Turbo Go checks the saved file in
+the background. It also checks when the terminal reports that it regained
+focus. There is no continuous scan. If you edit before a check finishes,
+Turbo Go drops that result. You can always reload or save explicitly.
+
+If you see **File changed on disk** or **File missing**, check the name.
+An asterisk means you have unsaved edits. Press **Ctrl+P, ?** for the path.
+
+- **K** or **Enter** keeps the window as it is, even if it has no edits.
+  Keep acknowledges this disk version. A later change can prompt again.
+  Save, Build and Run still check the original file for conflicts.
+- **R** reads the current disk version. With edits, confirm **R** again
+  to discard them. A missing file cannot be reloaded.
+- **C** saves a copy under a separate name. Use this to rescue the text
+  even if the original disappeared. Your current window keeps its name
+  and any unsaved edits. Canceling the path returns to the decision.
+- **Esc** leaves both versions alone. Unlike Keep, it allows the same
+  warning when you return. Saving a copy also leaves the change pending.
+
+To reload at any time, use **Ctrl+P, F, D**. With unsaved edits, choose **R** to replace them, **C** to save a copy, or **Esc** to cancel. Cancel is the default. Canceling Save a Copy returns to the Reload or Mixed Line Endings decision that opened it. After saving a copy, reload separately when ready. Replacing text clears line breakpoints. **Ctrl+Z** restores the previous text and breakpoints. Retry the interrupted save, build or run yourself.
 
 ### 3.2 Exercise — keep both versions after a conflict
 
@@ -338,13 +372,14 @@ check that `rescue.txt` doesn't already exist in that directory.
    Leave the asterisk beside the title. Your window says `count count local`.
 2. In a second editor, open the same `notes.txt` from disk, replace
    its contents with `outside`, save and close that editor.
-3. Return to Turbo Go and press **Ctrl+S**. The message says the file
+3. Return to Turbo Go. If the change appears, press **K** to keep your
+   edits. Press **Ctrl+S**. The message says the file
    changed on disk. Press **Esc**. Your own line is still in the editor.
 4. Press **Ctrl+P, F, C** for **Save a Copy**, type `rescue.txt` and
    press **Enter**. The active window is still `notes.txt`. Open the
    copy with **Ctrl+O** and check for `count count local`. If the copy
    failed, keep the original window open and try another unused name.
-5. Return to `notes.txt`. Press **Ctrl+P, F, D** for **Reload from Disk**,
+5. Return to `notes.txt`. If prompted, press **K**. Press **Ctrl+P, F, D** for **Reload from Disk**,
    then **Esc**. Your edit is still there. Once you've checked the copy,
    repeat **Ctrl+P, F, D** and press **R**. The note now says `outside`.
    Switch to `rescue.txt` to see your own version again.
@@ -384,11 +419,11 @@ Select that result and press **Enter**. Press **Ctrl+Z** once to get
 
 The lower left of each window shows the line and display column. **‹** and **›** in the bottom frame indicate horizontal scrolling and more text to the right on this line. The bold title and double frame identify the active window. The window number stays at the right.
 
-Line numbers start on in every window and preview. The highlighted number marks the cursor line. **Options → Line Numbers** (**Ctrl+P, O, L**) hides the numbers for this session and highlights the divider at the cursor line instead. Toggle again to restore the numbers. The field reserves at least three digits and grows with the file until the window closes.
+Line numbers are on by default in every window and preview. The highlighted number marks the cursor line. **Options → Line Numbers** (**Ctrl+P, O, L**) hides the numbers and highlights the divider at the cursor line instead. Toggle again to restore the numbers. The field reserves at least three digits and grows with the file until the window closes.
 
 Source starts directly after the gutter divider. Any space there is indentation in the file. The gutter keeps the execution arrow **▶**, breakpoint **●** and problem flag **!** in separate columns. A single dot marks a breakpoint, leaving the line number and source colors unchanged. The paused execution line stays highlighted across the window, even when you move the cursor elsewhere.
 
-**Options → Tab Width** (**Ctrl+P, O, T**) changes how source tabs appear in all windows, previews and paused code for this session. Tabs advance to the next multiple of 4 columns by default. Use the arrows or **2**, **4** or **8** to preview a different spacing. Press **Enter** on the choice or **A** to apply. **R** resets the preview to 4. **Esc** cancels. The setting leaves source bytes, selections, undo history and indentation commands unchanged. Live Problems shows display columns. Compiler messages keep the original byte columns.
+**Options → Tab Width** (**Ctrl+P, O, T**) changes how source tabs appear in all windows, previews and paused code. Tabs advance to the next multiple of 4 columns by default. Use the arrows or **2**, **4** or **8** to preview a different spacing. Press **Enter** on the choice or **A** to apply. **R** resets the preview to 4. **Esc** cancels. The setting leaves source bytes, selections, undo history and indentation commands unchanged. Live Problems shows display columns. Compiler messages keep the original byte columns.
 
 In source windows, **Ctrl+Q, →** moves to the end of a word and **Ctrl+Q, ←** moves to its start. Words contain Unicode letters, decimal digits and underscores. Movement skips punctuation, spaces, tabs and blank lines. If no word remains it stops at the file boundary. Hold Shift on the arrows to extend from the original anchor, including across it. Try **Ctrl+Q, Shift+→** before π in `pkg.π_2(x)`. In read-only source, shifted word movement moves without selecting.
 
@@ -412,7 +447,7 @@ In Go source, type `(`, `[`, `{`, a double or single quote, or a backtick to ins
 
 In Go source, **Enter** between `{` and `}` creates an indented blank line for the body and aligns the closing brace with the opening line. **Ctrl+Z** returns to the inline pair. Typing `}` on the blank line reuses the closing brace from the split. In other files, **Enter** copies the indentation without expanding braces. Elsewhere in Go source, **Enter** copies leading whitespace and adds a tab after a Go opening brace, even with trailing spaces or a comment. Typing a closing brace on a blank line aligns it with the matching opener. Pasted text keeps its indentation. **Ctrl+G** still formats the file explicitly.
 
-**Options → Syntax Colors** (**Ctrl+P, O, S**) toggles Go colors and bracket highlighting for the session. On the classic blue desktop, type names are mint and function and method declarations and calls are pink. In `b.Text() != b.saved.Text`, only the first `Text` is pink. The colors use the current buffer and work without gopls. In large files, keywords and bracket matches update as you type. During rapid edits or window switches, name colors catch up after a brief pause. Incomplete code and ambiguous calls such as type conversions can affect how names are colored.
+**Options → Syntax Colors** (**Ctrl+P, O, S**) toggles Go colors and bracket highlighting. On the classic blue desktop, type names are mint and function and method declarations and calls are pink. In `b.Text() != b.saved.Text`, only the first `Text` is pink. The colors use the current buffer and work without gopls. In large files, keywords and bracket matches update as you type. During rapid edits or window switches, name colors catch up after a brief pause. Incomplete code and ambiguous calls such as type conversions can affect how names are colored.
 
 Place the cursor directly on `(`, `)`, `[`, `]`, `{` or `}` to highlight its partner in the focused editor if both are visible. This leaves the cursor and scroll position alone.
 
@@ -440,7 +475,7 @@ Several bookmarks can share a line. For example, if you join lines bookmarked as
 
 Bookmarks follow their lines as you edit. Deleting a whole line removes its marks. Save and Save As keep them with the open window. Save a Copy leaves them in the original window. Closing a window removes its bookmarks. Switching or closing the workspace or exiting Turbo Go clears all bookmarks.
 
-**Ctrl+G** keeps bookmarks on lines it can identify by their Go tokens, including reordered imports. For repeated lines it also checks the surrounding code. A single blank line keeps its bookmarks between two matched lines. If formatting changes the file, collapsed blank lines and lines without a unique match lose their bookmarks. **Ctrl+P, F, D** clears bookmarks in the reloaded window only when the text changes. The status line lists the cleared numbers. **Ctrl+Z** restores the previous text and bookmarks unless you cleared or reassigned those numbers yourself. **Ctrl+Y** reapplies the change.
+**Ctrl+G** keeps bookmarks and breakpoints on lines it can identify by their Go tokens, including reordered imports. For repeated lines it also checks the surrounding code. A single blank line keeps its bookmarks between two matched lines. If formatting changes the file, collapsed blank lines and lines without a unique match lose their marks. **Ctrl+P, F, D** clears bookmarks in the reloaded window only when the text changes. The status line lists the cleared numbers. **Ctrl+Z** restores the previous text and bookmarks unless you cleared or reassigned those numbers yourself. **Ctrl+Y** reapplies the change.
 
 ### Find and replace
 
@@ -576,8 +611,8 @@ eligible again. Automatic suggestions skip comments, literals, known declaration
 names, complete keywords, exact matches and pasted text. They include names
 already in scope. For names that require a new import, request completion explicitly.
 
-**Options → Automatic Identifier Completion** (**Ctrl+P, O, A**) starts
-checked. Turn it off for this session to stop these suggestions. Dot and
+**Options → Automatic Identifier Completion** (**Ctrl+P, O, A**) is on
+by default. Turn it off to stop these suggestions. Dot and
 manual completion still work immediately, even after **Esc**.
 
 - Type a dot after a package or value, or press **Ctrl+K, M** or **Ctrl+Space**. Keep typing to narrow the list. **Backspace** broadens it again, even after a typo leaves no matches. For example, erase `app` from `fmt.app` to see all of `fmt.` again. Deleting the dot or pressing **Esc** closes the list. Press **Ctrl+Space** or choose **Edit → Complete** to reopen it.
@@ -588,8 +623,10 @@ manual completion still work immediately, even after **Esc**.
 
 **Format Go** (**Ctrl+G**) applies Go formatting to the current source
 in one undoable edit. If formatting fails, read the syntax error in
-Messages, correct it and try again. Formatting clears line breakpoints
-when it changes the text. Set them again before you debug.
+Messages, correct it and try again. A syntax error or an already
+formatted file leaves every mark in place. Otherwise, check the status
+line for cleared [bookmarks](#bookmarks) and breakpoints. A count tells
+you how many breakpoints were lost when some survive.
 
 ### Symbols and references
 
@@ -686,7 +723,7 @@ Use the arrows, Home, End or Page Up/Down. Enter selects the command and resumes
 
 For example, launch `tgo .` in this repository. Open `internal/ide/jobs.go` in Quick Open (**Ctrl+T** if you restored saved windows) and edit it. Press **Ctrl+B** and choose `./cmd/tgo` when prompted to build Turbo Go while you stay in that file. **Ctrl+R** runs the same command from its package directory. **Ctrl+P, R, D** debugs that same command.
 
-Before a build, Turbo Go checks open Go sources in the command and its dependency packages for external changes, then saves edits in those packages. Unsaved imports count. Automatic saves skip tests, names starting with a dot or underscore and unrelated packages. Use Ctrl+S or Save All for other files, including module and workspace files. A conflict or an unsaved edit to a dependency in the Go module cache stops the build. If a command disappears, select another one explicitly. **Ctrl+C** stops discovery, a build or a running job.
+Before a build, Turbo Go checks open Go sources in the command and its dependency packages for external changes, then saves edits in those packages. Unsaved imports count. Automatic saves skip tests, names starting with a dot or underscore and unrelated packages. Use Ctrl+S or Save All for other files, including module and workspace files. A conflict or an unsaved edit to a dependency in the Go module cache stops the build. Choosing Keep in a [disk change warning](#protected-files-and-conflicts) preserves the selected command. Resolve the conflict and retry. A failed Run never launches an earlier binary. If a command disappears, select another one explicitly. **Ctrl+C** stops discovery, a build or a running job.
 
 ### Passing program arguments
 
@@ -821,6 +858,14 @@ allow the terminal you use for debugging.
 > other commands, tests and files excluded by build constraints stay in
 > their windows. Without an applicable breakpoint, Delve pauses at the
 > first executable line of `main()`.
+
+After the debugger exits, try deleting the blank line before `func main` and pressing **Ctrl+G**.
+The dot follows `answer += 2` back to line 7. **Ctrl+Z** and **Ctrl+Y**
+move it with the statement. If you toggle the breakpoint yourself, that
+choice follows the matched line through Undo and Redo. When formatting
+splits a line or leaves several possible matches, check the gutter and
+set any cleared breakpoints again before debugging. Breakpoints last
+only while the file stays open.
 
 If you set a breakpoint on `package main` instead, Delve reports an
 **unverified breakpoint**. There is no statement to execute on that line.
@@ -1672,7 +1717,9 @@ unsaved changes, keep the window open until you have a safe copy.
 - **Permission denied.** Choose **File → Save a Copy** (**Ctrl+P, F, C**).
   Use an unused name in a writable folder. Verify the copy before closing
   the original. The original window still points at the [protected file](#protected-files-and-conflicts).
-- **Another editor saved first.** Cancel the save. Follow the
+- **Another editor saved first.** Keep your text or save a copy from
+  the [disk change warning](#protected-files-and-conflicts). If the
+  file is missing, save a copy before closing. Cancel a failed save. Follow the
   [two-version exercise](#32-exercise--keep-both-versions-after-a-conflict)
   to preserve your edits before reloading the disk version. For a
   [mixed line ending warning](#line-endings), choose Copy if you need to
@@ -1960,13 +2007,14 @@ Ctrl+P shows local destinations. In Find and Replace use T for text, N for repla
 | [Quick Open and Open Recent](#finding-files) | Filter project files in Quick Open. Delete in Open Recent removes a history entry. |
 | [Save As and Save a Copy](#creating-files-and-recovering-edits) | Use Save As to work under a new name. Save a Copy writes separately and keeps the current name. Save All can ask for names. |
 | [Unsaved changes](#creating-files-and-recovering-edits) | Review one file at a time. Cancel to keep pending discards. Earlier completed saves stand. |
+| [File changed on disk or missing](#protected-files-and-conflicts) | K keeps the window. R reloads an existing file. C saves a separate copy. Esc allows a reminder. |
 | [Reload and Mixed Line Endings](#protected-files-and-conflicts) | Cancel is the default. Copy asks for a path. Esc from that field returns to the decision. |
 
 ### Editing and lookup
 
 | Dialog or decision | What to do |
 | --- | --- |
-| [Tab Width](#editing-and-searching) | Preview 2, 4 or 8 columns. Reset selects 4. Apply keeps the display change. |
+| [Tab Width](#editing-and-searching) | Preview 2, 4 or 8 columns. Reset selects 4. Apply saves the width for future launches. Esc discards the preview. |
 | [Go to Line](#clipboard-and-navigation) | Enter a number in the displayed range. Correct an invalid number in place. |
 | [Bookmarks](#bookmarks) | Choose a digit to set or jump. Check the destination before confirming a move or clearing a mark. |
 | [Find and Replace](#find-and-replace) | Choose the text and scope. The two fields keep separate histories. In read-only Find the scope is Current file. |
@@ -2012,7 +2060,7 @@ then **/** to [look up a command](#keyboard-guide) by name or keyword.
 | B | [Bookmarks](#bookmarks) · [Breakpoints](#71-set-a-breakpoint) · [Build](#choosing-what-to-build) · [Build As](#saving-an-executable) |
 | C | [Clipboard](#clipboard-and-navigation) · [Command Palette](#keyboard-guide) · [Completion](#completion-and-imports) · [Conflicts](#protected-files-and-conflicts) |
 | D | [Debug](#debugging-with-delve) · [Definitions](#documentation-and-definitions) · [Dialogs](#dialog-routes) · [Draw a picture](#turbo-graphics) |
-| E | [Edit words](#editing-words-and-lines) · [Errors](#following-errors-and-execution) · [Examples](#graphics-examples) · [Export an executable](#saving-an-executable) |
+| E | [External edits](#protected-files-and-conflicts) · [Edit words](#editing-words-and-lines) · [Errors](#following-errors-and-execution) · [Examples](#graphics-examples) · [Export an executable](#saving-an-executable) |
 | F | [Find and replace](#find-and-replace) · [Find in Files](#find-in-files) · [Format Go](#completion-and-imports) · [Full-screen programs](#full-screen-run-and-debug) |
 | G | [Gamepads](#use-a-gamepad) · [Go documentation](#documentation-and-definitions) · [gopls](#restarting-gopls) · [Graphics without the IDE](#use-turbo-graphics-without-the-ide) · [Gutter](#editing-and-searching) |
 | H | [Help](#keyboard-guide) · [Homebrew](#11-install-turbo-go) |
@@ -2023,7 +2071,7 @@ then **/** to [look up a command](#keyboard-guide) by name or keyword.
 | M | [Menus](#menu-routes) · [Messages](#following-errors-and-execution) · [Mouse](#using-a-mouse) |
 | N | [New file](#31-make-a-second-file) · [New project](#12-create-and-run-a-console-project) |
 | O | [Open Recent](#finding-files) · [Open Workspace](#opening-and-switching-workspaces) |
-| P | [Permissions](#save-stops-or-the-file-changed-on-disk) · [Pixel sprites](#pixel-sprites) · [Program input](#entering-program-input) |
+| P | [Preferences](#editor-preferences) · [Permissions](#save-stops-or-the-file-changed-on-disk) · [Pixel sprites](#pixel-sprites) · [Program input](#entering-program-input) |
 | Q | [Quick Open](#finding-files) · [Quit](#keyboard-reference) |
 | R | [Recall a screen](#recalling-the-last-screen) · [References](#symbols-and-references) · [Reload](#protected-files-and-conflicts) · [Review replacements](#reviewing-replacements) · [Run](#choosing-what-to-build) |
 | S | [Save a Copy](#creating-files-and-recovering-edits) · [Sprites](#drawing-sprites) · [Step Over](#72-step-over-the-addition) · [Stop a job](#shortcuts-during-a-job) · [Symbols](#symbols-and-references) |

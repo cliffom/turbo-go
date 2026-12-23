@@ -15,6 +15,7 @@ type document struct {
 	path                string
 	draftDir, draftName string // Suggested folder and display identity until first save.
 	saved               project.Revision
+	acknowledged        project.DiskChange
 	openedFrom          string // May be a directory containing a nested module.
 	top, left, digits   int
 	syntax              syntaxCache
@@ -36,6 +37,7 @@ func (b *document) save(endings project.LineEnding) error {
 	if err := project.Save(b.path, src, b.saved, endings); err != nil {
 		return err
 	}
+	b.acknowledged = project.DiskChange{}
 	if b.dirty() {
 		b.saved = project.Revision{Text: src, Endings: endings}
 	}

@@ -193,6 +193,8 @@ workspace name beside the build target. On a first visit, Turbo Go opens a sole
 program’s root `main.go` or shows **Quick Open** so you can choose a file.
 An empty folder starts with a blank editor. Use `tgo --clean .` to skip the
 [saved layout and command](docs/USER_GUIDE.md#opening-and-switching-workspaces).
+Your [editor preferences](docs/USER_GUIDE.md#editor-preferences) still apply across
+workspaces and launches.
 
 Press **Ctrl+N** for a new blank file. **Ctrl+S** opens Save As so you can
 name your draft.

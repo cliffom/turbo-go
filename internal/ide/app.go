@@ -25,6 +25,7 @@ type app struct {
 	index            helpIndex
 	lang             language
 	parsing          syntaxParser
+	disk             diskMonitor
 	clip             clipboard
 	pasteOwner       pasteDestination
 	inputInvalidated time.Time
@@ -43,6 +44,7 @@ type app struct {
 	mouse          pointer
 	workspace
 	persistence
+	preferences          preferenceStore
 	startup              <-chan startup
 	cancelStartup        context.CancelFunc
 	loading, queuedPaste bool
@@ -111,7 +113,7 @@ func create(screen tcell.Screen) *app {
 		lineNumbers:     true,
 		autoIdentifiers: true,
 		underlineStyle:  tcell.UnderlineStyleCurly,
-		tabWidth:        defaultTabWidth,
+		tabWidth:        project.DefaultTabWidth,
 		updates:         make(chan update, 32),
 		quit:            make(chan struct{}),
 	}
@@ -231,6 +233,7 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, 
 	a.startLanguage(filepath.Join(toolsDir, "gopls"))
 	redraw := true
 	for !a.exiting {
+		a.scheduleDiskCheck()
 		if redraw && !a.pasting {
 			a.syncLanguage()
 			a.draw()
@@ -241,6 +244,10 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, 
 			return nil
 		case <-a.prefix.expires:
 			a.prefix = pendingPrefix{}
+		case result := <-a.preferences.loading:
+			a.applyPreferences(result)
+		case err := <-a.preferences.writing:
+			a.preferencesWritten(err)
 		case r := <-a.startup:
 			if err := a.applyStartup(r); err != nil {
 				return err
@@ -253,6 +260,11 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, 
 			a.checkIdentifier()
 		case declaration := <-a.identifiers.checked:
 			a.finishIdentifier(declaration)
+		case <-a.disk.due:
+			a.disk.due = nil
+			redraw = false
+		case result := <-a.disk.done:
+			redraw = a.finishDiskCheck(result)
 		case <-a.parsing.wakeup():
 			// The next draw rechecks visibility before starting work.
 		case names := <-a.parsing.done:
@@ -313,6 +325,7 @@ func (a *app) shutdown() {
 	close(a.quit)
 	a.clearRecall()
 	a.identifiers.stop()
+	a.disk.stop()
 	a.parsing.stop()
 	if a.lang.cancel != nil {
 		a.lang.cancel()
@@ -327,6 +340,7 @@ func (a *app) shutdown() {
 	for a.clip.writing != nil {
 		a.copied(<-a.clip.writing)
 	}
+	a.flushPreferences()
 	a.scans.Wait()
 	if a.job != nil {
 		a.job.cancel()

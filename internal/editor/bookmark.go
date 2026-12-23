@@ -71,10 +71,7 @@ const (
 
 func (e lineShift) bookmarkLine(line int, back bool) int {
 	if e.format != nil {
-		if back {
-			return e.format.backward[line]
-		}
-		return e.format.forward[line]
+		return e.format.translate(line, back)
 	}
 	if e.shiftAfter < 0 || e.bookmark == bookmarkReset {
 		return 0

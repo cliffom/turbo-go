@@ -76,16 +76,29 @@ func (w *workspace) bookmarkDigits(d *document) []int {
 // Keep the digits visible when a tile cannot fit the full status.
 type markerNotice struct {
 	full, digits string
-	breakpoints  bool
+	breakpoints  int
 }
 
 func (n markerNotice) fit(status string, width int) string {
-	if n.digits == "" || status != n.full || len([]rune(status)) <= width {
+	if status == "" || status != n.full || len([]rune(status)) <= width {
 		return status
 	}
 	short := "Marks cleared " + n.digits
-	if n.breakpoints && len(short+" + breakpoints") <= width {
-		return short + " + breakpoints"
+	if n.breakpoints > 0 {
+		count := strconv.Itoa(n.breakpoints)
+		if n.digits == "" {
+			return count + " BP cleared"
+		}
+		if combined := short + " + " + count + " BP"; len(combined) <= width {
+			return combined
+		}
+		if combined := "Cleared " + n.digits + " +" + count + " BP"; len(combined) <= width {
+			return combined
+		}
+		if combined := "Lost " + n.digits + "+BP"; len(combined) <= width {
+			return combined
+		}
+		return n.digits + "+BP lost"
 	}
 	if len(short) <= width {
 		return short
@@ -96,7 +109,7 @@ func (n markerNotice) fit(status string, width int) string {
 	return n.digits + " cleared"
 }
 
-func (a *app) replacementStatus(action string, d *document, digits []int, hadBreakpoints bool) {
+func (a *app) replacementStatus(action string, d *document, digits []int, points int) {
 	var lost []string
 	for _, digit := range digits {
 		if d.BookmarkLine(a.bookmarks[digit].id) == 0 {
@@ -109,9 +122,16 @@ func (a *app) replacementStatus(action string, d *document, digits []int, hadBre
 	} else if len(lost) > 1 {
 		status = " • bookmarks " + strings.Join(lost, ",") + " cleared"
 	}
-	pointsCleared := hadBreakpoints && len(d.Breakpoints()) == 0
-	if pointsCleared {
-		status += " • breakpoints cleared"
+	pointsCleared := points - d.BreakpointCount()
+	if pointsCleared > 0 {
+		switch {
+		case !d.HasBreakpoints():
+			status += " • breakpoints cleared"
+		case pointsCleared == 1:
+			status += " • 1 breakpoint cleared"
+		default:
+			status += " • " + strconv.Itoa(pointsCleared) + " breakpoints cleared"
+		}
 	}
 	if status != "" {
 		a.status = action + status

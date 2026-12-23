@@ -103,3 +103,31 @@ func TestRetainedHeap(t *testing.T) {
 	report("branch")
 	runtime.KeepAlive(buf)
 }
+
+// BenchmarkFormat times Format on identical unformatted buffers. Recreate
+// them off the clock so Undo doesn't charge the next iteration for Text.
+func BenchmarkFormat(b *testing.B) {
+	for _, size := range []int{100, 50000} {
+		src := "package main\nfunc main(){\nx:=0\n" + strings.Repeat("x++\n", size-5) + "println(x)\n}"
+		for _, kind := range []string{"Plain", "Marked"} {
+			b.Run(strconv.Itoa(size)+"/"+kind, func(b *testing.B) {
+				b.ReportAllocs()
+				for b.Loop() {
+					b.StopTimer()
+					buf := New(src)
+					if kind == "Marked" {
+						for _, row := range []int{2, size / 2, size - 2} {
+							buf.Move(row, 0)
+							buf.ToggleBreakpoint()
+							buf.SetBookmark(BookmarkID(row))
+						}
+					}
+					b.StartTimer()
+					if err := buf.Format(); err != nil {
+						b.Fatal(err)
+					}
+				}
+			})
+		}
+	}
+}
