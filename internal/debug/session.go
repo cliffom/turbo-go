@@ -494,7 +494,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 					return pending[0].relativeTo(s.Dir).failure("Delve stopped before confirming breakpoints")
 				}
 				if entryRequest != 0 {
-					return errors.New("Delve stopped before confirming the entry breakpoint")
+					return errors.New("debugger stopped before confirming the entry breakpoint")
 				}
 				if s.PauseInput != nil {
 					s.PauseInput(true)
