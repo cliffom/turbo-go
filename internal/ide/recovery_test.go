@@ -1,6 +1,7 @@
 package ide
 
 import (
+	"net/http/httptest"
 	"os/exec"
 	"path/filepath"
 	"runtime"
@@ -19,6 +20,7 @@ func TestSetupRecovery(t *testing.T) {
 		{"scan", main, "invalid directive", "Scan failed", "unknown directive"},
 		{"version", main, "go 1.99.0", "newer Go", "requires go >= 1.99.0"},
 		{"unlisted", "package main\nimport _ \"example.invalid/lost\"\nfunc main(){}\n", "go 1.22", "Check the import", "no required module provides package"},
+		{"transport", "package main\nimport _ \"example.invalid/lost\"\nfunc main(){}\n", "go 1.22\nrequire example.invalid/lost v1.0.0", "module cache", "dial tcp"},
 		{"offline", "package main\nimport _ \"example.invalid/lost\"\nfunc main(){}\n", "go 1.22\nrequire example.invalid/lost v1.0.0", "module cache", "module lookup disabled by GOPROXY=off"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -33,6 +35,12 @@ func TestSetupRecovery(t *testing.T) {
 			a := setup(t, 40, 14)
 			root := t.TempDir()
 			writeFixture(t, root, "go.mod", "module example.org/setup\n"+tc.manifest+"\n")
+			if tc.name == "transport" {
+				proxy := httptest.NewServer(nil)
+				proxy.Close()
+				t.Setenv("GOPROXY", proxy.URL)
+				writeFixture(t, root, "go.sum", "example.invalid/lost v1.0.0 h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n")
+			}
 			path := writeFixture(t, root, "main.go", tc.src)
 			d := openPath(t, a, path)
 			waitDiscovery(t, a)

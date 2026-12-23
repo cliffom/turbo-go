@@ -26,6 +26,8 @@ func setupMessage(err error, fallback string) string {
 		next = "This project needs newer Go.\nThe bundled SDK cannot upgrade.\nBuild with a compatible SDK\noutside Turbo Go."
 	case strings.Contains(raw, "module lookup disabled by GOPROXY=off"):
 		next = "Go module lookup is off.\nUse a populated module cache\nor vendor the dependencies."
+	case strings.Contains(raw, "go: downloading ") && strings.Contains(raw, `Get "`):
+		next = "Check the module proxy connection.\nUse a populated module cache\nor vendor the dependencies."
 	case strings.Contains(raw, "no required module provides package") || strings.Contains(raw, "missing go.sum entry for module"):
 		next = "Check the import and go.mod.\nPrepare dependencies outside\nTurbo Go before rebuilding."
 	case errors.Is(err, errMissing):
