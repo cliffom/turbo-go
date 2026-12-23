@@ -601,8 +601,8 @@ class Terminal:
 
         def watches(*values):
             self.keys("C-p", "d", "l")
-            self.expect("Variables")
-            self.keys("Tab", "Enter")
+            self.expect("Variables", "Enter Back")
+            self.keys("Tab", "Tab", "Enter")
             pane = self.expect("Watches", "Expressions", *values)
             self.keys("Escape")
             self.expect("O Step Over")

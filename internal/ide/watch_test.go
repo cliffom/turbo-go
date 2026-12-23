@@ -84,7 +84,7 @@ func TestWatchControls(t *testing.T) {
 	if a.prompt != promptWatch {
 		t.Fatal(screenText(a))
 	}
-	press(a, tcell.KeyCtrlU, "n", tcell.KeyEnter, tcell.KeyCtrlP, "dl", tcell.KeyTab, tcell.KeyEnter)
+	press(a, tcell.KeyCtrlU, "n", tcell.KeyEnter, tcell.KeyCtrlP, "dl", tcell.KeyTab, tcell.KeyTab, tcell.KeyEnter)
 	if a.prompt != promptWatches {
 		t.Fatal(screenText(a))
 	}

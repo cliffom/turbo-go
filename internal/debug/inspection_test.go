@@ -285,20 +285,22 @@ func TestStepOutStopsAtBreakpoint(t *testing.T) {
 }
 
 func TestStepOutRejected(t *testing.T) {
-	a := scripted(t, Session{})
-	a.stop(1)
-	a.reply(a.read(stackRequest), args{})
-	a.pause()
-	a.commands <- StepOut
-	req := a.read(string(StepOut))
-	a.send(args{"type": "response", "command": string(StepOut), "request_seq": req.GetRequest().Seq, "success": false, "message": "no caller"})
-	a.read("disconnect")
-	<-a.done
-	if a.err == nil || a.err.Error() != "debugger "+string(StepOut)+": no caller" {
-		t.Fatal(a.err)
+	for _, command := range []string{string(StepOut), ""} {
+		a := scripted(t, Session{})
+		a.stop(1)
+		a.reply(a.read(stackRequest), args{})
+		a.pause()
+		a.commands <- StepOut
+		req := a.read(string(StepOut))
+		a.send(args{"type": "response", "command": command, "request_seq": req.GetRequest().Seq, "success": false, "message": "no caller"})
+		a.read("disconnect")
+		<-a.done
+		if a.err == nil || a.err.Error() != "debugger "+string(StepOut)+": no caller" {
+			t.Fatal(a.err)
+		}
 	}
-}
 
+}
 func TestWrongInspectionCommand(t *testing.T) {
 	a := scripted(t, Session{})
 	a.stop(1)
@@ -397,5 +399,18 @@ func TestBoundPageTimeout(t *testing.T) {
 		}
 	case <-time.After(inspectionTimeout + time.Second):
 		t.Fatal("missing timeout")
+	}
+}
+
+func TestIncompleteLocals(t *testing.T) {
+	for _, v := range [][]dap.Variable{nil, {}} {
+		a := scripted(t, Session{})
+		a.stop(1)
+		a.reply(a.read(stackRequest), args{"stackFrames": []dap.StackFrame{{Id: 1}}})
+		a.reply(a.read(scopesRequest), args{"scopes": []dap.Scope{{Name: "Locals", VariablesReference: 1}}})
+		a.reply(a.read(variablesRequest), args{"variables": v})
+		if p := a.pause(); (p.Problem != "") != (v == nil) {
+			t.Error(p)
+		}
 	}
 }

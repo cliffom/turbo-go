@@ -900,7 +900,7 @@ you can edit it. Press **Ctrl+U** to clear it, type `answer + 1` and press
 program still prints 42.
 
 With watches, the panel shows up to two locals and two watches. For the
-full list, open **Locals**, then press **Tab** and **Enter** or click
+full list, open **Locals**, then press **Tab** twice and **Enter** or click
 **Watches**. Select a row and choose **Edit** or **Remove**. Choose
 **Locals** to switch back. Press **Esc** to cancel an edit or close the
 list. Expressions survive Stop and rerun. Leaving the workspace clears

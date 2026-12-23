@@ -219,3 +219,15 @@ func TestSupersededTerminalSnapshot(t *testing.T) {
 		t.Fatal("stale step released a different pause's screen")
 	}
 }
+
+func TestSnapshotIgnoresCallerInspection(t *testing.T) {
+	a, j := nestedPause(t, 80, 25)
+	before := j.positions[0]
+	press(a, tcell.KeyCtrlP, "dc", tcell.KeyDown, tcell.KeyEnter)
+	if !a.inspectingCaller() || a.source.Row() == before.row {
+		t.Fatal(screenText(a))
+	}
+	if got := a.snapshot().Windows[0]; got.Row != before.row || got.Col != before.col || got.Top != before.top || got.Left != before.left {
+		t.Fatal(got, before)
+	}
+}

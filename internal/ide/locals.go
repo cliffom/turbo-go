@@ -1,6 +1,10 @@
 package ide
 
-import "github.com/gdamore/tcell/v2"
+import (
+	"slices"
+
+	"github.com/gdamore/tcell/v2"
+)
 
 func (a *app) localsForm() form {
 	_, h := a.screen.Size()
@@ -24,7 +28,7 @@ func (a *app) localsForm() form {
 		f.buttons = []formButton{{markedLabel("&Edit"), edit}, {markedLabel("&Remove"), remove}, {markedLabel("&Locals"), func() { a.execute(cmdLocals) }}, a.helpButton()}
 	default:
 		if a.paused.Selected != 0 {
-			f.buttons = append([]formButton{{markedLabel("&Watches"), a.openWatches}}, f.buttons...)
+			f.buttons = slices.Insert(f.buttons, 1, formButton{markedLabel("&Watches"), a.openWatches})
 		}
 	}
 	f.list = &formList{

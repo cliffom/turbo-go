@@ -408,6 +408,16 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 				// After the first stop, only a current execution or inspection
 				// reply may affect this session. Startup validates breakpoints separately.
 				if pause.Number != 0 {
+					// Delve omits the command on internal errors. Only the
+					// outstanding sequence can supply it, never a stale reply.
+					if failure, ok := msg.(*dap.ErrorResponse); ok && failure.Command == "" && failure.RequestSeq != 0 {
+						switch failure.RequestSeq {
+						case execution.seq:
+							failure.Command = execution.command
+						case work.seq:
+							failure.Command = work.command
+						}
+					}
 					if execution.accepts(msg) {
 						execution = pendingRequest{}
 					} else if !work.accepts(msg) {
@@ -593,6 +603,10 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 				}
 				err = inspect(variablesRequest, args{"variablesReference": ref, "count": maxLocals + 1})
 			case *dap.VariablesResponse:
+				if m.Body.Variables == nil {
+					publish("Locals unavailable")
+					continue
+				}
 				stop.variables(m.Body.Variables)
 				publish("")
 			case *dap.EvaluateResponse:

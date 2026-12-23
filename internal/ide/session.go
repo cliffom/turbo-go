@@ -411,8 +411,19 @@ func (a *app) snapshot() project.Session {
 		if d.openedFrom != d.path {
 			origin = d.openedFrom
 		}
+		// Exit can save the workspace before finishJob restores the
+		// editor positions borrowed for debugger source navigation.
+		row, col, top, left := d.Row(), d.Col(), d.top, d.left
+		if a.job != nil {
+			for _, pos := range a.job.positions {
+				if pos.doc == d {
+					row, col, top, left = pos.row, pos.col, pos.top, pos.left
+					break
+				}
+			}
+		}
 		s.Windows = append(s.Windows, project.Window{
-			Path: d.path, OpenedFrom: origin, Row: d.Row(), Col: d.Col(), Top: d.top, Left: d.left,
+			Path: d.path, OpenedFrom: origin, Row: row, Col: col, Top: top, Left: left,
 			Depth: slices.Index(named, d), Bounds: a.custom[d],
 		})
 	}
