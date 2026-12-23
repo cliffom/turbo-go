@@ -155,7 +155,7 @@ func (a *app) start(action commandID, dest *project.Destination) {
 					return
 				}
 				if e.Paused != nil {
-					p.screen.Freeze()
+					p.freeze(e.Paused.Pause)
 				}
 			}
 			select {

@@ -355,7 +355,23 @@ func main(){
 		a.current().ToggleBreakpoint()
 	}
 	press(a, tcell.KeyCtrlP, "rb")
-	wait(t, a)
+	// The transport already suspended input, but the UI has not seen
+	// the stop. A key must not change ownership or escape to source.
+	deadline := time.After(30 * time.Second)
+	for a.job != nil && a.paused == nil {
+		select {
+		case u := <-a.updates:
+			if u.Paused != nil {
+				press(a, "z", tcell.KeyCtrlC)
+				if !a.liveProgram() {
+					t.Error("lost terminal before pause", a.view, a.status)
+				}
+			}
+			a.update(u)
+		case <-deadline:
+			t.Fatal("no terminal pause")
+		}
+	}
 	if a.paused == nil || a.paused.Line != 5 {
 		t.Fatal(a.status, a.items)
 	}

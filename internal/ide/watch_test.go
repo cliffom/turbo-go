@@ -95,6 +95,9 @@ func TestWatchControls(t *testing.T) {
 		}
 	}
 	clickModalText(t, a, "« Edit")
+	if title, body := a.helpContent(); title != "Edit Watch" || !strings.Contains(body, "replace") {
+		t.Fatal(title, body)
+	}
 	press(a, tcell.KeyCtrlU, "m", tcell.KeyEnter)
 	if a.prompt != promptWatches || a.watches[0] != "m" {
 		t.Fatal(screenText(a))

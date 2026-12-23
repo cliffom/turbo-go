@@ -204,3 +204,18 @@ func TestRetireCallerWhileInspecting(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 }
+
+func TestSupersededTerminalSnapshot(t *testing.T) {
+	a, j := nestedPause(t, 80, 25)
+	p := newProgramScreen(80, 25, func(err error) { t.Error(err) })
+	defer p.close()
+	j.program = p
+	next := a.paused.Pause
+	next.Number++
+	p.freeze(next)
+	before := p.screen.Snapshot()
+	press(a, "o")
+	if p.screen.Snapshot() != before {
+		t.Fatal("stale step released a different pause's screen")
+	}
+}

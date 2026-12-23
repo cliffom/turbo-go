@@ -289,6 +289,10 @@ func (a *app) helpContent() (string, string) {
 			default:
 				return "Editor", "Ctrl+P Menu   Ctrl+K Actions   Ctrl+Q Navigation\nCtrl+R Run   Ctrl+B Build\n? Keyboard Help   Esc Back"
 			}
+		case promptWatch:
+			if a.watchIndex != newWatch {
+				return "Edit Watch", "Enter saves the replacement for the selected watch. Ctrl+U clears the field. Esc keeps the original expression."
+			}
 		case promptWatches:
 			return "Watches", "Use arrows to choose a watch. Edit changes it, Remove deletes it and Locals returns to variables. Esc closes. Values follow the inspected frame. Expressions last until you leave this workspace."
 		case promptResult:

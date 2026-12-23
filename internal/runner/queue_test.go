@@ -3,7 +3,6 @@ package runner
 
 import (
 	"errors"
-	"io"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -28,7 +27,7 @@ func TestPendingInput(t *testing.T) {
 		t.Fatal("lost partial write")
 	}
 	term.pause(true)
-	if !errors.Is(term.Send("late"), io.ErrClosedPipe) {
+	if !errors.Is(term.Send("late"), ErrInputPaused) {
 		t.Fatal("accepted paused key")
 	}
 	if err := term.Reply("2"); err != nil {
@@ -86,7 +85,7 @@ func TestStaleTerminalResume(t *testing.T) {
 	term.pause(true)
 	term.pauseID = debug.PauseID{Session: 1, Number: 2}
 	term.ResumeInput(debug.PauseID{Session: 1, Number: 1})
-	if !errors.Is(term.Send("stale"), io.ErrClosedPipe) {
+	if !errors.Is(term.Send("stale"), ErrInputPaused) {
 		t.Fatal("old pause reopened input")
 	}
 	term.ResumeInput(term.pauseID)

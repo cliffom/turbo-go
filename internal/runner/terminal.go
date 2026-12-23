@@ -57,6 +57,9 @@ func (t *Terminal) Resize(cols, rows int) {
 	}
 }
 
+// ErrInputPaused rejects keys arriving between a debugger stop and UI handoff.
+var ErrInputPaused = errors.New("terminal input paused")
+
 // ErrInputFull means no part of the submission was accepted.
 var ErrInputFull = errors.New("terminal input queue full")
 
@@ -80,8 +83,11 @@ func (t *Terminal) SendPaste(open, text, close string) error {
 func (t *Terminal) enqueue(open, data, close string, reply bool) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.closed || t.wake == nil || t.paused && !reply {
+	if t.closed || t.wake == nil {
 		return io.ErrClosedPipe
+	}
+	if t.paused && !reply {
+		return ErrInputPaused
 	}
 	size := len(open) + len(data) + len(close)
 	if size == 0 {
