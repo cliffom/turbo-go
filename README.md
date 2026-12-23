@@ -17,7 +17,8 @@
 <p align="center">
   <a href="#start">Get started</a> ·
   <a href="#first-drawing">Turbo Graphics</a> ·
-  <a href="docs/USER_GUIDE.md">User guide</a> ·
+  <a href="https://turbogo.dev/manuals/users-guide/">Online guide</a> ·
+  <a href="docs/USER_GUIDE.md">Offline guide</a> ·
   <a href="docs/USER_GUIDE.md#keyboard-reference">Shortcuts</a> ·
   <a href="#contributing">Contribute</a>
 </p>
