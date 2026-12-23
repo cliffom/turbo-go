@@ -85,7 +85,6 @@ func (a *app) start(action commandID, dest *project.Destination) {
 	j := &job{
 		cancel:      cancel,
 		inspect:     make(chan debug.Inspection, 1),
-		commands:    make(chan debug.Command, 1),
 		finished:    make(chan struct{}),
 		action:      action,
 		preparing:   true,
@@ -106,7 +105,7 @@ func (a *app) start(action commandID, dest *project.Destination) {
 	}
 	a.job = j
 	a.status = "Checking target…"
-	req := runner.Request{BuildOnly: !launch, Debug: action == cmdDebug || action == cmdDebugTerminal, Commands: j.commands, Inspect: j.inspect, Input: j.input}
+	req := runner.Request{BuildOnly: !launch, Debug: action == cmdDebug || action == cmdDebugTerminal, Inspect: j.inspect, Input: j.input}
 	if j.program != nil {
 		req.Terminal = j.program.transport
 	}
@@ -237,10 +236,21 @@ func (a *app) update(u update) {
 		a.view = viewUserScreen
 		a.scroll = 0
 	}
+	if a.paused != nil && u.Retired != (debug.PauseID{}) && u.Retired == a.paused.Pause {
+		a.stopNavigation()
+		a.source, a.paused = nil, nil
+		a.job.execution = cursorState{}
+		a.job.commands = nil
+		a.job.loading, a.job.paging = false, false
+		a.status = "Waiting for debugger…"
+	}
 	if r := u.Inspected; r != nil {
 		a.inspected(r)
 	}
 	if p := u.Paused; p != nil {
+		if p.Commands != nil {
+			a.job.commands = p.Commands
+		}
 		a.job.execution = cursorState{}
 		a.job.loading, a.job.paging = false, false
 		if a.job.program != nil {

@@ -28,8 +28,8 @@ func scripted(t *testing.T, s Session) *adapter {
 	if err := peer.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	a := &adapter{t, peer, bufio.NewReader(peer), make(chan Stop, 4), make(chan Command, 1), make(chan struct{}), nil}
-	s.Commands = a.commands
+	a := &adapter{t, peer, bufio.NewReader(peer), make(chan Stop, 4), nil, make(chan struct{}), nil}
+
 	s.Paused = func(p Stop) { a.stops <- p }
 	ctx, cancel := context.WithCancel(t.Context())
 	go func() { defer close(a.done); a.err = s.serve(ctx, client) }()
@@ -73,6 +73,7 @@ func (a *adapter) pause() Stop {
 	a.t.Helper()
 	select {
 	case s := <-a.stops:
+		a.commands = s.Commands
 		return s
 	case <-time.After(5 * time.Second):
 		a.t.Fatal("no pause")
@@ -92,6 +93,7 @@ func TestMissingGoroutine(t *testing.T) {
 	a.send(args{"type": "event", "event": "stopped", "body": args{"reason": "breakpoint", "threadId": 0, "allThreadsStopped": true, "hitBreakpointIds": []int{2}}})
 	select {
 	case p := <-a.stops:
+		a.commands = p.Commands
 		if p.Path != "main.go" || p.Line != 9 || len(p.Locals) != 1 {
 			t.Fatal(p)
 		}
@@ -321,4 +323,41 @@ func TestStaleInspectionAfterStep(t *testing.T) {
 	a.send(args{"type": "response", "command": string(StepOver), "request_seq": req.GetRequest().Seq, "success": false, "message": "stale"})
 	a.reply(trace, args{})
 	a.pause()
+}
+
+func TestSupersededStep(t *testing.T) {
+	a := scripted(t, Session{})
+	a.stop(1)
+	a.reply(a.read(stackRequest), args{})
+	a.pause()
+	old := a.commands
+	a.stop(2)
+	trace := a.read(stackRequest)
+	old <- StepOver
+	a.reply(trace, args{})
+	a.pause()
+	if old == a.commands {
+		t.Fatal("command queue reused across goroutines")
+	}
+	a.commands <- Continue
+	a.read(string(Continue))
+}
+
+func TestExitRetiresPauseBeforeTermination(t *testing.T) {
+	retired := make(chan PauseID, 1)
+	a := scripted(t, Session{Retired: func(id PauseID) { retired <- id }})
+	a.stop(1)
+	a.reply(a.read(stackRequest), args{})
+	p := a.pause()
+	a.send(args{"type": "event", "event": "exited", "body": args{"exitCode": 0}})
+	select {
+	case id := <-retired:
+		if id != p.Pause {
+			t.Fatal(id)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("pause survived exit")
+	}
+	a.send(args{"type": "event", "event": "terminated"})
+	a.read("disconnect")
 }

@@ -23,6 +23,7 @@ func TestBreakpointProtocol(t *testing.T) {
 		{"unverified", response + `[{"verified":true},{"verified":false,"message":"no code"}]}}`, "../lib/b.go:11: unverified breakpoint: no code"},
 		{"rejected", `{"type":"response","command":"setBreakpoints","request_seq":4,"success":false,"message":"bad file"}`, "../lib/b.go:7: breakpoint rejected: bad file"},
 		{"stale", `{"type":"response","command":"setBreakpoints","request_seq":3,"success":true}`, "unexpected breakpoint response"},
+		{"early stop", `{"type":"event","event":"stopped","body":{"reason":"breakpoint","threadId":1}}`, "../lib/b.go:7: breakpoint rejected"},
 		{"early exit", `{"type":"event","event":"terminated"}`, "../lib/b.go:7: breakpoint rejected"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

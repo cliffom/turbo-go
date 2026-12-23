@@ -21,9 +21,9 @@ type Request struct {
 	Terminal    *Terminal
 	Debug       bool
 	Breakpoints []debug.Breakpoints
-	Commands    <-chan debug.Command
-	Inspect     <-chan debug.Inspection
-	Input       <-chan string // Each submission includes its newline. Close for EOF.
+
+	Inspect <-chan debug.Inspection
+	Input   <-chan string // Each submission includes its newline. Close for EOF.
 }
 
 // Event announces program launch, a chunk of output or a debugger stop.
@@ -33,6 +33,7 @@ type Event struct {
 	Output    string
 	Paused    *debug.Stop
 	Inspected *debug.Stop
+	Retired   debug.PauseID
 }
 
 type stream func(string)
@@ -82,7 +83,7 @@ func (r Request) Run(ctx context.Context, emit func(Event)) error {
 	started := func() { emit(Event{Started: true}) }
 	output := func(s string) { emit(Event{Output: s}) }
 	if debugging {
-		session := debug.Session{Input: input, Running: started, Binary: exe, Dir: dir, Args: r.Args, Breakpoints: points, Commands: r.Commands, Inspect: r.Inspect, Inspected: func(p debug.Stop) { emit(Event{Inspected: &p}) },
+		session := debug.Session{Input: input, Running: started, Binary: exe, Dir: dir, Args: r.Args, Breakpoints: points, Retired: func(id debug.PauseID) { emit(Event{Retired: id}) }, Inspect: r.Inspect, Inspected: func(p debug.Stop) { emit(Event{Inspected: &p}) },
 			Paused: func(p debug.Stop) { emit(Event{Paused: &p}) }, Output: output}
 		return session.Run(ctx)
 	}

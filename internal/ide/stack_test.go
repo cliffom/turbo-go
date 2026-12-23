@@ -178,3 +178,29 @@ func TestCompactInspectionReasons(t *testing.T) {
 	a.paused = nil
 	check(cmdEvaluate, "Pause to inspect")
 }
+
+func TestStackClickDuringWatchRefresh(t *testing.T) {
+	a, _ := nestedPause(t, 80, 25)
+	press(a, tcell.KeyCtrlP, "dc", tcell.KeyDown)
+	x, y := modalPosition(t, a, "Inspect")
+	mouse(a, x, y, tcell.Button1)
+	r := *a.paused
+	a.update(update{Event: runner.Event{Inspected: &r}})
+	_ = screenText(a)
+	mouse(a, x, y, tcell.ButtonNone)
+	if !a.inspectingCaller() {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestRetireCallerWhileInspecting(t *testing.T) {
+	a, j := nestedPause(t, 80, 25)
+	press(a, tcell.KeyCtrlP, "dc", tcell.KeyDown, tcell.KeyEnter, tcell.KeyCtrlP, "dl")
+	if a.prompt != promptLocals {
+		t.Fatal(screenText(a))
+	}
+	a.update(update{Event: runner.Event{Retired: a.paused.Pause}})
+	if a.paused != nil || a.source != nil || j.execution.doc != nil || a.prompt != "" || j.commands != nil {
+		t.Fatal(screenText(a))
+	}
+}

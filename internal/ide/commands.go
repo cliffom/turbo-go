@@ -913,7 +913,7 @@ func (a *app) execute(id commandID) {
 		if a.job.program != nil {
 			a.leaveProgram()
 			a.job.program.screen.Resume()
-			a.job.program.transport.ResumeInput()
+			a.job.program.transport.ResumeInput(a.paused.Pause)
 			a.job.running = true
 			a.view = viewUserScreen
 		}

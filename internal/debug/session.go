@@ -35,14 +35,16 @@ type Stop struct {
 	Results       []Value
 	Evaluating    bool
 	Pause         PauseID
-	Thread        int
-	Execution     Location
-	Frames        []Frame
-	More          bool
-	Selected      FrameID
-	Revision      uint64
-	Scope         Scope
-	Problem       string
+	// Commands belongs to this pause alone. A delayed step cannot reach a later stop.
+	Commands  chan Command
+	Thread    int
+	Execution Location
+	Frames    []Frame
+	More      bool
+	Selected  FrameID
+	Revision  uint64
+	Scope     Scope
+	Problem   string
 }
 
 // Command controls a paused session.
@@ -61,7 +63,7 @@ type Session struct {
 	Binary, Dir string
 	Args        []string
 	Breakpoints []Breakpoints
-	Commands    <-chan Command
+	Retired     func(PauseID)
 	Inspect     <-chan Inspection
 	Inspected   func(Stop)
 	Input       *os.File
@@ -300,13 +302,17 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 			selections = s.Inspect
 		}
 		if stop.Revision == 0 {
-			commands = s.Commands
+			stop.Commands = make(chan Command, 1)
+			commands = stop.Commands
 			s.Paused(stop)
 		} else {
 			s.Inspected(stop)
 		}
 	}
 	invalidate := func() {
+		if commands != nil && s.Retired != nil {
+			s.Retired(stop.Pause)
+		}
 		commands, selections = nil, nil
 		locals = nil
 		eval = evaluations{}
@@ -379,6 +385,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 			if !ok {
 				return context.Canceled
 			}
+			commands = nil // The UI already left the pause.
 			invalidate()
 			if s.PauseInput != nil {
 				s.PauseInput(false)
@@ -483,6 +490,15 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 				if exited != nil {
 					continue
 				}
+				if request != 0 {
+					return pending[0].relativeTo(s.Dir).failure("Delve stopped before confirming breakpoints")
+				}
+				if entryRequest != 0 {
+					return errors.New("Delve stopped before confirming the entry breakpoint")
+				}
+				if s.PauseInput != nil {
+					s.PauseInput(true)
+				}
 				invalidate()
 				execution = pendingRequest{}
 				pause.Number++
@@ -491,9 +507,6 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 				stop = Stop{Pause: pause, Thread: thread, Reason: strings.TrimSpace(m.Body.Reason + " " + m.Body.Text)}
 				probe = continued && s.Terminal != nil && thread == 0 && m.Body.Reason == "breakpoint" && m.Body.AllThreadsStopped && m.Body.Description == "" && m.Body.Text == "" && len(m.Body.HitBreakpointIds) == 1 && locations[m.Body.HitBreakpointIds[0]].Path != ""
 				continued = false
-				if s.PauseInput != nil {
-					s.PauseInput(true)
-				}
 				if probe {
 					stop.MissingThread = true
 					stop.Execution = locations[m.Body.HitBreakpointIds[0]]
@@ -580,6 +593,9 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 				// Keep draining output until the adapter ends the session.
 				if exited != nil {
 					return errors.New("duplicate program exit from Delve")
+				}
+				if commands != nil && s.PauseInput != nil {
+					s.PauseInput(true)
 				}
 				invalidate()
 				exited = m

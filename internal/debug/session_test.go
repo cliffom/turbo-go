@@ -29,13 +29,19 @@ func TestDelve(t *testing.T) {
 	if err := runner.Build(ctx, dir, bin, true); err != nil {
 		t.Fatal(err)
 	}
-	commands := make(chan debug.Command, 2)
-	commands <- debug.StepOver
-	commands <- debug.Continue
+	commands := []debug.Command{debug.StepOver, debug.Continue}
 	var stops []debug.Stop
 	var output strings.Builder
-	session := debug.Session{Binary: bin, Dir: dir, Breakpoints: []debug.Breakpoints{{Path: file, Lines: []int{7}}}, Commands: commands,
-		Paused: func(s debug.Stop) { t.Log(s); stops = append(stops, s) }, Output: func(s string) { output.WriteString(s) }}
+	session := debug.Session{Binary: bin, Dir: dir, Breakpoints: []debug.Breakpoints{{Path: file, Lines: []int{7}}},
+		Paused: func(s debug.Stop) {
+			t.Log(s)
+			stops = append(stops, s)
+			if len(stops) <= len(commands) {
+				s.Commands <- commands[len(stops)-1]
+			} else {
+				cancel()
+			}
+		}, Output: func(s string) { output.WriteString(s) }}
 	if err := session.Run(ctx); err != nil {
 		t.Fatalf("%v\n%s", err, output.String())
 	}
@@ -79,16 +85,21 @@ func main() {
 	if err := runner.Build(ctx, dir, binary, true); err != nil {
 		t.Fatal(err)
 	}
-	commands := make(chan debug.Command, 2)
-	commands <- debug.StepInto
-	commands <- debug.Continue
+	commands := []debug.Command{debug.StepInto, debug.Continue}
 	var lines []int
 	prefix, _, _ := strings.Cut(fixture, "x = increment")
 	callLine := 1 + strings.Count(prefix, "\n")
 	s := debug.Session{
-		Dir: dir, Binary: binary, Breakpoints: []debug.Breakpoints{{Path: file, Lines: []int{callLine}}}, Commands: commands,
+		Dir: dir, Binary: binary, Breakpoints: []debug.Breakpoints{{Path: file, Lines: []int{callLine}}},
 		Output: func(string) {},
-		Paused: func(p debug.Stop) { lines = append(lines, p.Line) },
+		Paused: func(p debug.Stop) {
+			lines = append(lines, p.Line)
+			if len(lines) <= len(commands) {
+				p.Commands <- commands[len(lines)-1]
+			} else {
+				cancel()
+			}
+		},
 	}
 	if err := s.Run(ctx); err != nil {
 		t.Fatal(err)
@@ -113,12 +124,8 @@ func TestCrossFileDelve(t *testing.T) {
 	if err := project.SaveNew(helper, "package main\nfunc add(x int) int {\n y := x + 1\n return y + 1\n}\n"); err != nil {
 		t.Fatal(err)
 	}
-	commands := make(chan debug.Command, 3)
-	commands <- debug.StepInto
-	commands <- debug.Continue
-	commands <- debug.Continue
-	close(commands)
-	req := runner.Request{Debug: true, Dir: dir, Commands: commands, Breakpoints: []debug.Breakpoints{
+	commands := []debug.Command{debug.StepInto, debug.Continue, debug.Continue}
+	req := runner.Request{Debug: true, Dir: dir, Breakpoints: []debug.Breakpoints{
 		{Path: main, Lines: []int{4}},
 		{Path: helper, Lines: []int{4}},
 	}}
@@ -126,6 +133,11 @@ func TestCrossFileDelve(t *testing.T) {
 	if err := req.Run(ctx, func(e runner.Event) {
 		if e.Paused != nil {
 			stops = append(stops, *e.Paused)
+			if len(stops) <= len(commands) {
+				e.Paused.Commands <- commands[len(stops)-1]
+			} else {
+				cancel()
+			}
 		}
 	}); err != nil {
 		t.Fatal(err, stops)
@@ -166,10 +178,10 @@ func main(){
 		t.Fatal(err)
 	}
 	defer func() { _ = in.Close(); _ = out.Close() }()
-	cmds := make(chan debug.Command, 1)
+
 	var output strings.Builder
 	var stops []debug.Stop
-	s := debug.Session{Dir: dir, Binary: exe, Input: in, Commands: cmds, Output: func(text string) { output.WriteString(text) }, Breakpoints: []debug.Breakpoints{{Path: file, Lines: []int{7}}}}
+	s := debug.Session{Dir: dir, Binary: exe, Input: in, Output: func(text string) { output.WriteString(text) }, Breakpoints: []debug.Breakpoints{{Path: file, Lines: []int{7}}}}
 	s.Running = func() {
 		if len(stops) == 0 {
 			if _, err := out.WriteString("東京\n"); err != nil {
@@ -180,7 +192,7 @@ func main(){
 	s.Paused = func(p debug.Stop) {
 		stops = append(stops, p)
 		if len(stops) == 1 {
-			cmds <- debug.StepOver
+			p.Commands <- debug.StepOver
 			if _, err := out.WriteString("café\n"); err != nil {
 				t.Error(err)
 			}
@@ -188,7 +200,7 @@ func main(){
 				t.Error(err)
 			}
 		} else {
-			cmds <- debug.Continue
+			p.Commands <- debug.Continue
 		}
 	}
 	if err := s.Run(ctx); err != nil {
@@ -216,9 +228,9 @@ func TestCallerLocals(t *testing.T) {
 				cancel()
 				t.Fatal(err)
 			}
-			commands := make(chan debug.Command, 1)
+
 			requests := make(chan debug.Inspection, 1)
-			req := runner.Request{Dir: dir, Debug: true, Commands: commands, Inspect: requests, Breakpoints: []debug.Breakpoints{{Path: file, Lines: []int{3}}}}
+			req := runner.Request{Dir: dir, Debug: true, Inspect: requests, Breakpoints: []debug.Breakpoints{{Path: file, Lines: []int{3}}}}
 			if terminal {
 				req.Terminal = runner.NewTerminal(80, 25)
 			}
@@ -237,7 +249,7 @@ func TestCallerLocals(t *testing.T) {
 						t.Errorf("caller %+v", p)
 					}
 					inspected = true
-					commands <- debug.Continue
+					p.Commands <- debug.Continue
 				}
 			})
 			cancel()
@@ -263,9 +275,9 @@ func TestStepOut(t *testing.T) {
 			cancel()
 			t.Fatal(err)
 		}
-		commands := make(chan debug.Command, 1)
+
 		requests := make(chan debug.Inspection, 1)
-		req := runner.Request{Dir: dir, Debug: true, Commands: commands, Inspect: requests, Breakpoints: []debug.Breakpoints{{Path: file, Lines: []int{7}}}}
+		req := runner.Request{Dir: dir, Debug: true, Inspect: requests, Breakpoints: []debug.Breakpoints{{Path: file, Lines: []int{7}}}}
 		if terminal {
 			req.Terminal = runner.NewTerminal(80, 25)
 		}
@@ -275,7 +287,7 @@ func TestStepOut(t *testing.T) {
 				count++
 				switch count {
 				case 1:
-					commands <- debug.StepInto
+					p.Commands <- debug.StepInto
 				case 2:
 					if len(p.Frames) < 2 || p.Frames[0].Function != "main.inner" {
 						t.Errorf("step in %+v", p)
@@ -287,7 +299,7 @@ func TestStepOut(t *testing.T) {
 					if len(p.Frames) == 0 || p.Frames[0].Function != "main.main" {
 						t.Errorf("step out %+v", p)
 					}
-					commands <- debug.Continue
+					p.Commands <- debug.Continue
 				default:
 					cancel()
 				}
@@ -296,7 +308,7 @@ func TestStepOut(t *testing.T) {
 				if p.Line != 7 {
 					t.Errorf("caller %+v", p)
 				}
-				commands <- debug.StepOut
+				p.Commands <- debug.StepOut
 			}
 		})
 		cancel()

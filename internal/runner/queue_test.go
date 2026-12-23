@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/cliffom/turbo-go/internal/debug"
 )
 
 func TestPendingInput(t *testing.T) {
@@ -75,5 +77,20 @@ func TestDiscardPartialPaste(t *testing.T) {
 		if got := data[:n] + string(term.pending[0].data); got != want+"reply" {
 			t.Errorf("offset %d got %q want %q", n, got, want+"reply")
 		}
+	}
+}
+
+func TestStaleTerminalResume(t *testing.T) {
+	term := NewTerminal(80, 25)
+	term.wake = func() {}
+	term.pause(true)
+	term.pauseID = debug.PauseID{Session: 1, Number: 2}
+	term.ResumeInput(debug.PauseID{Session: 1, Number: 1})
+	if !errors.Is(term.Send("stale"), io.ErrClosedPipe) {
+		t.Fatal("old pause reopened input")
+	}
+	term.ResumeInput(term.pauseID)
+	if err := term.Send("new"); err != nil {
+		t.Fatal(err)
 	}
 }
