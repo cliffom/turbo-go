@@ -204,40 +204,49 @@ func TestCallerLocals(t *testing.T) {
 		t.Skip("requires dlv")
 	}
 	for _, terminal := range []bool{false, true} {
-		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-		dir := filepath.Join(t.TempDir(), "nested")
-		file, err := project.Create(dir, "package main\nfunc inner(n int){\n println(n)\n}\nfunc main(){\n n:=7\n inner(n+35)\n}\n")
-		if err != nil {
+		for _, fail := range []bool{false, true} {
+			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+			dir := filepath.Join(t.TempDir(), "nested")
+			exit := ""
+			if fail {
+				exit = " os.Exit(7)\n"
+			}
+			file, err := project.Create(dir, "package main;import \"os\"\nfunc inner(n int){\n println(n)\n}\nfunc main(){\n n:=7\n inner(n+35)\n _=os.Args\n"+exit+"}\n")
+			if err != nil {
+				cancel()
+				t.Fatal(err)
+			}
+			commands := make(chan debug.Command, 1)
+			requests := make(chan debug.Inspection, 1)
+			req := runner.Request{Dir: dir, Debug: true, Commands: commands, Inspect: requests, Breakpoints: []debug.Breakpoints{{Path: file, Lines: []int{3}}}}
+			if terminal {
+				req.Terminal = runner.NewTerminal(80, 25)
+			}
+			inspected := false
+			err = req.Run(ctx, func(e runner.Event) {
+				if p := e.Paused; p != nil {
+					if len(p.Frames) < 2 || !strings.Contains(strings.Join(p.Locals, " "), "n = 42") {
+						t.Errorf("callee %+v", p)
+						cancel()
+						return
+					}
+					requests <- debug.Inspection{Pause: p.Pause, Revision: 1, Frame: p.Frames[1].ID}
+				}
+				if p := e.Inspected; p != nil {
+					if p.Execution.Line != 3 || p.Line != 7 || !strings.Contains(strings.Join(p.Locals, " "), "n = 7") {
+						t.Errorf("caller %+v", p)
+					}
+					inspected = true
+					commands <- debug.Continue
+				}
+			})
 			cancel()
-			t.Fatal(err)
-		}
-		commands := make(chan debug.Command, 1)
-		requests := make(chan debug.Inspection, 1)
-		req := runner.Request{Dir: dir, Debug: true, Commands: commands, Inspect: requests, Breakpoints: []debug.Breakpoints{{Path: file, Lines: []int{3}}}}
-		if terminal {
-			req.Terminal = runner.NewTerminal(80, 25)
-		}
-		inspected := false
-		err = req.Run(ctx, func(e runner.Event) {
-			if p := e.Paused; p != nil {
-				if len(p.Frames) < 2 || !strings.Contains(strings.Join(p.Locals, " "), "n = 42") {
-					t.Errorf("callee %+v", p)
-					cancel()
-					return
-				}
-				requests <- debug.Inspection{Pause: p.Pause, Revision: 1, Frame: p.Frames[1].ID}
+			if fail && err != nil && strings.SplitN(err.Error(), "\n", 2)[0] == "exit status 7" && inspected {
+				continue
 			}
-			if p := e.Inspected; p != nil {
-				if p.Execution.Line != 3 || p.Line != 7 || !strings.Contains(strings.Join(p.Locals, " "), "n = 7") {
-					t.Errorf("caller %+v", p)
-				}
-				inspected = true
-				commands <- debug.Continue
+			if err != nil || !inspected || fail {
+				t.Fatal(terminal, err, inspected)
 			}
-		})
-		cancel()
-		if err != nil || !inspected {
-			t.Fatal(terminal, err, inspected)
 		}
 	}
 }

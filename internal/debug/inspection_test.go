@@ -228,3 +228,29 @@ func TestPageDuringSelection(t *testing.T) {
 		}
 	}
 }
+
+func TestCoalescedPageWithUnavailableLocals(t *testing.T) {
+	q := make(chan Inspection, 1)
+	results := make(chan Stop, 1)
+	a := scripted(t, Session{Inspect: q, Inspected: func(p Stop) { results <- p }})
+	a.stop(1)
+	a.reply(a.read(stackRequest), args{"stackFrames": []dap.StackFrame{{Id: 1}, {Id: 2}}, "totalFrames": 3})
+	a.reply(a.read(scopesRequest), args{})
+	p := a.pause()
+	q <- Inspection{Pause: p.Pause, Revision: 2, Frame: 2, More: true}
+	a.reply(a.read(scopesRequest), args{})
+	a.reply(a.read(stackRequest), args{"stackFrames": []dap.StackFrame{{Id: 3}}})
+	for rev := uint64(2); rev <= 4; rev++ {
+		if rev > 2 {
+			q <- Inspection{Pause: p.Pause, Revision: rev, Frame: FrameID(2 - rev%2)}
+		}
+		select {
+		case r := <-results:
+			if r.Problem == "" || len(r.Frames) != 3 || r.Revision != rev {
+				t.Fatal(r)
+			}
+		case <-time.After(time.Second):
+			t.Fatal("missing page or cached error")
+		}
+	}
+}

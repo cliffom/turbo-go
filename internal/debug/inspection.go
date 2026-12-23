@@ -113,8 +113,9 @@ func (s *Stop) selectFrame(frame Frame) {
 }
 
 type localSnapshot struct {
-	scope Scope
-	lines []string
+	scope   Scope
+	lines   []string
+	problem string
 }
 
 func (s *Stop) variables(vars []dap.Variable) {

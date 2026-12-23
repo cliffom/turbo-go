@@ -230,7 +230,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 	err := send("initialize", args{"adapterID": "go", "linesStartAt1": true, "columnsStartAt1": true, "pathFormat": "path"})
 	var stop Stop
 	var thread int
-	var probe bool
+	var probe, loadMore bool
 	pause := PauseID{Session: sessions.Add(1)}
 	var work pendingInspection
 	inspect := func(command string, a args) error {
@@ -259,7 +259,12 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 		}
 		probe = false
 		if stop.Selected != 0 && (kind == scopesRequest || kind == variablesRequest) {
-			locals[stop.Selected] = localSnapshot{stop.Scope, stop.Locals}
+			locals[stop.Selected] = localSnapshot{stop.Scope, stop.Locals, stop.Problem}
+		}
+		if loadMore {
+			loadMore = false
+			err = inspect(stackRequest, args{"threadId": thread, "startFrame": len(stop.Frames), "levels": stackPage})
+			return
 		}
 		if s.Inspected != nil {
 			selections = s.Inspect
@@ -274,6 +279,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 	invalidate := func() {
 		commands, selections = nil, nil
 		locals = nil
+		loadMore = false
 		work = pendingInspection{}
 		probe = false
 		stop = Stop{}
@@ -301,15 +307,12 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 				selections = nil
 				stop.Revision = q.Revision
 				stop.Problem = ""
-				if q.More && stop.More && q.Frame == stop.Selected {
-					err = inspect(stackRequest, args{"threadId": thread, "startFrame": len(stop.Frames), "levels": stackPage})
+				loadMore = q.More && stop.More
+				stop.selectFrame(f)
+				if cached, ok := locals[f.ID]; ok {
+					stop.Scope, stop.Locals, stop.Problem = cached.scope, cached.lines, cached.problem
+					publish("")
 				} else {
-					stop.selectFrame(f)
-					if cached, ok := locals[f.ID]; ok {
-						stop.Scope, stop.Locals = cached.scope, cached.lines
-						publish("")
-						break
-					}
 					err = inspect(scopesRequest, args{"frameId": f.ID})
 				}
 				break
@@ -449,12 +452,16 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 					publish("Goroutine unavailable. Continue or Stop.")
 					continue
 				}
+				stop.Problem = ""
 				stop.extend(m.Body)
 				if len(stop.Frames) == 0 {
 					publish("Stack unavailable")
 					continue
 				}
 				if stop.Revision != 0 {
+					if stop.Problem == "" {
+						stop.Problem = locals[stop.Selected].problem
+					}
 					publish("")
 					continue
 				}
