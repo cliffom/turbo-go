@@ -295,16 +295,21 @@ func (a *app) finishJob(u update) {
 		a.saveFailed(a.exactPath(u.prepared.Conflict), u.err)
 	case u.err != nil:
 		a.status = "Failed"
-		message := u.err.Error()
+		var fallback string
+		if p := u.prepared; p != nil {
+			if p.target.Dir == "" {
+				fallback = scanAdvice()
+			} else {
+				fallback = setupRoute(cmdTarget)
+			}
+		}
+		message := setupMessage(u.err, fallback)
 		if j.program != nil && j.program.diagnostics != "" {
 			message += "\n" + j.program.diagnostics
 		}
 		a.messages(message)
 		if j.dir != "" {
 			a.messageDir = j.dir
-		}
-		if u.prepared != nil {
-			a.items = append(a.items, commandByID(cmdTarget).menuKeys()+" Select Target")
 		}
 	case u.prepared != nil:
 		a.targetHint = noTarget

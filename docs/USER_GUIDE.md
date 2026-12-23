@@ -715,7 +715,7 @@ Turbo Go starts its search where you opened the project, even if you switch wind
 
 A single command is selected automatically. With several commands, the first Build, Run or Debug asks you to choose one. The right end of the desktop footer shows the selected command, even when you switch files. On narrow screens the hints take priority. Highlight Run, Build or Select Target and press **?** for the full package path and module root. A number such as `#2` distinguishes shortened paths in discovery order.
 
-**No target** means several commands are available and you haven't chosen one yet. You can keep editing. To choose which program to build, run or debug, press **Ctrl+P, C, T** (**Compile → Select Target**). **No command** means the scan found no runnable package.
+**No target** means several commands are available and you haven't chosen one yet. You can keep editing. To choose which program to build, run or debug, press **Ctrl+P, C, T** (**Compile → Select Target**). **No command** means the scan found no runnable package. Open a workspace with a command or use **Ctrl+P, F, N** for **New Project**. See [build and setup errors](#build-and-setup-errors).
 
 **Scratch** indicates an unnamed buffer. **Finding…** means a scan is running. **Missing** means the saved command no longer matches. **Scan failed** and **Scan stopped** distinguish errors from cancellation. Use **Select Target** to rescan from the file or directory you opened in the active window. The scan includes unsaved package declarations.
 
@@ -1782,6 +1782,30 @@ unsaved changes, keep the window open until you have a safe copy.
   [Find References](#symbols-and-references) with **Ctrl+P, B, R**.
   Choose a fresh result and press **Enter**.
 
+### Build and setup errors
+
+In Messages, use **↑↓** to highlight the original Go error. Press **E**
+or click **Explain** to read the full row, even at 40×14. Press **Esc**
+to return to the list and **Esc** again for source.
+
+- **No command.** A library can be edited on its own. To run it, open
+  a project with a `package main` that uses the library. Choose
+  **File → Open Workspace** (**Ctrl+P, F, W**).
+- **No target.** Several commands are available. Press **Ctrl+P, C, T**
+  for [Select Target](#choosing-what-to-build). Check the directory,
+  then press **Enter** or double-click the row. **Esc** cancels the choice.
+- **Scan failed.** Try **Select Target** to see the error. If Go reports
+  a problem with `go.mod` or `go.work`, fix and save that file with
+  **Ctrl+S** before retrying.
+- **A module is missing.** Check the import path and the project's
+  dependencies. The bundled SDK includes the standard library. For
+  offline builds, prepare external modules in the Go module cache or
+  vendor them in the project before retrying **Ctrl+B**.
+- **The project requires newer Go.** Check the SDK version in
+  [Help → About](#checking-your-version). The packaged IDE uses
+  `GOTOOLCHAIN=local` and cannot switch SDKs for this build. Use a
+  compatible Go installation outside Turbo Go.
+
 ### Run shows the wrong program or no output
 
 - **Wrong command or Missing in the footer.** Open the intended project,
@@ -1802,9 +1826,13 @@ unsaved changes, keep the window open until you have a safe copy.
   and place the dot on an executable line. Use **Ctrl+P, R, D** for Debug.
   An ordinary Run ignores the dot. Try the [addition in the starter](#71-set-a-breakpoint)
   and look for `answer = 40` before stepping.
-- **Missing debugserver or access denied.** Check the
-  [Apple tools and terminal permission](#debugging-with-delve). Retry
-  Debug on the starter before changing your project.
+- **Delve missing.** Reinstall the complete Turbo Go distribution.
+  The `dlv` executable belongs beside `tgo` in the archive.
+- **Apple debugserver missing.** Install Xcode or Command Line Tools.
+  If the error names a specific file, check that path and its permissions.
+- **Developer access denied.** Check [developer tools access for the
+  terminal](#debugging-with-delve) you use. Retry Debug on the starter.
+  Until debugging works, use **Ctrl+B** to build or **Ctrl+R** to run.
 - **Source unavailable at a stop.** You can still [step or continue](#74-continue-step-into-a-call-or-stop).
   Press **Ctrl+C** to end the session and return to your starting window.
 

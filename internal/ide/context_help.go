@@ -398,6 +398,9 @@ func (a *app) helpContent() (string, string) {
 	if id == cmdBuildAs && a.lastExport != "" {
 		text += "\n\nLast executable built in this workspace\n" + a.lastExport
 	}
+	if id == cmdDebug || id == cmdDebugTerminal {
+		text += "\n\nDebug needs Delve and Apple's debugserver. If it fails, press E in Messages for the full error. Run works independently."
+	}
 	if id == cmdRun || id == cmdDebug || id.terminalLaunch() || id == cmdTarget || id == cmdBuild || id == cmdArguments || id == cmdBuildAs {
 		text += "\n\n" + a.targetHelp()
 	}

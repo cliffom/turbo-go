@@ -197,7 +197,7 @@ func (a *app) applyListing(result listing) {
 			if a.target.Dir == "" {
 				a.targetHint = scanHint(result.err)
 			}
-			a.messages("Cannot find targets\n" + result.err.Error())
+			a.messages(setupMessage(result.err, scanAdvice()))
 			return
 		}
 		a.showTargets(result.targets)

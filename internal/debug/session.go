@@ -73,6 +73,11 @@ type Session struct {
 	Output      func(string)
 }
 
+// LaunchError identifies failures starting the debugger or its program.
+type LaunchError string
+
+func (e LaunchError) Error() string { return string(e) }
+
 // Run supervises Delve until termination or cancellation. It invokes callbacks serially.
 func (s Session) Run(ctx context.Context) (err error) {
 	if err := ctx.Err(); err != nil {
@@ -108,6 +113,9 @@ func (s Session) Run(ctx context.Context) (err error) {
 	cmd.Stdout = &log
 	cmd.Stderr = &log
 	if err := cmd.Start(); err != nil {
+		if errors.Is(err, exec.ErrNotFound) {
+			return fmt.Errorf("%w\nstarting Delve: %w", LaunchError("Delve missing. Reinstall Turbo Go\nwith dlv beside tgo."), err)
+		}
 		return fmt.Errorf("starting Delve: %w", err)
 	}
 	if s.ReapSession != nil {
@@ -370,7 +378,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 					return pending[0].relativeTo(s.Dir).failure(message)
 				}
 				if m.Command == "launch" {
-					message += "\nOn macOS check Xcode Command Line Tools and debugger permissions."
+					return LaunchError("debugger launch: " + message)
 				}
 				return fmt.Errorf("debugger %s: %s", m.Command, message)
 			case *dap.InitializeResponse:

@@ -496,7 +496,7 @@ func TestDebugPickerWithoutDelve(t *testing.T) {
 	wait(t, a)
 	press(a, tcell.KeyHome, tcell.KeyEnter)
 	wait(t, a)
-	if a.view != viewMessages || !strings.Contains(strings.Join(a.items, " "), "starting Delve") || a.output != "" {
+	if a.view != viewMessages || !strings.Contains(strings.Join(a.items, " "), "starting Delve") || !strings.Contains(screenText(a), "Delve missing") || a.output != "" {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyEsc, tcell.KeyCtrlR)

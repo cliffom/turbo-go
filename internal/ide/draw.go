@@ -330,7 +330,11 @@ func (a *app) editor(b *document, rect image.Rectangle, status string, above []i
 		}
 	}
 	if status == "" && a.target.Dir == "" && a.targetHint != "" {
-		status = commandByID(cmdTarget).menuKeys() + " Select Target"
+		if a.targetHint == noCommand {
+			status = setupRoute(cmdNew)
+		} else {
+			status = setupRoute(cmdTarget)
+		}
 	}
 	if status == "" && b.path == "" {
 		status = scratchHint(w - len(loc) - 9)

@@ -215,7 +215,16 @@ func (a *app) targetHelp() string {
 	if t.Dir == "" {
 		t, heading = a.savedTarget, a.targetStatus(12)+" • Last saved package"
 		if t.Dir == "" {
-			return a.targetStatus(12) + " • Use Select Target from a project file or create a new project."
+			switch a.targetHint {
+			case noCommand:
+				return "No main package. Open a workspace with a command or create a new project.\n" + setupRoute(cmdOpenWorkspace) + "\n" + setupRoute(cmdNew)
+			case noTarget:
+				return "Choose a command for Build, Run and Debug. Esc keeps the current selection.\n" + setupRoute(cmdTarget)
+			case scanFailed:
+				return "Scan failed. Retry Select Target to read the Go error in Messages. Press E for details.\n" + setupRoute(cmdTarget)
+			default:
+				return a.targetStatus(12) + " • Open a project file or create a new project."
+			}
 		}
 	}
 	root := t.Root
