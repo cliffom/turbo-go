@@ -6,13 +6,16 @@ LINT := $(TOOLS)/golangci-lint-$(LINT_VERSION)
 STARTER := cd templates/graphics && export GOWORK=off
 export GOLANGCI_LINT_CACHE := $(CURDIR)/.cache/lint
 
-.PHONY: build graphics-bundle fmt lint check test integration release
+.PHONY: build graphics-bundle guide-menus fmt lint check test integration release
 
 build: graphics-bundle
 	go build -o bin/tgo ./cmd/tgo
 
 graphics-bundle:
 	python3 scripts/graphics.py bin
+
+guide-menus:
+	go test ./internal/ide -run '^TestGuideMenus$$' -count=1 -args -update-guide
 
 $(LINT):
 	@mkdir -p "$(TOOLS)"
