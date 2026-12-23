@@ -289,7 +289,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 		}
 		if loadMore {
 			loadMore = false
-			err = inspect(stackRequest, args{"threadId": thread, "startFrame": len(stop.Frames), "levels": stackPage})
+			err = inspect(stackRequest, args{"threadId": thread, "startFrame": len(stop.Frames), "levels": stop.pageSize()})
 			return
 		}
 		if params, ok := eval.next(&stop); ok {
@@ -544,7 +544,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 					publish("Goroutine unavailable. Continue or Stop.")
 					continue
 				}
-				err = inspect(stackRequest, args{"threadId": thread, "levels": stackPage})
+				err = inspect(stackRequest, args{"threadId": thread, "levels": stop.pageSize()})
 			case *dap.StackTraceResponse:
 				if probe {
 					// A Darwin runtime thread can report the next breakpoint

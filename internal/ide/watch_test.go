@@ -138,3 +138,25 @@ func TestWatchPaste(t *testing.T) {
 		}
 	}
 }
+
+func TestExpressionPasteDuringSourceLoad(t *testing.T) {
+	for _, prompt := range []promptID{promptEvaluate, promptWatch} {
+		a, _ := nestedPause(t, 80, 25)
+		a.source = nil
+		a.watches = []string{"n"}
+		if prompt == promptWatch {
+			a.expressionDialog(promptWatch, 0)
+		} else {
+			press(a, tcell.KeyCtrlP, "de")
+		}
+		press(a, tcell.KeyCtrlU)
+		a.inputEvent(tcell.NewEventPaste(true))
+		a.inputEvent(tcell.NewEventKey(tcell.KeyRune, 'x', 0))
+		a.navigate(location{path: a.current().path, line: 5, byteCol: 1})
+		a.validateInput()
+		a.inputEvent(tcell.NewEventPaste(false))
+		if a.source == nil || a.prompt != prompt || string(a.input) != "x" {
+			t.Error(prompt, screenText(a))
+		}
+	}
+}

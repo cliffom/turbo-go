@@ -414,3 +414,17 @@ func TestIncompleteLocals(t *testing.T) {
 		}
 	}
 }
+
+func TestInitialStackBudget(t *testing.T) {
+	a := scripted(t, Session{})
+	a.stop(1)
+	req := a.read(stackRequest).(*dap.StackTraceRequest)
+	if req.Arguments.Levels != initialFrames {
+		t.Fatal("want execution and caller only", req.Arguments)
+	}
+	a.reply(req, args{"stackFrames": []dap.StackFrame{{Id: 1}, {Id: 2}}})
+	a.reply(a.read(scopesRequest), args{})
+	if !a.pause().More {
+		t.Fatal("missing pagination when total unknown")
+	}
+}

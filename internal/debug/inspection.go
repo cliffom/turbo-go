@@ -51,6 +51,7 @@ const (
 	stackRequest      = "stackTrace"
 	scopesRequest     = "scopes"
 	variablesRequest  = "variables"
+	initialFrames     = 2 // Execution and its immediate caller on the stepping path.
 	stackPage         = 16
 	maxFrames         = 256
 	maxLocals         = 512
@@ -83,10 +84,17 @@ func (p pendingRequest) accepts(msg dap.Message) bool {
 	return ok && p.seq != 0 && r.GetResponse().RequestSeq == p.seq && r.GetResponse().Command == p.command
 }
 
+func (s *Stop) pageSize() int {
+	if len(s.Frames) == 0 {
+		return initialFrames
+	}
+	return min(stackPage, maxFrames-len(s.Frames))
+}
+
 func (s *Stop) extend(body dap.StackTraceResponseBody) {
 	frames := slices.Clone(s.Frames)
-	count := len(frames)
-	for _, f := range body.StackFrames[:min(len(body.StackFrames), stackPage, maxFrames-count)] {
+	count, limit := len(frames), s.pageSize()
+	for _, f := range body.StackFrames[:min(len(body.StackFrames), limit)] {
 		id := FrameID(f.Id)
 		if id <= 0 || slices.ContainsFunc(frames, func(v Frame) bool { return v.ID == id }) {
 			s.Problem = "Invalid frame from Delve"
@@ -99,7 +107,7 @@ func (s *Stop) extend(body dap.StackTraceResponseBody) {
 		frames = append(frames, entry)
 	}
 	s.Frames = frames
-	s.More = s.Problem == "" && len(frames) > count && len(frames) < maxFrames && (body.TotalFrames > len(frames) || body.TotalFrames == 0 && len(frames)-count == stackPage)
+	s.More = s.Problem == "" && len(frames) > count && len(frames) < maxFrames && (body.TotalFrames > len(frames) || body.TotalFrames == 0 && len(frames)-count == limit)
 	if len(frames) == count {
 		s.More = false
 		s.Problem = "No more frames available"

@@ -82,7 +82,7 @@ Packaged acceptance checks a blocking read, Stop, restart, EOF and restoration.
 ## Expressions
 
 Use Ctrl+P, D, W from paused source and Ctrl+P, D, E for one result.
-Enter submits and Esc cancels. In Locals, Tab then Enter opens Watches.
+Enter submits and Esc cancels. In Locals, press Tab twice, then Enter to open Watches.
 Use Edit or Remove on the selected expression. Ctrl+C still stops.
 Expressions belong to the workspace session and never enter saved state.
 Results belong to a frame at a single pause. The wider footer shows Add
