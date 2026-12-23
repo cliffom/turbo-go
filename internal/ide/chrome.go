@@ -240,6 +240,9 @@ func (a *app) sourceHints(w int, target string) ([]hint, int) {
 		step, next := commandHint(cmdStepIn), commandHint(cmdNext)
 		run, stop := commandHint(cmdRun), commandHint(cmdStop)
 		run.label = "Continue"
+		if a.paused.MissingThread {
+			return []hint{run, stop}, 1
+		}
 		if full(step, next, run, stop) {
 			return []hint{step, next, run, stop}, hintGap
 		}

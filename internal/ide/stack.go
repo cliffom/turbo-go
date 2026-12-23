@@ -124,6 +124,7 @@ func (a *app) inspected(r *debug.Stop) {
 	a.job.loading = false
 	p.Frames, p.More, p.Scope, p.Locals, p.Problem = r.Frames, r.More, r.Scope, r.Locals, r.Problem
 	if a.prompt == promptStack {
+		a.mouse.cancelAction()
 		a.localIndex = min(a.localIndex, len(p.Frames)-1)
 	}
 	if a.prompt == promptLocals {

@@ -260,12 +260,18 @@ func (a *app) helpContent() (string, string) {
 			case a.view != "":
 				return a.view, "Use arrows to navigate and Esc to return."
 			case a.paused != nil:
+				if a.paused.MissingThread {
+					return "Paused", "Goroutine unavailable. Ctrl+R Continue   Ctrl+C Stop"
+				}
 				controls := "I Step Into   O Step Over\nCtrl+R Continue   Ctrl+C Stop\nCtrl+Q, U User Screen\n" + commandByID(cmdLocals).menuKeys() + " Locals\n" + commandByID(cmdStepOut).menuKeys() + " Step Out"
 				if len(a.paused.Frames) > 0 {
 					controls += "\n" + commandByID(cmdStack).menuKeys() + " Call Stack • ◆ caller, Esc returns"
 				}
 				if a.source == nil {
 					return "Paused", controls + "\n\nNo source for this frame. Navigation is unavailable."
+				}
+				if a.inspectingCaller() {
+					return "Paused", controls + "\n\n" + inspectionGuide + "\n◆ marks this caller. Step from the execution frame."
 				}
 				return "Paused", controls + "\n\n" + inspectionGuide + "\n▶ stays on the execution line."
 			case a.lang.preview != nil:

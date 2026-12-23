@@ -87,3 +87,34 @@ func TestStepOutFromCaller(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 }
+
+func TestStackPageGesture(t *testing.T) {
+	a, j := nestedPause(t, 80, 25)
+	a.paused.More = true
+	press(a, tcell.KeyCtrlP, "dc", tcell.KeyEnd, tcell.KeyEnter)
+	if !j.loading {
+		t.Fatal(screenText(a))
+	}
+	x, y := modalPosition(t, a, "Inspect")
+	mouse(a, x, y, tcell.Button1)
+	r := *a.paused
+	r.More = false
+	r.Frames = append(r.Frames, debug.Frame{ID: 4, Function: "main.new"})
+	a.update(update{Event: runner.Event{Inspected: &r}})
+	_ = screenText(a)
+	mouse(a, x, y, tcell.ButtonNone)
+	if a.prompt != promptStack || a.inspectingCaller() {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestUnresolvedPauseControls(t *testing.T) {
+	a, _ := nestedPause(t, 80, 25)
+	a.paused = &debug.Stop{MissingThread: true}
+	_, help := a.helpContent()
+	for _, s := range []string{help, footerText(a)} {
+		if strings.Contains(s, "Step") || !strings.Contains(s, "Continue") || !strings.Contains(s, "Stop") {
+			t.Fatal(s)
+		}
+	}
+}
