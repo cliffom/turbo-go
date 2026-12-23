@@ -43,17 +43,23 @@ def check_sections(app):
         raise ValueError(f"{COVERAGE}: missing or duplicate destinations")
 
     sections = iter(plan)
+    preface = True
     current = None
     heading = None
     body = False
     for number, language, line in markdown(app / GUIDE):
-        if language is not None or not line.strip():
+        if language is None and not line.strip():
             continue
         where = f"{GUIDE}:{number}"
         if heading:
-            if not line.startswith(heading) or not line[len(heading):].strip():
+            if language is not None or not line.startswith(heading) or not line[len(heading):].strip():
                 raise ValueError(f"{where}: expected {heading}and a title")
             heading = None
+        elif language is not None:
+            if not current and not preface:
+                raise ValueError(f"{where}: listing outside a section")
+            if current and line.strip():
+                body = True
         elif current and line == f"<!-- /{current} -->":
             if not body:
                 raise ValueError(f"{where}: empty section")
@@ -63,13 +69,16 @@ def check_sections(app):
             if current or not entry:
                 raise ValueError(f"{where}: unexpected {line}")
             label, slug = entry
+            preface = False
             current = "chapter" if label.isdigit() else "appendix"
             if line != f"<!-- {current}: {slug} -->":
                 raise ValueError(f"{where}: unexpected {line}, expected {current} {slug}")
             heading = f"## {current.title()} {label} · "
             body = False
-        elif line.startswith("## "):
+        elif line.startswith("## ") or (current and line.startswith("# ")):
             raise ValueError(f"{where}: unmarked section heading")
+        elif not current and not preface:
+            raise ValueError(f"{where}: content outside a section")
         elif current and not line.startswith(("#", "<!--")):
             body = True
     if current:
@@ -148,6 +157,25 @@ class Guide(unittest.TestCase):
             readme.write("\n[Guide](docs/USER_GUIDE.md#missing-destination)\n")
         with self.assertRaisesRegex(ValueError, "missing-destination"):
             check_references(self.app)
+
+    def test_section_boundaries(self):
+        guide = self.app / GUIDE
+        original = guide.read_text(encoding="utf-8")
+        first, rest = original.split("<!-- /chapter -->", 1)
+        title = "## Chapter 1 ·"
+        listing = "```text\n<!-- /chapter -->\n```\n"
+        for text, message in [
+            (first.replace("### Checking your version",
+                           "<!-- /chapter -->\n### Checking your version") + rest, "outside"),
+            (original.replace(title, listing + title), "expected ## Chapter 1"),
+            (original + "\n" + listing, "outside"),
+        ]:
+            with self.subTest(message=message):
+                guide.write_text(text, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, message):
+                    check_sections(self.app)
+        guide.write_text(first + listing + "<!-- /chapter -->" + rest, encoding="utf-8")
+        check_sections(self.app)
 
     def test_packaged_figure(self):
         guide = self.app / GUIDE
