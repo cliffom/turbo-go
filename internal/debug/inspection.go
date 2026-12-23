@@ -40,10 +40,11 @@ type Scope struct {
 // Inspection selects an existing frame or extends the current stack.
 // Revision increases with each change of interest, even when revisiting a frame.
 type Inspection struct {
-	Pause    PauseID
-	Revision uint64
-	Frame    FrameID
-	More     bool
+	Pause       PauseID
+	Revision    uint64
+	Frame       FrameID
+	More        bool
+	Expressions []string
 }
 
 const (

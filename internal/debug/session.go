@@ -32,6 +32,7 @@ type Stop struct {
 	Line          int
 	Locals        []string
 	MissingThread bool
+	Results       []Value
 	Pause         PauseID
 	Thread        int
 	Execution     Location
@@ -230,6 +231,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 	}
 	err := send("initialize", args{"adapterID": "go", "linesStartAt1": true, "columnsStartAt1": true, "pathFormat": "path"})
 	var stop Stop
+	var eval evaluations
 	var thread int
 	var probe, loadMore bool
 	pause := PauseID{Session: sessions.Add(1)}
@@ -267,6 +269,10 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 			err = inspect(stackRequest, args{"threadId": thread, "startFrame": len(stop.Frames), "levels": stackPage})
 			return
 		}
+		if params, ok := eval.next(&stop); ok {
+			err = inspect(evaluateRequest, params)
+			return
+		}
 		if s.Inspected != nil {
 			selections = s.Inspect
 		}
@@ -280,6 +286,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 	invalidate := func() {
 		commands, selections = nil, nil
 		locals = nil
+		eval = evaluations{}
 		loadMore = false
 		work = pendingInspection{}
 		probe = false
@@ -292,6 +299,11 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 		case e := <-failed:
 			return fmt.Errorf("lost connection to Delve: %w", e)
 		case <-work.timeout:
+			if work.command == evaluateRequest {
+				eval.complete(&stop, "Evaluation timed out")
+				publish("")
+				continue
+			}
 			publish("Inspection timed out")
 		case q, ok := <-selections:
 			if !ok {
@@ -308,6 +320,8 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 				selections = nil
 				stop.Revision = q.Revision
 				stop.Problem = ""
+				stop.Results = nil
+				eval.pending = q.Expressions[:min(len(q.Expressions), MaxWatches+1)]
 				loadMore = q.More && stop.More
 				stop.selectFrame(f)
 				if cached, ok := locals[f.ID]; ok {
@@ -331,7 +345,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 		case msg := <-messages:
 			if r, ok := msg.(dap.ResponseMessage); ok {
 				switch r.GetResponse().Command {
-				case stackRequest, scopesRequest, variablesRequest:
+				case stackRequest, scopesRequest, variablesRequest, evaluateRequest:
 					if !work.accepts(msg) {
 						continue
 					}
@@ -344,7 +358,12 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 					message = m.Body.Error.Format
 				}
 				if work.accepts(m) {
-					publish("Inspection unavailable: " + message)
+					if work.command == evaluateRequest {
+						eval.complete(&stop, message)
+						publish("")
+					} else {
+						publish("Inspection unavailable: " + message)
+					}
 					continue
 				}
 				if m.RequestSeq == request && request != 0 {
@@ -496,6 +515,9 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 				err = inspect(variablesRequest, args{"variablesReference": ref, "count": maxLocals + 1})
 			case *dap.VariablesResponse:
 				stop.variables(m.Body.Variables)
+				publish("")
+			case *dap.EvaluateResponse:
+				eval.complete(&stop, m.Body.Result)
 				publish("")
 			case *dap.OutputEvent:
 				s.Output(m.Body.Output)

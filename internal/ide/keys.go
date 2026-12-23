@@ -194,6 +194,9 @@ func (a *app) key(k *tcell.EventKey) {
 		}
 	}
 	if a.pasting {
+		if a.limit > 0 && a.paste.Len() > a.limit {
+			return
+		}
 		if a.liveProgram() && a.prompt == "" && a.menu < 0 {
 			a.pasteProgramKey(k)
 			return

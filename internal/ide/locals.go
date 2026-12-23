@@ -9,6 +9,24 @@ func (a *app) localsForm() form {
 		formState: &a.formState, title: commandByID(cmdLocals).label, width: 82,
 		buttons: []formButton{{markedLabel("&Back"), a.cancelDialog}, a.helpButton()},
 	}
+	switch a.prompt {
+	case promptResult:
+		f.title = commandByID(cmdEvaluate).label
+		lines = []string{a.evaluated}
+	case promptWatches:
+		f.title = "Watches"
+		lines = a.watchLines()
+		var edit, remove func()
+		if len(lines) > 0 {
+			edit = func() { a.expressionDialog(promptWatch, a.localIndex) }
+			remove = a.removeWatch
+		}
+		f.buttons = []formButton{{markedLabel("&Edit"), edit}, {markedLabel("&Remove"), remove}, {markedLabel("&Locals"), func() { a.execute(cmdLocals) }}, a.helpButton()}
+	default:
+		if a.paused.Selected != 0 {
+			f.buttons = append([]formButton{{markedLabel("&Watches"), a.openWatches}}, f.buttons...)
+		}
+	}
 	f.list = &formList{
 		title: "Variables", index: &a.localIndex, count: len(lines), page: listPage(h, 0, len(lines)),
 		empty: "(no local variables)",
@@ -25,6 +43,14 @@ func (a *app) localsForm() form {
 			row, _ := localRow(lines[i], offset, width)
 			return row
 		},
+	}
+	switch a.prompt {
+	case promptWatches:
+		f.list.title = "Expressions"
+		f.list.empty = "(no watches)"
+		f.list.open = f.buttons[0].run
+	case promptResult:
+		f.list.title = "Result"
 	}
 	if len(lines) > 0 && a.focus == 0 {
 		f.detail = "↑↓ Select   ←→ Scroll value"

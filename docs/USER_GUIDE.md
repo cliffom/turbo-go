@@ -1970,6 +1970,8 @@ especially during a run or a debugger pause.
 | Debug → Step Over | Ctrl+P, D, O | O |
 | Debug → Step Out | Ctrl+P, D, U |  |
 | Debug → Call Stack | Ctrl+P, D, C |  |
+| Debug → Add Watch | Ctrl+P, D, W |  |
+| Debug → Evaluate | Ctrl+P, D, E |  |
 | Debug → Locals | Ctrl+P, D, L |  |
 | Options → Syntax Colors | Ctrl+P, O, S |  |
 | Options → Line Numbers | Ctrl+P, O, L |  |

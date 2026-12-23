@@ -22,6 +22,8 @@ type dialogState struct {
 	paletteID       commandID
 	windowRows      []int
 	windowIndex     int
+	watchIndex      int
+	evaluated       string
 	localIndex      int
 	localOffset     int
 	navigationOwner inputOwner
@@ -53,6 +55,7 @@ type textField struct {
 	input   []rune
 	caret   int
 	problem string
+	limit   int
 }
 
 var prompts = map[promptID]struct{ title, hint string }{
@@ -73,6 +76,14 @@ var prompts = map[promptID]struct{ title, hint string }{
 }
 
 func (d *textField) typeInput(text string) {
+	if d.limit > 0 && strings.IndexFunc(text, unicode.IsControl) >= 0 {
+		d.problem = "Use one line without tabs"
+		return
+	}
+	if d.limit > 0 && len(text)+len(string(d.input)) > d.limit {
+		d.problem = fmt.Sprintf("Limit is %d bytes", d.limit)
+		return
+	}
 	text = strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) {
 			return -1
@@ -106,6 +117,10 @@ func (a *app) activeForm() (form, bool) {
 		return a.windowSelectorForm(), true
 	case promptPalette:
 		return a.paletteForm(), true
+	case promptWatch, promptEvaluate:
+		return a.expressionForm(), true
+	case promptWatches, promptResult:
+		return a.localsForm(), true
 	case promptStack:
 		return a.stackForm(), true
 	case promptLocals:

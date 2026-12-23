@@ -467,6 +467,11 @@ func (a *app) panel(w, h int) {
 	if route := commandByID(cmdLocals).menuKeys(); widthOf(title+route)+3 <= w-4 {
 		title += "• " + route + " "
 	}
+	if len(a.watches) > 0 && a.paused.Selected != 0 {
+		watches := a.watchLines()
+		title = " Locals / Watches • " + commandByID(cmdLocals).menuKeys() + " "
+		lines = append(lines[:min(len(lines), 2):min(len(lines), 2)], watches[:min(len(watches), 2)]...)
+	}
 	a.box(0, y, w, 6, title, a.palette[activeFrame], doubleFrame)
 	if len(lines) == 0 {
 		lines = []string{"(no local variables)"}

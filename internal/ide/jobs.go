@@ -249,6 +249,9 @@ func (a *app) update(u update) {
 		a.cancelRead()
 		a.job.running = false
 		a.paused = p
+		if len(a.watches) > 0 && p.Selected != 0 {
+			a.requestInspection(false)
+		}
 		a.source = nil
 		a.view = ""
 		a.navigate(location{path: project.LocationPath(a.job.dir, p.Path), line: p.Line, byteCol: 1,

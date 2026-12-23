@@ -317,6 +317,7 @@ func (a *app) applyStartup(r startup) error {
 		a.stopNavigation()
 		a.workspacePath = ""
 		a.searchSession = searchSession{}
+		a.watches = nil
 		a.arguments, a.lastExport = nil, ""
 		a.recent, a.items = nil, nil
 		a.useProblems, a.docked = false, false

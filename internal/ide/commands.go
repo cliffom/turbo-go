@@ -172,6 +172,8 @@ var menus = []menu{
 		bind(cmdNext, "Step &Over", tcell.KeyRune),
 		bind(cmdStepOut, "Step O&ut", 0),
 		bind(cmdStack, "&Call Stack", 0),
+		bind(cmdWatch, "Add &Watch", 0),
+		bind(cmdEvaluate, "&Evaluate", 0),
 		bind(cmdLocals, "&Locals", 0),
 	}},
 	{"Options", []command{
@@ -556,6 +558,17 @@ func (a *app) disabledIn(id commandID, view string) string {
 			return "No program is running"
 		}
 		return ""
+	case cmdWatch, cmdEvaluate:
+		if a.paused == nil || a.paused.Selected == 0 || view != "" {
+			return "Pause in source first"
+		}
+		if id == cmdWatch && a.source == nil {
+			return "Wait for paused source"
+		}
+		if id == cmdWatch && len(a.watches) >= debug.MaxWatches {
+			return "Remove a watch first"
+		}
+		return ""
 	case cmdStack:
 		if a.paused == nil || len(a.paused.Frames) == 0 {
 			return "No paused call stack"
@@ -671,6 +684,9 @@ func (a *app) execute(id commandID) {
 		return
 	case cmdAbout:
 		a.openAbout()
+		return
+	case cmdWatch, cmdEvaluate:
+		a.expressionDialog(promptID(id), newWatch)
 		return
 	case cmdStack:
 		a.dialogState = dialogState{prompt: promptStack, navigationOwner: a.inputOwner()}

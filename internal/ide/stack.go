@@ -3,6 +3,7 @@ package ide
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 
 	"github.com/cliffom/turbo-go/internal/debug"
 	"github.com/cliffom/turbo-go/internal/project"
@@ -109,6 +110,11 @@ func (a *app) requestInspection(more bool) {
 	p.Revision++
 	j.loading = true
 	q := debug.Inspection{Pause: p.Pause, Frame: p.Selected, Revision: p.Revision, More: more}
+	p.Results = nil
+	q.Expressions = slices.Clone(a.watches)
+	if a.prompt == promptResult {
+		q.Expressions = append(q.Expressions, a.evaluated)
+	}
 	select {
 	case <-j.inspect:
 	default:
@@ -122,6 +128,12 @@ func (a *app) inspected(r *debug.Stop) {
 		return
 	}
 	a.job.loading = false
+	count := min(len(a.watches), len(r.Results))
+	p.Results = slices.Clone(r.Results[:count])
+	if a.prompt == promptResult && len(r.Results) > count {
+		v := r.Results[count]
+		a.evaluated = v.Name + " = " + v.Text
+	}
 	p.Frames, p.More, p.Scope, p.Locals, p.Problem = r.Frames, r.More, r.Scope, r.Locals, r.Problem
 	if a.prompt == promptStack {
 		a.mouse.cancelAction()

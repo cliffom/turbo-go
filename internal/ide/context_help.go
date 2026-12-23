@@ -98,6 +98,8 @@ var effects = map[commandID]string{
 	cmdBreak:           "Set or clear a breakpoint on this line for debugging. The gutter shows ● at a breakpoint and ▶ where execution paused.",
 	cmdStepOut:         "Run until the stopped function returns or Delve stops earlier. Inspecting a caller does not change which function returns. Ctrl+C stops.",
 	cmdStack:           "Choose a frame with arrows or PgUp/PgDn. Enter inspects its source and locals. Choose More to load deeper frames. ▶ marks execution and ◆ marks the caller. Esc goes back. Stepping always uses the stopped goroutine.",
+	cmdWatch:           "Enter adds a read-only expression to Watches. Ctrl+U clears the field. Use names, fields, indexing or arithmetic. Calls and assignments are blocked. Esc cancels. Open Locals and choose Watches to edit or remove entries.",
+	cmdEvaluate:        "Evaluate a read-only expression once in this frame. Use Ctrl+U to clear the field. Enter shows the result. Esc returns without adding a watch.",
 	cmdLocals:          "Read the values supplied by Delve for this stop. Use ↑↓, PgUp/PgDn or Home and End to select a variable. Scroll a long row with ←→. Esc returns to the pause. Ctrl+C stops the program.",
 	cmdStepIn:          "Advance execution into a call and show the next stop.",
 	cmdNext:            "Execute this line, stepping over calls, and show the next stop.",
@@ -267,6 +269,12 @@ func (a *app) helpContent() (string, string) {
 				if len(a.paused.Frames) > 0 {
 					controls += "\n" + commandByID(cmdStack).menuKeys() + " Call Stack • ◆ caller, Esc returns"
 				}
+				if a.paused.Selected != 0 {
+					controls += "\n" + commandByID(cmdEvaluate).menuKeys() + " Evaluate"
+					if a.disabled(cmdWatch) == "" {
+						controls += "   " + commandByID(cmdWatch).menuKeys() + " Add Watch"
+					}
+				}
 				if a.source == nil {
 					return "Paused", controls + "\n\nNo source for this frame. Navigation is unavailable."
 				}
@@ -281,6 +289,10 @@ func (a *app) helpContent() (string, string) {
 			default:
 				return "Editor", "Ctrl+P Menu   Ctrl+K Actions   Ctrl+Q Navigation\nCtrl+R Run   Ctrl+B Build\n? Keyboard Help   Esc Back"
 			}
+		case promptWatches:
+			return "Watches", "Use arrows to choose a watch. Edit changes it, Remove deletes it and Locals returns to variables. Esc closes. Values follow the inspected frame. Expressions last until you leave this workspace."
+		case promptResult:
+			return "Evaluate", "Read the result with ←→. Esc returns to source without adding a watch."
 		case promptSave:
 			if a.parent != nil {
 				return "Save As", "Choose a new file to save this draft and continue closing. Esc returns to the unsaved changes decision."

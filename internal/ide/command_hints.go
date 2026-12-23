@@ -77,6 +77,8 @@ var briefEffects = map[commandID]string{
 	cmdBreak:           "Set a breakpoint",
 	cmdStepOut:         "Return to caller",
 	cmdStack:           "Inspect callers",
+	cmdWatch:           "Follow an expression",
+	cmdEvaluate:        "Inspect once",
 	cmdLocals:          "Inspect local values",
 	cmdStepIn:          "Step into a call",
 	cmdNext:            "Step over a call",
