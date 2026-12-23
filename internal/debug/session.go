@@ -19,11 +19,18 @@ import (
 	"github.com/google/go-dap"
 )
 
+// Location identifies a compiled source line.
+type Location struct {
+	Path string
+	Line int
+}
+
 // Stop is a one-based source position and a snapshot of the top frame.
 type Stop struct {
-	Path, Reason string
-	Line         int
-	Locals       []string
+	Path, Reason  string
+	Line          int
+	Locals        []string
+	MissingThread bool
 }
 
 // Command controls a paused session.
@@ -194,6 +201,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 	// Delve replaces all breakpoints in a source per request. Keep only
 	// one outstanding and require its acknowledgement before proceeding.
 	pending := s.Breakpoints
+	locations := make(map[int]Location)
 	var request int
 	var initialized bool
 	const entryFunction = "main.main"
@@ -209,7 +217,8 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 	}
 	err := send("initialize", args{"adapterID": "go", "linesStartAt1": true, "columnsStartAt1": true, "pathFormat": "path"})
 	var stop Stop
-	var thread int
+	var thread, probe int
+	var continued bool
 	var commands <-chan Command
 	var exited *dap.ExitedEvent
 	for err == nil {
@@ -226,6 +235,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 			if s.PauseInput != nil {
 				s.PauseInput(false)
 			}
+			continued = command == Continue
 			err = send(string(command), args{"threadId": thread})
 		case msg := <-messages:
 			switch m := msg.(type) {
@@ -276,6 +286,19 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 				if err := pending[0].relativeTo(s.Dir).verify(m.Body.Breakpoints); err != nil {
 					return err
 				}
+				for i, point := range m.Body.Breakpoints {
+					if point.Id <= 0 {
+						continue
+					}
+					loc := Location{pending[0].Path, pending[0].Lines[i]}
+					if point.Line > 0 {
+						loc.Line = point.Line
+					}
+					if point.Source != nil && point.Source.Path != "" {
+						loc.Path = point.Source.Path
+					}
+					locations[point.Id] = loc
+				}
 				pending = pending[1:]
 				request = 0
 				err = configure()
@@ -287,10 +310,48 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 				if s.PauseInput != nil {
 					s.PauseInput(true)
 				}
+				checkInterrupt := continued && s.Terminal != nil && m.Body.ThreadId == 0 && m.Body.Reason == "breakpoint" && m.Body.AllThreadsStopped && m.Body.Description == "" && m.Body.Text == ""
+				continued, probe = false, 0
 				thread = m.Body.ThreadId
 				stop = Stop{Reason: strings.TrimSpace(m.Body.Reason + " " + m.Body.Text)}
+				// On Darwin a real breakpoint can arrive without a goroutine.
+				// Delve gives stackTrace(0) a synthetic frame with line -1.
+				// Use only its acknowledged hit, never another goroutine's locals.
+				if thread <= 0 {
+					if len(m.Body.HitBreakpointIds) == 1 {
+						loc := locations[m.Body.HitBreakpointIds[0]]
+						stop.Path, stop.Line = loc.Path, loc.Line
+					}
+					stop.MissingThread = true
+					stop.Locals = []string{"Goroutine unavailable. Continue or Stop."}
+					if checkInterrupt && stop.Path != "" {
+						err = send("stackTrace", args{"threadId": thread, "levels": 2})
+						probe = seq
+						continue
+					}
+					s.Paused(stop)
+					commands = s.Commands
+					continue
+				}
 				err = send("stackTrace", args{"threadId": thread, "levels": 1})
 			case *dap.StackTraceResponse:
+				if probe != 0 && probe == m.RequestSeq {
+					probe = 0
+					// Darwin debugserver may report the next breakpoint while a
+					// runtime thread is still sleeping. Only finish the user's
+					// Continue once, never across another unresolved stop.
+					frames := m.Body.StackFrames
+					if len(frames) == 2 && frames[0].Name == "???" && frames[0].Line == -1 && strings.TrimSuffix(frames[1].Name, ".abi0") == "runtime.pthread_cond_wait_trampoline" {
+						if s.PauseInput != nil {
+							s.PauseInput(false)
+						}
+						err = send(string(Continue), args{"threadId": thread})
+						continue
+					}
+					s.Paused(stop)
+					commands = s.Commands
+					continue
+				}
 				if len(m.Body.StackFrames) == 0 {
 					return errors.New("empty stack trace from Delve")
 				}

@@ -563,6 +563,9 @@ func (a *app) disabledIn(id commandID, view string) string {
 		if a.paused == nil {
 			return "Pause at a breakpoint to step"
 		}
+		if a.paused.MissingThread {
+			return "Goroutine unavailable. Continue or Stop."
+		}
 		return ""
 	case cmdRun:
 		if a.paused != nil {
