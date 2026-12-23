@@ -132,7 +132,7 @@ func (r *startup) loadHistory() {
 
 func (a *app) beginStartup(ctx context.Context, path string, clean bool) {
 	ctx, cancel := context.WithCancel(ctx)
-	options := make(chan preferenceResult, 1)
+	options := make(chan project.Preferences, 1)
 	a.preferences = preferenceStore{loading: options, enabled: true}
 	ch := make(chan startup, 1)
 	a.startup, a.cancelStartup = ch, cancel
@@ -142,9 +142,12 @@ func (a *app) beginStartup(ctx context.Context, path string, clean bool) {
 	}
 	a.scans.Go(func() {
 		values, err := project.LoadPreferences()
-		options <- preferenceResult{values, err}
+		options <- values
 		r := loadStartup(ctx, path, clean)
 		r.loadHistory()
+		if err != nil && r.status == "" {
+			r.status = "Options unavailable • using defaults"
+		}
 		ch <- r
 	})
 }

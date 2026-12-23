@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"github.com/gdamore/tcell/v2"
 
@@ -116,4 +117,35 @@ func TestPreferenceCoalescing(t *testing.T) {
 	if b.lineNumbers || b.highlight || b.tabWidth != project.NarrowTabWidth {
 		t.Fatal(screenText(b))
 	}
+}
+
+func TestPreferenceLaunchWarning(t *testing.T) {
+	dir := filepath.Dir(isolateState(t))
+	writeFixture(t, dir, "preferences.json", "{")
+	root := commandsFixture(t)
+	for _, path := range []string{root, filepath.Join(root, "go.mod")} {
+		a := launch(t, path, false, 80, 25)
+		if !strings.Contains(a.status, "Options unavailable") {
+			t.Errorf("missing preferences warning: %q", a.status)
+		}
+	}
+}
+
+func TestPreferenceDelayedCompletion(t *testing.T) {
+	isolateState(t)
+	synctest.Test(t, func(t *testing.T) {
+		a := identifierApp(t)
+		press(a, "hel")
+		id := settleIdentifier(t, a)
+		p, err := project.LoadPreferences()
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.AutoIdentifiers = new(false)
+		a.applyPreferences(p)
+		a.languageEvent(identifierReply(id, "helper"))
+		if a.lang.popup.visible() {
+			t.Fatal("delayed response opened completion after disabling suggestions")
+		}
+	})
 }

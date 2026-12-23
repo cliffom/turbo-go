@@ -9,43 +9,35 @@ import (
 
 const preferenceWriteTimeout = 2 * time.Second
 
-type preferenceResult struct {
-	values project.Preferences
-	err    error
-}
-
 // Keep one immutable write in flight and coalesce later changes by option.
 type preferenceStore struct {
 	enabled bool
-	loading <-chan preferenceResult
+	loading <-chan project.Preferences
 	writing <-chan error
 	pending project.Preferences
 }
 
-func (a *app) applyPreferences(result preferenceResult) {
+func (a *app) applyPreferences(result project.Preferences) {
 	p := &a.preferences
 	p.loading = nil
 	// Scratch accepts commands before the startup worker has returned.
 	if p.pending.TabWidth == 0 {
-		a.tabWidth = result.values.TabWidth
+		a.tabWidth = result.TabWidth
 	}
 	if p.pending.LineNumbers == nil {
-		a.lineNumbers = *result.values.LineNumbers
+		a.lineNumbers = *result.LineNumbers
 	}
 	if p.pending.SyntaxColors == nil {
-		a.highlight = *result.values.SyntaxColors
+		a.highlight = *result.SyntaxColors
 		if !a.highlight {
 			a.parsing.stop()
 		}
 	}
 	if p.pending.AutoIdentifiers == nil {
-		a.autoIdentifiers = *result.values.AutoIdentifiers
-		if !a.autoIdentifiers {
-			a.identifiers.stop()
+		a.autoIdentifiers = *result.AutoIdentifiers
+		if !a.autoIdentifiers && a.identifiers.doc != nil {
+			a.dismissLanguage()
 		}
-	}
-	if result.err != nil && a.status == "" {
-		a.status = "Options unavailable • using defaults"
 	}
 	a.writePreferences()
 }
