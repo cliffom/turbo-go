@@ -40,6 +40,14 @@ func TestEvaluationProtocol(t *testing.T) {
 		return req
 	}
 	x := read("x")
+	select {
+	case r := <-results:
+		if !r.Evaluating || r.Selected != 2 || r.Scope.Frame != 2 {
+			t.Fatal(r)
+		}
+	default:
+		t.Fatal("missing caller before evaluation")
+	}
 	a.reply(x, args{"result": "7"})
 	bad := read("missing")
 	a.reply(x, args{"result": "stale"})
@@ -89,4 +97,18 @@ func TestEvaluationTimeout(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("later expression blocked")
 	}
+}
+
+func TestNewCallerSupersedesPendingWatches(t *testing.T) {
+	q := make(chan Inspection, 1)
+	a := scripted(t, Session{Inspect: q, Inspected: func(Stop) {}})
+	a.stop(1)
+	a.reply(a.read(stackRequest), args{"stackFrames": []dap.StackFrame{{Id: 1}, {Id: 2}}})
+	a.reply(a.read(scopesRequest), args{})
+	p := a.pause()
+	q <- Inspection{Pause: p.Pause, Frame: 1, Revision: 1, Expressions: []string{"x", "y"}}
+	x := a.read(evaluateRequest)
+	q <- Inspection{Pause: p.Pause, Frame: 2, Revision: 2}
+	a.reply(x, args{"result": "1"})
+	a.read(scopesRequest)
 }

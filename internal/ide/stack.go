@@ -31,7 +31,7 @@ func (a *app) stackForm() form {
 	}
 	open := func() {
 		if a.localIndex == len(p.Frames) {
-			if !a.job.loading {
+			if !a.job.paging {
 				a.requestInspection(true)
 			}
 			return
@@ -47,7 +47,7 @@ func (a *app) stackForm() form {
 	f.list = &formList{title: fmt.Sprintf("Goroutine %d", p.Thread), index: &a.localIndex, count: count, page: listPage(h, 0, count), open: open,
 		row: func(i, w int) string {
 			if i == len(p.Frames) {
-				if a.job.loading {
+				if a.job.paging {
 					return "Loading…"
 				}
 				return "More frames…"
@@ -61,7 +61,9 @@ func (a *app) stackForm() form {
 			}
 			file := "no source"
 			if frame.Path != "" && frame.Line > 0 {
-				file = fmt.Sprintf("%s:%d", filepath.Base(frame.Path), frame.Line)
+				line := fmt.Sprintf(":%d", frame.Line)
+				base, _ := localRow(filepath.Base(frame.Path), 0, max(1, (w-3-widthOf(line))/2))
+				file = base + line
 			}
 			name, _ := localRow(frame.Function, 0, max(1, w-widthOf(file)-3))
 			return mark + " " + name + " " + file
@@ -108,7 +110,7 @@ func (a *app) chooseFrame(index int) {
 func (a *app) requestInspection(more bool) {
 	j, p := a.job, a.paused
 	p.Revision++
-	j.loading = true
+	j.loading, j.paging = true, more
 	q := debug.Inspection{Pause: p.Pause, Frame: p.Selected, Revision: p.Revision, More: more}
 	p.Results = nil
 	q.Expressions = slices.Clone(a.watches)
@@ -127,7 +129,7 @@ func (a *app) inspected(r *debug.Stop) {
 	if p == nil || p.Pause != r.Pause || p.Selected != r.Selected || p.Revision != r.Revision {
 		return
 	}
-	a.job.loading = false
+	a.job.loading, a.job.paging = r.Evaluating, false
 	count := min(len(a.watches), len(r.Results))
 	p.Results = slices.Clone(r.Results[:count])
 	if a.prompt == promptResult && len(r.Results) > count {

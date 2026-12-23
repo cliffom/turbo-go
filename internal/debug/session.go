@@ -33,6 +33,7 @@ type Stop struct {
 	Locals        []string
 	MissingThread bool
 	Results       []Value
+	Evaluating    bool
 	Pause         PauseID
 	Thread        int
 	Execution     Location
@@ -238,8 +239,13 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 		return err
 	}
 	err := send("initialize", args{"adapterID": "go", "linesStartAt1": true, "columnsStartAt1": true, "pathFormat": "path"})
+	const (
+		probeDepth        = 2
+		unknownSourceLine = -1
+	)
 	var stop Stop
 	var eval evaluations
+	var nextEvaluation args
 	var thread int
 	var probe, loadMore bool
 	pause := PauseID{Session: sessions.Add(1)}
@@ -265,9 +271,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 				stop.Locals = []string{stop.Problem}
 			}
 		}
-		if probe && s.PauseInput != nil {
-			s.PauseInput(true)
-		}
+
 		probe = false
 		if stop.Selected != 0 && (kind == scopesRequest || kind == variablesRequest) {
 			locals[stop.Selected] = localSnapshot{stop.Scope, stop.Locals, stop.Problem}
@@ -278,7 +282,13 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 			return
 		}
 		if params, ok := eval.next(&stop); ok {
-			err = inspect(evaluateRequest, params)
+			// Let the UI use fresh caller locals while watches are in flight.
+			if kind == scopesRequest || kind == variablesRequest {
+				partial := stop
+				partial.Evaluating = true
+				s.Inspected(partial)
+			}
+			nextEvaluation = params
 			return
 		}
 		if s.Inspected != nil {
@@ -295,12 +305,53 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 		commands, selections = nil, nil
 		locals = nil
 		eval = evaluations{}
+		nextEvaluation = nil
 		loadMore = false
 		work = pendingInspection{}
 		probe = false
 		stop = Stop{}
 	}
+	selectFrame := func(q Inspection) {
+		if q.Pause != stop.Pause || q.Revision <= stop.Revision {
+			return
+		}
+		for _, f := range stop.Frames {
+			if f.ID != q.Frame {
+				continue
+			}
+			nextEvaluation = nil
+			selections = nil
+			stop.Revision = q.Revision
+			stop.Problem = ""
+			stop.Results = nil
+			eval.pending = q.Expressions[:min(len(q.Expressions), MaxWatches+1)]
+			loadMore = q.More && stop.More
+			stop.selectFrame(f)
+			if cached, ok := locals[f.ID]; ok {
+				stop.Scope, stop.Locals, stop.Problem = cached.scope, cached.lines, cached.problem
+				publish("")
+			} else {
+				err = inspect(scopesRequest, args{"frameId": f.ID})
+			}
+			break
+		}
+	}
 	for err == nil {
+		// Finish a single in-flight request, then give a newer selection
+		// priority over the rest of the previous frame's watches.
+		if nextEvaluation != nil {
+			select {
+			case q, ok := <-s.Inspect:
+				if ok {
+					selectFrame(q)
+					continue
+				}
+			default:
+			}
+			err = inspect(evaluateRequest, nextEvaluation)
+			nextEvaluation = nil
+			continue
+		}
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
@@ -318,28 +369,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 				selections = nil
 				continue
 			}
-			if q.Pause != stop.Pause || q.Revision <= stop.Revision {
-				continue
-			}
-			for _, f := range stop.Frames {
-				if f.ID != q.Frame {
-					continue
-				}
-				selections = nil
-				stop.Revision = q.Revision
-				stop.Problem = ""
-				stop.Results = nil
-				eval.pending = q.Expressions[:min(len(q.Expressions), MaxWatches+1)]
-				loadMore = q.More && stop.More
-				stop.selectFrame(f)
-				if cached, ok := locals[f.ID]; ok {
-					stop.Scope, stop.Locals, stop.Problem = cached.scope, cached.lines, cached.problem
-					publish("")
-				} else {
-					err = inspect(scopesRequest, args{"frameId": f.ID})
-				}
-				break
-			}
+			selectFrame(q)
 		case command, ok := <-commands:
 			if !ok {
 				return context.Canceled
@@ -352,6 +382,9 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 			err = send(string(command), args{"threadId": thread})
 		case msg := <-messages:
 			if r, ok := msg.(dap.ResponseMessage); ok {
+				if work.seq != 0 && r.GetResponse().RequestSeq == work.seq && !work.accepts(msg) {
+					continue
+				}
 				switch r.GetResponse().Command {
 				case stackRequest, scopesRequest, variablesRequest, evaluateRequest:
 					if !work.accepts(msg) {
@@ -447,15 +480,15 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 				stop = Stop{Pause: pause, Thread: thread, Reason: strings.TrimSpace(m.Body.Reason + " " + m.Body.Text)}
 				probe = continued && s.Terminal != nil && thread == 0 && m.Body.Reason == "breakpoint" && m.Body.AllThreadsStopped && m.Body.Description == "" && m.Body.Text == "" && len(m.Body.HitBreakpointIds) == 1 && locations[m.Body.HitBreakpointIds[0]].Path != ""
 				continued = false
+				if s.PauseInput != nil {
+					s.PauseInput(true)
+				}
 				if probe {
 					stop.MissingThread = true
 					stop.Execution = locations[m.Body.HitBreakpointIds[0]]
 					stop.Path, stop.Line = stop.Execution.Path, stop.Execution.Line
-					err = inspect(stackRequest, args{"threadId": thread, "levels": 2})
+					err = inspect(stackRequest, args{"threadId": thread, "levels": probeDepth})
 					continue
-				}
-				if s.PauseInput != nil {
-					s.PauseInput(true)
 				}
 				if thread <= 0 {
 					if len(m.Body.HitBreakpointIds) == 1 {
@@ -472,8 +505,11 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 					// A Darwin runtime thread can report the next breakpoint
 					// while still sleeping. Finish only the explicit Continue.
 					frames := m.Body.StackFrames
-					if len(frames) == 2 && frames[0].Name == "???" && frames[0].Line == -1 && strings.TrimSuffix(frames[1].Name, ".abi0") == "runtime.pthread_cond_wait_trampoline" {
+					if len(frames) == probeDepth && frames[0].Name == "???" && frames[0].Line == unknownSourceLine && strings.TrimSuffix(frames[1].Name, ".abi0") == "runtime.pthread_cond_wait_trampoline" {
 						invalidate()
+						if s.PauseInput != nil {
+							s.PauseInput(false)
+						}
 						err = send(string(Continue), args{"threadId": thread})
 						continue
 					}

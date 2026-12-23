@@ -22,7 +22,7 @@ type job struct {
 	commands                           chan debug.Command
 	inspect                            chan debug.Inspection
 	execution                          cursorState
-	loading                            bool
+	loading, paging                    bool
 	finished                           chan struct{}
 	action                             commandID
 	priorStatus, dir                   string
@@ -242,7 +242,7 @@ func (a *app) update(u update) {
 	}
 	if p := u.Paused; p != nil {
 		a.job.execution = cursorState{}
-		a.job.loading = false
+		a.job.loading, a.job.paging = false, false
 		if a.job.program != nil {
 			a.leaveProgram()
 		}

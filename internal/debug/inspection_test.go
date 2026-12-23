@@ -103,7 +103,8 @@ func TestMissingGoroutine(t *testing.T) {
 }
 
 func TestTerminalInterruptDuringContinue(t *testing.T) {
-	a := scripted(t, Session{Terminal: os.Stdin, Breakpoints: []Breakpoints{{Path: "main.go", Lines: []int{8}}}})
+	paused := make(chan bool, 5)
+	a := scripted(t, Session{PauseInput: func(v bool) { paused <- v }, Terminal: os.Stdin, Breakpoints: []Breakpoints{{Path: "main.go", Lines: []int{8}}}})
 	a.send(args{"type": "response", "command": "initialize", "request_seq": 1, "success": true})
 	a.read("launch")
 	a.send(args{"type": "event", "event": "initialized"})
@@ -117,8 +118,15 @@ func TestTerminalInterruptDuringContinue(t *testing.T) {
 	a.commands <- Continue
 	a.read(string(Continue))
 	a.send(args{"type": "event", "event": "stopped", "body": args{"reason": "breakpoint", "threadId": 0, "allThreadsStopped": true, "hitBreakpointIds": []int{2}}})
-	a.reply(a.read("stackTrace"), args{"stackFrames": []dap.StackFrame{{Id: 1000, Name: "???", Line: -1}, {Id: 1001, Name: "runtime.pthread_cond_wait_trampoline"}}})
+	trace := a.read(stackRequest)
+	if len(paused) != 3 || !<-paused || <-paused || !<-paused {
+		t.Fatal("terminal input active during probe")
+	}
+	a.reply(trace, args{"stackFrames": []dap.StackFrame{{Id: 1000, Name: "???", Line: -1}, {Id: 1001, Name: "runtime.pthread_cond_wait_trampoline"}}})
 	a.read(string(Continue))
+	if len(paused) != 1 || <-paused {
+		t.Fatal("input not resumed")
+	}
 	a.stop(1)
 	a.reply(a.read("stackTrace"), frame)
 	a.reply(a.read("scopes"), args{})
@@ -287,4 +295,14 @@ func TestStepOutRejected(t *testing.T) {
 	if a.err == nil || a.err.Error() != "debugger "+string(StepOut)+": no caller" {
 		t.Fatal(a.err)
 	}
+}
+
+func TestWrongInspectionCommand(t *testing.T) {
+	a := scripted(t, Session{})
+	a.stop(1)
+	a.reply(a.read(stackRequest), args{"stackFrames": []dap.StackFrame{{Id: 1}}})
+	req := a.read(scopesRequest)
+	a.send(args{"type": "response", "command": string(StepOver), "request_seq": req.GetRequest().Seq, "success": false, "message": "wrong command"})
+	a.reply(req, args{})
+	a.pause()
 }

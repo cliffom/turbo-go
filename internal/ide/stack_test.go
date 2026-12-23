@@ -131,3 +131,23 @@ func TestUnresolvedPauseControls(t *testing.T) {
 		}
 	}
 }
+
+func TestMoreDuringWatchRefresh(t *testing.T) {
+	a, j := nestedPause(t, 80, 25)
+	a.paused.More = true
+	a.watches = []string{"n"}
+	a.requestInspection(false)
+	press(a, tcell.KeyCtrlP, "dc", tcell.KeyEnd, tcell.KeyEnter)
+	if len(j.inspect) != 1 || !(<-j.inspect).More {
+		t.Fatal(screenText(a))
+	}
+}
+
+func TestStackLongFilename(t *testing.T) {
+	a, _ := nestedPause(t, 40, 14)
+	a.paused.Frames[0].Path = strings.Repeat("長", 40) + ".go"
+	press(a, tcell.KeyCtrlP, "dc")
+	if !strings.Contains(screenText(a), ":7") || !strings.Contains(screenText(a), "main.") {
+		t.Fatal(screenText(a))
+	}
+}
