@@ -85,6 +85,14 @@ func (p Preferences) Save(ctx context.Context) error {
 		if err != nil && !errors.Is(err, errInvalidPreferences) {
 			return nil, err
 		}
+		// Rename alone would bypass a read-only preference file.
+		if info, err := os.Lstat(path); err == nil {
+			if err := checkReplacement(path, info); err != nil {
+				return nil, err
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
 		if p.TabWidth != 0 {
 			if !validTabWidth(p.TabWidth) {
 				return nil, errInvalidPreferences

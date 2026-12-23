@@ -100,3 +100,19 @@ func BenchmarkLoadPreferences(b *testing.B) {
 		})
 	}
 }
+
+func TestReadOnlyPreferences(t *testing.T) {
+	path := preferenceFixture(t)
+	if err := defaultPreferences().Save(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0400); err != nil {
+		t.Fatal(err)
+	}
+	if err := (Preferences{TabWidth: WideTabWidth}).Save(t.Context()); err == nil {
+		t.Fatal("replaced read-only preferences")
+	}
+	if p, err := LoadPreferences(); err != nil || p.TabWidth != DefaultTabWidth {
+		t.Fatal(p, err)
+	}
+}
