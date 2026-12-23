@@ -254,3 +254,21 @@ func TestCoalescedPageWithUnavailableLocals(t *testing.T) {
 		}
 	}
 }
+
+func TestStepOutStopsAtBreakpoint(t *testing.T) {
+	a := scripted(t, Session{})
+	for _, thread := range []int{5, 7} {
+		a.stop(thread)
+		a.reply(a.read(stackRequest), args{"stackFrames": []dap.StackFrame{{Id: 1000, Line: thread}}})
+		a.reply(a.read(scopesRequest), args{})
+		if p := a.pause(); p.Line != thread || p.Thread != thread {
+			t.Fatal(p)
+		}
+		if thread == 5 {
+			a.commands <- StepOut
+			if r := a.read(string(StepOut)).(*dap.StepOutRequest); r.Arguments.ThreadId != thread {
+				t.Fatal(r)
+			}
+		}
+	}
+}

@@ -916,6 +916,12 @@ to load another page, up to 256 frames. If a file or a value is missing,
 you can still choose another frame. If Delve cannot identify the stopped
 goroutine, choose Continue or Stop.
 
+**Return from a function.** Choose **Debug → Step Out** (**Ctrl+P, D, U**)
+to run until the stopped function returns. This works even while you
+inspect its caller. A breakpoint can stop you sooner. Returning from
+`main` can finish the program. If it waits for input, use the User Screen
+or press **Ctrl+C** to stop.
+
 A stop in an open file uses that buffer. Other files appear temporarily
 as read-only source and leave the window list and recent files unchanged.
 Even when source is unavailable you can still step, continue or stop.
@@ -1962,6 +1968,7 @@ especially during a run or a debugger pause.
 | Debug → Toggle Breakpoint | Ctrl+P, D, B | Ctrl+K, T |
 | Debug → Step Into | Ctrl+P, D, I | I |
 | Debug → Step Over | Ctrl+P, D, O | O |
+| Debug → Step Out | Ctrl+P, D, U |  |
 | Debug → Call Stack | Ctrl+P, D, C |  |
 | Debug → Locals | Ctrl+P, D, L |  |
 | Options → Syntax Colors | Ctrl+P, O, S |  |

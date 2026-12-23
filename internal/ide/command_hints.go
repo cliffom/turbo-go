@@ -75,6 +75,7 @@ var briefEffects = map[commandID]string{
 	cmdNextError:       "Jump to next error",
 	cmdDiagnostics:     "Focus lower panel",
 	cmdBreak:           "Set a breakpoint",
+	cmdStepOut:         "Return to caller",
 	cmdStack:           "Inspect callers",
 	cmdLocals:          "Inspect local values",
 	cmdStepIn:          "Step into a call",

@@ -79,3 +79,11 @@ func TestStackMouse(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 }
+
+func TestStepOutFromCaller(t *testing.T) {
+	a, j := nestedPause(t, 80, 25)
+	press(a, tcell.KeyCtrlP, "dc", tcell.KeyDown, tcell.KeyEnter, tcell.KeyCtrlP, "du", "io")
+	if a.paused != nil || a.disabled(cmdStepOut) == "" || len(j.commands) != 1 || <-j.commands != debug.StepOut {
+		t.Fatal(screenText(a))
+	}
+}

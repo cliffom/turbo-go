@@ -13,6 +13,7 @@ usable with default terminal settings. Do not assign function or Alt keys.
 | Send Ctrl+P during play | Run menu | R, P |
 | Run or Continue | Ctrl+R | R, R |
 | Step Into / Step Over | I / O in paused source | D, I / O |
+| Step Out | While paused | D, U |
 | Call Stack | While paused with frames | D, C |
 | Locals | While paused | D, L |
 | User Screen | Ctrl+Q, U from source | W, U |

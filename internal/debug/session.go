@@ -51,6 +51,7 @@ const (
 	Continue Command = "continue"
 	StepInto Command = "stepIn"
 	StepOver Command = "next"
+	StepOut  Command = "stepOut"
 )
 
 // Session links a compiled executable and source breakpoints to Delve.

@@ -250,3 +250,58 @@ func TestCallerLocals(t *testing.T) {
 		}
 	}
 }
+
+func TestStepOut(t *testing.T) {
+	if _, err := exec.LookPath("dlv"); err != nil {
+		t.Skip("requires dlv")
+	}
+	for _, terminal := range []bool{false, true} {
+		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+		dir := filepath.Join(t.TempDir(), "steps")
+		file, err := project.Create(dir, "package main\nfunc inner(n int)int{\n return n+2\n}\nfunc main(){\n n:=40\n n=inner(n)\n println(n)\n}\n")
+		if err != nil {
+			cancel()
+			t.Fatal(err)
+		}
+		commands := make(chan debug.Command, 1)
+		requests := make(chan debug.Inspection, 1)
+		req := runner.Request{Dir: dir, Debug: true, Commands: commands, Inspect: requests, Breakpoints: []debug.Breakpoints{{Path: file, Lines: []int{7}}}}
+		if terminal {
+			req.Terminal = runner.NewTerminal(80, 25)
+		}
+		count := 0
+		err = req.Run(ctx, func(e runner.Event) {
+			if p := e.Paused; p != nil {
+				count++
+				switch count {
+				case 1:
+					commands <- debug.StepInto
+				case 2:
+					if len(p.Frames) < 2 || p.Frames[0].Function != "main.inner" {
+						t.Errorf("step in %+v", p)
+						cancel()
+						return
+					}
+					requests <- debug.Inspection{Pause: p.Pause, Revision: 1, Frame: p.Frames[1].ID}
+				case 3:
+					if len(p.Frames) == 0 || p.Frames[0].Function != "main.main" {
+						t.Errorf("step out %+v", p)
+					}
+					commands <- debug.Continue
+				default:
+					cancel()
+				}
+			}
+			if p := e.Inspected; p != nil {
+				if p.Line != 7 {
+					t.Errorf("caller %+v", p)
+				}
+				commands <- debug.StepOut
+			}
+		})
+		cancel()
+		if err != nil || count != 3 {
+			t.Fatal(terminal, err, count)
+		}
+	}
+}

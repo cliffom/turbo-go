@@ -170,6 +170,7 @@ var menus = []menu{
 		bind(cmdBreak, "Toggle &Breakpoint", 0),
 		bind(cmdStepIn, "Step &Into", tcell.KeyRune),
 		bind(cmdNext, "Step &Over", tcell.KeyRune),
+		bind(cmdStepOut, "Step O&ut", 0),
 		bind(cmdStack, "&Call Stack", 0),
 		bind(cmdLocals, "&Locals", 0),
 	}},
@@ -565,7 +566,7 @@ func (a *app) disabledIn(id commandID, view string) string {
 			return "Pause to inspect"
 		}
 		return ""
-	case cmdStepIn, cmdNext:
+	case cmdStepIn, cmdNext, cmdStepOut:
 		if a.paused == nil {
 			return "Pause at a breakpoint to step"
 		}
@@ -871,13 +872,15 @@ func (a *app) execute(id commandID) {
 		a.status = "Stopping..."
 		return
 	}
-	if a.paused != nil && (id == cmdRun || id == cmdStepIn || id == cmdNext) {
+	if a.paused != nil && (id == cmdRun || id == cmdStepIn || id == cmdNext || id == cmdStepOut) {
 		command := debug.Continue
 		switch id {
 		case cmdNext:
 			command = debug.StepOver
 		case cmdStepIn:
 			command = debug.StepInto
+		case cmdStepOut:
+			command = debug.StepOut
 		}
 		a.stopNavigation()
 		a.job.running = command != debug.Continue

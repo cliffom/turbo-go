@@ -86,11 +86,12 @@ const (
 	cmdBuildAs        commandID = "buildAs"
 	cmdDiagnostics    commandID = "diagnostics"
 
-	cmdBreak  commandID = "break"
-	cmdStepIn commandID = "stepIn"
-	cmdNext   commandID = "next"
-	cmdStack  commandID = "callStack"
-	cmdLocals commandID = "locals"
+	cmdBreak   commandID = "break"
+	cmdStepIn  commandID = "stepIn"
+	cmdNext    commandID = "next"
+	cmdStepOut commandID = "stepOut"
+	cmdStack   commandID = "callStack"
+	cmdLocals  commandID = "locals"
 
 	cmdColors          commandID = "colors"
 	cmdAutoIdentifiers commandID = "automaticIdentifiers"
