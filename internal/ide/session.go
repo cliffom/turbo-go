@@ -132,6 +132,8 @@ func (r *startup) loadHistory() {
 
 func (a *app) beginStartup(ctx context.Context, path string, clean bool) {
 	ctx, cancel := context.WithCancel(ctx)
+	options := make(chan preferenceResult, 1)
+	a.preferences = preferenceStore{loading: options, enabled: true}
 	ch := make(chan startup, 1)
 	a.startup, a.cancelStartup = ch, cancel
 	a.loading = path != ""
@@ -139,6 +141,8 @@ func (a *app) beginStartup(ctx context.Context, path string, clean bool) {
 		a.status = "Opening workspace… • Ctrl+C Cancel"
 	}
 	a.scans.Go(func() {
+		values, err := project.LoadPreferences()
+		options <- preferenceResult{values, err}
 		r := loadStartup(ctx, path, clean)
 		r.loadHistory()
 		ch <- r
@@ -273,6 +277,12 @@ func (a *app) replay() {
 }
 
 func (a *app) applyStartup(r startup) error {
+	// Apply before restoring horizontal scroll or replaying queued commands.
+	select {
+	case result := <-a.preferences.loading:
+		a.applyPreferences(result)
+	default:
+	}
 	switching := a.switching
 	a.stopStartup()
 	if switching {
@@ -481,6 +491,7 @@ func (a *app) persist(ctx context.Context) error {
 	if !a.exiting {
 		return nil
 	}
+	a.flushPreferences()
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	err := a.file.Save(ctx, a.snapshot())

@@ -5,7 +5,7 @@
 | Entry points | Form and interaction | Regression coverage in internal/ide |
 | --- | --- | --- |
 | Ctrl+P, H, A or Help → About | Shows credits, IDE and bundled versions. OK or Esc returns to the prior view | TestAbout, TestAboutPreservesDiagnosticPreview, TestAboutMouseAndMissingBundle, TestCommandLookup, packaged acceptance |
-| Ctrl+P, O, T | Tab Width previews source tab stops of 2, 4 or 8 columns. Reset selects 4. Apply changes the display for this session. Cancel leaves all views unchanged | TestTabWidth, TestTabWidthGeometry, TestTabWidthScroll, TestTabWidthReadOnly, packaged acceptance |
+| Ctrl+P, O, T | Tab Width previews source tab stops of 2, 4 or 8 columns. Reset selects 4. Apply saves the width across workspaces and launches. Cancel leaves all views unchanged | TestTabWidth, TestTabWidthGeometry, TestTabWidthScroll, TestTabWidthReadOnly, packaged acceptance |
 | Ctrl+J and Search menu | Go to Line shows the displayed source range and keeps invalid input editable. A changed source owner closes the dialog | TestGoToLineAvailability, TestNavigationDialogOwner, TestGoToLineValidation, TestCompactLineBounds, TestGoToLinePasteSeparators, TestActiveFrameAndListSurface |
 | Ctrl+P, F, G | New Graphics Project accepts a new directory. Esc cancels copying. Errors keep the path for retry and leave the previous target selected | TestNewGraphicsProject, TestGraphicsFailureAndRetry, TestLiveGraphicsTools, packaged acceptance |
 | Ctrl+P, F, M, G | Graphics Examples lists editable projects. Enter or double-click opens the directory prompt. Esc returns to the selected example. Ctrl+P, ? explains controls and a change to try | TestGraphicsExamples, packaged acceptance |

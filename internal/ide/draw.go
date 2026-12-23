@@ -15,6 +15,7 @@ import (
 	"github.com/rivo/uniseg"
 
 	"github.com/cliffom/turbo-go/internal/lsp"
+	"github.com/cliffom/turbo-go/internal/project"
 )
 
 func (a *app) fill(x, y, n int, st tcell.Style) {
@@ -125,7 +126,7 @@ func widthOf(s string) int {
 	n := 0
 	for i, part := range strings.Split(s, "\t") {
 		if i > 0 {
-			n = nextTab(n, defaultTabWidth)
+			n = nextTab(n, project.DefaultTabWidth)
 		}
 		n += uniseg.StringWidth(part)
 	}

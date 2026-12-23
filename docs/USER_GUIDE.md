@@ -158,6 +158,14 @@ During a run or debugging session, the palette is unavailable on the User Screen
 
 Use **↑/↓** to browse matches and **Page Up/Down** to read longer descriptions. Each match shows its menu path, keys, purpose and availability when you return. **Ctrl+U** clears the search. **Enter** and **Esc** return to the same help page without running a command. **Ctrl+C** still stops a running job.
 
+### Editor preferences
+
+Open **Options** with **Ctrl+P, O**. A check mark means the option is on.
+Turbo Go remembers Line Numbers, Syntax Colors, Automatic Identifier
+Completion and the tab width you apply. They follow you to other windows
+and workspaces, even with `--clean`. To restore the defaults, check all
+three switches and choose **Tab Width**, **R**, then **A**.
+
 ### 2.2 Arrange the desktop
 
 Open a second window with **Ctrl+N**. Press **Ctrl+P, W, T** to tile
@@ -231,7 +239,7 @@ You'll use the copies to [search across files](#find-in-files) in Chapter 4.
 
 ### Opening and switching workspaces
 
-- `tgo` opens a blank **NONAME.GO** at line 1, column 1, even inside a project. Type immediately or use **Ctrl+P, F, N** for New Project. Opening a file replaces the untouched buffer and keeps an edited draft in its own window. Exiting an untouched buffer creates no source file. Scratch sessions only update Open Recent.
+- `tgo` opens a blank **NONAME.GO** at line 1, column 1, even inside a project. Type immediately or use **Ctrl+P, F, N** for New Project. Opening a file replaces the untouched buffer and keeps an edited draft in its own window. Exiting an untouched buffer creates no source file. Scratch sessions can update Open Recent and your editor preferences.
 - `tgo .` or `tgo path/to/project` restores saved windows, focus, cursors and layout. Turbo Go checks the saved command independently of the file you’re editing.
 - `tgo path/to/file.go` restores that workspace and focuses the requested file, opening it if necessary.
 - **`tgo --clean .`** skips the saved layout and command. Exit normally to save the new arrangement. See also `tgo --help`.
@@ -255,6 +263,13 @@ Opening more files with Ctrl+O, creating a program or using Close All keeps the 
 Turbo Go reads files from disk, skips missing or unreadable windows and adjusts positions to shorter files and smaller screens. It checks the saved target against current Go discovery. If the command or module changed, use **Ctrl+P, C, T** to select a target before running again. Reopening never saves source, builds or runs a program.
 
 On macOS, private versioned JSON files live in `~/Library/Application Support/turbo-go/workspaces/`, named by a hash of the workspace root. They contain paths, layout and command metadata. Source, unnamed drafts, undo history, breakpoints, debugger views and program output stay out. Finish the unsaved-file prompts to save the layout. Cancelling exit leaves the previous layout intact.
+
+Editor preferences are separate from the layout. On macOS they live in
+`~/Library/Application Support/turbo-go/preferences.json`. The file holds
+only the settings and their format version. Missing or damaged preferences
+start with the defaults. Apply an option to replace damaged settings.
+If the file is unwritable or comes from a newer version, you can still
+edit and change the display for the current launch.
 
 A damaged layout is ignored and can be replaced with `--clean`. Newer versions are left alone. If another instance already saved a different layout, Turbo Go reports the conflict on exit and keeps the newer file.
 
@@ -384,11 +399,11 @@ Select that result and press **Enter**. Press **Ctrl+Z** once to get
 
 The lower left of each window shows the line and display column. **‹** and **›** in the bottom frame indicate horizontal scrolling and more text to the right on this line. The bold title and double frame identify the active window. The window number stays at the right.
 
-Line numbers start on in every window and preview. The highlighted number marks the cursor line. **Options → Line Numbers** (**Ctrl+P, O, L**) hides the numbers for this session and highlights the divider at the cursor line instead. Toggle again to restore the numbers. The field reserves at least three digits and grows with the file until the window closes.
+Line numbers are on by default in every window and preview. The highlighted number marks the cursor line. **Options → Line Numbers** (**Ctrl+P, O, L**) hides the numbers and highlights the divider at the cursor line instead. Toggle again to restore the numbers. The field reserves at least three digits and grows with the file until the window closes.
 
 Source starts directly after the gutter divider. Any space there is indentation in the file. The gutter keeps the execution arrow **▶**, breakpoint **●** and problem flag **!** in separate columns. A single dot marks a breakpoint, leaving the line number and source colors unchanged. The paused execution line stays highlighted across the window, even when you move the cursor elsewhere.
 
-**Options → Tab Width** (**Ctrl+P, O, T**) changes how source tabs appear in all windows, previews and paused code for this session. Tabs advance to the next multiple of 4 columns by default. Use the arrows or **2**, **4** or **8** to preview a different spacing. Press **Enter** on the choice or **A** to apply. **R** resets the preview to 4. **Esc** cancels. The setting leaves source bytes, selections, undo history and indentation commands unchanged. Live Problems shows display columns. Compiler messages keep the original byte columns.
+**Options → Tab Width** (**Ctrl+P, O, T**) changes how source tabs appear in all windows, previews and paused code. Tabs advance to the next multiple of 4 columns by default. Use the arrows or **2**, **4** or **8** to preview a different spacing. Press **Enter** on the choice or **A** to apply. **R** resets the preview to 4. **Esc** cancels. The setting leaves source bytes, selections, undo history and indentation commands unchanged. Live Problems shows display columns. Compiler messages keep the original byte columns.
 
 In source windows, **Ctrl+Q, →** moves to the end of a word and **Ctrl+Q, ←** moves to its start. Words contain Unicode letters, decimal digits and underscores. Movement skips punctuation, spaces, tabs and blank lines. If no word remains it stops at the file boundary. Hold Shift on the arrows to extend from the original anchor, including across it. Try **Ctrl+Q, Shift+→** before π in `pkg.π_2(x)`. In read-only source, shifted word movement moves without selecting.
 
@@ -412,7 +427,7 @@ In Go source, type `(`, `[`, `{`, a double or single quote, or a backtick to ins
 
 In Go source, **Enter** between `{` and `}` creates an indented blank line for the body and aligns the closing brace with the opening line. **Ctrl+Z** returns to the inline pair. Typing `}` on the blank line reuses the closing brace from the split. In other files, **Enter** copies the indentation without expanding braces. Elsewhere in Go source, **Enter** copies leading whitespace and adds a tab after a Go opening brace, even with trailing spaces or a comment. Typing a closing brace on a blank line aligns it with the matching opener. Pasted text keeps its indentation. **Ctrl+G** still formats the file explicitly.
 
-**Options → Syntax Colors** (**Ctrl+P, O, S**) toggles Go colors and bracket highlighting for the session. On the classic blue desktop, type names are mint and function and method declarations and calls are pink. In `b.Text() != b.saved.Text`, only the first `Text` is pink. The colors use the current buffer and work without gopls. In large files, keywords and bracket matches update as you type. During rapid edits or window switches, name colors catch up after a brief pause. Incomplete code and ambiguous calls such as type conversions can affect how names are colored.
+**Options → Syntax Colors** (**Ctrl+P, O, S**) toggles Go colors and bracket highlighting. On the classic blue desktop, type names are mint and function and method declarations and calls are pink. In `b.Text() != b.saved.Text`, only the first `Text` is pink. The colors use the current buffer and work without gopls. In large files, keywords and bracket matches update as you type. During rapid edits or window switches, name colors catch up after a brief pause. Incomplete code and ambiguous calls such as type conversions can affect how names are colored.
 
 Place the cursor directly on `(`, `)`, `[`, `]`, `{` or `}` to highlight its partner in the focused editor if both are visible. This leaves the cursor and scroll position alone.
 
@@ -576,8 +591,8 @@ eligible again. Automatic suggestions skip comments, literals, known declaration
 names, complete keywords, exact matches and pasted text. They include names
 already in scope. For names that require a new import, request completion explicitly.
 
-**Options → Automatic Identifier Completion** (**Ctrl+P, O, A**) starts
-checked. Turn it off for this session to stop these suggestions. Dot and
+**Options → Automatic Identifier Completion** (**Ctrl+P, O, A**) is on
+by default. Turn it off to stop these suggestions. Dot and
 manual completion still work immediately, even after **Esc**.
 
 - Type a dot after a package or value, or press **Ctrl+K, M** or **Ctrl+Space**. Keep typing to narrow the list. **Backspace** broadens it again, even after a typo leaves no matches. For example, erase `app` from `fmt.app` to see all of `fmt.` again. Deleting the dot or pressing **Esc** closes the list. Press **Ctrl+Space** or choose **Edit → Complete** to reopen it.
@@ -1966,7 +1981,7 @@ Ctrl+P shows local destinations. In Find and Replace use T for text, N for repla
 
 | Dialog or decision | What to do |
 | --- | --- |
-| [Tab Width](#editing-and-searching) | Preview 2, 4 or 8 columns. Reset selects 4. Apply keeps the display change. |
+| [Tab Width](#editing-and-searching) | Preview 2, 4 or 8 columns. Reset selects 4. Apply saves the width for future launches. Esc discards the preview. |
 | [Go to Line](#clipboard-and-navigation) | Enter a number in the displayed range. Correct an invalid number in place. |
 | [Bookmarks](#bookmarks) | Choose a digit to set or jump. Check the destination before confirming a move or clearing a mark. |
 | [Find and Replace](#find-and-replace) | Choose the text and scope. The two fields keep separate histories. In read-only Find the scope is Current file. |
@@ -2023,7 +2038,7 @@ then **/** to [look up a command](#keyboard-guide) by name or keyword.
 | M | [Menus](#menu-routes) · [Messages](#following-errors-and-execution) · [Mouse](#using-a-mouse) |
 | N | [New file](#31-make-a-second-file) · [New project](#12-create-and-run-a-console-project) |
 | O | [Open Recent](#finding-files) · [Open Workspace](#opening-and-switching-workspaces) |
-| P | [Permissions](#save-stops-or-the-file-changed-on-disk) · [Pixel sprites](#pixel-sprites) · [Program input](#entering-program-input) |
+| P | [Preferences](#editor-preferences) · [Permissions](#save-stops-or-the-file-changed-on-disk) · [Pixel sprites](#pixel-sprites) · [Program input](#entering-program-input) |
 | Q | [Quick Open](#finding-files) · [Quit](#keyboard-reference) |
 | R | [Recall a screen](#recalling-the-last-screen) · [References](#symbols-and-references) · [Reload](#protected-files-and-conflicts) · [Review replacements](#reviewing-replacements) · [Run](#choosing-what-to-build) |
 | S | [Save a Copy](#creating-files-and-recovering-edits) · [Sprites](#drawing-sprites) · [Step Over](#72-step-over-the-addition) · [Stop a job](#shortcuts-during-a-job) · [Symbols](#symbols-and-references) |

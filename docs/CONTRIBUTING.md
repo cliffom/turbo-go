@@ -264,7 +264,7 @@ the package that should own it. Leave unrelated cleanup for a separate change.
 | `cmd/tgo` | Arguments, private tool discovery, signals, screen creation, exit code | Pass a screen to the IDE. Keep behavior out of main. |
 | `internal/ide` | Event loop, commands, focus, menus, dialogs, screen layout and job updates | Only the UI goroutine mutates documents or draws. |
 | `internal/editor` | Text, positions, editing, history, breakpoints and formatting | Standard library only. No filesystem, network, processes or terminal types. |
-| `internal/project` | Paths, modules, workspace and target discovery, source loading, directory scans, fuzzy matching, recent paths, session storage and safe saves | Define Go metadata queries and interpret their results. No child processes or UI state. Use doublestar for matching .gitignore globs in project scans. Only the Darwin project publisher imports `x/sys/unix` for exclusive directory rename. |
+| `internal/project` | Paths, modules, workspace and target discovery, source loading, directory scans, fuzzy matching, recent paths, editor preferences, session storage and safe saves | Define Go metadata queries and interpret their results. No child processes or UI state. Use doublestar for matching .gitignore globs in project scans. Only the Darwin project publisher imports `x/sys/unix` for exclusive directory rename. |
 | `internal/terminal` | CVT, input modes, local replies and immutable screen captures | Feed raw PTY events in order. Queue replies without blocking. Freeze after the runner drains a stop, resize the live grid behind the snapshot and release it on resume. Close joins the reply reader. |
 | `internal/runner` | SDK processes, build artifacts, package execution, input pipes, controlling PTYs, output, macOS clipboard commands, cancellation and debug launch | Take a request snapshot. Emit events without touching the UI. |
 | `internal/lsp` | gopls protocol, workspace folders, document synchronization, requests and recovery | Exchange immutable snapshots and typed events. Use `internal/runner` to launch the server and `internal/project` for scratch modules and library paths. |
@@ -473,6 +473,11 @@ Run `make integration` for offline scratch, multi-module, Go workspace and unsav
 ## Workspace persistence
 
 Keep the exact saved source revision separate from the editor's LF text. Carry it through open, navigation, workspace restore, reload and build preparation. Test newline-only conflicts and protected files on macOS. Check the destination again under the directory lock before rename. Only an explicit single-file save may request conversion of mixed endings.
+
+Keep editor preferences separate from workspace metadata. Merge applied
+options under the metadata lock so an instance changing one option preserves
+other instances’ choices. Test with an isolated profile, including a clean
+launch, concurrent changes and a newer file version.
 
 Keep the versioned metadata in `internal/project` separate from loaded source. Resolve the launch scope using the same rules as target discovery. The UI owns the document stack and snapshots it only after unsaved-file review succeeds on switch or exit. Stage the incoming workspace before saving the outgoing layout. Keep the original windows until both steps succeed. Save requested bounds, keeping automatic geometry responsive. Revalidate a saved target on both startup and the early Build or Run path.
 
