@@ -111,7 +111,11 @@ These instructions apply throughout the repository. Start with the
   `make integration`. Check the guide for packaged and terminal tests.
   Do not weaken checks or replace live debugger evidence with a simulation.
 - Update the user guide for changed behavior and the contribution guide for
-  changed tooling, boundaries or checks. Keep version pins in their owning
+  changed tooling, boundaries or checks. In the PR, name affected chapters
+  and appendices or explain why readers are unaffected. Run `make guide-menus`
+  after binding changes and review the generated diff. Check quick starts,
+  recordings and screenshots. Follow the [guide handoff](docs/CONTRIBUTING.md#guide-handoff)
+  for candidates and published tags. Keep version pins in their owning
   files. Review the complete patch, including new files, and run
   `git diff --check` before handoff.
 - Report changes, commands, outcomes, unverified cases and remaining risks.

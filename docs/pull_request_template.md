@@ -2,6 +2,12 @@
 
 <!-- What changes for users or contributors? Link the issue and explain how to reproduce the result. -->
 
+## User’s Guide
+
+<!-- List affected chapters and appendices, or explain why readers are unaffected.
+     Check the README and website quick starts, recordings and screenshots.
+     Note any follow-up or physical checks still needed. -->
+
 ## Verification
 
 <!-- List the platform, commands, results and any skipped or blocked checks. -->

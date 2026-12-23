@@ -1814,20 +1814,116 @@ Press **Ctrl+P** for the menu bar. Type a heading letter and then an underlined 
 
 A **►** marks a submenu. Open it with Enter, Right, its underlined letter or a click. On other rows of the first dropdown, Right opens the next heading. Left opens the previous heading. In a submenu, **Left** or **Esc** restores the parent row and scroll position. If there is room for only one panel, look for the path at the top and **← Back** at the bottom.
 
-After Ctrl+P, use these letters. A blank shortcut column in a menu means the menu itself provides the keyboard route.
+Use **Menu keys** to follow a command through the menus. A blank last
+column means the menu provides the keyboard route. Check
+[keyboard contexts](#command-reference) before using a shortcut,
+especially during a run or a debugger pause.
 
-| Heading | Local letters and commands |
-| --- | --- |
-| F File | N New Project, F New File, G New Graphics Project, M Examples → G Graphics, O Open, Q Quick Open, R Open Recent, E Reopen Closed, S Save, A Save As, C Save a Copy, L Save All, D Reload from Disk, W Open Workspace, P Close Workspace, X Exit |
-| E Edit | U Undo, R Redo, T Cut, C Copy, P Paste, A Select All, M Complete, F Format Go, Z Organize Imports, V Previous Word, W Next Word, S Select Prev Word, X Select Next Word, L Delete Word Left, G Delete Word Right, E Delete Line, D Duplicate, I Indent, N Unindent, O Toggle Comment |
-| S Search | F Find, N Find Next, P Find Previous, R Replace, I Find in Files, K Command Palette (K), L Go to Line, M Matching Bracket, D Go to Definition, B Back, O Forward, J Jump to Bookmark, S Set Bookmark, C Clear Bookmark, T Line Start, E Line End, A File Start, X End of Text, V Viewport Top, W Lowest Visible Line |
-| B Browse | P Package Symbols, W Workspace Symbols, R Find References, L Reference Results |
-| R Run | R Run, D Debug, T Run in Terminal, B Debug in Terminal, S Stop, P Send Ctrl+P, A Arguments |
-| C Compile | B Build, T Select Target, M Messages, P Live Problems, D Problem Details, V Previous Error, N Next Error, A Build As, L Diagnostic Panel |
-| D Debug | B Toggle Breakpoint, I Step Into, O Step Over, L Locals |
-| O Options | S Syntax Colors, L Line Numbers, A Automatic Identifier Completion, T Tab Width, G Restart gopls |
-| W Window | N Next Window, P Previous Window, W Window Selector, T Tile, A Cascade, M Maximize / Restore, S Size / Move, C Close Window, O Close All, U User Screen |
-| H Help | H Keyboard Help, G Go Documentation, A About |
+<!-- menu-table -->
+
+| Command | Menu keys | Other shortcuts |
+| --- | --- | --- |
+| File → New Project | Ctrl+P, F, N |  |
+| File → New File | Ctrl+P, F, F | Ctrl+N |
+| File → New Graphics Project | Ctrl+P, F, G |  |
+| File → Examples | Ctrl+P, F, M |  |
+| File → Examples → Graphics | Ctrl+P, F, M, G |  |
+| File → Open | Ctrl+P, F, O | Ctrl+O |
+| File → Quick Open | Ctrl+P, F, Q | Ctrl+T |
+| File → Open Recent | Ctrl+P, F, R | Ctrl+E |
+| File → Reopen Closed | Ctrl+P, F, E |  |
+| File → Save | Ctrl+P, F, S | Ctrl+S or Ctrl+K, S |
+| File → Save As | Ctrl+P, F, A |  |
+| File → Save a Copy | Ctrl+P, F, C |  |
+| File → Save All | Ctrl+P, F, L |  |
+| File → Reload from Disk | Ctrl+P, F, D |  |
+| File → Open Workspace | Ctrl+P, F, W |  |
+| File → Close Workspace | Ctrl+P, F, P |  |
+| File → Exit | Ctrl+P, F, X | Ctrl+Q, Q |
+| Edit → Undo | Ctrl+P, E, U | Ctrl+Z |
+| Edit → Redo | Ctrl+P, E, R | Ctrl+Y |
+| Edit → Cut | Ctrl+P, E, T | Ctrl+X |
+| Edit → Copy | Ctrl+P, E, C | Ctrl+C |
+| Edit → Paste | Ctrl+P, E, P | Ctrl+V |
+| Edit → Select All | Ctrl+P, E, A | Ctrl+A |
+| Edit → Complete | Ctrl+P, E, M | Ctrl+Space or Ctrl+K, M |
+| Edit → Format Go | Ctrl+P, E, F | Ctrl+G or Ctrl+K, F |
+| Edit → Organize Imports | Ctrl+P, E, Z |  |
+| Edit → Previous Word | Ctrl+P, E, V | Ctrl+Q, ← or Ctrl+← |
+| Edit → Next Word | Ctrl+P, E, W | Ctrl+Q, → or Ctrl+→ |
+| Edit → Select Prev Word | Ctrl+P, E, S | Ctrl+Q, Shift+← or Ctrl+Shift+← |
+| Edit → Select Next Word | Ctrl+P, E, X | Ctrl+Q, Shift+→ or Ctrl+Shift+→ |
+| Edit → Delete Word Left | Ctrl+P, E, L | Ctrl+K, ← |
+| Edit → Delete Word Right | Ctrl+P, E, G | Ctrl+K, → |
+| Edit → Delete Line | Ctrl+P, E, E | Ctrl+K, L |
+| Edit → Duplicate | Ctrl+P, E, D | Ctrl+K, D |
+| Edit → Indent | Ctrl+P, E, I | Tab or Ctrl+K, I or Ctrl+K, Tab |
+| Edit → Unindent | Ctrl+P, E, N | Shift+Tab or Ctrl+K, U |
+| Edit → Toggle Comment | Ctrl+P, E, O |  |
+| Search → Find | Ctrl+P, S, F | Ctrl+F or Ctrl+Q, F |
+| Search → Find Next | Ctrl+P, S, N | Ctrl+L or Ctrl+Q, . |
+| Search → Find Previous | Ctrl+P, S, P | Ctrl+Q, , |
+| Search → Replace | Ctrl+P, S, R | Ctrl+Q, A |
+| Search → Find in Files | Ctrl+P, S, I | Ctrl+Q, I or Ctrl+Q, Tab |
+| Search → Command Palette (K) | Ctrl+P, S, K | Ctrl+/ or Ctrl+Q, / |
+| Search → Go to Line | Ctrl+P, S, L | Ctrl+J or Ctrl+Q, L |
+| Search → Matching Bracket | Ctrl+P, S, M | Ctrl+] or Ctrl+Q, ] or Ctrl+Q, [ |
+| Search → Go to Definition | Ctrl+P, S, D | Ctrl+Q, G |
+| Search → Back | Ctrl+P, S, B | Ctrl+Q, P |
+| Search → Forward | Ctrl+P, S, O | Ctrl+Q, O |
+| Search → Jump to Bookmark | Ctrl+P, S, J | Ctrl+D or Ctrl+Q, 0–9 |
+| Search → Set Bookmark | Ctrl+P, S, S | Ctrl+D, S or Ctrl+K, 0–9 |
+| Search → Clear Bookmark | Ctrl+P, S, C | Ctrl+D, C |
+| Search → Line Start | Ctrl+P, S, T | Ctrl+Q, S |
+| Search → Line End | Ctrl+P, S, E | Ctrl+Q, D |
+| Search → File Start | Ctrl+P, S, A | Ctrl+Q, R |
+| Search → End of Text | Ctrl+P, S, X | Ctrl+Q, C |
+| Search → Viewport Top | Ctrl+P, S, V | Ctrl+Q, E |
+| Search → Lowest Visible Line | Ctrl+P, S, W | Ctrl+Q, X |
+| Browse → Package Symbols | Ctrl+P, B, P |  |
+| Browse → Workspace Symbols | Ctrl+P, B, W |  |
+| Browse → Find References | Ctrl+P, B, R |  |
+| Browse → Reference Results | Ctrl+P, B, L |  |
+| Run → Run | Ctrl+P, R, R | Ctrl+R |
+| Run → Debug | Ctrl+P, R, D |  |
+| Run → Run in Terminal | Ctrl+P, R, T |  |
+| Run → Debug in Terminal | Ctrl+P, R, B |  |
+| Run → Stop | Ctrl+P, R, S | Ctrl+C |
+| Run → Send Ctrl+P | Ctrl+P, R, P |  |
+| Run → Arguments | Ctrl+P, R, A |  |
+| Compile → Build | Ctrl+P, C, B | Ctrl+B |
+| Compile → Select Target | Ctrl+P, C, T |  |
+| Compile → Messages | Ctrl+P, C, M |  |
+| Compile → Live Problems | Ctrl+P, C, P | Ctrl+K, P |
+| Compile → Problem Details | Ctrl+P, C, D | Ctrl+U |
+| Compile → Previous Error | Ctrl+P, C, V | Ctrl+Q, V |
+| Compile → Next Error | Ctrl+P, C, N | Ctrl+Q, N |
+| Compile → Build As | Ctrl+P, C, A |  |
+| Compile → Diagnostic Panel | Ctrl+P, C, L |  |
+| Debug → Toggle Breakpoint | Ctrl+P, D, B | Ctrl+K, T |
+| Debug → Step Into | Ctrl+P, D, I | I |
+| Debug → Step Over | Ctrl+P, D, O | O |
+| Debug → Locals | Ctrl+P, D, L |  |
+| Options → Syntax Colors | Ctrl+P, O, S |  |
+| Options → Line Numbers | Ctrl+P, O, L |  |
+| Options → Automatic Identifier Completion | Ctrl+P, O, A |  |
+| Options → Tab Width | Ctrl+P, O, T |  |
+| Options → Restart gopls | Ctrl+P, O, G |  |
+| Window → Next Window | Ctrl+P, W, N | Ctrl+Q, ↓ |
+| Window → Previous Window | Ctrl+P, W, P | Ctrl+Q, ↑ |
+| Window → Window Selector | Ctrl+P, W, W | Ctrl+. |
+| Window → Tile | Ctrl+P, W, T |  |
+| Window → Cascade | Ctrl+P, W, A |  |
+| Window → Maximize / Restore | Ctrl+P, W, M | Ctrl+Q, Z |
+| Window → Size / Move | Ctrl+P, W, S |  |
+| Window → Close Window | Ctrl+P, W, C | Ctrl+W |
+| Window → Close All | Ctrl+P, W, O |  |
+| Window → User Screen | Ctrl+P, W, U | Ctrl+Q, U |
+| Help → Keyboard Help | Ctrl+P, H, H |  |
+| Help → Go Documentation | Ctrl+P, H, G | Ctrl+Q, H |
+| Help → About | Ctrl+P, H, A |  |
+
+<!-- /menu-table -->
 
 When [paused](#74-continue-step-into-a-call-or-stop), Run becomes Continue.
 The [Window menu](#working-with-several-files) also lists numbered windows.

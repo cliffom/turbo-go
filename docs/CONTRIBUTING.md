@@ -56,6 +56,32 @@ appendices in reading order.
   links still reach the README, other sections and figures. Compare the
   compressed documentation size before and after adding media.
 
+### Guide checks
+
+Name the affected chapters and appendices in the PR, or explain why
+readers are unaffected. Review the README and website quick starts,
+screenshots and recordings alongside the workflow. Link follow-up work
+for changes outside this repository.
+
+After editing a command, run `make guide-menus` and review the diff in
+Appendix B. Only the table between the menu-table comments is generated.
+Update the corresponding lessons, keyboard reference and help by hand.
+Run the focused checks from the repository root after building the
+graphics bundle with `make graphics-bundle`.
+
+```sh
+go test ./internal/ide -run '^TestGuide' -count=1
+python3 -B -m unittest discover -s scripts -p 'test_guide.py'
+```
+
+The existing Go checks job runs both through `make check`. Tests compare
+the menu and graphics gallery with the IDE, check the staged guide against
+the coverage map, follow links and check Go listings. Complete Go programs
+build against the starter module offline. Fragments get syntax checks.
+Verify standalone downloads and versions separately. Keep input tests
+and manual review for context-sensitive keys, dialogs, mouse actions
+and the results readers should see.
+
 ### Coverage map
 
 Use the current guide sections below as the coverage checklist. Include
@@ -939,6 +965,32 @@ license notices and documentation links in the unpacked directory. Keep
 private build paths out of `versions.txt` and any shared terminal captures.
 If the archive changes, regenerate its checksum and repeat the packaged tests.
 Verify the uploaded files against the tested artifacts before publishing.
+
+### Guide handoff
+
+1. Before tagging, stage the documentation and compare the compressed
+   archive size with the prior release. Record both sizes and explain new
+   media. Give the website maintainer the full candidate commit SHA and
+   affected chapters. In the website checkout, use the IDE checkout path
+   and that SHA to preview the candidate.
+
+   ```sh
+   make sync-manual IDE_DIR="$ide" IDE_COMMIT="$candidate"
+   make check-site
+   make preview
+   ```
+
+2. Compare the preview with the packaged guide. Check the contents,
+   appendices, keyboard routes, figures, quick starts and recordings.
+   Report missing pages or differences before publication. Keep candidate
+   snapshots out of production.
+3. After an authorized stable release, send the published tag, verified
+   commit and archive link to the website maintainer. Verify the tag
+   resolves to the released commit. In the website checkout run
+   `make sync-manual IDE_DIR="$ide" IDE_TAG="$tag"` and `make check-site`.
+   Review the release snapshot and version labels in a website PR.
+   Publish only with approval, then verify the live links and record
+   the website revision with the release.
 
 ### Homebrew updates
 
