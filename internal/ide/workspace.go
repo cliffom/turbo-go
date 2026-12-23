@@ -281,7 +281,7 @@ func (a *app) reload() {
 		return
 	}
 	a.view, a.status = "", "Reloaded "+d.name()
-	digits, points := a.bookmarkDigits(d), len(d.Breakpoints()) > 0
+	digits, points := a.bookmarkDigits(d), d.BreakpointCount()
 	if saved != d.saved {
 		a.lang.diskChanged(d.path)
 	}

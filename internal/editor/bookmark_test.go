@@ -249,6 +249,7 @@ func TestBookmarkFormat(t *testing.T) {
 		{"imports", "package p\nimport (\n \"os\"\n f \"fmt\"\n)\n", 3, 4, 5, 4},
 		{"spacing", "package p\nvar x=1+2\n\n\nvar y=3\n", 2, 4, 3, 0},
 		{"context", "package p\nfunc f() error {\nload()\nreturn err\nsave()\nreturn err\n}\n", 4, 6, 5, 7},
+		{"split and merged calls", "package p\nfunc f(){\ngo\na()\na(); b()\n}\n", 4, 5, 0, 0},
 		{"ambiguous", "package p\nfunc f(){\na()\nb()\nc()\na()\nb()\nc()\n}\n", 4, 7, 0, 0},
 		{"literals", "package p\nfunc f(){\na()\nf(\"a b\")\nc()\na()\nf(\"ab\")\nc()\n}\n", 4, 7, 5, 8},
 		{"comments", "package p\nfunc f(){\na()\n// a b\nc()\na()\n// ab\nc()\n}\n", 4, 7, 5, 8},
@@ -257,6 +258,7 @@ func TestBookmarkFormat(t *testing.T) {
 			b := New(tc.src)
 			b.Move(tc.first-1, 0)
 			b.SetBookmark(101)
+			b.ToggleBreakpoint()
 			b.Move(tc.second-1, 0)
 			b.SetBookmark(202)
 			b.ToggleBreakpoint()
@@ -264,8 +266,15 @@ func TestBookmarkFormat(t *testing.T) {
 				t.Fatal(err)
 			}
 			checkBookmarks(t, b, tc.wantFirst, tc.wantSecond)
-			if len(b.Breakpoints()) != 0 {
-				t.Fatal("breakpoint survived formatting")
+			var want []int
+			for _, line := range []int{tc.wantFirst, tc.wantSecond} {
+				if line != 0 {
+					want = append(want, line)
+				}
+			}
+			slices.Sort(want)
+			if !slices.Equal(b.Breakpoints(), want) {
+				t.Fatalf("breakpoints %v, want %v", b.Breakpoints(), want)
 			}
 			b.Undo()
 			checkBookmarks(t, b, tc.first, tc.second)
@@ -275,6 +284,9 @@ func TestBookmarkFormat(t *testing.T) {
 			b.ClearBookmark(101)
 			b.Redo()
 			checkBookmarks(t, b, 0, tc.wantSecond)
+			if !slices.Equal(b.Breakpoints(), want) {
+				t.Fatal("redo", b.Breakpoints())
+			}
 		})
 	}
 }
@@ -305,5 +317,31 @@ func TestBookmarkFormatNoChange(t *testing.T) {
 			t.Fatal(src, err)
 		}
 		checkBookmarks(t, b, 2, 0)
+	}
+}
+
+func TestFormatBreakpointHistory(t *testing.T) {
+	b := New("package main\nfunc main(){\n答え := 40\n答え += 2\nprintln(答え)\n}")
+	b.Move(3, 0)
+	b.ToggleBreakpoint()
+	if err := b.Format(); err != nil {
+		t.Fatal(err)
+	}
+	if !b.Marked(5) || b.Line(4) != "\t答え += 2" {
+		t.Fatal("lost addition breakpoint", b.Breakpoints(), b.Text())
+	}
+	b.Move(4, 0)
+	b.ToggleBreakpoint()
+	b.Move(5, 0)
+	b.ToggleBreakpoint()
+	b.Undo()
+	if !slices.Equal(b.Breakpoints(), []int{5}) {
+		t.Fatal("undo", b.Breakpoints())
+	}
+	b.Move(2, 0)
+	b.ToggleBreakpoint()
+	b.Redo()
+	if !slices.Equal(b.Breakpoints(), []int{4, 6}) {
+		t.Fatal("redo", b.Breakpoints())
 	}
 }

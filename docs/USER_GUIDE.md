@@ -455,7 +455,7 @@ Several bookmarks can share a line. For example, if you join lines bookmarked as
 
 Bookmarks follow their lines as you edit. Deleting a whole line removes its marks. Save and Save As keep them with the open window. Save a Copy leaves them in the original window. Closing a window removes its bookmarks. Switching or closing the workspace or exiting Turbo Go clears all bookmarks.
 
-**Ctrl+G** keeps bookmarks on lines it can identify by their Go tokens, including reordered imports. For repeated lines it also checks the surrounding code. A single blank line keeps its bookmarks between two matched lines. If formatting changes the file, collapsed blank lines and lines without a unique match lose their bookmarks. **Ctrl+P, F, D** clears bookmarks in the reloaded window only when the text changes. The status line lists the cleared numbers. **Ctrl+Z** restores the previous text and bookmarks unless you cleared or reassigned those numbers yourself. **Ctrl+Y** reapplies the change.
+**Ctrl+G** keeps bookmarks and breakpoints on lines it can identify by their Go tokens, including reordered imports. For repeated lines it also checks the surrounding code. A single blank line keeps its bookmarks between two matched lines. If formatting changes the file, collapsed blank lines and lines without a unique match lose their marks. **Ctrl+P, F, D** clears bookmarks in the reloaded window only when the text changes. The status line lists the cleared numbers. **Ctrl+Z** restores the previous text and bookmarks unless you cleared or reassigned those numbers yourself. **Ctrl+Y** reapplies the change.
 
 ### Find and replace
 
@@ -603,8 +603,10 @@ manual completion still work immediately, even after **Esc**.
 
 **Format Go** (**Ctrl+G**) applies Go formatting to the current source
 in one undoable edit. If formatting fails, read the syntax error in
-Messages, correct it and try again. Formatting clears line breakpoints
-when it changes the text. Set them again before you debug.
+Messages, correct it and try again. A syntax error or an already
+formatted file leaves every mark in place. Otherwise, check the status
+line for cleared [bookmarks](#bookmarks) and breakpoints. A count tells
+you how many breakpoints were lost when some survive.
 
 ### Symbols and references
 
@@ -836,6 +838,14 @@ allow the terminal you use for debugging.
 > other commands, tests and files excluded by build constraints stay in
 > their windows. Without an applicable breakpoint, Delve pauses at the
 > first executable line of `main()`.
+
+After the debugger exits, try deleting the blank line before `func main` and pressing **Ctrl+G**.
+The dot follows `answer += 2` back to line 7. **Ctrl+Z** and **Ctrl+Y**
+move it with the statement. If you toggle the breakpoint yourself, that
+choice follows the matched line through Undo and Redo. When formatting
+splits a line or leaves several possible matches, check the gutter and
+set any cleared breakpoints again before debugging. Breakpoints last
+only while the file stays open.
 
 If you set a breakpoint on `package main` instead, Delve reports an
 **unverified breakpoint**. There is no statement to execute on that line.

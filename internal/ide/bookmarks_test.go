@@ -199,7 +199,7 @@ func TestBookmarkFormatStatus(t *testing.T) {
 	checkSlot(t, a, 5, d, 3)
 	checkSlot(t, a, 9, nil, 0)
 	checkSlot(t, a, 0, nil, 0)
-	if !strings.Contains(screenText(a), "Formatted • bookmarks 0,9 cleared • breakpoints cleared") {
+	if a.status != "Formatted • bookmarks 0,9 cleared" || !d.Marked(3) {
 		t.Fatal(screenText(a))
 	}
 	d.Move(2, 0)
@@ -214,6 +214,21 @@ func TestBookmarkFormatStatus(t *testing.T) {
 	checkSlot(t, a, 0, nil, 0)
 	if a.status != "Formatted" {
 		t.Fatal(a.status)
+	}
+}
+
+func TestFormatPartialBreakpointStatus(t *testing.T) {
+	isolateState(t)
+	a := setup(t, 80, 25)
+	d := newDocument("main.go", "package p\nfunc f(){\na()\nb()\nc()\na()\nb()\nc()\nd()\n}")
+	a.add(d)
+	for _, row := range []int{3, 6, 8} {
+		d.Move(row, 0)
+		d.ToggleBreakpoint()
+	}
+	press(a, tcell.KeyCtrlG)
+	if !strings.Contains(screenText(a), "Formatted • 2 breakpoints cleared") || d.BreakpointCount() != 1 || !d.Marked(10) {
+		t.Fatal(screenText(a))
 	}
 }
 
@@ -233,9 +248,9 @@ func TestBookmarkFormatTiledStatus(t *testing.T) {
 		w, h int
 		want string
 	}{
-		{80, 25, "Marks cleared 0123456789"},
-		{132, 43, "Marks cleared 0123456789 + breakpoints"},
-		{64, 25, "Cleared 0123456789"},
+		{80, 25, "Cleared 0123456789 +1 BP"},
+		{132, 43, "Marks cleared 0123456789 + 1 BP"},
+		{64, 25, "Lost 0123456789+BP"},
 	} {
 		a.screen.SetSize(size.w, size.h)
 		if screen := screenText(a); !strings.Contains(screen, size.want) {

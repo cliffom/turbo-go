@@ -48,7 +48,7 @@ var effects = map[commandID]string{
 	cmdUndo:            "Reverse the last edit in this window.",
 	cmdRedo:            "Reapply the last edit undone in this window.",
 	cmdOrganizeImports: "Ask gopls to add missing imports and remove unused ones in this Go file. Esc cancels. Undo reverses the whole change. No files are saved or packages installed.",
-	cmdFormat:          "Format Go source in one edit. Changed text clears breakpoints.",
+	cmdFormat:          "Format Go source in one edit. Bookmarks and breakpoints follow uniquely matched lines. Check the status for cleared marks. Undo restores the previous text and marks.",
 	cmdCut:             "Copy the selection and remove it in one edit.",
 	cmdClipCopy:        "Copy the selection without changing the file. During a job Ctrl+C stops it.",
 	cmdPaste:           "Insert clipboard text at the cursor or replace the selection.",

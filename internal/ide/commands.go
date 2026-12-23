@@ -921,7 +921,7 @@ func (a *app) execute(id commandID) {
 		a.current().Redo()
 	case cmdFormat:
 		d := a.current()
-		digits, points := a.bookmarkDigits(d), len(d.Breakpoints()) > 0
+		digits, points := a.bookmarkDigits(d), d.BreakpointCount()
 		if err := d.Format(); err != nil {
 			a.messages(err.Error())
 		} else {
