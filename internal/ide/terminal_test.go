@@ -512,3 +512,61 @@ func TestTerminalMouseDelve(t *testing.T) {
 	press(a, tcell.KeyCtrlC)
 	wait(t, a)
 }
+
+func TestTerminalStepOutInput(t *testing.T) {
+	if _, err := exec.LookPath("dlv"); err != nil {
+		t.Skip("requires dlv")
+	}
+	isolateState(t)
+	file, err := project.Create(filepath.Join(t.TempDir(), "out"), `package main
+import ("fmt";"os")
+func read() {
+ fmt.Println("ready")
+ var b [8]byte
+ n,_:=os.Stdin.Read(b[:])
+ fmt.Println(n,string(b[:n]))
+}
+func main(){
+ read()
+ fmt.Println("done")
+}
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := setup(t, 80, 25)
+	if err := a.open(file); err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range []int{4, 7} {
+		a.current().Jump(line, 1)
+		a.current().ToggleBreakpoint()
+	}
+	for _, stop := range []bool{true, false} {
+		press(a, tcell.KeyCtrlP, "rb")
+		wait(t, a)
+		if a.paused == nil || a.paused.Line != 4 {
+			t.Fatal(screenText(a), a.items)
+		}
+		press(a, tcell.KeyCtrlP, "du")
+		awaitProgram(t, a, "ready")
+		if stop {
+			press(a, tcell.KeyCtrlP, tcell.KeyCtrlC)
+			wait(t, a)
+			if a.status != "Stopped" || a.job != nil {
+				t.Fatal(screenText(a))
+			}
+			continue
+		}
+		press(a, "x", tcell.KeyEnter)
+		wait(t, a)
+		if a.paused == nil || a.paused.Line != 7 || !strings.Contains(screenText(a), "n = 2") {
+			t.Fatal(screenText(a))
+		}
+		press(a, tcell.KeyCtrlR)
+		wait(t, a)
+		if a.job != nil || a.status != "Program finished" {
+			t.Fatal(screenText(a), a.items)
+		}
+	}
+}
