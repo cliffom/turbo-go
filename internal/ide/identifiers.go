@@ -89,6 +89,7 @@ const (
 	cmdBreak  commandID = "break"
 	cmdStepIn commandID = "stepIn"
 	cmdNext   commandID = "next"
+	cmdStack  commandID = "callStack"
 	cmdLocals commandID = "locals"
 
 	cmdColors          commandID = "colors"
@@ -140,6 +141,7 @@ const (
 	promptArguments        = promptID(cmdArguments)
 	promptTarget           = promptID(cmdTarget)
 	promptBuildAs          = promptID(cmdBuildAs)
+	promptStack            = promptID(cmdStack)
 	promptLocals           = promptID(cmdLocals)
 	promptAbout            = promptID(cmdAbout)
 	promptTabWidth         = promptID(cmdTabWidth)

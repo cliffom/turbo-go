@@ -20,6 +20,9 @@ type job struct {
 	positions                          []cursorState
 	cancel                             context.CancelFunc
 	commands                           chan debug.Command
+	inspect                            chan debug.Inspection
+	execution                          cursorState
+	loading                            bool
 	finished                           chan struct{}
 	action                             commandID
 	priorStatus, dir                   string
@@ -81,6 +84,7 @@ func (a *app) start(action commandID, dest *project.Destination) {
 	cancel := func() { fail(context.Canceled) }
 	j := &job{
 		cancel:      cancel,
+		inspect:     make(chan debug.Inspection, 1),
 		commands:    make(chan debug.Command, 1),
 		finished:    make(chan struct{}),
 		action:      action,
@@ -102,7 +106,7 @@ func (a *app) start(action commandID, dest *project.Destination) {
 	}
 	a.job = j
 	a.status = "Checking target…"
-	req := runner.Request{BuildOnly: !launch, Debug: action == cmdDebug || action == cmdDebugTerminal, Commands: j.commands, Input: j.input}
+	req := runner.Request{BuildOnly: !launch, Debug: action == cmdDebug || action == cmdDebugTerminal, Commands: j.commands, Inspect: j.inspect, Input: j.input}
 	if j.program != nil {
 		req.Terminal = j.program.transport
 	}
@@ -233,7 +237,12 @@ func (a *app) update(u update) {
 		a.view = viewUserScreen
 		a.scroll = 0
 	}
+	if r := u.Inspected; r != nil {
+		a.inspected(r)
+	}
 	if p := u.Paused; p != nil {
+		a.job.execution = cursorState{}
+		a.job.loading = false
 		if a.job.program != nil {
 			a.leaveProgram()
 		}
@@ -260,11 +269,7 @@ func (a *app) finishJob(u update) {
 	}
 	a.stopNavigation()
 	for _, c := range j.positions {
-		c.doc.Move(c.row, c.col)
-		if c.anchor.Row != c.row || c.anchor.Col != c.col {
-			c.doc.SelectFrom(c.anchor)
-		}
-		c.doc.top, c.doc.left = c.top, c.left
+		c.restore()
 	}
 	if j.program != nil {
 		a.leaveProgram()

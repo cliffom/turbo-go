@@ -96,6 +96,7 @@ var effects = map[commandID]string{
 	cmdNextError:       "Jump to the next usable location in Messages or Live Problems, wrapping at the end.",
 	cmdDiagnostics:     "Keep Messages or Live Problems below the editor. " + diagnosticGuide,
 	cmdBreak:           "Set or clear a breakpoint on this line for debugging. The gutter shows ● at a breakpoint and ▶ where execution paused.",
+	cmdStack:           "Choose a frame with arrows or PgUp/PgDn. Enter inspects its source and locals. Choose More to load deeper frames. ▶ marks execution and ◆ marks the caller. Esc goes back. Stepping always uses the stopped goroutine.",
 	cmdLocals:          "Read the values supplied by Delve for this stop. Use ↑↓, PgUp/PgDn or Home and End to select a variable. Scroll a long row with ←→. Esc returns to the pause. Ctrl+C stops the program.",
 	cmdStepIn:          "Advance execution into a call and show the next stop.",
 	cmdNext:            "Execute this line, stepping over calls, and show the next stop.",
@@ -259,6 +260,9 @@ func (a *app) helpContent() (string, string) {
 				return a.view, "Use arrows to navigate and Esc to return."
 			case a.paused != nil:
 				controls := "I Step Into   O Step Over\nCtrl+R Continue   Ctrl+C Stop\nCtrl+Q, U User Screen\n" + commandByID(cmdLocals).menuKeys() + " Locals"
+				if len(a.paused.Frames) > 0 {
+					controls += "\n" + commandByID(cmdStack).menuKeys() + " Call Stack • ◆ caller, Esc returns"
+				}
 				if a.source == nil {
 					return "Paused", controls + "\n\nNo source for this frame. Navigation is unavailable."
 				}

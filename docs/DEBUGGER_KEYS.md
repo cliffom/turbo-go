@@ -13,6 +13,7 @@ usable with default terminal settings. Do not assign function or Alt keys.
 | Send Ctrl+P during play | Run menu | R, P |
 | Run or Continue | Ctrl+R | R, R |
 | Step Into / Step Over | I / O in paused source | D, I / O |
+| Call Stack | While paused with frames | D, C |
 | Locals | While paused | D, L |
 | User Screen | Ctrl+Q, U from source | W, U |
 | Stop | Ctrl+C from source or the menu | R, S |
@@ -71,7 +72,7 @@ Packaged acceptance checks a blocking read, Stop, restart, EOF and restoration.
 
 ## Future inspection work
 
-Keep watches, call stack and read-only evaluation separate under
+Keep watches and read-only evaluation separate under
 [#13](https://github.com/cliffom/turbo-go/issues/13). Preserve selected
 frame identity and discard stale replies on resume, frame change, stop
 or restart. Keep watch expressions in memory and avoid evaluation with

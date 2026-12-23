@@ -196,7 +196,7 @@ func (a *app) validateInput() {
 		a.prefix = pendingPrefix{}
 	}
 	// Locals belongs to the stop even while its source is loading.
-	if a.prompt == promptLocals {
+	if a.prompt == promptLocals || a.prompt == promptStack {
 		owner.doc = a.navigationOwner.doc
 	}
 	if a.navigationOwner != owner || stopping {

@@ -259,7 +259,11 @@ func (a *app) editor(b *document, rect image.Rectangle, status string, above []i
 		if stopped {
 			bar = a.palette[execution]
 			a.fill(x+1, y, w-2, bar)
-			a.put(x+1, y, 1, "▶", bar)
+			marker := "▶"
+			if a.inspectingCaller() {
+				marker = "◆"
+			}
+			a.put(x+1, y, 1, marker, bar)
 		}
 		if point {
 			dot := a.palette[breakpoint]

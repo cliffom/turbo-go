@@ -904,6 +904,18 @@ reach the print statement. This time press **I** for **Step Into**.
 The debugger takes you inside `fmt.Println` in `print.go`. **O** on the
 call would have run it without stepping into the function.
 
+**Look back at the caller.** While inside `fmt.Println`, open **Debug →
+Call Stack** (**Ctrl+P, D, C**). The first row (▶) is where execution
+stopped. Move down to `main.main` with the arrows and press **Enter** or
+double-click the row. The diamond (◆) marks the call in your program.
+Locals now shows `answer` from that call. Press **Esc** to return to the
+execution point. Looking at a caller never runs code.
+
+Use **Page Up** and **Page Down** in a long stack. Choose **More frames**
+to load another page, up to 256 frames. If a file or a value is missing,
+you can still choose another frame. If Delve cannot identify the stopped
+goroutine, choose Continue or Stop.
+
 A stop in an open file uses that buffer. Other files appear temporarily
 as read-only source and leave the window list and recent files unchanged.
 Even when source is unavailable you can still step, continue or stop.
@@ -1950,6 +1962,7 @@ especially during a run or a debugger pause.
 | Debug → Toggle Breakpoint | Ctrl+P, D, B | Ctrl+K, T |
 | Debug → Step Into | Ctrl+P, D, I | I |
 | Debug → Step Over | Ctrl+P, D, O | O |
+| Debug → Call Stack | Ctrl+P, D, C |  |
 | Debug → Locals | Ctrl+P, D, L |  |
 | Options → Syntax Colors | Ctrl+P, O, S |  |
 | Options → Line Numbers | Ctrl+P, O, L |  |

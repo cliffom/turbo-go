@@ -1,0 +1,81 @@
+package ide
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/cliffom/turbo-go/internal/debug"
+	"github.com/cliffom/turbo-go/internal/runner"
+)
+
+func nestedPause(t *testing.T, w, h int) (*app, *job) {
+	t.Helper()
+	isolateState(t)
+	a := setupWithProgram(t, w, h)
+	if a.disabled(cmdStack) == "" {
+		t.Fatal("enabled before pause")
+	}
+	d := a.current()
+	d.path = "main.go"
+	j := simulatedJob(t, a)
+	j.inspect = make(chan debug.Inspection, 1)
+	frames := []debug.Frame{{ID: 1, Function: "main.add", Location: debug.Location{Path: d.path, Line: 7}}, {ID: 2, Function: "main.main", Location: debug.Location{Path: d.path, Line: 5}}, {ID: 3, Function: "missing"}}
+	p := &debug.Stop{Path: d.path, Line: 7, Frames: frames, Selected: 1, Execution: frames[0].Location, Thread: 1, Pause: debug.PauseID{Session: 1, Number: 1}, Locals: []string{"n = 42"}}
+	a.update(update{Event: runner.Event{Paused: p}})
+	return a, j
+}
+
+func TestCallerSelection(t *testing.T) {
+	for _, size := range [][2]int{{40, 14}, {80, 25}, {132, 43}} {
+		t.Run(fmt.Sprint(size), func(t *testing.T) {
+			a, j := nestedPause(t, size[0], size[1])
+			a.source.Move(3, 1)
+			before := a.bookmark()
+			press(a, tcell.KeyCtrlP, "dc", tcell.KeyPgDn, tcell.KeyHome, tcell.KeyDown)
+			if a.prompt != promptStack || !strings.Contains(screenText(a), "main.main") {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyEnter)
+			if !a.inspectingCaller() || a.paused.Line != 5 || len(j.commands) != 0 || strings.Contains(screenText(a), "n = 42") {
+				t.Fatal(screenText(a))
+			}
+			response := *a.paused
+			response.Locals = []string{"n = 7"}
+			a.update(update{Event: runner.Event{Inspected: &response}})
+			if got := screenText(a); !strings.Contains(got, "n = 7") || !strings.Contains(got, "◆") {
+				t.Fatal(got)
+			}
+			press(a, tcell.KeyCtrlP, "dc", tcell.KeyEnd, tcell.KeyEnter)
+			if a.source != nil || a.paused.Selected != 3 {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyEsc)
+			a.update(update{Event: runner.Event{Inspected: &response}})
+			if a.bookmark() != before || a.inspectingCaller() || len(j.inspect) != 1 || (<-j.inspect).Frame != 1 || strings.Contains(screenText(a), "n = 7") {
+				t.Fatal(screenText(a))
+			}
+			press(a, tcell.KeyCtrlP, "dc", tcell.KeyDown, tcell.KeyEnter, "o")
+			if a.paused != nil || len(j.commands) != 1 || <-j.commands != debug.StepOver {
+				t.Fatal(screenText(a))
+			}
+		})
+	}
+}
+
+func TestStackMouse(t *testing.T) {
+	a, j := nestedPause(t, 80, 25)
+	clickModalText(t, a, "Debug")
+	clickModalText(t, a, "Call Stack")
+	clickModalText(t, a, "main.main")
+	clickModalText(t, a, "Inspect")
+	if !a.inspectingCaller() || len(j.commands) != 0 {
+		t.Fatal(screenText(a))
+	}
+	press(a, tcell.KeyCtrlP, "dc", tcell.KeyCtrlC)
+	if !j.stopping || a.prompt != "" || a.paused != nil {
+		t.Fatal(screenText(a))
+	}
+}

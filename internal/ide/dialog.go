@@ -106,6 +106,8 @@ func (a *app) activeForm() (form, bool) {
 		return a.windowSelectorForm(), true
 	case promptPalette:
 		return a.paletteForm(), true
+	case promptStack:
+		return a.stackForm(), true
 	case promptLocals:
 		return a.localsForm(), true
 	case promptDiscard, promptReload, promptEndings, promptExternal:

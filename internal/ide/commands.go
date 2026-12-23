@@ -170,6 +170,7 @@ var menus = []menu{
 		bind(cmdBreak, "Toggle &Breakpoint", 0),
 		bind(cmdStepIn, "Step &Into", tcell.KeyRune),
 		bind(cmdNext, "Step &Over", tcell.KeyRune),
+		bind(cmdStack, "&Call Stack", 0),
 		bind(cmdLocals, "&Locals", 0),
 	}},
 	{"Options", []command{
@@ -554,6 +555,11 @@ func (a *app) disabledIn(id commandID, view string) string {
 			return "No program is running"
 		}
 		return ""
+	case cmdStack:
+		if a.paused == nil || len(a.paused.Frames) == 0 {
+			return "No paused call stack"
+		}
+		return ""
 	case cmdLocals:
 		if a.paused == nil {
 			return "Pause to inspect"
@@ -664,6 +670,14 @@ func (a *app) execute(id commandID) {
 		return
 	case cmdAbout:
 		a.openAbout()
+		return
+	case cmdStack:
+		a.dialogState = dialogState{prompt: promptStack, navigationOwner: a.inputOwner()}
+		for i, f := range a.paused.Frames {
+			if f.ID == a.paused.Selected {
+				a.localIndex = i
+			}
+		}
 		return
 	case cmdLocals, cmdPalette:
 		a.dialogState = dialogState{prompt: promptID(id), navigationOwner: a.inputOwner()}

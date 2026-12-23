@@ -383,6 +383,10 @@ func (a *app) viewKey(key tcell.Key) {
 
 func (a *app) editorKey(k *tcell.EventKey) {
 	key := k.Key()
+	if key == tcell.KeyEsc && a.inspectingCaller() {
+		a.chooseFrame(0)
+		return
+	}
 	// Don't scroll the launch window underneath an unavailable frame.
 	if a.paused != nil && a.source == nil {
 		return
