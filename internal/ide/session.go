@@ -164,6 +164,9 @@ func (a *app) stopStartup() {
 func (a *app) inputEvent(ev tcell.Event) {
 	switch e := ev.(type) {
 	case *tcell.EventFocus:
+		if e.Focused && !a.reviewingDiskChange() {
+			a.disk.stop()
+		}
 		if !e.Focused {
 			a.prefix = pendingPrefix{}
 			a.localNav = false
@@ -347,6 +350,8 @@ func (a *app) applyStartup(r startup) error {
 	a.workspacePath = r.path
 	if len(r.windows) > 0 {
 		a.restoreWindows(r)
+		// These sources were just read by the startup worker.
+		a.disk.active = a.current()
 	}
 	a.workspaceName = filepath.Base(cmp.Or(r.scope.Root(), a.workspacePath))
 	a.savedTarget = s.Target

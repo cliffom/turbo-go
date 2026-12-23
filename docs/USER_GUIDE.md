@@ -342,7 +342,26 @@ If a save fails, your edits stay in the window and Build or Run stops before lau
 
 Turbo Go briefly locks the containing folder while it rechecks and replaces a file. This advisory lock coordinates Turbo Go instances. Other editors can still write between the final check and replacement.
 
-If another editor changed the file, use **Ctrl+P, F, D** to reload it from disk. With unsaved edits, choose **R** to replace them, **C** to save a copy, or **Esc** to cancel. Cancel is the default. Canceling Save a Copy returns to the Reload or Mixed Line Endings decision that opened it. After saving a copy, reload separately when ready. Replacing text clears line breakpoints. **Ctrl+Z** restores the previous text and breakpoints. Retry the interrupted save, build or run yourself.
+When you switch back to an editor, Turbo Go checks the saved file in
+the background. It also checks when the terminal reports that it regained
+focus. There is no continuous scan. If you edit before a check finishes,
+Turbo Go drops that result. You can always reload or save explicitly.
+
+If you see **File changed on disk** or **File missing**, check the name.
+An asterisk means you have unsaved edits. Press **Ctrl+P, ?** for the path.
+
+- **K** or **Enter** keeps the window as it is, even if it has no edits.
+  Keep acknowledges this disk version. A later change can prompt again.
+  Save, Build and Run still check the original file for conflicts.
+- **R** reads the current disk version. With edits, confirm **R** again
+  to discard them. A missing file cannot be reloaded.
+- **C** saves a copy under a separate name. Use this to rescue the text
+  even if the original disappeared. Your current window keeps its name
+  and any unsaved edits. Canceling the path returns to the decision.
+- **Esc** leaves both versions alone. Unlike Keep, it allows the same
+  warning when you return. Saving a copy also leaves the change pending.
+
+To reload at any time, use **Ctrl+P, F, D**. With unsaved edits, choose **R** to replace them, **C** to save a copy, or **Esc** to cancel. Cancel is the default. Canceling Save a Copy returns to the Reload or Mixed Line Endings decision that opened it. After saving a copy, reload separately when ready. Replacing text clears line breakpoints. **Ctrl+Z** restores the previous text and breakpoints. Retry the interrupted save, build or run yourself.
 
 ### 3.2 Exercise — keep both versions after a conflict
 
@@ -353,13 +372,14 @@ check that `rescue.txt` doesn't already exist in that directory.
    Leave the asterisk beside the title. Your window says `count count local`.
 2. In a second editor, open the same `notes.txt` from disk, replace
    its contents with `outside`, save and close that editor.
-3. Return to Turbo Go and press **Ctrl+S**. The message says the file
+3. Return to Turbo Go. If the change appears, press **K** to keep your
+   edits. Press **Ctrl+S**. The message says the file
    changed on disk. Press **Esc**. Your own line is still in the editor.
 4. Press **Ctrl+P, F, C** for **Save a Copy**, type `rescue.txt` and
    press **Enter**. The active window is still `notes.txt`. Open the
    copy with **Ctrl+O** and check for `count count local`. If the copy
    failed, keep the original window open and try another unused name.
-5. Return to `notes.txt`. Press **Ctrl+P, F, D** for **Reload from Disk**,
+5. Return to `notes.txt`. If prompted, press **K**. Press **Ctrl+P, F, D** for **Reload from Disk**,
    then **Esc**. Your edit is still there. Once you've checked the copy,
    repeat **Ctrl+P, F, D** and press **R**. The note now says `outside`.
    Switch to `rescue.txt` to see your own version again.
@@ -703,7 +723,7 @@ Use the arrows, Home, End or Page Up/Down. Enter selects the command and resumes
 
 For example, launch `tgo .` in this repository. Open `internal/ide/jobs.go` in Quick Open (**Ctrl+T** if you restored saved windows) and edit it. Press **Ctrl+B** and choose `./cmd/tgo` when prompted to build Turbo Go while you stay in that file. **Ctrl+R** runs the same command from its package directory. **Ctrl+P, R, D** debugs that same command.
 
-Before a build, Turbo Go checks open Go sources in the command and its dependency packages for external changes, then saves edits in those packages. Unsaved imports count. Automatic saves skip tests, names starting with a dot or underscore and unrelated packages. Use Ctrl+S or Save All for other files, including module and workspace files. A conflict or an unsaved edit to a dependency in the Go module cache stops the build. If a command disappears, select another one explicitly. **Ctrl+C** stops discovery, a build or a running job.
+Before a build, Turbo Go checks open Go sources in the command and its dependency packages for external changes, then saves edits in those packages. Unsaved imports count. Automatic saves skip tests, names starting with a dot or underscore and unrelated packages. Use Ctrl+S or Save All for other files, including module and workspace files. A conflict or an unsaved edit to a dependency in the Go module cache stops the build. Choosing Keep in a [disk change warning](#protected-files-and-conflicts) preserves the selected command. Resolve the conflict and retry. A failed Run never launches an earlier binary. If a command disappears, select another one explicitly. **Ctrl+C** stops discovery, a build or a running job.
 
 ### Passing program arguments
 
@@ -1697,7 +1717,9 @@ unsaved changes, keep the window open until you have a safe copy.
 - **Permission denied.** Choose **File → Save a Copy** (**Ctrl+P, F, C**).
   Use an unused name in a writable folder. Verify the copy before closing
   the original. The original window still points at the [protected file](#protected-files-and-conflicts).
-- **Another editor saved first.** Cancel the save. Follow the
+- **Another editor saved first.** Keep your text or save a copy from
+  the [disk change warning](#protected-files-and-conflicts). If the
+  file is missing, save a copy before closing. Cancel a failed save. Follow the
   [two-version exercise](#32-exercise--keep-both-versions-after-a-conflict)
   to preserve your edits before reloading the disk version. For a
   [mixed line ending warning](#line-endings), choose Copy if you need to
@@ -1985,6 +2007,7 @@ Ctrl+P shows local destinations. In Find and Replace use T for text, N for repla
 | [Quick Open and Open Recent](#finding-files) | Filter project files in Quick Open. Delete in Open Recent removes a history entry. |
 | [Save As and Save a Copy](#creating-files-and-recovering-edits) | Use Save As to work under a new name. Save a Copy writes separately and keeps the current name. Save All can ask for names. |
 | [Unsaved changes](#creating-files-and-recovering-edits) | Review one file at a time. Cancel to keep pending discards. Earlier completed saves stand. |
+| [File changed on disk or missing](#protected-files-and-conflicts) | K keeps the window. R reloads an existing file. C saves a separate copy. Esc allows a reminder. |
 | [Reload and Mixed Line Endings](#protected-files-and-conflicts) | Cancel is the default. Copy asks for a path. Esc from that field returns to the decision. |
 
 ### Editing and lookup
@@ -2037,7 +2060,7 @@ then **/** to [look up a command](#keyboard-guide) by name or keyword.
 | B | [Bookmarks](#bookmarks) · [Breakpoints](#71-set-a-breakpoint) · [Build](#choosing-what-to-build) · [Build As](#saving-an-executable) |
 | C | [Clipboard](#clipboard-and-navigation) · [Command Palette](#keyboard-guide) · [Completion](#completion-and-imports) · [Conflicts](#protected-files-and-conflicts) |
 | D | [Debug](#debugging-with-delve) · [Definitions](#documentation-and-definitions) · [Dialogs](#dialog-routes) · [Draw a picture](#turbo-graphics) |
-| E | [Edit words](#editing-words-and-lines) · [Errors](#following-errors-and-execution) · [Examples](#graphics-examples) · [Export an executable](#saving-an-executable) |
+| E | [External edits](#protected-files-and-conflicts) · [Edit words](#editing-words-and-lines) · [Errors](#following-errors-and-execution) · [Examples](#graphics-examples) · [Export an executable](#saving-an-executable) |
 | F | [Find and replace](#find-and-replace) · [Find in Files](#find-in-files) · [Format Go](#completion-and-imports) · [Full-screen programs](#full-screen-run-and-debug) |
 | G | [Gamepads](#use-a-gamepad) · [Go documentation](#documentation-and-definitions) · [gopls](#restarting-gopls) · [Graphics without the IDE](#use-turbo-graphics-without-the-ide) · [Gutter](#editing-and-searching) |
 | H | [Help](#keyboard-guide) · [Homebrew](#11-install-turbo-go) |

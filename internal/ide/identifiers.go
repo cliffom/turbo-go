@@ -148,6 +148,7 @@ const (
 	promptProject           promptID = "project"
 	promptDiscard           promptID = "discard"
 	promptEndings           promptID = "endings"
+	promptExternal          promptID = "external"
 	promptBookmarks         promptID = "bookmarks"
 	promptReplaceExecutable promptID = "replaceExecutable"
 	promptScanning          promptID = "scanning"

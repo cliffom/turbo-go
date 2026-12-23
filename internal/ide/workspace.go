@@ -287,6 +287,7 @@ func (a *app) reload() {
 	}
 	d.ReplaceText(saved.Text)
 	a.replacementStatus("Reloaded", d, digits, points)
+	d.acknowledged = project.DiskChange{}
 	d.saved = saved
 }
 

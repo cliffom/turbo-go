@@ -15,6 +15,7 @@ import (
 )
 
 type dialogState struct {
+	change          project.DiskChange
 	exampleIndex    int
 	browse          *browseResults
 	tabDraft        int
@@ -58,6 +59,7 @@ var prompts = map[promptID]struct{ title, hint string }{
 	promptCopy:          {"Save a Copy", "Enter a new path. Keep editing the original."},
 	promptOpenWorkspace: {"Open Workspace", "Enter a project directory or file path"},
 	promptReload:        {"Reload from Disk", "Reload and lose unsaved edits?"},
+	promptExternal:      {"File changed on disk", "Keep leaves disk and editor alone."},
 	promptEndings:       {"Mixed line endings", "Convert all lines and save?"},
 	promptNewGraphics:   {"New Graphics Project", "Use a new directory in an existing folder."},
 	promptNew:           {"New Project", "Use a new directory in an existing folder, e.g. ~/hello"},
@@ -106,7 +108,7 @@ func (a *app) activeForm() (form, bool) {
 		return a.paletteForm(), true
 	case promptLocals:
 		return a.localsForm(), true
-	case promptDiscard, promptReload, promptEndings:
+	case promptDiscard, promptReload, promptEndings, promptExternal:
 		return a.decisionForm(), true
 	case promptFindFiles, promptScanning:
 		return a.fileSearchForm(), true
@@ -300,6 +302,7 @@ func (a *app) submitPath(path string) error {
 	if a.prompt == promptSave || a.prompt == promptProject {
 		// Keep the window's cursor, undo history and breakpoints.
 		d.path, d.openedFrom = path, ""
+		d.acknowledged = project.DiskChange{}
 		d.saved = project.Revision{Text: d.Text()}
 		a.recent.Remember(d.path)
 		a.autoTarget(d.path)

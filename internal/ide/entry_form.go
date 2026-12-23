@@ -119,6 +119,27 @@ func (a *app) decisionForm() form {
 	case promptDiscard:
 		f.title = "Unsaved • " + name
 		f.buttons = []formButton{{markedLabel("&Save"), func() { a.confirm('s') }}, {markedLabel("&Discard"), func() { a.confirm('d') }}, a.cancelButton()}
+	case promptExternal:
+		d := a.current()
+		keep := func() {
+			d.acknowledged = a.change
+			a.dialogState = dialogState{}
+			a.status = "Kept editor text • " + d.name()
+		}
+		reload := func() {
+			if !d.dirty() {
+				a.reload()
+				return
+			}
+			parent := a.dialogState
+			a.dialogState = dialogState{prompt: promptReload, parent: &parent}
+		}
+		f.lines = []string{name, spec.hint}
+		if a.change.Missing {
+			f.title = "File missing"
+			reload = nil
+		}
+		f.buttons = []formButton{{markedLabel("&Keep"), keep}, {markedLabel("&Reload"), reload}, copyButton}
 	case promptReload:
 		f.title = "Reload • " + name
 		f.buttons = []formButton{a.cancelButton(), {markedLabel("&Reload"), a.reload}, copyButton}

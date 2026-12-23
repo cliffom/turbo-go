@@ -25,6 +25,7 @@ type app struct {
 	index            helpIndex
 	lang             language
 	parsing          syntaxParser
+	disk             diskMonitor
 	clip             clipboard
 	pasteOwner       pasteDestination
 	inputInvalidated time.Time
@@ -232,6 +233,7 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, 
 	a.startLanguage(filepath.Join(toolsDir, "gopls"))
 	redraw := true
 	for !a.exiting {
+		a.scheduleDiskCheck()
 		if redraw && !a.pasting {
 			a.syncLanguage()
 			a.draw()
@@ -258,6 +260,11 @@ func Run(ctx context.Context, s tcell.Screen, path string, clean, noMouse bool, 
 			a.checkIdentifier()
 		case declaration := <-a.identifiers.checked:
 			a.finishIdentifier(declaration)
+		case <-a.disk.due:
+			a.disk.due = nil
+			redraw = false
+		case result := <-a.disk.done:
+			redraw = a.finishDiskCheck(result)
 		case <-a.parsing.wakeup():
 			// The next draw rechecks visibility before starting work.
 		case names := <-a.parsing.done:
@@ -318,6 +325,7 @@ func (a *app) shutdown() {
 	close(a.quit)
 	a.clearRecall()
 	a.identifiers.stop()
+	a.disk.stop()
 	a.parsing.stop()
 	if a.lang.cancel != nil {
 		a.lang.cancel()

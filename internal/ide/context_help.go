@@ -291,6 +291,14 @@ func (a *app) helpContent() (string, string) {
 			return "Replace Executable", a.executable.Path + "\n\nR builds and replaces this file only on success. Enter on Cancel or Esc returns to Build As."
 		case promptDiscard:
 			return prompts[a.prompt].title, a.decisionHelp("S saves this file. D marks it for discard. Esc cancels the review and keeps pending edits. Earlier saves stand.")
+		case promptExternal:
+			title := prompts[a.prompt].title
+			reload := "R reloads from disk. Confirm first if you have unsaved edits."
+			if a.change.Missing {
+				title = "File missing"
+				reload = "Reload is unavailable until the file returns."
+			}
+			return title, a.decisionHelp("K keeps this window and acknowledges this disk version. Save and Build still check for conflicts. " + reload + " C saves a separate copy. Esc leaves the change unacknowledged.")
 		case promptEndings:
 			return prompts[a.prompt].title, a.decisionHelp("L saves all lines as LF. W saves as CRLF. C writes a separate copy. Esc keeps the edits unsaved.")
 		case promptProject:

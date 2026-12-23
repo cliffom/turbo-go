@@ -472,6 +472,11 @@ Run `make integration` for offline scratch, multi-module, Go workspace and unsav
 
 ## Workspace persistence
 
+On editor activation, coalesce rapid switches and check the current
+source from a worker. Discard stale results before offering recovery.
+Keep acknowledges only the observed disk contents or absence. Exercise
+Save, Build and Run after Keep with a second writer and a selected target.
+
 Keep the exact saved source revision separate from the editor's LF text. Carry it through open, navigation, workspace restore, reload and build preparation. Test newline-only conflicts and protected files on macOS. Check the destination again under the directory lock before rename. Only an explicit single-file save may request conversion of mixed endings.
 
 Keep editor preferences separate from workspace metadata. Merge applied

@@ -193,6 +193,7 @@ func (a *app) update(u update) {
 		a.job.dir = p.target.Dir
 		for _, path := range p.Saved {
 			d := a.exactPath(path)
+			d.acknowledged = project.DiskChange{}
 			d.saved.Text = d.Text()
 		}
 		if p.target.Dir != "" && !errors.Is(u.err, context.Canceled) {
