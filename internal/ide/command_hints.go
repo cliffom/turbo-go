@@ -118,6 +118,8 @@ func (a *app) menuEffect(compact bool) string {
 			switch reason {
 			case "Stop the current job first":
 				return "Stop the job first"
+			case "Goroutine unavailable. Continue or Stop.":
+				return "Continue or Stop"
 			case "Pause at a breakpoint to step":
 				return "Pause to step"
 			case "No problems on this line":

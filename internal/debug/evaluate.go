@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"go/ast"
 	"go/parser"
+	"go/scanner"
 	"go/token"
 	"strings"
 )
@@ -28,7 +29,7 @@ func ValidateExpression(text string) error {
 		return fmt.Errorf("limit is %d bytes", MaxExpressionBytes)
 	}
 	invalid := errors.New("use a name, field, index or simple arithmetic")
-	if strings.ContainsAny(text, "\r\n\v\f\x00") || strings.Contains(text, "//") || strings.Contains(text, "/*") {
+	if strings.ContainsAny(text, "\r\n\v\f\x00") || containsComment(text) {
 		return invalid
 	}
 	if fields := strings.Fields(text); len(fields) > 1 && (fields[0] == "call" || fields[0] == "dlv") {
@@ -39,6 +40,23 @@ func ValidateExpression(text string) error {
 		return invalid
 	}
 	return nil
+}
+
+func containsComment(text string) bool {
+	if !strings.Contains(text, "//") && !strings.Contains(text, "/*") {
+		return false
+	}
+	var scan scanner.Scanner
+	file := token.NewFileSet().AddFile("", -1, len(text))
+	scan.Init(file, []byte(text), func(token.Position, string) {}, scanner.ScanComments)
+	for {
+		switch _, tok, _ := scan.Scan(); tok {
+		case token.COMMENT:
+			return true
+		case token.EOF:
+			return false
+		}
+	}
 }
 
 func readOnly(x ast.Expr) bool {

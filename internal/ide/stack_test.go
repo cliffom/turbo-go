@@ -58,7 +58,7 @@ func TestCallerSelection(t *testing.T) {
 				t.Fatal(screenText(a))
 			}
 			press(a, tcell.KeyCtrlP, "dc", tcell.KeyDown, tcell.KeyEnter, "o")
-			if a.paused != nil || len(j.commands) != 1 || <-j.commands != debug.StepOver {
+			if a.paused != nil || j.execution.doc != nil || len(j.commands) != 1 || <-j.commands != debug.StepOver {
 				t.Fatal(screenText(a))
 			}
 		})
@@ -75,7 +75,7 @@ func TestStackMouse(t *testing.T) {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyCtrlP, "dc", tcell.KeyCtrlC)
-	if !j.stopping || a.prompt != "" || a.paused != nil {
+	if j.execution.doc != nil || !j.stopping || a.prompt != "" || a.paused != nil {
 		t.Fatal(screenText(a))
 	}
 }
@@ -150,4 +150,31 @@ func TestStackLongFilename(t *testing.T) {
 	if !strings.Contains(screenText(a), ":7") || !strings.Contains(screenText(a), "main.") {
 		t.Fatal(screenText(a))
 	}
+}
+
+func TestCompactInspectionReasons(t *testing.T) {
+	a, _ := nestedPause(t, 40, 14)
+	press(a, tcell.KeyCtrlP, "d")
+	check := func(id commandID, want string) {
+		t.Helper()
+		for i, c := range a.activeMenu().commands {
+			if c.id == id {
+				a.item = i
+				if !strings.Contains(footerText(a), want) {
+					t.Error(id, footerText(a))
+				}
+				return
+			}
+		}
+		t.Fatal(id)
+	}
+	a.source = nil
+	check(cmdWatch, "No frame source")
+	a.navigation = make(chan navigation)
+	check(cmdWatch, "Loading source")
+	a.navigation = nil
+	a.paused.MissingThread = true
+	check(cmdStepOut, "Continue or Stop")
+	a.paused = nil
+	check(cmdEvaluate, "Pause to inspect")
 }

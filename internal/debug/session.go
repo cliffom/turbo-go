@@ -249,10 +249,15 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 	var thread int
 	var probe, loadMore bool
 	pause := PauseID{Session: sessions.Add(1)}
-	var work pendingInspection
+	var work, execution pendingRequest
+	resume := func(command Command) error {
+		err := send(string(command), args{"threadId": thread})
+		execution = pendingRequest{command: string(command), seq: seq}
+		return err
+	}
 	inspect := func(command string, a args) error {
 		err := send(command, a)
-		work = pendingInspection{command, seq, time.After(inspectionTimeout)}
+		work = pendingRequest{command, seq, time.After(inspectionTimeout)}
 		return err
 	}
 	var continued bool
@@ -264,7 +269,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 	var selections <-chan Inspection
 	publish := func(problem string) {
 		kind := work.command
-		work = pendingInspection{}
+		work = pendingRequest{}
 		if problem != "" {
 			stop.Problem = display(problem)
 			if len(stop.Frames) == 0 || kind != stackRequest {
@@ -307,7 +312,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 		eval = evaluations{}
 		nextEvaluation = nil
 		loadMore = false
-		work = pendingInspection{}
+		work = pendingRequest{}
 		probe = false
 		stop = Stop{}
 	}
@@ -379,15 +384,20 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 				s.PauseInput(false)
 			}
 			continued = command == Continue
-			err = send(string(command), args{"threadId": thread})
+			err = resume(command)
 		case msg := <-messages:
 			if r, ok := msg.(dap.ResponseMessage); ok {
-				if work.seq != 0 && r.GetResponse().RequestSeq == work.seq && !work.accepts(msg) {
-					continue
-				}
-				switch r.GetResponse().Command {
-				case stackRequest, scopesRequest, variablesRequest, evaluateRequest:
-					if !work.accepts(msg) {
+				// After the first stop, only a current execution or inspection
+				// reply may affect this session. Startup validates breakpoints separately.
+				if pause.Number != 0 {
+					if execution.accepts(msg) {
+						execution = pendingRequest{}
+					} else if !work.accepts(msg) {
+						continue
+					}
+				} else {
+					switch r.GetResponse().Command {
+					case stackRequest, scopesRequest, variablesRequest, evaluateRequest:
 						continue
 					}
 				}
@@ -474,6 +484,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 					continue
 				}
 				invalidate()
+				execution = pendingRequest{}
 				pause.Number++
 				locals = make(map[FrameID]localSnapshot)
 				thread = m.Body.ThreadId
@@ -510,7 +521,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 						if s.PauseInput != nil {
 							s.PauseInput(false)
 						}
-						err = send(string(Continue), args{"threadId": thread})
+						err = resume(Continue)
 						continue
 					}
 					publish("Goroutine unavailable. Continue or Stop.")
@@ -539,7 +550,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 						if s.PauseInput != nil {
 							s.PauseInput(false)
 						}
-						err = send(string(StepOver), args{"threadId": thread})
+						err = resume(StepOver)
 						continue
 					}
 				}

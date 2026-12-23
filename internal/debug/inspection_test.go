@@ -306,3 +306,19 @@ func TestWrongInspectionCommand(t *testing.T) {
 	a.reply(req, args{})
 	a.pause()
 }
+
+func TestStaleInspectionAfterStep(t *testing.T) {
+	a := scripted(t, Session{})
+	a.stop(1)
+	a.reply(a.read(stackRequest), args{"stackFrames": []dap.StackFrame{{Id: 1}}})
+	req := a.read(scopesRequest)
+	a.reply(req, args{})
+	a.pause()
+	a.commands <- StepOver
+	a.read(string(StepOver))
+	a.stop(1)
+	trace := a.read(stackRequest)
+	a.send(args{"type": "response", "command": string(StepOver), "request_seq": req.GetRequest().Seq, "success": false, "message": "stale"})
+	a.reply(trace, args{})
+	a.pause()
+}

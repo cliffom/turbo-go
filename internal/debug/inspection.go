@@ -72,13 +72,13 @@ func display(s string) string {
 
 // Only the current request can advance an inspection. Replacing this
 // slot abandons its timer and makes replies from old selections inert.
-type pendingInspection struct {
+type pendingRequest struct {
 	command string
 	seq     int
 	timeout <-chan time.Time
 }
 
-func (p pendingInspection) accepts(msg dap.Message) bool {
+func (p pendingRequest) accepts(msg dap.Message) bool {
 	r, ok := msg.(dap.ResponseMessage)
 	return ok && p.seq != 0 && r.GetResponse().RequestSeq == p.seq && r.GetResponse().Command == p.command
 }

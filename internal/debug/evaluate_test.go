@@ -9,7 +9,7 @@ import (
 )
 
 func TestReadOnlyExpression(t *testing.T) {
-	for _, s := range []string{"x", "s.Field", "items[i+1]", "(*p).Name", "n * 2 + 1", "値 != 0", "m[\"a\"]", "a && !b"} {
+	for _, s := range []string{"x", `urls["https://example.org"]`, "patterns[`/*`]", "s.Field", "items[i+1]", "(*p).Name", "n * 2 + 1", "値 != 0", "m[\"a\"]", "a && !b"} {
 		if err := ValidateExpression(s); err != nil {
 			t.Error(s, err)
 		}

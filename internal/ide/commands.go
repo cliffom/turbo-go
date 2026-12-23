@@ -559,11 +559,20 @@ func (a *app) disabledIn(id commandID, view string) string {
 		}
 		return ""
 	case cmdWatch, cmdEvaluate:
-		if a.paused == nil || a.paused.Selected == 0 || view != "" {
-			return "Pause in source first"
+		if a.paused == nil {
+			return "Pause to inspect"
+		}
+		if view != "" {
+			return "Return to source first"
+		}
+		if a.paused.Selected == 0 {
+			return "No frame selected"
 		}
 		if id == cmdWatch && a.source == nil {
-			return "Wait for paused source"
+			if a.navigation != nil {
+				return "Loading source"
+			}
+			return "No source for this frame"
 		}
 		if id == cmdWatch && len(a.watches) >= debug.MaxWatches {
 			return "Remove a watch first"
@@ -881,6 +890,7 @@ func (a *app) execute(id commandID) {
 			return
 		}
 		a.stopNavigation()
+		a.job.execution = cursorState{}
 		a.source, a.paused = nil, nil
 		a.job.stopping = true
 		a.validateInput()
@@ -907,6 +917,7 @@ func (a *app) execute(id commandID) {
 			a.job.running = true
 			a.view = viewUserScreen
 		}
+		a.job.execution = cursorState{}
 		a.job.commands <- command
 		a.paused = nil
 		a.source = nil
