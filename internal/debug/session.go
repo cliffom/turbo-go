@@ -273,6 +273,10 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 		kind := work.command
 		work = pendingRequest{}
 		if problem != "" {
+			// Delve can retain frame handles even after a page timed out.
+			if kind == stackRequest {
+				stop.More = false
+			}
 			stop.Problem = display(problem)
 			if len(stop.Frames) == 0 || kind != stackRequest {
 				stop.Locals = []string{stop.Problem}
@@ -290,7 +294,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 		}
 		if params, ok := eval.next(&stop); ok {
 			// Let the UI use fresh caller locals while watches are in flight.
-			if kind == scopesRequest || kind == variablesRequest {
+			if kind != evaluateRequest {
 				partial := stop
 				partial.Evaluating = true
 				s.Inspected(partial)
@@ -322,6 +326,13 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 		probe = false
 		stop = Stop{}
 	}
+	retire := func() {
+		if commands != nil && s.PauseInput != nil {
+			s.PauseInput(true)
+		}
+		invalidate()
+	}
+	defer retire() // Revoke a published pause before disconnect, even on protocol failure.
 	selectFrame := func(q Inspection) {
 		if q.Pause != stop.Pause || q.Revision <= stop.Revision {
 			return
@@ -594,10 +605,7 @@ func (s Session) serve(ctx context.Context, conn net.Conn) error {
 				if exited != nil {
 					return errors.New("duplicate program exit from Delve")
 				}
-				if commands != nil && s.PauseInput != nil {
-					s.PauseInput(true)
-				}
-				invalidate()
+				retire()
 				exited = m
 			case *dap.TerminatedEvent:
 				if request != 0 {

@@ -65,6 +65,14 @@ func TestEvaluationProtocol(t *testing.T) {
 	q.Expressions = []string{"x", "pending"}
 	requests <- q
 	late := read("pending")
+	select {
+	case partial := <-results:
+		if !partial.Evaluating || partial.Selected != 2 {
+			t.Fatal(partial)
+		}
+	default:
+		t.Fatal("cached caller missing before watch")
+	}
 	a.commands <- StepOver
 	a.read(string(StepOver))
 	a.stop(1)
@@ -86,6 +94,14 @@ func TestEvaluationTimeout(t *testing.T) {
 	p := a.pause()
 	q <- Inspection{Pause: p.Pause, Frame: 1, Revision: 1, Expressions: []string{"slow", "n"}}
 	slow := a.read(evaluateRequest)
+	select {
+	case r := <-results:
+		if !r.Evaluating || r.Selected != 1 {
+			t.Fatal(r)
+		}
+	default:
+		t.Fatal("cached execution frame missing before watch")
+	}
 	next := a.read(evaluateRequest)
 	a.reply(slow, args{"result": "late"})
 	a.reply(next, args{"result": "7"})

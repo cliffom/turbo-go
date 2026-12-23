@@ -114,8 +114,8 @@ func TestTerminalInterruptDuringContinue(t *testing.T) {
 	a.read("configurationDone")
 	frame := args{"stackFrames": []dap.StackFrame{{Id: 1000, Name: "main.main", Line: 9}}}
 	a.stop(1)
-	a.reply(a.read("stackTrace"), frame)
-	a.reply(a.read("scopes"), args{})
+	a.reply(a.read(stackRequest), frame)
+	a.reply(a.read(scopesRequest), args{})
 	a.pause()
 	a.commands <- Continue
 	a.read(string(Continue))
@@ -130,8 +130,8 @@ func TestTerminalInterruptDuringContinue(t *testing.T) {
 		t.Fatal("input not resumed")
 	}
 	a.stop(1)
-	a.reply(a.read("stackTrace"), frame)
-	a.reply(a.read("scopes"), args{})
+	a.reply(a.read(stackRequest), frame)
+	a.reply(a.read(scopesRequest), args{})
 	if p := a.pause(); p.Line != 9 || p.MissingThread {
 		t.Fatal(p)
 	}
@@ -360,4 +360,42 @@ func TestExitRetiresPauseBeforeTermination(t *testing.T) {
 	}
 	a.send(args{"type": "event", "event": "terminated"})
 	a.read("disconnect")
+}
+
+func TestRetireOnProtocolFailure(t *testing.T) {
+	retired := make(chan PauseID, 1)
+	a := scripted(t, Session{Retired: func(id PauseID) { retired <- id }})
+	a.stop(1)
+	a.reply(a.read(stackRequest), args{})
+	p := a.pause()
+	a.send(args{"type": "event", "event": "terminated"})
+	a.read("disconnect")
+	select {
+	case id := <-retired:
+		if id != p.Pause {
+			t.Fatal(id)
+		}
+	default:
+		t.Fatal("pause survived disconnect")
+	}
+}
+
+func TestBoundPageTimeout(t *testing.T) {
+	q := make(chan Inspection, 1)
+	results := make(chan Stop, 1)
+	a := scripted(t, Session{Inspect: q, Inspected: func(p Stop) { results <- p }})
+	a.stop(1)
+	a.reply(a.read(stackRequest), args{"stackFrames": []dap.StackFrame{{Id: 1}}, "totalFrames": 2})
+	a.reply(a.read(scopesRequest), args{})
+	p := a.pause()
+	q <- Inspection{Pause: p.Pause, Frame: 1, Revision: 1, More: true}
+	a.read(stackRequest)
+	select {
+	case r := <-results:
+		if r.More || len(r.Frames) != 1 || r.Problem == "" {
+			t.Fatal(r)
+		}
+	case <-time.After(inspectionTimeout + time.Second):
+		t.Fatal("missing timeout")
+	}
 }
