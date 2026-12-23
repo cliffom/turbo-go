@@ -262,7 +262,7 @@ Opening more files with Ctrl+O, creating a program or using Close All keeps the 
 
 Turbo Go reads files from disk, skips missing or unreadable windows and adjusts positions to shorter files and smaller screens. It checks the saved target against current Go discovery. If the command or module changed, use **Ctrl+P, C, T** to select a target before running again. Reopening never saves source, builds or runs a program.
 
-On macOS, private versioned JSON files live in `~/Library/Application Support/turbo-go/workspaces/`, named by a hash of the workspace root. They contain paths, layout and command metadata. Source, unnamed drafts, undo history, breakpoints, debugger views and program output stay out. Finish the unsaved-file prompts to save the layout. Cancelling exit leaves the previous layout intact.
+On macOS, private versioned JSON files live in `~/Library/Application Support/turbo-go/workspaces/`, named by a hash of the workspace root. They contain paths, layout and command metadata. Source, unnamed drafts, undo history, breakpoints, watch expressions, debugger views and program output stay out. Finish the unsaved-file prompts to save the layout. Cancelling exit leaves the previous layout intact.
 
 Editor preferences are separate from the layout. On macOS they live in
 `~/Library/Application Support/turbo-go/preferences.json`. The file holds
@@ -763,7 +763,7 @@ The User Screen opens when a program starts or continues, even before it prints.
 
 If a clipboard read fails, is interrupted or yields no usable input, the User Screen keeps your draft and adds only the characters you typed while waiting. Queued Enter and Ctrl+D have no effect. Check the draft before pressing Enter again, especially if Turbo Go used an internal copy.
 
-A breakpoint returns you to source and Locals. When I or O waits for input, press **Ctrl+Q, U** to type. The draft survives a pause in the same run. After Stop, or after leaving the finished User Screen with Esc, you return to the original editor position.
+A breakpoint returns you to source and Locals. [Inspect the call stack or watch an expression](#73-inspect-local-variables) while the program is paused. When I or O waits for input, press **Ctrl+Q, U** to type. The draft survives a pause in the same run. After Stop, or after leaving the finished User Screen with Esc, you return to the original editor position.
 
 ### Shortcuts during a job
 
@@ -885,13 +885,37 @@ Press **O** (the letter) for **Step Over**. The arrow moves to
 ### 7.3 Inspect local variables
 
 Locals shows up to four variables and the total count. Choose
-**Debug → Locals** (**Ctrl+P, D, L**) for all the values Delve supplied
+**Debug → Locals** (**Ctrl+P, D, L**) to browse the values Delve supplied
 for the current function call. In this example there is only one.
 
 Use **↑** and **↓**, **Page Up**, **Page Down**, **Home** or **End** to
 select a row. You can also click a row or scroll with the mouse wheel.
 Use **←** and **→** to read long values. Delve may shorten a value before
 sending it. Press **Esc** to return to the same pause.
+
+**Watch a value.** At the breakpoint on line 7, choose **Debug → Add
+Watch** (**Ctrl+P, D, W**). If there is an identifier under the cursor,
+you can edit it. Press **Ctrl+U** to clear it, type `answer + 1` and press
+**Enter**. The result is 41. Press **O** to see it change to 43. The
+program still prints 42.
+
+With watches, the panel shows up to two locals and two watches. For the
+full list, open **Locals**, then press **Tab** and **Enter** or click
+**Watches**. Select a row and choose **Edit** or **Remove**. Choose
+**Locals** to switch back. Press **Esc** to cancel an edit or close the
+list. Expressions survive Stop and rerun. Leaving the workspace clears
+them. Values disappear as soon as you step, resume or change frames.
+
+**Check once.** Choose **Debug → Evaluate** (**Ctrl+P, D, E**), enter
+`answer == 42` and press **Enter**. Use **←** and **→** for long results.
+Press **Esc** to return. The watch list stays the same.
+
+Use names, fields, indexes, pointer dereferences, integers, strings,
+arithmetic, comparisons and Boolean operators. Calls, assignments and
+channel operations are blocked. Each expression uses at most 256 bytes.
+You can keep 12 watches. Delve may shorten a result or report an
+unavailable or out-of-scope name. Try the frame where you declared it.
+A timeout affects that expression. The next pause refreshes the values.
 
 ### 7.4 Continue, step into a call or stop
 
@@ -1005,7 +1029,8 @@ use **Ctrl+P, R, T** from source.
 Keep the dot beside the addition. Choose **Run → Debug in Terminal**
 (**Ctrl+P, R, B**). Wait for the scoreboard, then press **Enter**.
 Delve returns you to the addition. [Locals](#73-inspect-local-variables)
-shows `score = 40`.
+shows `score = 40`. You can use the same Call Stack, Step Out, Add Watch
+and Evaluate commands as in ordinary Debug.
 
 Press **Ctrl+Q, U** to inspect the frozen display. Has the program
 printed the new score yet? The arrow in source marks the next statement,
@@ -1814,7 +1839,7 @@ for [contextual help](#keyboard-guide) in the editor or a dialog.
 | [Source](#clipboard-and-navigation) | Ctrl+C copies a selection. Ctrl+R starts Run. |
 | [Dialog](#dialog-routes) | Tab changes focus. Ctrl+P shows destinations. Esc backs out one level. |
 | [Ordinary job](#shortcuts-during-a-job) | Ctrl+C stops the job. See [program input](#entering-program-input) for line editing. |
-| [Paused source](#73-inspect-local-variables) | I steps into a call, O steps over, Ctrl+R continues. Ctrl+P, D, L opens Locals. |
+| [Paused source](#73-inspect-local-variables) | I steps into a call, O steps over, Ctrl+R continues. Ctrl+P, D, L opens Locals. After Ctrl+P, D use C for Call Stack, U for Step Out, W for Add Watch or E for Evaluate. |
 | [Full-screen program](#full-screen-run-and-debug) | Ctrl+P, U visits source. Ctrl+P, Ctrl+C stops. Ctrl+C alone goes to the program. |
 | [Graphics window](#turbo-graphics) | Esc closes the focused drawing in the starter. Switch to the terminal for debugger keys. |
 
@@ -2053,6 +2078,8 @@ Ctrl+P shows local destinations. In Find and Replace use T for text, N for repla
 | [Select Target](#choosing-what-to-build) | Compare the marked command with the highlighted candidate. Enter selects. Esc keeps the previous target. |
 | [Arguments](#passing-program-arguments) | Enter accepts the values without launching. Esc keeps the old arguments. |
 | [Build As and Replace Executable](#saving-an-executable) | Check the path with Ctrl+P, ?. Cancel returns to the draft. R confirms replacement. |
+| [Call Stack](#74-continue-step-into-a-call-or-stop) | Choose a frame with arrows and Enter. Esc from a caller returns to the execution frame. |
+| [Add Watch and Evaluate](#73-inspect-local-variables) | Ctrl+U clears the expression. Enter submits. Esc cancels. Use the Watches button in Locals to edit or remove a watch. |
 | [Locals](#73-inspect-local-variables) | At a pause, select a variable with ↑/↓ and scroll its value with ←/→. Esc returns to the pause. Ctrl+C ends debugging. |
 
 ### Windows and help
@@ -2080,9 +2107,9 @@ then **/** to [look up a command](#keyboard-guide) by name or keyword.
 | --- | --- |
 | A | [About](#checking-your-version) · [Animate a drawing](#animate-a-drawing) · [Arguments, args](#passing-program-arguments) |
 | B | [Bookmarks](#bookmarks) · [Breakpoints](#71-set-a-breakpoint) · [Build](#choosing-what-to-build) · [Build As](#saving-an-executable) |
-| C | [Clipboard](#clipboard-and-navigation) · [Command Palette](#keyboard-guide) · [Completion](#completion-and-imports) · [Conflicts](#protected-files-and-conflicts) |
+| C | [Call Stack](#74-continue-step-into-a-call-or-stop) · [Clipboard](#clipboard-and-navigation) · [Command Palette](#keyboard-guide) · [Completion](#completion-and-imports) · [Conflicts](#protected-files-and-conflicts) |
 | D | [Debug](#debugging-with-delve) · [Definitions](#documentation-and-definitions) · [Dialogs](#dialog-routes) · [Draw a picture](#turbo-graphics) |
-| E | [External edits](#protected-files-and-conflicts) · [Edit words](#editing-words-and-lines) · [Errors](#following-errors-and-execution) · [Examples](#graphics-examples) · [Export an executable](#saving-an-executable) |
+| E | [Evaluate](#73-inspect-local-variables) · [External edits](#protected-files-and-conflicts) · [Edit words](#editing-words-and-lines) · [Errors](#following-errors-and-execution) · [Examples](#graphics-examples) · [Export an executable](#saving-an-executable) |
 | F | [Find and replace](#find-and-replace) · [Find in Files](#find-in-files) · [Format Go](#completion-and-imports) · [Full-screen programs](#full-screen-run-and-debug) |
 | G | [Gamepads](#use-a-gamepad) · [Go documentation](#documentation-and-definitions) · [gopls](#restarting-gopls) · [Graphics without the IDE](#use-turbo-graphics-without-the-ide) · [Gutter](#editing-and-searching) |
 | H | [Help](#keyboard-guide) · [Homebrew](#11-install-turbo-go) |
@@ -2096,10 +2123,10 @@ then **/** to [look up a command](#keyboard-guide) by name or keyword.
 | P | [Preferences](#editor-preferences) · [Permissions](#save-stops-or-the-file-changed-on-disk) · [Pixel sprites](#pixel-sprites) · [Program input](#entering-program-input) |
 | Q | [Quick Open](#finding-files) · [Quit](#keyboard-reference) |
 | R | [Recall a screen](#recalling-the-last-screen) · [References](#symbols-and-references) · [Reload](#protected-files-and-conflicts) · [Review replacements](#reviewing-replacements) · [Run](#choosing-what-to-build) |
-| S | [Save a Copy](#creating-files-and-recovering-edits) · [Sprites](#drawing-sprites) · [Step Over](#72-step-over-the-addition) · [Stop a job](#shortcuts-during-a-job) · [Symbols](#symbols-and-references) |
+| S | [Save a Copy](#creating-files-and-recovering-edits) · [Sprites](#drawing-sprites) · [Step Out](#74-continue-step-into-a-call-or-stop) · [Step Over](#72-step-over-the-addition) · [Stop a job](#shortcuts-during-a-job) · [Symbols](#symbols-and-references) |
 | T | [Tab width](#editing-and-searching) · [Target](#choosing-what-to-build) · [Terminal](#full-screen-run-and-debug) · [Troubleshooting](#start-with-the-symptom) |
 | U | [Upgrade a drawing](#upgrade-an-existing-drawing) · [User Screen](#recalling-the-last-screen) |
 | V | [Version](#checking-your-version) |
-| W | [Window layout](#22-arrange-the-desktop) · [Window Selector](#working-with-several-files) · [Workspaces](#opening-and-switching-workspaces) |
+| W | [Watches](#73-inspect-local-variables) · [Window layout](#22-arrange-the-desktop) · [Window Selector](#working-with-several-files) · [Workspaces](#opening-and-switching-workspaces) |
 
 <!-- /appendix -->

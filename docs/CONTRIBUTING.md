@@ -98,7 +98,7 @@ controls that appear in more than one chapter.
 | 4 · `editing` | Editing and searching | Edit and Search, tab width, bookmarks, line and bracket navigation, read-only previews, find and replace, history, file scans, results, review and confirmation |
 | 5 · `go-tools` | Go language tools | Completion details, format and imports, Browse symbols and references, definitions, Go Documentation, Live Problems, Restart gopls |
 | 6 · `build-run` | Choosing what to build, Following errors and execution, Entering program input, Shortcuts during a job | Compile, Select Target, Save Program, Arguments, Build As and replacement, Run, Messages, diagnostic panel, Explain, read-only jobs and User Screen |
-| 7 · `debugging` | Debugging with Delve, README First program steps 4–5 | Run → Debug, Debug menu, paused source including unavailable frames, Locals and Stop |
+| 7 · `debugging` | Debugging with Delve, README First program steps 4–5 | Run → Debug, Debug menu, paused source including unavailable frames, Call Stack, Step Out, Locals, Watches, Evaluate and Stop |
 | 8 · `terminal` | README Full-screen terminal programs, Full-screen Run and Debug | Run and Debug in Terminal, terminal program menu, input ownership, recall and Stop |
 | 9 · `graphics` | README First drawing, Turbo Graphics and all its subsections | File → New Graphics Project, Examples → Graphics, example help, directory selection, drawing and debugging |
 | 10 · `troubleshooting` | README setup requirements, protected files, restarting gopls, compiler and debugger failures | Link from symptoms to the recovery steps in the owning chapters |
@@ -924,6 +924,14 @@ fixture uses the default line numbers for precise row checks.
 Check `dist/acceptance-gutter-{40,80,132}.txt` for the continuous divider and the fallback marker at compact width. The script checks actual terminal attributes before saving plain text captures, hides and restores numbers and scrolls the diagnostic into view. Test every new prompt with Ctrl+P, ?, including Esc back to the same draft.
 
 The tab width fixture checks the session preview, compiler and definition jumps, and unchanged source bytes. Inspect `dist/acceptance-tabs-{40,80,132}.txt`. The mouse fixture drags across tiles and double-clicks an identifier in a cascade. Compare `dist/acceptance-selection-{80,132}.txt`. Exercise the same gestures at each tab width with `TestSelectionAtTabStops`.
+
+The inspection fixture debugs the same two-file program in both modes.
+Check the caller, stack and watch captures. The caller has a different
+`x`, and `y` leaves scope on return. Check the read-only result, Stop,
+rerun and switching to another workspace. For a long rehearsal alternate
+normal and terminal runs of the disposable repository for at least an
+hour. Record the clean revision, digest, active cycles, idle CPU, child
+lifetimes and memory before and after.
 
 The Locals fixture pauses with six variables in a real Delve session. Inspect the last row in `dist/acceptance-locals-{40,80,132}.txt`, including horizontal scrolling at compact width, and verify that Stop works from nested help. The exit fixture compares a nonzero exit and recalled output with and without a breakpoint.
 

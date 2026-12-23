@@ -120,6 +120,12 @@ release Ctrl, then press **F** and **N**.
    Locals shows `answer = 40`. Press **O** to step over the addition and see
    `answer = 42`, then **Ctrl+R** to finish.
 
+To follow an expression, pause again and choose **Debug → Add Watch**
+(**Ctrl+P, D, W**). Clear the field with **Ctrl+U**, type `answer + 1`
+and press **Enter**. Step over the addition to see 41 change to 43.
+[Chapter 7](docs/USER_GUIDE.md#73-inspect-local-variables) also shows
+how to inspect a caller and evaluate an expression once.
+
 From the editor, **Ctrl+R** always runs normally and keeps your breakpoints.
 **Run → Debug** with no applicable breakpoints stops at the first statement in `main()`.
 Press **Ctrl+C** from source to stop a running job. From the editor, **Ctrl+Q, U**

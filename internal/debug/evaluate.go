@@ -25,9 +25,9 @@ const (
 // call and dlv before parsing Go, even for valid Go like "call + 1".
 func ValidateExpression(text string) error {
 	if len(text) > MaxExpressionBytes {
-		return fmt.Errorf("Limit is %d bytes", MaxExpressionBytes)
+		return fmt.Errorf("limit is %d bytes", MaxExpressionBytes)
 	}
-	invalid := errors.New("Use a name, field, index or simple arithmetic")
+	invalid := errors.New("use a name, field, index or simple arithmetic")
 	if strings.ContainsAny(text, "\r\n\v\f\x00") || strings.Contains(text, "//") || strings.Contains(text, "/*") {
 		return invalid
 	}

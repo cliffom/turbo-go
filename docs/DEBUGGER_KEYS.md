@@ -15,6 +15,8 @@ usable with default terminal settings. Do not assign function or Alt keys.
 | Step Into / Step Over | I / O in paused source | D, I / O |
 | Step Out | While paused | D, U |
 | Call Stack | While paused with frames | D, C |
+| Add Watch | Paused source | D, W |
+| Evaluate | Paused frame | D, E |
 | Locals | While paused | D, L |
 | User Screen | Ctrl+Q, U from source | W, U |
 | Stop | Ctrl+C from source or the menu | R, S |
@@ -52,6 +54,12 @@ Moving to another line leaves ▶, Locals and the next step tied to the
 original stop. A new stop invalidates the old search even in the same file.
 Keep User Screen and debugger controls available while source loads or fails.
 
+Call Stack shows ▶ at the execution frame and ◆ at an inspected caller.
+Arrows, paging and Enter select a frame. Esc from the caller restores
+the execution source. I, O, Step Out and Continue always operate on the
+stopped goroutine. A stop without a known goroutine offers Continue and
+Stop. An inspection error leaves the execution controls usable.
+
 Debug → Locals opens a read-only list for the current stop, even when
 source is missing or still loading. Use ↑↓, PgUp/PgDn, Home and End for
 rows and ←→ for long values. Esc returns to the same pause. Stepping and
@@ -71,11 +79,16 @@ TestStepOwnershipBurst checks input priority and duplicate suppression.
 TestCrossFileWorkflow and TestStepIntoStandardLibrary use real Delve.
 Packaged acceptance checks a blocking read, Stop, restart, EOF and restoration.
 
-## Future inspection work
+## Expressions
 
-Keep watches and read-only evaluation separate under
-[#13](https://github.com/cliffom/turbo-go/issues/13). Preserve selected
-frame identity and discard stale replies on resume, frame change, stop
-or restart. Keep watch expressions in memory and avoid evaluation with
-side effects. Defer Run to Cursor until temporary breakpoints can coexist
-with user breakpoints. Add catalog entries only when implemented.
+Use Ctrl+P, D, W from paused source and Ctrl+P, D, E for one result.
+Enter submits and Esc cancels. In Locals, Tab then Enter opens Watches.
+Use Edit or Remove on the selected expression. Ctrl+C still stops.
+Expressions belong to the workspace session and never enter saved state.
+Results belong to a frame at a single pause. The wider footer shows Add
+Watch only when the entire hint fits after the execution controls.
+
+TestWatchControls, TestWatchLifetime and TestEvaluationProtocol cover
+editing, delayed replies and unsafe expressions. The packaged inspection
+exercise checks both modes. Test debugging remains deferred under
+[#13](https://github.com/cliffom/turbo-go/issues/13).

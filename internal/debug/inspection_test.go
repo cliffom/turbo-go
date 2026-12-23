@@ -18,6 +18,8 @@ type adapter struct {
 	reader   *bufio.Reader
 	stops    chan Stop
 	commands chan Command
+	done     chan struct{}
+	err      error
 }
 
 func scripted(t *testing.T, s Session) *adapter {
@@ -26,13 +28,12 @@ func scripted(t *testing.T, s Session) *adapter {
 	if err := peer.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	a := &adapter{t, peer, bufio.NewReader(peer), make(chan Stop, 4), make(chan Command, 1)}
+	a := &adapter{t, peer, bufio.NewReader(peer), make(chan Stop, 4), make(chan Command, 1), make(chan struct{}), nil}
 	s.Commands = a.commands
 	s.Paused = func(p Stop) { a.stops <- p }
 	ctx, cancel := context.WithCancel(t.Context())
-	done := make(chan error, 1)
-	go func() { done <- s.serve(ctx, client) }()
-	t.Cleanup(func() { cancel(); _ = peer.Close(); <-done })
+	go func() { defer close(a.done); a.err = s.serve(ctx, client) }()
+	t.Cleanup(func() { cancel(); _ = peer.Close(); <-a.done })
 	a.read("initialize")
 	return a
 }
@@ -270,5 +271,20 @@ func TestStepOutStopsAtBreakpoint(t *testing.T) {
 				t.Fatal(r)
 			}
 		}
+	}
+}
+
+func TestStepOutRejected(t *testing.T) {
+	a := scripted(t, Session{})
+	a.stop(1)
+	a.reply(a.read(stackRequest), args{})
+	a.pause()
+	a.commands <- StepOut
+	req := a.read(string(StepOut))
+	a.send(args{"type": "response", "command": string(StepOut), "request_seq": req.GetRequest().Seq, "success": false, "message": "no caller"})
+	a.read("disconnect")
+	<-a.done
+	if a.err == nil || a.err.Error() != "debugger "+string(StepOut)+": no caller" {
+		t.Fatal(a.err)
 	}
 }
