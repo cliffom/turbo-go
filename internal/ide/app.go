@@ -51,6 +51,7 @@ type app struct {
 	queued               []tcell.Event
 	savedTarget          project.Target
 	target               project.Target
+	watches              []string
 	arguments            map[project.Target]programArguments
 	lastExport           string
 	targetHint           string
@@ -196,7 +197,8 @@ func (a *app) validateInput() {
 		a.prefix = pendingPrefix{}
 	}
 	// Locals belongs to the stop even while its source is loading.
-	if a.prompt == promptLocals {
+	switch a.prompt {
+	case promptLocals, promptStack, promptWatch, promptWatches, promptEvaluate, promptResult:
 		owner.doc = a.navigationOwner.doc
 	}
 	if a.navigationOwner != owner || stopping {

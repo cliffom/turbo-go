@@ -240,6 +240,14 @@ func (a *app) sourceHints(w int, target string) ([]hint, int) {
 		step, next := commandHint(cmdStepIn), commandHint(cmdNext)
 		run, stop := commandHint(cmdRun), commandHint(cmdStop)
 		run.label = "Continue"
+		if a.paused.MissingThread {
+			return []hint{run, stop}, 1
+		}
+		watch := commandHint(cmdWatch)
+		watch.key = watch.binding.menuKeys()
+		if full(step, next, run, stop, watch) && a.disabled(cmdWatch) == "" {
+			return []hint{step, next, run, stop, watch}, hintGap
+		}
 		if full(step, next, run, stop) {
 			return []hint{step, next, run, stop}, hintGap
 		}

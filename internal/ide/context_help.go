@@ -96,6 +96,10 @@ var effects = map[commandID]string{
 	cmdNextError:       "Jump to the next usable location in Messages or Live Problems, wrapping at the end.",
 	cmdDiagnostics:     "Keep Messages or Live Problems below the editor. " + diagnosticGuide,
 	cmdBreak:           "Set or clear a breakpoint on this line for debugging. The gutter shows ● at a breakpoint and ▶ where execution paused.",
+	cmdStepOut:         "Run until the stopped function returns or Delve stops earlier. Inspecting a caller does not change which function returns. Ctrl+C stops.",
+	cmdStack:           "Choose a frame with arrows or PgUp/PgDn. Enter inspects its source and locals. Choose More to load deeper frames. ▶ marks execution and ◆ marks the caller. Esc goes back. Stepping always uses the stopped goroutine.",
+	cmdWatch:           "Enter adds a read-only expression to Watches. Ctrl+U clears the field. Use names, fields, indexing or arithmetic. Calls and assignments are blocked. Esc cancels. Open Locals and choose Watches to edit or remove entries.",
+	cmdEvaluate:        "Evaluate a read-only expression once in this frame. Use Ctrl+U to clear the field. Enter shows the result. Esc returns without adding a watch.",
 	cmdLocals:          "Read the values supplied by Delve for this stop. Use ↑↓, PgUp/PgDn or Home and End to select a variable. Scroll a long row with ←→. Esc returns to the pause. Ctrl+C stops the program.",
 	cmdStepIn:          "Advance execution into a call and show the next stop.",
 	cmdNext:            "Execute this line, stepping over calls, and show the next stop.",
@@ -258,9 +262,24 @@ func (a *app) helpContent() (string, string) {
 			case a.view != "":
 				return a.view, "Use arrows to navigate and Esc to return."
 			case a.paused != nil:
-				controls := "I Step Into   O Step Over\nCtrl+R Continue   Ctrl+C Stop\nCtrl+Q, U User Screen\n" + commandByID(cmdLocals).menuKeys() + " Locals"
+				if a.paused.MissingThread {
+					return "Paused", "Goroutine unavailable. Ctrl+R Continue   Ctrl+C Stop"
+				}
+				controls := "I Step Into   O Step Over\nCtrl+R Continue   Ctrl+C Stop\nCtrl+Q, U User Screen\n" + commandByID(cmdLocals).menuKeys() + " Locals\n" + commandByID(cmdStepOut).menuKeys() + " Step Out"
+				if len(a.paused.Frames) > 0 {
+					controls += "\n" + commandByID(cmdStack).menuKeys() + " Call Stack • ◆ caller, Esc returns"
+				}
+				if a.paused.Selected != 0 {
+					controls += "\n" + commandByID(cmdEvaluate).menuKeys() + " Evaluate"
+					if a.disabled(cmdWatch) == "" {
+						controls += "   " + commandByID(cmdWatch).menuKeys() + " Add Watch"
+					}
+				}
 				if a.source == nil {
 					return "Paused", controls + "\n\nNo source for this frame. Navigation is unavailable."
+				}
+				if a.inspectingCaller() {
+					return "Paused", controls + "\n\n" + inspectionGuide + "\n◆ marks this caller. Step from the execution frame."
 				}
 				return "Paused", controls + "\n\n" + inspectionGuide + "\n▶ stays on the execution line."
 			case a.lang.preview != nil:
@@ -270,6 +289,14 @@ func (a *app) helpContent() (string, string) {
 			default:
 				return "Editor", "Ctrl+P Menu   Ctrl+K Actions   Ctrl+Q Navigation\nCtrl+R Run   Ctrl+B Build\n? Keyboard Help   Esc Back"
 			}
+		case promptWatch:
+			if a.watchIndex != newWatch {
+				return "Edit Watch", "Enter saves the replacement for the selected watch. Ctrl+U clears the field. Esc keeps the original expression."
+			}
+		case promptWatches:
+			return "Watches", "Use arrows to choose a watch. Edit changes it, Remove deletes it and Locals returns to variables. Esc closes. Values follow the inspected frame. Expressions last until you leave this workspace."
+		case promptResult:
+			return "Evaluate", "Read the result with ←→. Esc returns to source without adding a watch."
 		case promptSave:
 			if a.parent != nil {
 				return "Save As", "Choose a new file to save this draft and continue closing. Esc returns to the unsaved changes decision."
@@ -374,6 +401,9 @@ func (a *app) helpContent() (string, string) {
 	}
 	if id == cmdBuildAs && a.lastExport != "" {
 		text += "\n\nLast executable built in this workspace\n" + a.lastExport
+	}
+	if id == cmdDebug || id == cmdDebugTerminal {
+		text += "\n\nDebug needs Delve and Apple's debugserver. If it fails, press E in Messages for the full error. Run works independently."
 	}
 	if id == cmdRun || id == cmdDebug || id.terminalLaunch() || id == cmdTarget || id == cmdBuild || id == cmdArguments || id == cmdBuildAs {
 		text += "\n\n" + a.targetHelp()

@@ -75,6 +75,10 @@ var briefEffects = map[commandID]string{
 	cmdNextError:       "Jump to next error",
 	cmdDiagnostics:     "Focus lower panel",
 	cmdBreak:           "Set a breakpoint",
+	cmdStepOut:         "Return to caller",
+	cmdStack:           "Inspect callers",
+	cmdWatch:           "Follow an expression",
+	cmdEvaluate:        "Inspect once",
 	cmdLocals:          "Inspect local values",
 	cmdStepIn:          "Step into a call",
 	cmdNext:            "Step over a call",
@@ -114,6 +118,8 @@ func (a *app) menuEffect(compact bool) string {
 			switch reason {
 			case "Stop the current job first":
 				return "Stop the job first"
+			case "Goroutine unavailable. Continue or Stop.":
+				return "Continue or Stop"
 			case "Pause at a breakpoint to step":
 				return "Pause to step"
 			case "No problems on this line":

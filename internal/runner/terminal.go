@@ -32,6 +32,7 @@ type Terminal struct {
 	pending               []submission
 	userBytes, replyBytes int
 	paused                bool
+	pauseID               debug.PauseID
 	wake                  func()
 	closed                bool
 }
@@ -56,6 +57,9 @@ func (t *Terminal) Resize(cols, rows int) {
 	}
 }
 
+// ErrInputPaused rejects keys arriving between a debugger stop and UI handoff.
+var ErrInputPaused = errors.New("terminal input paused")
+
 // ErrInputFull means no part of the submission was accepted.
 var ErrInputFull = errors.New("terminal input queue full")
 
@@ -79,8 +83,11 @@ func (t *Terminal) SendPaste(open, text, close string) error {
 func (t *Terminal) enqueue(open, data, close string, reply bool) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.closed || t.wake == nil || t.paused && !reply {
+	if t.closed || t.wake == nil {
 		return io.ErrClosedPipe
+	}
+	if t.paused && !reply {
+		return ErrInputPaused
 	}
 	size := len(open) + len(data) + len(close)
 	if size == 0 {
@@ -171,11 +178,18 @@ func (t *Terminal) discard() {
 }
 
 // ResumeInput allows the first keystroke as soon as the UI commits a step or Continue.
-func (t *Terminal) ResumeInput() { t.pause(false) }
+func (t *Terminal) ResumeInput(id debug.PauseID) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if id == t.pauseID {
+		t.paused = false
+	}
+}
 
 func (t *Terminal) pause(paused bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.pauseID = debug.PauseID{}
 	t.paused = paused
 	if paused {
 		t.discard()
@@ -349,8 +363,13 @@ func (r Request) launchTerminal(ctx context.Context, exe string, slave *os.File,
 	env := append(append([]string{}, r.Env...), "TERM=xterm-256color", "COLORTERM=truecolor")
 	started := func() { send(Event{Started: true}) }
 	if r.Debug {
-		session := debug.Session{Binary: exe, Dir: r.Dir, Args: r.Args, Terminal: slave, ReapSession: reapSession, PauseInput: r.Terminal.pause, Env: env, Breakpoints: r.Breakpoints, Commands: r.Commands, Running: started,
-			Paused: func(stop debug.Stop) { send(Event{Paused: &stop}) }, Output: func(s string) { send(Event{Output: s}) }}
+		session := debug.Session{Binary: exe, Dir: r.Dir, Args: r.Args, Terminal: slave, ReapSession: reapSession, PauseInput: r.Terminal.pause, Env: env, Breakpoints: r.Breakpoints, Retired: func(id debug.PauseID) { send(Event{Retired: id}) }, Inspect: r.Inspect, Inspected: func(p debug.Stop) { send(Event{Inspected: &p}) }, Running: started,
+			Paused: func(stop debug.Stop) {
+				r.Terminal.mu.Lock()
+				r.Terminal.pauseID = stop.Pause
+				r.Terminal.mu.Unlock()
+				send(Event{Paused: &stop})
+			}, Output: func(s string) { send(Event{Output: s}) }}
 		return session.Run(ctx)
 	}
 	cmd := exec.CommandContext(ctx, exe, r.Args...)

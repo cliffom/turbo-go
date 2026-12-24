@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"image/color"
+	"io"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 
@@ -11,6 +13,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/gdamore/tcell/v2"
 
+	"github.com/cliffom/turbo-go/internal/debug"
 	"github.com/cliffom/turbo-go/internal/runner"
 	"github.com/cliffom/turbo-go/internal/terminal"
 )
@@ -18,6 +21,8 @@ import (
 // programScreen is owned by one job. Only the UI goroutine paints frames.
 // The runner updates the emulator even while the editor covers it.
 type programScreen struct {
+	pauseMu     sync.Mutex
+	frozen      debug.PauseID
 	diagnostics string
 	received    bool           // written by the worker, read only after it joins
 	scratch     terminal.Frame // UI goroutine only
@@ -30,6 +35,31 @@ type programScreen struct {
 func newProgramScreen(cols, rows int, fail context.CancelCauseFunc) *programScreen {
 	t := runner.NewTerminal(cols, rows)
 	return &programScreen{transport: t, screen: terminal.New(cols, rows, t.Reply), damage: make(chan struct{}, 1), fail: fail}
+}
+
+// Keep the snapshot and its owner together when a new stop reaches the
+// worker before the UI has consumed the previous retirement.
+func (p *programScreen) freeze(id debug.PauseID) {
+	p.pauseMu.Lock()
+	defer p.pauseMu.Unlock()
+	p.screen.Freeze()
+	p.frozen = id
+}
+
+func (p *programScreen) resume(id debug.PauseID) {
+	p.pauseMu.Lock()
+	defer p.pauseMu.Unlock()
+	if p.frozen == id {
+		p.screen.Resume()
+		p.frozen = debug.PauseID{}
+		p.transport.ResumeInput(id)
+	}
+}
+
+func (p *programScreen) frozenForPause() bool {
+	p.pauseMu.Lock()
+	defer p.pauseMu.Unlock()
+	return p.frozen != (debug.PauseID{})
 }
 
 func (p *programScreen) feed(data string) {
@@ -140,7 +170,10 @@ func (a *app) liveProgram() bool {
 }
 
 func (a *app) terminalInputError(err error) {
-	if err != nil {
+	if errors.Is(err, io.ErrClosedPipe) && a.liveProgram() && a.job.program.frozenForPause() {
+		return
+	}
+	if err != nil && !errors.Is(err, runner.ErrInputPaused) {
 		a.closeMenus()
 		a.view = ""
 		a.invalidateInput()

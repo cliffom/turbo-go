@@ -20,6 +20,9 @@ type job struct {
 	positions                          []cursorState
 	cancel                             context.CancelFunc
 	commands                           chan debug.Command
+	inspect                            chan debug.Inspection
+	execution                          cursorState
+	loading, paging                    bool
 	finished                           chan struct{}
 	action                             commandID
 	priorStatus, dir                   string
@@ -81,7 +84,7 @@ func (a *app) start(action commandID, dest *project.Destination) {
 	cancel := func() { fail(context.Canceled) }
 	j := &job{
 		cancel:      cancel,
-		commands:    make(chan debug.Command, 1),
+		inspect:     make(chan debug.Inspection, 1),
 		finished:    make(chan struct{}),
 		action:      action,
 		preparing:   true,
@@ -102,7 +105,7 @@ func (a *app) start(action commandID, dest *project.Destination) {
 	}
 	a.job = j
 	a.status = "Checking target…"
-	req := runner.Request{BuildOnly: !launch, Debug: action == cmdDebug || action == cmdDebugTerminal, Commands: j.commands, Input: j.input}
+	req := runner.Request{BuildOnly: !launch, Debug: action == cmdDebug || action == cmdDebugTerminal, Inspect: j.inspect, Input: j.input}
 	if j.program != nil {
 		req.Terminal = j.program.transport
 	}
@@ -152,7 +155,7 @@ func (a *app) start(action commandID, dest *project.Destination) {
 					return
 				}
 				if e.Paused != nil {
-					p.screen.Freeze()
+					p.freeze(e.Paused.Pause)
 				}
 			}
 			select {
@@ -233,13 +236,32 @@ func (a *app) update(u update) {
 		a.view = viewUserScreen
 		a.scroll = 0
 	}
+	if a.paused != nil && u.Retired != (debug.PauseID{}) && u.Retired == a.paused.Pause {
+		a.stopNavigation()
+		a.source, a.paused = nil, nil
+		a.job.execution = cursorState{}
+		a.job.commands = nil
+		a.job.loading, a.job.paging = false, false
+		a.status = "Waiting for debugger…"
+	}
+	if r := u.Inspected; r != nil {
+		a.inspected(r)
+	}
 	if p := u.Paused; p != nil {
+		if p.Commands != nil {
+			a.job.commands = p.Commands
+		}
+		a.job.execution = cursorState{}
+		a.job.loading, a.job.paging = false, false
 		if a.job.program != nil {
 			a.leaveProgram()
 		}
 		a.cancelRead()
 		a.job.running = false
 		a.paused = p
+		if len(a.watches) > 0 && p.Selected != 0 {
+			a.requestInspection(false)
+		}
 		a.source = nil
 		a.view = ""
 		a.navigate(location{path: project.LocationPath(a.job.dir, p.Path), line: p.Line, byteCol: 1,
@@ -260,11 +282,7 @@ func (a *app) finishJob(u update) {
 	}
 	a.stopNavigation()
 	for _, c := range j.positions {
-		c.doc.Move(c.row, c.col)
-		if c.anchor.Row != c.row || c.anchor.Col != c.col {
-			c.doc.SelectFrom(c.anchor)
-		}
-		c.doc.top, c.doc.left = c.top, c.left
+		c.restore()
 	}
 	if j.program != nil {
 		a.leaveProgram()
@@ -287,16 +305,21 @@ func (a *app) finishJob(u update) {
 		a.saveFailed(a.exactPath(u.prepared.Conflict), u.err)
 	case u.err != nil:
 		a.status = "Failed"
-		message := u.err.Error()
+		var fallback string
+		if p := u.prepared; p != nil {
+			if p.target.Dir == "" {
+				fallback = scanAdvice()
+			} else {
+				fallback = setupRoute(cmdTarget)
+			}
+		}
+		message := setupMessage(u.err, fallback)
 		if j.program != nil && j.program.diagnostics != "" {
 			message += "\n" + j.program.diagnostics
 		}
 		a.messages(message)
 		if j.dir != "" {
 			a.messageDir = j.dir
-		}
-		if u.prepared != nil {
-			a.items = append(a.items, commandByID(cmdTarget).menuKeys()+" Select Target")
 		}
 	case u.prepared != nil:
 		a.targetHint = noTarget

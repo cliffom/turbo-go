@@ -259,7 +259,11 @@ func (a *app) editor(b *document, rect image.Rectangle, status string, above []i
 		if stopped {
 			bar = a.palette[execution]
 			a.fill(x+1, y, w-2, bar)
-			a.put(x+1, y, 1, "▶", bar)
+			marker := "▶"
+			if a.inspectingCaller() {
+				marker = "◆"
+			}
+			a.put(x+1, y, 1, marker, bar)
 		}
 		if point {
 			dot := a.palette[breakpoint]
@@ -326,7 +330,11 @@ func (a *app) editor(b *document, rect image.Rectangle, status string, above []i
 		}
 	}
 	if status == "" && a.target.Dir == "" && a.targetHint != "" {
-		status = commandByID(cmdTarget).menuKeys() + " Select Target"
+		if a.targetHint == noCommand {
+			status = setupRoute(cmdNew)
+		} else {
+			status = setupRoute(cmdTarget)
+		}
 	}
 	if status == "" && b.path == "" {
 		status = scratchHint(w - len(loc) - 9)
@@ -462,6 +470,11 @@ func (a *app) panel(w, h int) {
 	title := " Locals • " + count + " "
 	if route := commandByID(cmdLocals).menuKeys(); widthOf(title+route)+3 <= w-4 {
 		title += "• " + route + " "
+	}
+	if len(a.watches) > 0 && a.paused.Selected != 0 {
+		watches := a.watchLines()
+		title = " Locals / Watches • " + commandByID(cmdLocals).menuKeys() + " "
+		lines = append(lines[:min(len(lines), 2):min(len(lines), 2)], watches[:min(len(watches), 2)]...)
 	}
 	a.box(0, y, w, 6, title, a.palette[activeFrame], doubleFrame)
 	if len(lines) == 0 {

@@ -81,7 +81,11 @@ prebuilt commands such as the compiler.
 
 **Debugging** requires Apple's `debugserver` from
 Xcode or Command Line Tools. If macOS asks for developer tools access,
-allow the terminal you use for debugging.
+allow the terminal you use for debugging. If Debug fails, select the
+original error in Messages and press **E** for the full text. **Esc**
+returns to the list. You can still build with **Ctrl+B** or run with
+**Ctrl+R**. See [Troubleshooting](docs/USER_GUIDE.md#the-debugger-skips-a-breakpoint-or-cannot-start)
+for missing tools and permission errors.
 
 <details>
 <summary>macOS signing and project requirements</summary>
@@ -90,8 +94,11 @@ The distribution has not been notarized. The `tgo`, `dlv` and `gopls`
 binaries are ad-hoc signed. The SDK's `go` and `gofmt` retain Google's
 Developer ID signatures.
 
-The packaged SDK uses `GOTOOLCHAIN=local`. Projects that use external
-modules, cgo or a newer Go version may need additional downloads or tools.
+The packaged SDK uses `GOTOOLCHAIN=local`. For an offline build, external
+modules must already be in the module cache or vendored in the project.
+Projects using cgo may need a C compiler. If a project requires a newer Go
+version, build it outside Turbo Go with a compatible SDK. See
+[build and setup errors](docs/USER_GUIDE.md#build-and-setup-errors).
 
 </details>
 
@@ -119,6 +126,12 @@ release Ctrl, then press **F** and **N**.
    to stop at the breakpoint.
    Locals shows `answer = 40`. Press **O** to step over the addition and see
    `answer = 42`, then **Ctrl+R** to finish.
+
+To follow an expression, pause again and choose **Debug → Add Watch**
+(**Ctrl+P, D, W**). Clear the field with **Ctrl+U**, type `answer + 1`
+and press **Enter**. Step over the addition to see 41 change to 43.
+[Chapter 7](docs/USER_GUIDE.md#73-inspect-local-variables) also shows
+how to inspect a caller and evaluate an expression once.
 
 From the editor, **Ctrl+R** always runs normally and keeps your breakpoints.
 **Run → Debug** with no applicable breakpoints stops at the first statement in `main()`.

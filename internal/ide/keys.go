@@ -194,6 +194,9 @@ func (a *app) key(k *tcell.EventKey) {
 		}
 	}
 	if a.pasting {
+		if a.limit > 0 && a.paste.Len() > a.limit {
+			return
+		}
 		if a.liveProgram() && a.prompt == "" && a.menu < 0 {
 			a.pasteProgramKey(k)
 			return
@@ -383,6 +386,10 @@ func (a *app) viewKey(key tcell.Key) {
 
 func (a *app) editorKey(k *tcell.EventKey) {
 	key := k.Key()
+	if key == tcell.KeyEsc && a.inspectingCaller() {
+		a.chooseFrame(0)
+		return
+	}
 	// Don't scroll the launch window underneath an unavailable frame.
 	if a.paused != nil && a.source == nil {
 		return

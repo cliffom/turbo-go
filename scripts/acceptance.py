@@ -581,6 +581,93 @@ class Terminal:
         self.exit()
         print("PASS protected Run, mixed endings, recovery copy and retry", flush=True)
 
+    def inspection(self):
+        # The caller is deliberately unopened. Its x differs from the callee's
+        # at both stops, so selecting the wrong goroutine frame is observable.
+        self.repo = self.tmp / "inspection"
+        self.repo.mkdir()
+        (self.repo / "go.mod").write_text("module example.org/inspection\ngo 1.22\n")
+        src = "package main\nfunc add(x int) int {\n\ty := 3\n\tx += 2\n\treturn x + y\n}\n"
+        (self.repo / "main.go").write_text(src)
+        (self.repo / "caller.go").write_text(
+            'package main\nimport "fmt"\nfunc main() {\n\tx := 7\n\tn := add(40)\n\tfmt.Println(x, n)\n}\n'
+        )
+        self.start("│. (inspection)")
+        line = self.breakpoint(src, "x +=")
+
+        def launch(key):
+            self.keys("C-p", "r", key)
+            self.expect(f"▶● {line:3}│", "x = 40", timeout=120)
+
+        def watches(*values):
+            self.keys("C-p", "d", "l")
+            self.expect("Variables", "Enter Back")
+            self.keys("Tab", "Tab", "Enter")
+            pane = self.expect("Watches", "Expressions", *values)
+            self.keys("Escape")
+            self.expect("O Step Over")
+            return pane
+
+        for mode, key in (("ordinary", "d"), ("terminal", "b")):
+            launch(key)
+            if mode == "ordinary":
+                self.keys("C-p", "d", "w", "C-u", "x + 10", "Enter")
+                self.expect("x + 10 = 50")
+                self.keys("C-p", "d", "w", "C-u", "y + 1", "Enter")
+            watches("x + 10 = 50", "y + 1 = 4")
+            self.keys("o")
+            self.expect(f"▶  {line + 1:3}│", "x + 10 = 52")
+            self.keys("C-p", "d", "e", "C-u", "x + 1", "Enter")
+            self.expect("x + 1 = 43")
+            self.keys("Escape")
+            checked = watches("x + 10 = 52", "y + 1 = 4")
+            check("x + 1 =" not in checked, "Evaluate added a watch")
+            capture(f"watches-{mode}", checked)
+            self.keys("C-p", "d", "c")
+            capture(f"stack-{mode}", self.expect("Call Stack", "main.add", "main.main", "caller.go:5"))
+            self.keys("Down", "Enter")
+            capture(f"caller-{mode}", self.expect("caller.go [read only]", "◆", "x = 7", "x + 10 = 17"))
+            self.keys("C-p", "d", "e", "C-u", "x + 1", "Enter")
+            self.expect("x + 1 = 8")
+            self.keys("Escape")
+            self.keys("Escape")
+            self.expect(f"▶  {line + 1:3}│", "x + 10 = 52")
+            self.keys("C-p", "d", "c", "Down", "Enter")
+            self.expect("caller.go", "x + 10 = 17")
+            # The step must return from add, even though main is selected.
+            self.keys("C-p", "d", "u")
+            self.expect("step  caller.go:", "x + 10 = 17", "▶")
+            watches("x + 10 = 17", "y + 1 = Unable to evaluate", "could not find symbol")
+            self.keys("C-r")
+            if mode == "terminal":
+                self.expect("Program finished", EDITING)
+                self.keys("C-q", "u")
+            self.expect("7 45")
+            self.keys("Escape")
+            restored = self.expect(EDITING, "main.go")
+            check(" 1/2 " not in restored, "Borrowed caller opened a window")
+            launch(key)
+            watches("x + 10 = 50", "y + 1 = 4")
+            self.keys("C-c")
+            self.expect("Stopped", EDITING)
+            self.idle()
+
+        other = self.tmp / "fresh"
+        other.mkdir()
+        (other / "go.mod").write_text("module example.org/fresh\ngo 1.22\n")
+        (other / "main.go").write_text(src + "\nfunc main() { println(add(40)) }\n")
+        self.keys("C-p", "f", "w", str(other / "main.go"), "Enter")
+        self.expect("│. (fresh)", "println(add(40))")
+        self.breakpoint(src, "x +=")
+        launch("d")
+        empty = watches("(no watches)")
+        check("x + 10" not in empty and "y + 1" not in empty, "Watches crossed workspaces")
+        self.keys("C-c")
+        self.expect("Stopped", EDITING)
+        self.idle()
+        self.exit()
+        print("PASS caller inspection, evaluation, Step Out and watch refresh in both modes", flush=True)
+
     def inspect_locals(self):
         self.repo = self.tmp / "locals"
         self.repo.mkdir()
@@ -2264,6 +2351,7 @@ if __name__ == "__main__":
             terminal.literal_directory()
             terminal.save_recovery()
             terminal.inspect_locals()
+            terminal.inspection()
             terminal.diagnostics()
             terminal.organize_imports()
             terminal.gutter()

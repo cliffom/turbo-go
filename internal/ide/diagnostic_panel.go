@@ -105,7 +105,11 @@ func (a *app) diagnosticHints(back hint) []hint {
 	} else {
 		hints[1].label = "Go to error"
 	}
-	hints = append(hints, preview, local('e', "Explain"), dock)
+	if a.view == viewMessages {
+		hints = append(hints, local('e', "Explain"), preview, dock)
+	} else {
+		hints = append(hints, preview, local('e', "Explain"), dock)
+	}
 	if count > 1 {
 		hints = append(hints, hint{key: "↑↓", label: "Select"})
 	}

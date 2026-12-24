@@ -26,6 +26,11 @@ type pasteDestination struct {
 func (a *app) destination() pasteDestination {
 	dest := pasteDestination{owner: a.inputOwner(), prompt: a.prompt, input: a.acceptingInput()}
 	dest.copyingGraphics = a.copyingGraphics()
+	// A borrowed source can finish loading mid-paste. Only the same
+	// expression field, paused frame, job and workspace may receive it.
+	if a.prompt == promptEvaluate || a.prompt == promptWatch {
+		dest.owner.doc = nil
+	}
 	if a.topic != nil {
 		dest.lookup = a.topic.lookup
 	}

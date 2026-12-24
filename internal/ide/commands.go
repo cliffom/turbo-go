@@ -170,6 +170,10 @@ var menus = []menu{
 		bind(cmdBreak, "Toggle &Breakpoint", 0),
 		bind(cmdStepIn, "Step &Into", tcell.KeyRune),
 		bind(cmdNext, "Step &Over", tcell.KeyRune),
+		bind(cmdStepOut, "Step O&ut", 0),
+		bind(cmdStack, "&Call Stack", 0),
+		bind(cmdWatch, "Add &Watch", 0),
+		bind(cmdEvaluate, "&Evaluate", 0),
 		bind(cmdLocals, "&Locals", 0),
 	}},
 	{"Options", []command{
@@ -554,14 +558,42 @@ func (a *app) disabledIn(id commandID, view string) string {
 			return "No program is running"
 		}
 		return ""
+	case cmdWatch, cmdEvaluate:
+		if a.paused == nil {
+			return "Pause to inspect"
+		}
+		if view != "" {
+			return "Return to source first"
+		}
+		if a.paused.Selected == 0 {
+			return "No frame selected"
+		}
+		if id == cmdWatch && a.source == nil {
+			if a.navigation != nil {
+				return "Loading source"
+			}
+			return "No source for this frame"
+		}
+		if id == cmdWatch && len(a.watches) >= debug.MaxWatches {
+			return "Remove a watch first"
+		}
+		return ""
+	case cmdStack:
+		if a.paused == nil || len(a.paused.Frames) == 0 {
+			return "No paused call stack"
+		}
+		return ""
 	case cmdLocals:
 		if a.paused == nil {
 			return "Pause to inspect"
 		}
 		return ""
-	case cmdStepIn, cmdNext:
+	case cmdStepIn, cmdNext, cmdStepOut:
 		if a.paused == nil {
 			return "Pause at a breakpoint to step"
+		}
+		if a.paused.MissingThread {
+			return "Goroutine unavailable. Continue or Stop."
 		}
 		return ""
 	case cmdRun:
@@ -661,6 +693,17 @@ func (a *app) execute(id commandID) {
 		return
 	case cmdAbout:
 		a.openAbout()
+		return
+	case cmdWatch, cmdEvaluate:
+		a.expressionDialog(promptID(id), newWatch)
+		return
+	case cmdStack:
+		a.dialogState = dialogState{prompt: promptStack, navigationOwner: a.inputOwner()}
+		for i, f := range a.paused.Frames {
+			if f.ID == a.paused.Selected {
+				a.localIndex = i
+			}
+		}
 		return
 	case cmdLocals, cmdPalette:
 		a.dialogState = dialogState{prompt: promptID(id), navigationOwner: a.inputOwner()}
@@ -847,6 +890,7 @@ func (a *app) execute(id commandID) {
 			return
 		}
 		a.stopNavigation()
+		a.job.execution = cursorState{}
 		a.source, a.paused = nil, nil
 		a.job.stopping = true
 		a.validateInput()
@@ -854,23 +898,25 @@ func (a *app) execute(id commandID) {
 		a.status = "Stopping..."
 		return
 	}
-	if a.paused != nil && (id == cmdRun || id == cmdStepIn || id == cmdNext) {
+	if a.paused != nil && (id == cmdRun || id == cmdStepIn || id == cmdNext || id == cmdStepOut) {
 		command := debug.Continue
 		switch id {
 		case cmdNext:
 			command = debug.StepOver
 		case cmdStepIn:
 			command = debug.StepInto
+		case cmdStepOut:
+			command = debug.StepOut
 		}
 		a.stopNavigation()
 		a.job.running = command != debug.Continue
 		if a.job.program != nil {
 			a.leaveProgram()
-			a.job.program.screen.Resume()
-			a.job.program.transport.ResumeInput()
+			a.job.program.resume(a.paused.Pause)
 			a.job.running = true
 			a.view = viewUserScreen
 		}
+		a.job.execution = cursorState{}
 		a.job.commands <- command
 		a.paused = nil
 		a.source = nil

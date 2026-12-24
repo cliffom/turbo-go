@@ -86,10 +86,14 @@ const (
 	cmdBuildAs        commandID = "buildAs"
 	cmdDiagnostics    commandID = "diagnostics"
 
-	cmdBreak  commandID = "break"
-	cmdStepIn commandID = "stepIn"
-	cmdNext   commandID = "next"
-	cmdLocals commandID = "locals"
+	cmdBreak    commandID = "break"
+	cmdStepIn   commandID = "stepIn"
+	cmdNext     commandID = "next"
+	cmdStepOut  commandID = "stepOut"
+	cmdStack    commandID = "callStack"
+	cmdWatch    commandID = "watch"
+	cmdEvaluate commandID = "evaluate"
+	cmdLocals   commandID = "locals"
 
 	cmdColors          commandID = "colors"
 	cmdAutoIdentifiers commandID = "automaticIdentifiers"
@@ -140,11 +144,16 @@ const (
 	promptArguments        = promptID(cmdArguments)
 	promptTarget           = promptID(cmdTarget)
 	promptBuildAs          = promptID(cmdBuildAs)
+	promptStack            = promptID(cmdStack)
+	promptWatch            = promptID(cmdWatch)
+	promptEvaluate         = promptID(cmdEvaluate)
 	promptLocals           = promptID(cmdLocals)
 	promptAbout            = promptID(cmdAbout)
 	promptTabWidth         = promptID(cmdTabWidth)
 	promptWindowSelector   = promptID(cmdWindowSelector)
 
+	promptWatches           promptID = "watches"
+	promptResult            promptID = "evaluationResult"
 	promptProject           promptID = "project"
 	promptDiscard           promptID = "discard"
 	promptEndings           promptID = "endings"

@@ -45,8 +45,8 @@ func TestTerminal(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 			defer cancel()
 			term := runner.NewTerminal(80, 25)
-			commands := make(chan debug.Command, 2)
-			req := runner.Request{Dir: filepath.Dir(file), Debug: debugging, Args: []string{"a *"}, Terminal: term, Commands: commands, Breakpoints: []debug.Breakpoints{{Path: file, Lines: lines}}}
+
+			req := runner.Request{Dir: filepath.Dir(file), Debug: debugging, Args: []string{"a *"}, Terminal: term, Breakpoints: []debug.Breakpoints{{Path: file, Lines: lines}}}
 			var data, diag string
 			var sent bool
 			stops := 0
@@ -76,7 +76,7 @@ func TestTerminal(t *testing.T) {
 						cancel()
 						return
 					}
-					commands <- debug.Continue
+					e.Paused.Commands <- debug.Continue
 				}
 			})
 			if strings.HasPrefix(name, "stop-") {
@@ -180,10 +180,12 @@ func main(){
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	var data string
-	commands := make(chan debug.Command, 1)
-	commands <- debug.Continue
-	req := runner.Request{Dir: filepath.Dir(file), Terminal: runner.NewTerminal(40, 14), Debug: debugging, Commands: commands}
+
+	req := runner.Request{Dir: filepath.Dir(file), Terminal: runner.NewTerminal(40, 14), Debug: debugging}
 	err = req.Run(ctx, func(e runner.Event) {
+		if e.Paused != nil {
+			e.Paused.Commands <- debug.Continue
+		}
 		if e.Data == "" {
 			return
 		}
