@@ -243,6 +243,7 @@ func TestGraphicsExampleHelp(t *testing.T) {
 		{project.ColoringBook, "Coloring Book", []string{"R to reset", "Boundary", "openBorder"}},
 		{project.TechnicalDrawing, "Technical Drawing", []string{"2 to 4", "0b11000000", "axes"}},
 		{project.ArcadeTitle, "Arcade Title Screen", []string{"Arcade5x7", "BitmapFace", "1000"}},
+		{project.TileEditor, "Tile Editor", []string{"C captures", "source blue", "in memory", "L reloads", "-png garden.png"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			isolateState(t)
@@ -332,7 +333,7 @@ func TestGraphicsExamples(t *testing.T) {
 	}
 	screen := a.screen.(tcell.SimulationScreen)
 	screen.SetSize(40, 14)
-	if !strings.Contains(screenText(a), "› Arcade Title Screen") {
+	if !strings.Contains(screenText(a), "› Tile Editor") {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyEnter, filepath.Join(root, "cancel"), tcell.KeyEnter, tcell.KeyEsc)
@@ -374,7 +375,7 @@ func TestGraphicsExamples(t *testing.T) {
 		switch e.source {
 		case project.PixelSprites, project.DrawingSprites, project.DrawingLayers, project.DrawHouse, project.PieChart,
 			project.TextScoreboard, project.RoadMap, project.PatchworkQuilt, project.Skyline, project.Dashboard,
-			project.ConfirmQuit, project.ColoringBook, project.TechnicalDrawing, project.ArcadeTitle:
+			project.ConfirmQuit, project.ColoringBook, project.TechnicalDrawing, project.ArcadeTitle, project.TileEditor:
 			press(a, tcell.KeyCtrlB)
 			wait(t, a)
 			if !strings.Contains(screenText(a), "Build successful") {

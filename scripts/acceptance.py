@@ -847,6 +847,7 @@ class Terminal:
             ("coloring", "Coloring Book", "Compare two fill rules.", ("R to reset", "Boundary", "openBorder")),
             ("technical", "Technical Drawing", "Style the rims and axes.", ("2 to 4", "0b11000000", "axes")),
             ("arcade", "Arcade Title Screen", "Align text with guide marks.", ("Arcade5x7", "BitmapFace", "1000")),
+            ("tileeditor", "Tile Editor", "Capture and stamp a tile.", ("C captures", "source blue", "in memory", "L reloads", "-png garden.png")),
         ]
         for width, height in [(132, 43), (40, 14), (80, 25)]:
             self.keys("Home")

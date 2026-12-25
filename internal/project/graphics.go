@@ -46,6 +46,7 @@ const (
 	ColoringBook     GraphicsExample = "coloring"
 	TechnicalDrawing GraphicsExample = "technical"
 	ArcadeTitle      GraphicsExample = "arcade"
+	TileEditor       GraphicsExample = "tileeditor"
 )
 
 const (

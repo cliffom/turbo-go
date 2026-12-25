@@ -101,6 +101,7 @@ var graphicsExamples = []graphicsExample{
 	{project.ColoringBook, "Coloring Book", "Compare two fill rules.", "Click a blue half. Press R to reset, then B for Boundary and click again.\nTry P for a pattern. Set openBorder to true and look for a leak."},
 	{project.TechnicalDrawing, "Technical Drawing", "Style the rims and axes.", "Change Width from 2 to 4. Which edges move?\nRestore 2 and change the mask to 0b11000000. Compare the axes."},
 	{project.ArcadeTitle, "Arcade Title Screen", "Align text with guide marks.", "Replace the title’s Arcade5x7() with graphics.BitmapFace{}.\nRestore it and change the score from 9 to 1000. Which edge stays put?"},
+	{project.TileEditor, "Tile Editor", "Capture and stamp a tile.", "Click a tile. C captures it. E turns the source blue.\nClick the board. Which color did the stamp keep?\nS saves the board in memory. R resets. L reloads.\nUse -png garden.png in Run → Arguments to save to a new file."},
 }
 
 func (e graphicsExample) help() string {
