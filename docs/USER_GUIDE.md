@@ -1128,7 +1128,7 @@ graphics package too. [Build As](#saving-an-executable) produces a
 standalone Mac executable. To move the source, copy the entire project,
 including `go.mod`, `go.sum` and `vendor/`. With a compatible Go SDK you
 can run `GOWORK=off go build .` there offline. New projects import
-`github.com/cliffom/turbo-graphics`. Go reads Turbo Graphics v0.21.2 from
+`github.com/cliffom/turbo-graphics`. Go reads Turbo Graphics v0.22.0 from
 `vendor/` even when disconnected. Older projects with a local `graphics/`
 folder still work. Keep that folder and their original imports together.
 
@@ -1183,7 +1183,7 @@ directory. The initial download needs a network connection.
 
 ```sh
 go mod init drawing
-go get github.com/cliffom/turbo-graphics@v0.21.2
+go get github.com/cliffom/turbo-graphics@v0.22.0
 ```
 
 Save this as `main.go`.
@@ -1227,12 +1227,12 @@ If you construct `graphics.WindowOptions` or `graphicstest.Sample` by
 position, switch to named fields before upgrading. See
 [Pixel art windows](#pixel-art-windows). Both types gained fields in v0.18.0.
 Since v0.20.0, `LinePattern` uses `uint16`. If you store patterns in one byte
-or require `~uint8`, review the [migration steps](https://github.com/cliffom/turbo-graphics/blob/v0.21.2/docs/UPGRADING.md#upgrading-linepattern).
+or require `~uint8`, review the [migration steps](https://github.com/cliffom/turbo-graphics/blob/v0.22.0/docs/UPGRADING.md#upgrading-linepattern).
 
 From the project directory, run these commands while online.
 
 ```sh
-go get github.com/cliffom/turbo-graphics@v0.21.2
+go get github.com/cliffom/turbo-graphics@v0.22.0
 go mod tidy
 go mod vendor
 go build ./...
@@ -1704,6 +1704,7 @@ the focused drawing. In **Confirm Quit**, follow with **Y** to exit.
 | Coloring Book | Click a blue half. Press **R** to reset, **B** to switch to Boundary and click again. Which fill crosses the red line? Try **P** for a pattern, then set `openBorder` to `true` and repeat. |
 | Technical Drawing | Change `Width` from 2 to 4 and watch the white rims grow inward. Restore 2, then change the `CustomLinePattern` mask to `0b11000000` to shorten the dashes. |
 | Arcade Title Screen | Set `titleFace` to `graphics.BitmapFace{}`. Does the title stay centered? Restore `graphics.Arcade5x7()` and change the score from `"9"` to `"1000"`. Check its right edge against the guide. |
+| [Tile Editor](#tile-editor) | Click a tile, press **C** to capture it and **E** to turn the source blue. Click the board to see which colors the stamp kept. |
 
 In **Split-Screen Dashboard**, each call to `screen.View` gives the same
 `plot` function a different panel. Each panel starts at its own (0, 0)
@@ -1713,6 +1714,31 @@ Keep each rectangle nonempty and inside its parent.
 `DrawCanvas` skips copies between views of the same canvas, even when
 they don't overlap. To copy a panel, take a snapshot with `src.Sprite()`
 and draw it with `dst.DrawSprite(x, y, snapshot, 1)`.
+
+### Tile Editor
+
+Open **File → Examples → Graphics** with **Ctrl+P, F, M, G**. Press
+**End**, then **Enter**. Choose a new directory and run with **Ctrl+R**.
+
+1. Click the flower on the left and press **C**. The middle panel shows
+   the stamp captured by `e.selection().Sprite()`.
+2. Press **E** to turn the selected tile blue. Click two cells on the right.
+   Both flowers keep their original colors. Right-click the blue tile to
+   paint a gold pixel. Press **C** again and stamp a third cell.
+3. Press **S** to save the board in memory, **R** to reset the editor and
+   **L** to load the board. Only the board returns. The in-memory save
+   disappears when you quit with **Q** or **Esc**.
+
+To keep a PNG, return to the IDE and set [Run → Arguments](#passing-program-arguments)
+to `-png garden.png` before running again. **S** creates a new file and
+refuses to overwrite it. In a later run with the same arguments, press
+**L** to load it. Use a fresh filename to save a different board.
+Clear the arguments to return to in-memory saves.
+
+Follow `load` in `main.go` to see how `graphics.NewFromImage` copies a
+decoded image into an independent canvas. The tile editor expects a
+96×64 PNG no larger than 1 MiB. Pixels must be fully opaque or fully
+transparent. A failed load leaves the current board intact.
 
 ### Step through a drawing
 
