@@ -239,6 +239,10 @@ func TestGraphicsExampleHelp(t *testing.T) {
 		{project.PatchworkQuilt, "Patchwork Quilt", []string{"0b00111100", "FillHorizontal", "FillVertical"}},
 		{project.Skyline, "Skyline", []string{"48 to 72", "gap", "LineBy", "MoveBy"}},
 		{project.Dashboard, "Split-Screen Dashboard", []string{"leftPeak", "24 to 48", "rightTop", "44 to 56"}},
+		{project.ConfirmQuit, "Confirm Quit", []string{"N to resume", "Y to quit", "HandleClose"}},
+		{project.ColoringBook, "Coloring Book", []string{"R to reset", "Boundary", "openBorder"}},
+		{project.TechnicalDrawing, "Technical Drawing", []string{"2 to 4", "0b11000000", "axes"}},
+		{project.ArcadeTitle, "Arcade Title Screen", []string{"Arcade5x7", "BitmapFace", "1000"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			isolateState(t)
@@ -328,7 +332,7 @@ func TestGraphicsExamples(t *testing.T) {
 	}
 	screen := a.screen.(tcell.SimulationScreen)
 	screen.SetSize(40, 14)
-	if !strings.Contains(screenText(a), "› Split-Screen Dashboard") {
+	if !strings.Contains(screenText(a), "› Arcade Title Screen") {
 		t.Fatal(screenText(a))
 	}
 	press(a, tcell.KeyEnter, filepath.Join(root, "cancel"), tcell.KeyEnter, tcell.KeyEsc)
@@ -369,7 +373,8 @@ func TestGraphicsExamples(t *testing.T) {
 		}
 		switch e.source {
 		case project.PixelSprites, project.DrawingSprites, project.DrawingLayers, project.DrawHouse, project.PieChart,
-			project.TextScoreboard, project.RoadMap, project.PatchworkQuilt, project.Skyline, project.Dashboard:
+			project.TextScoreboard, project.RoadMap, project.PatchworkQuilt, project.Skyline, project.Dashboard,
+			project.ConfirmQuit, project.ColoringBook, project.TechnicalDrawing, project.ArcadeTitle:
 			press(a, tcell.KeyCtrlB)
 			wait(t, a)
 			if !strings.Contains(screenText(a), "Build successful") {

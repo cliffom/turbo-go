@@ -1128,7 +1128,7 @@ graphics package too. [Build As](#saving-an-executable) produces a
 standalone Mac executable. To move the source, copy the entire project,
 including `go.mod`, `go.sum` and `vendor/`. With a compatible Go SDK you
 can run `GOWORK=off go build .` there offline. New projects import
-`github.com/cliffom/turbo-graphics`. Go reads Turbo Graphics v0.17.0 from
+`github.com/cliffom/turbo-graphics`. Go reads Turbo Graphics v0.21.2 from
 `vendor/` even when disconnected. Older projects with a local `graphics/`
 folder still work. Keep that folder and their original imports together.
 
@@ -1176,16 +1176,14 @@ drawing methods and coordinate limits.
 
 ### Use Turbo Graphics without the IDE
 
-The IDE starter includes v0.17.0. This standalone project uses v0.18.0
-and your own Go installation. To match the starter exactly, substitute
-`@v0.17.0` in the download command.
+This project uses the same Turbo Graphics version as the IDE starter.
 
 With Go 1.27.5 or later on an Apple Silicon Mac, start in an empty
 directory. The initial download needs a network connection.
 
 ```sh
 go mod init drawing
-go get github.com/cliffom/turbo-graphics@v0.18.0
+go get github.com/cliffom/turbo-graphics@v0.21.2
 ```
 
 Save this as `main.go`.
@@ -1225,14 +1223,16 @@ still import `github.com/cliffom/turbo-go/graphics`, change that path to
 `github.com/cliffom/turbo-graphics`. Keep any existing alias and calls
 such as `graphics.New`.
 
-Version 0.11.0 added `MaxFPS` to `graphics.WindowOptions`. If you set the
-options by position, switch to named fields as shown in
-[Pixel art windows](#pixel-art-windows).
+If you construct `graphics.WindowOptions` or `graphicstest.Sample` by
+position, switch to named fields before upgrading. See
+[Pixel art windows](#pixel-art-windows). Both types gained fields in v0.18.0.
+Since v0.20.0, `LinePattern` uses `uint16`. If you store patterns in one byte
+or require `~uint8`, review the [migration steps](https://github.com/cliffom/turbo-graphics/blob/v0.21.2/docs/UPGRADING.md#upgrading-linepattern).
 
 From the project directory, run these commands while online.
 
 ```sh
-go get github.com/cliffom/turbo-graphics@v0.18.0
+go get github.com/cliffom/turbo-graphics@v0.21.2
 go mod tidy
 go mod vendor
 go build ./...
@@ -1503,7 +1503,10 @@ with `MouseLeft`, `MouseMiddle` or `MouseRight`.
 
 Switching to the terminal pauses animation. Returning resumes without
 catching up. Held controls report a release on return. Release and press
-again to use them. **Esc** closes the focused graphics window. Terminal
+again to use them. By default **Esc** closes the focused graphics window.
+For a quit prompt, set `HandleClose: true` in the window options and check
+`in.CloseRequested()` in the animation update. See **Confirm Quit** in
+[Graphics Examples](#graphics-examples). Terminal
 input stays with Turbo Go, where **Ctrl+C** stops the program.
 
 Projects created with an earlier template keep their original library.
@@ -1585,7 +1588,7 @@ if err := screen.AnimateFixed(60, update, draw, options); err != nil {
 - **Update** game state, input and sounds once per tick. Both callbacks
   are required. Choose 1 through 240 ticks per second. Other rates return
   an error. Return `false` from `update` to skip the rest of the batch and
-  close immediately. **Esc** and the close button also work between ticks.
+  close immediately. By default **Esc** and the close button also work between ticks.
 - **Draw** the initial picture before starting. The first focused frame
   starts the clock. At 60 ticks per second a steady 30 Hz display runs
   two updates per frame and draws once. At 120 Hz, every other frame
@@ -1675,7 +1678,7 @@ list with your choice highlighted.
 Press **Esc** again to return to your work. A successful copy opens
 `main.go` and selects the new project. Press **Ctrl+R** when ready.
 Each window uses the example name as its title. Press **Esc** to close
-the focused drawing.
+the focused drawing. In **Confirm Quit**, follow with **Y** to exit.
 
 | Example | What to try |
 | --- | --- |
@@ -1697,6 +1700,10 @@ the focused drawing.
 | Patchwork Quilt | Set the first row of the diamond to `0b00111100`. Look for the change in each repeat. Swap `FillHorizontal` for `FillVertical` to turn the stripes. |
 | Skyline | Change the first height from 48 to 72. Restore 48 and set `gap` to 16. The walls pen draws with `LineBy` and skips each gap with `MoveBy`. The lights pen draws the windows independently. |
 | Split-Screen Dashboard | Change `leftPeak` from 24 to 48 to lower the yellow peak. Restore 24 and change `rightTop` from 44 to 56 to move the cyan graph down 12 pixels. |
+| Confirm Quit | Press **Esc** or click the close button. Press **N** to resume the ball or **Y** to quit. Set `HandleClose` to `false` and try again. |
+| Coloring Book | Click a blue half. Press **R** to reset, **B** to switch to Boundary and click again. Which fill crosses the red line? Try **P** for a pattern, then set `openBorder` to `true` and repeat. |
+| Technical Drawing | Change `Width` from 2 to 4 and watch the white rims grow inward. Restore 2, then change the `CustomLinePattern` mask to `0b11000000` to shorten the dashes. |
+| Arcade Title Screen | Set `titleFace` to `graphics.BitmapFace{}`. Does the title stay centered? Restore `graphics.Arcade5x7()` and change the score from `"9"` to `"1000"`. Check its right edge against the guide. |
 
 In **Split-Screen Dashboard**, each call to `screen.View` gives the same
 `plot` function a different panel. Each panel starts at its own (0, 0)

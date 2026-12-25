@@ -36,7 +36,7 @@ The whole workflow fits in an 80×25 terminal.
 
 The Apple Silicon release includes **Go 1.27.5**, **gopls v0.25.0** for
 completion and live diagnostics, and **Delve 1.27.2** for debugging.
-The console starter, **Turbo Graphics v0.17.0** starter and all 18 graphics
+The console starter, **Turbo Graphics v0.21.2** starter and all 22 graphics
 examples run offline. You don't need to install Go or Python.
 
 Run `tgo --version` or `tgo -v` to check your installation. In the IDE,
@@ -172,7 +172,9 @@ for r := 10; r <= 200; r += 10 {
 
 The [drawing project](docs/USER_GUIDE.md#turbo-graphics) contains its
 own Go source and dependencies. Keep the whole directory together.
-Press **Ctrl+P, F, M, G** for [18 offline examples](docs/USER_GUIDE.md#graphics-examples).
+Press **Ctrl+P, F, M, G** for [22 offline examples](docs/USER_GUIDE.md#graphics-examples).
+In **Arcade Title Screen**, change the score from `"9"` to `"1000"` and
+watch the digits grow to the left of the same guide mark.
 Try **Split-Screen Dashboard** to draw two graphs with the same code.
 Change `rightTop` from 44 to 56 to move just the cyan graph down.
 Choose **Skyline** and change the first building’s height from 48 to 72.
@@ -191,7 +193,7 @@ Press **Ctrl+P, ?** on any example for controls and an experiment to try.
 
 [Turbo Graphics](https://github.com/cliffom/turbo-graphics) is a standalone Go library.
 To use the same version in your own module, run
-`go get github.com/cliffom/turbo-graphics@v0.17.0` and
+`go get github.com/cliffom/turbo-graphics@v0.21.2` and
 [draw your first circle](docs/USER_GUIDE.md#use-turbo-graphics-without-the-ide).
 Projects created in Turbo Go already include the library and work offline.
 [Upgrading an existing drawing](docs/USER_GUIDE.md#upgrade-an-existing-drawing) is optional.

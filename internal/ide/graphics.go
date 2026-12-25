@@ -97,13 +97,17 @@ var graphicsExamples = []graphicsExample{
 	{project.PatchworkQuilt, "Patchwork Quilt", "Fill patches with patterns.", "Change the first row of the diamond to 0b00111100. Where does the change repeat?\nTurn the stripes by replacing FillHorizontal with FillVertical."},
 	{project.Skyline, "Skyline", "Use pens for walls and lights.", "Change the first height from 48 to 72. Restore 48 and set gap to 16.\nCompare LineBy and MoveBy. Which one leaves a gap between buildings?"},
 	{project.Dashboard, "Split-Screen Dashboard", "Plot two graphs with View.", "Change leftPeak from 24 to 48 to lower the yellow peak.\nRestore 24. Change rightTop from 44 to 56 to move the cyan graph down."},
+	{project.ConfirmQuit, "Confirm Quit", "Pause before quitting.", "Press Esc, then N to resume or Y to quit.\nSet HandleClose to false. What happens when you press Esc?"},
+	{project.ColoringBook, "Coloring Book", "Compare two fill rules.", "Click a blue half. Press R to reset, then B for Boundary and click again.\nTry P for a pattern. Set openBorder to true and look for a leak."},
+	{project.TechnicalDrawing, "Technical Drawing", "Style the rims and axes.", "Change Width from 2 to 4. Which edges move?\nRestore 2 and change the mask to 0b11000000. Compare the axes."},
+	{project.ArcadeTitle, "Arcade Title Screen", "Align text with guide marks.", "Replace the title’s Arcade5x7() with graphics.BitmapFace{}.\nRestore it and change the score from 9 to 1000. Which edge stays put?"},
 }
 
 func (e graphicsExample) help() string {
 	return e.name + " • " + e.description + "\n" + e.experiment
 }
 
-const graphicsGuide = `Ctrl+R runs main.go. Esc closes the drawing, then Esc in the User Screen returns to source.
+const graphicsGuide = `Ctrl+R runs main.go. Press Esc in the drawing (then Y in Confirm Quit). Esc on the User Screen returns to source.
 
 Type screen. then Ctrl+K, M for completion. Ctrl+Q, H on a method name opens its Go documentation.
 
