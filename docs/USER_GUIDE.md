@@ -148,7 +148,7 @@ press **T** to toggle a breakpoint.
 
 **Ctrl+P, ?** explains the current view, dialog, selection or highlighted completion. After navigating a menu, press **?** for the highlighted action, its full path or target, and any reason it is unavailable. **?** after Ctrl+K or Ctrl+Q shows that family. In contextual help **?** opens Keyboard Help. **Ctrl+P, H, H** opens it directly. Scroll with arrows or Page Up/Down. Tab opens the section index, arrows choose a section, Enter jumps and Esc returns. In text, **?** types normally.
 
-**Run a command** from source with **Ctrl+/** or **Ctrl+Q, /** (release Ctrl before the slash). You can also choose **Search → Command Palette** with **Ctrl+P, S, K**. Type a name, menu path, common term or shortcut. For example, `brkp` finds Toggle Breakpoint, `gutter` finds Line Numbers and `save` puts Save before Save As and Save All.
+**Run a command** from source with **Ctrl+/**. If Terminal.app beeps, press **Ctrl+Q**, release Ctrl, then press **/**. You can also choose **Search → Command Palette** with **Ctrl+P, S, K**. Type a name, menu path, common term or shortcut. For example, `brkp` finds Toggle Breakpoint, `gutter` finds Line Numbers and `save` puts Save before Save As and Save All.
 
 Use **↑/↓** to select a match. Press **→** at the end of the query or choose **Fill** to complete the name without running it. **Enter** or a double-click runs the command with its usual dialogs and confirmations. If a command is unavailable, the palette explains why. **Ctrl+U** clears the query. **Esc** returns to the same cursor and selection. **Ctrl+C** still stops a running job.
 
@@ -303,7 +303,7 @@ Use **Ctrl+O** to browse to an excluded file or type its path. Build and target 
 
 Press **Ctrl+O** to open another file without losing the current one. **Ctrl+Q, ↓** and **Ctrl+Q, ↑** cycle in opening order. The title shows the window position and an asterisk for unsaved changes. **Ctrl+P, W** lists open windows, with a check mark on the active file. Use arrows and Enter or press a digit from 1 to 9. Duplicate filenames include their parent directories.
 
-Press **Ctrl+.** (Control and period) to open **Window Selector**. If your terminal sends a plain period, use **Ctrl+P, W, W**. The highlight starts on the active window. Type letters in order to filter the displayed names, including folders shown for duplicate filenames. For example, `svm` matches `server/main.go`. **Ctrl+U** clears the filter.
+Press **Ctrl+.** (Control and period) to open **Window Selector**. If your terminal beeps or inserts a period, press **Ctrl+P**, release Ctrl, then press **W** twice. The highlight starts on the active window. Type letters in order to filter the displayed names, including folders shown for duplicate filenames. For example, `svm` matches `server/main.go`. **Ctrl+U** clears the filter.
 
 - Press **1–9** to focus a matching window immediately. Filtering keeps the original window numbers. A digit with no matching window leaves the selector open. Paste a name to include digits in the filter.
 - Use **↑/↓** or **Page Up/Down** and **Enter** for any window, including windows 10 and above. **Esc** cancels without switching. **Ctrl+P, ?** shows the selected file’s full path.
@@ -1169,7 +1169,7 @@ drawing methods and coordinate limits.
    to source. Change `Yellow` to `LightCyan` in the example and run again.
    Which rings changed?
 3. Close the drawing with **Esc** and press **Esc** on the User Screen.
-   Back in source, press **Ctrl+.** to open the [Window Selector](#working-with-several-files).
+   Back in source, press **Ctrl+.** or **Ctrl+P, W, W** to open the [Window Selector](#working-with-several-files).
    Return to the first file and find its single circle call. Check the
    [build target](#choosing-what-to-build) before running again. Switching
    windows alone leaves the example selected.
@@ -1885,8 +1885,8 @@ A slash separates alternatives. For example, **Ctrl+S / W** means
 | Tab / Shift+Tab | Indent / Unindent |
 | Ctrl+← / Ctrl+→ | Move one word where delivered. Add Shift to select once |
 | Ctrl+G / Ctrl+Space | Format Go / Complete |
-| Ctrl+/ | Command Palette |
-| Ctrl+. | Window Selector |
+| Ctrl+/ | Command Palette (also Ctrl+Q, /) |
+| Ctrl+. | Window Selector (also Ctrl+P, W, W) |
 | Ctrl+F / L | Find / Find Next once |
 | Ctrl+J / D / ] | Go to Line / Bookmarks / Matching Bracket |
 | Ctrl+B / R / U | Build / Run or Continue / Problem Details |

@@ -119,8 +119,9 @@ release Ctrl, then press **F** and **N**.
 3. **Follow an error.** On line 8, change `fmt` to `fmtt`.
    Press **Ctrl+B** to build, then **Enter** on the error to jump to it.
    Press **Ctrl+Z** to undo the typo and **Ctrl+B** to rebuild.
-4. **Set a breakpoint.** On line 7 (`answer += 2`), press **Ctrl+/** to open
-   the Command Palette. Type `brkp` and press **Enter** on **Toggle Breakpoint**.
+4. **Set a breakpoint.** On line 7 (`answer += 2`), press **Ctrl+Q**, release Ctrl,
+   then press **/** to open the Command Palette.
+   Type `brkp` and press **Enter** on **Toggle Breakpoint**.
    A red dot appears beside line 7.
 5. **Watch a value change.** Choose **Run → Debug** (**Ctrl+P, R, D**)
    to stop at the breakpoint.
@@ -225,8 +226,13 @@ Press **Ctrl+P** for menus or **Ctrl+P, ?** for help with the current view.
 [all shortcuts and menu letters](docs/USER_GUIDE.md#keyboard-reference)
 and [mouse controls](docs/USER_GUIDE.md#using-a-mouse).
 
-Press **Ctrl+/** or **Ctrl+Q, /** to open **Search → Command Palette**.
-Type `brkp` and press **Enter** to toggle a breakpoint.
+If Terminal.app beeps when you press **Ctrl+/** or **Ctrl+.**, release Ctrl
+after the first key combination in these sequences.
+
+- **Ctrl+Q, /** opens **Search → Command Palette**.
+- **Ctrl+P, W, W** opens **Window → Window Selector**.
+
+In the Command Palette, type `brkp` and press **Enter** to toggle a breakpoint.
 From the editor, **Ctrl+K, T** toggles it directly.
 Press **Ctrl+P, H, H** then **/** to [look up a command](docs/USER_GUIDE.md#keyboard-guide) by name, menu path or shortcut.
 
