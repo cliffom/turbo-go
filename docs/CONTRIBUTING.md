@@ -356,7 +356,8 @@ palette and leading-space experiments. Check
 `dist/acceptance-drawing-sprites-{40,80,132}.txt` for Drawing Sprites
 and `dist/acceptance-drawing-sprites-help-80.txt` for its outline and fill
 experiments. Inspect the `drawing-layers`, `house`, `pie`, `scoreboard`,
-`roadmap`, `quilt`, `skyline` and `dashboard` captures at all three sizes.
+`roadmap`, `quilt`, `skyline`, `dashboard`, `confirm`, `coloring`, `technical` and
+`arcade` captures at all three sizes.
 Check each example’s `-help-80.txt` and `-directory-help-80.txt`
 captures for the gallery shortcut and the same experiment in both dialogs.
 Try changing the flower color, moving the roof peak and adjusting the
@@ -364,7 +365,10 @@ window radius, then changing the shared angle on the circle and oval.
 Check that a longer score stays aligned, the road narrows, the quilt
 stripes turn vertical and the first building grows taller.
 In Split-Screen Dashboard, change `rightTop` from 44 to 56 and check that
-only the cyan graph moves down.
+only the cyan graph moves down. In Confirm Quit, check Esc then N resumes
+and Esc then Y exits. In Coloring Book, check that Boundary crosses the red
+line. In Technical Drawing, shorten the dashes. In Arcade Title Screen,
+check that a four-digit score keeps its right edge.
 
 The gallery check uses real Delve on
 Hello Graphics and Bouncing Ball. Keep the desktop available for the
